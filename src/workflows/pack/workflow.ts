@@ -1,67 +1,67 @@
-import { AppError } from "@/core/errors.js";
-import { type PackIntent } from "@/domain/models/intent.js";
-import type { RegistryItem } from "@/domain/models/registry.js";
+import { Effect } from "effect";
+import path from "node:path";
+import { ValidationError } from "@/core/errors.js";
+import type { PackIntent } from "@/domain/models/intent.js";
+import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 import { buildRegistryItemFromFile } from "@/domain/packCore.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { Effect } from "effect";
-import path from "node:path";
 
-export const packWorkflow = (
-  intent: PackIntent,
-): Effect.Effect<void, AppError, FileSystemPort | PromptPort> =>
+export const packWorkflow = ({ flags, source, output }: PackIntent) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const prompt = yield* PromptPort;
-
-    const sourcePath = path.resolve(intent.flags.cwd, intent.source);
-
-    yield* prompt.info(`Packing components from: ${sourcePath}`);
-
-    const stat = yield* fs.stat(sourcePath).pipe(Effect.catchAll(() => Effect.succeed(null)));
-
-    if (!stat || !stat.isDirectory()) {
-      yield* prompt.error(`Source directory not found: ${sourcePath}`);
-      return;
+    const sourcePath = path.resolve(flags.cwd, source);
+    const outputPath = path.resolve(flags.cwd, output);
+    const manifestDir = path.dirname(outputPath);
+    if (
+      !outputPath.endsWith(".json") ||
+      [LOCKFILE_NAME, JOURNAL_NAME].includes(path.basename(outputPath))
+    ) {
+      return yield* new ValidationError({
+        message: "Choose a .json registry manifest as the output.",
+      });
+    }
+    const stat = yield* fs.stat(sourcePath);
+    if (!stat.isDirectory()) {
+      return yield* new ValidationError({ message: `Expected a source directory: ${sourcePath}` });
+    }
+    if (!flags.force && (yield* fs.pathExists(outputPath))) {
+      return yield* new ValidationError({
+        message: `Manifest already exists: ${outputPath}. Use --force to replace it.`,
+      });
     }
 
-    const files = yield* fs.readdir(sourcePath);
-    const tsFiles = files.filter((f) => f.endsWith(".ts") || f.endsWith(".tsx"));
-
-    if (tsFiles.length === 0) {
-      yield* prompt.warn("No .ts or .tsx files found to pack.");
-      return;
-    }
-
-    const items: RegistryItem[] = [];
-
-    for (const file of tsFiles) {
+    const names = new Set<string>();
+    const items = [];
+    const files = (yield* fs.readdir(sourcePath)).filter((file) => /\.tsx?$/.test(file)).sort();
+    for (const file of files) {
       const fullPath = path.join(sourcePath, file);
-      const rawContent = yield* fs.readFile(fullPath);
+      if (!(yield* fs.stat(fullPath)).isFile()) continue;
+      const rawContent = yield* fs.readFile(fullPath, "utf8");
       const content =
         typeof rawContent === "string" ? rawContent : new TextDecoder().decode(rawContent);
-      const item = buildRegistryItemFromFile({
-        path: fullPath,
-        content,
-        targetDir: sourcePath,
-      });
+      const item = buildRegistryItemFromFile({ path: fullPath, content, manifestDir });
+      if (names.has(item.name)) {
+        return yield* new ValidationError({
+          message: `Multiple source files share the component name "${item.name}".`,
+        });
+      }
+      names.add(item.name);
       items.push(item);
     }
+    if (!items.length)
+      return yield* new ValidationError({ message: "No .ts or .tsx files found to pack." });
 
-    const outputPath = path.resolve(intent.flags.cwd, intent.output || "registry.json");
-    yield* fs.writeFile(
+    yield* fs.ensureDir(manifestDir);
+    yield* fs.writeJson(
       outputPath,
-      JSON.stringify(
-        {
-          name: "Packed Registry",
-          description: "Auto-generated registry",
-          items,
-        },
-        null,
-        2,
-      ),
-      "utf-8",
+      {
+        name: "Packed Registry",
+        description: "Auto-generated registry",
+        items,
+      },
+      { exclusive: !flags.force },
     );
-
     yield* prompt.success(`Packed ${items.length} items to ${outputPath}`);
   });

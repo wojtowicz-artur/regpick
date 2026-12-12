@@ -1,0 +1,103 @@
+import { execa } from "execa";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { beforeEach, describe, expect, it } from "vitest";
+
+describe("portable registry manifests", () => {
+  const cli = path.resolve("bin/regpick.js");
+  let root: string;
+  let publisher: string;
+  let consumer: string;
+  const source = "published components";
+  const run = (cwd: string, ...args: string[]) =>
+    execa("node", [cli, ...args, "--cwd", path.relative(root, cwd)], { cwd: root });
+  const button = "export const Button = () => null;";
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "regpick-pack-"));
+    publisher = path.join(root, "publisher");
+    consumer = path.join(root, "consumer");
+    await mkdir(path.join(publisher, source), { recursive: true });
+    await mkdir(consumer);
+    await writeFile(path.join(publisher, source, "button.tsx"), button);
+    return () => rm(root, { force: true, recursive: true });
+  });
+
+  it.each(["default", "custom"] as const)(
+    "packs, lists, installs and updates from a %s location",
+    async (location) => {
+      const custom = location === "custom";
+      const output = custom ? "r/index.json" : path.join(source, "registry.json");
+      await run(publisher, "pack", source, ...(custom ? [output] : []));
+      const manifest = path.join(publisher, output);
+      const content = await readFile(manifest, "utf8");
+      expect(content).not.toContain("sourceMeta");
+      expect(content).not.toContain(root);
+      expect(JSON.parse(content).items).toMatchObject([
+        {
+          name: "button",
+          files: [{ path: custom ? "../published components/button.tsx" : "button.tsx" }],
+        },
+      ]);
+
+      const address = custom
+        ? path.relative(consumer, manifest)
+        : pathToFileURL(path.dirname(manifest)).href;
+      const list = await run(consumer, "list", address);
+      expect(list.stdout).toContain("button");
+      await run(consumer, "add", address, "button", "--yes");
+      const installed = path.join(consumer, "src/components/ui/button.tsx");
+      expect(await readFile(installed, "utf8")).toBe(button);
+      await writeFile(path.join(publisher, source, "button.tsx"), button + "\n// next");
+      await run(consumer, "update", "--yes");
+      expect(await readFile(installed, "utf8")).toBe(button + "\n// next");
+    },
+    15000,
+  );
+
+  it("protects a manually edited manifest unless --force is explicit", async () => {
+    const file = path.join(publisher, source, "registry.json");
+    await writeFile(file, "custom registry");
+    await expect(run(publisher, "pack", source)).rejects.toThrow(/already exists.*--force/);
+    expect(await readFile(file, "utf8")).toBe("custom registry");
+    await run(publisher, "pack", source, "--force");
+    const result = await run(consumer, "list", pathToFileURL(file).href);
+    expect(result.stdout).toContain("button");
+  });
+
+  it("returns an error for missing directories, duplicate names and invalid outputs", async () => {
+    await expect(run(publisher, "pack", "not-here")).rejects.toThrow(/not-here/);
+    await expect(
+      run(publisher, "pack", source, path.join(source, "button.tsx"), "--force"),
+    ).rejects.toThrow(/\.json/);
+    expect(await readFile(path.join(publisher, source, "button.tsx"), "utf8")).toBe(button);
+    await writeFile(path.join(publisher, source, "button.ts"), "other");
+    await expect(run(publisher, "pack", source)).rejects.toThrow(/share the component name/);
+    await expect(readFile(path.join(publisher, source, "registry.json"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  });
+
+  it("installs a single component manifest and reports unsupported JSON", async () => {
+    const file = path.join(publisher, "component.json");
+    await writeFile(
+      file,
+      JSON.stringify({
+        name: "single",
+        type: "registry:component",
+        version: "1.2.3",
+        files: [{ path: "single.ts", content: "single file" }],
+      }),
+    );
+    await run(consumer, "add", file, "single", "--yes");
+    expect(await readFile(path.join(consumer, "src/components/ui/single.ts"), "utf8")).toBe(
+      "single file",
+    );
+    const lock = JSON.parse(await readFile(path.join(consumer, "regpick.lock.json"), "utf8"));
+    expect(lock.components.single.version).toBe("1.2.3");
+    await writeFile(file, JSON.stringify({ unexpected: true }));
+    await expect(run(consumer, "list", file)).rejects.toThrow(/Unsupported manifest/);
+  });
+});

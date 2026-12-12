@@ -1,17 +1,17 @@
+import path from "node:path";
+import { ValidationError } from "@/core/errors.js";
 import type { CliArgs, PackIntent } from "@/domain/models/intent.js";
 
 export function buildPackIntent(args: CliArgs): PackIntent {
-  const commandIndex = args.positionals.indexOf("pack");
-  const sourceRaw = args.positionals[commandIndex > -1 ? commandIndex + 1 : 0];
-  const outputRaw = args.positionals[commandIndex > -1 ? commandIndex + 2 : 1];
-
-  if (!sourceRaw) throw new Error("Missing source directory for 'pack'");
+  const [, source, output] = args.positionals;
+  if (!source) throw new ValidationError({ message: "Missing source directory for 'pack'." });
 
   return {
-    source: sourceRaw,
-    output: outputRaw || "registry", // default output dir
+    source,
+    output: output ?? path.join(source, "registry.json"),
     flags: {
-      cwd: (args.flags.cwd as string) || process.cwd(),
+      cwd: typeof args.flags.cwd === "string" ? args.flags.cwd : process.cwd(),
+      force: args.flags.force === true,
     },
   };
 }

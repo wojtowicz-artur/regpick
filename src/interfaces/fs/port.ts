@@ -25,7 +25,7 @@ export class FileSystemPort extends Context.Tag("FileSystemPort")<
     writeJson(
       path: string,
       value: unknown,
-      options?: { spaces?: number },
+      options?: { spaces?: number; exclusive?: boolean },
     ): Effect.Effect<void, JsonError>;
     stat(
       path: string,

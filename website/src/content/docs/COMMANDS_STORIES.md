@@ -64,9 +64,11 @@ overwrite edits in approved components. The `--yes` and `--all` flags approve al
 ## Pack a directory
 
 ```bash
-npx regpick pack ./src/components/ui ./src/components/ui/registry.json
+npx regpick pack ./src/components/ui
 ```
 
 This command reads the `.ts` and `.tsx` files directly inside the directory and
-writes a registry manifest alongside them. Review the dependency list before
+writes `registry.json` alongside them. You can provide an output file as a second
+argument. Regpick creates its parent directory and calculates file references relative
+to it. Use `--force` to replace an existing manifest. Review the dependency list before
 distributing the manifest and its referenced files.

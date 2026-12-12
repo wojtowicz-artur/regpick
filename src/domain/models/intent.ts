@@ -54,5 +54,5 @@ export type ListIntent = {
 export type PackIntent = {
   source: string;
   output: string;
-  flags: { cwd: string };
+  flags: { cwd: string; force?: boolean };
 };

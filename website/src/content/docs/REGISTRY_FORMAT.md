@@ -14,7 +14,9 @@ You can provide a registry source in three ways:
 
 ## Registry Item Structure (shadcn v2 compatible)
 
-Place each item in the manifest's `items` array or a top-level array. For example, a button can declare a package dependency and a custom output path.
+A registry can be an object with an `items` array, a top-level array, or a single
+component object with a `files` array. The following button declares a package
+dependency and a custom output path.
 
 ```json
 {
@@ -49,10 +51,16 @@ Place each item in the manifest's `items` array or a top-level array. For exampl
 ## The `pack` command
 
 ```bash
-regpick pack ./src/components/ui ./src/components/ui/registry.json
+regpick pack ./src/components/ui
+regpick pack ./src/components/ui ./catalog/registry.json
 ```
 
-The command creates a manifest with entries for the `.ts` and `.tsx` files directly inside
-the input directory. It references source files by name, so distribute the manifest together
-with those files. Check the detected dependencies, especially when using custom import
-aliases, dynamic imports, or `require`.
+The first command writes `registry.json` next to the source files. The second writes
+to a custom location relative to the working directory. Both commands include the
+`.ts` and `.tsx` files directly inside the input directory. Each filename without its
+extension must be unique. Pass `--force` to replace an existing manifest.
+
+The manifest references files relative to its own directory. Keep those relative paths
+intact when distributing the registry. Regpick estimates dependencies from imports,
+re-exports, and literal `require()` and `import()` calls. Check the detected packages
+before publishing, especially in projects with custom import aliases.

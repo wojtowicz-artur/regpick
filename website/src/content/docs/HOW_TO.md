@@ -56,10 +56,14 @@ If `./packages/ui/registry` contains a `registry.json` manifest, give the direct
 Run `npx regpick list my-local-registry` to see the available items and
 `npx regpick add my-local-registry` to select components.
 
-To generate a manifest for TypeScript files, specify the output path next to the files
-so that the relative paths in the manifest resolve correctly.
+Generate a registry for the TypeScript files in a directory and inspect it.
 
 ```bash
-npx regpick pack ./src/components/ui ./src/components/ui/registry.json
-npx regpick list ./src/components/ui/registry.json
+npx regpick pack ./src/components/ui
+npx regpick list ./src/components/ui
 ```
+
+By default, the manifest is `./src/components/ui/registry.json`. To place it in a separate
+directory, run `npx regpick pack ./src/components/ui ./catalog/registry.json`. Paths in
+the manifest are relative to its location. Add `--force` when you intend to replace an
+existing manifest.

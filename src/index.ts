@@ -26,11 +26,12 @@ Usage:
   regpick list [registry-name-or-url]
   regpick add <registry-name-or-url> [components...]
   regpick update
-  regpick pack [directory]
+  regpick pack <directory> [manifest.json]
 
 Options:
   --cwd=<path>           Working directory (default: current directory)
-  --all                  Select all items in add flow
+  --force                Replace an existing config (init) or manifest (pack)
+  --all                  Select all items in add or update
   --select=a,b,c         Select explicit item names in add flow
   --overwrite            Replace conflicting files even when configured to skip
   --yes                  Skip confirmation prompts where safe

@@ -1,77 +1,35 @@
-import type { RegistryItem } from "@/domain/models/index.js";
+import { isBuiltin } from "node:module";
 import path from "node:path";
+import type { RegistryItem } from "@/domain/models/registry.js";
 
 export function extractDependencies(content: string): string[] {
-  const importRegex = /import\s+[\s\S]*?from\s+["']([^"']+)["']/g;
-  const dynamicImportRegex = /import\(["']([^"']+)["']\)/g;
-
-  const deps = new Set<string>();
-
-  let match;
-  while ((match = importRegex.exec(content)) !== null) {
-    const specifier = match[1];
-    if (
-      !specifier.startsWith(".") &&
-      !specifier.startsWith("/") &&
-      !specifier.startsWith("~") &&
-      !specifier.startsWith("@/") &&
-      !specifier.startsWith("@\\")
-    ) {
-      const parts = specifier.split("/");
-      if (specifier.startsWith("@") && parts.length > 1) {
-        deps.add(`${parts[0]}/${parts[1]}`);
-      } else {
-        deps.add(parts[0]);
-      }
-    }
+  // Best effort for TS/TSX imports, re-exports, and literal import()/require() calls.
+  const imports =
+    /(?:\b(?:import|export)\s+(?:[\w$*,\s{}]+\s+from\s*)?|\b(?:import|require)\s*\(\s*)["']([^"'\r\n]+)["']/g;
+  const dependencies = new Set<string>();
+  for (const [, specifier] of content.matchAll(imports)) {
+    if (isBuiltin(specifier) || /^(?:[./~#]|@[/\\]|[a-zA-Z][\w+.-]*:)/.test(specifier)) continue;
+    const [scope, name] = specifier.split("/");
+    dependencies.add(scope.startsWith("@") && name ? `${scope}/${name}` : scope);
   }
-  while ((match = dynamicImportRegex.exec(content)) !== null) {
-    const specifier = match[1];
-    if (
-      !specifier.startsWith(".") &&
-      !specifier.startsWith("/") &&
-      !specifier.startsWith("~") &&
-      !specifier.startsWith("@/") &&
-      !specifier.startsWith("@\\")
-    ) {
-      const parts = specifier.split("/");
-      if (specifier.startsWith("@") && parts.length > 1) {
-        deps.add(`${parts[0]}/${parts[1]}`);
-      } else {
-        deps.add(parts[0]);
-      }
-    }
-  }
-
-  return Array.from(deps);
+  return [...dependencies];
 }
 
 export function buildRegistryItemFromFile(file: {
   path: string;
   content: string;
-  targetDir: string;
-}): RegistryItem {
-  const dependencies = extractDependencies(file.content);
-  const relativePath = path.relative(file.targetDir, file.path).replace(/\\/g, "/");
+  manifestDir: string;
+}): Omit<RegistryItem, "sourceMeta"> {
+  const relativePath = path.relative(file.manifestDir, file.path).replace(/\\/g, "/");
   const name = path.basename(file.path, path.extname(file.path));
-
   return {
     name,
     title: name,
     description: "Packed component",
     type: "registry:component",
-    dependencies,
+    dependencies: extractDependencies(file.content),
     devDependencies: [],
     registryDependencies: [],
-    files: [
-      {
-        path: relativePath,
-        type: "registry:component",
-      },
-    ],
-    sourceMeta: {
-      type: "directory",
-      originalSource: file.targetDir,
-    },
+    files: [{ path: relativePath, type: "registry:component" }],
   };
 }

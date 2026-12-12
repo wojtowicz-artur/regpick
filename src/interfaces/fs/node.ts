@@ -97,7 +97,10 @@ export const createNodeFileSystemLive = () =>
       Effect.tryPromise({
         try: () => {
           const content = JSON.stringify(value, null, opts?.spaces ?? 2);
-          return fsPromises.writeFile(path, content, "utf8");
+          return fsPromises.writeFile(path, content, {
+            encoding: "utf8",
+            flag: opts?.exclusive ? "wx" : "w",
+          });
         },
         catch: (cause) => new JsonError({ message: `Failed to write JSON: ${path}`, cause }),
       }),
