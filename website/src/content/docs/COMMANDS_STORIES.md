@@ -205,8 +205,11 @@ Updates include required registry dependencies, even through unchanged
 components. To keep an installed dependency at its current version, pass
 `--exclude name`. Repeat the flag or separate names with commas. Exclusions
 apply to all matching names in scope. An excluded dependency must already
-be installed from the required registry. Review compatibility when keeping
-an older copy.
+be installed from the required registry. Regpick checks the dependencies
+of the version you keep. For example, an older `label` might depend on `text`,
+while the new `text` depends on `label`. This combination would create a
+cycle. Regpick stops before writing and shows the chain. Update both
+components together to use the new dependency order.
 
 Unknown names and unknown registries stop the command. A name cannot be both
 selected and excluded. Use `--all` without positional component names.
@@ -276,8 +279,10 @@ with code 1 for pending changes or an error such as a failed registry request.
 
 Use `status` for a local comparison against installed hashes. A modified file is
 a normal part of customizing a component. Use `doctor` to check project state,
-ownership, tracked files, missing registry dependencies, package declarations
-and interrupted operations. The package check distinguishes missing declarations
+ownership, tracked files, missing or cyclic registry dependencies, package
+declarations and interrupted operations. In JSON, a `dependency_cycle` issue
+includes the registry source and the chain of component names.
+The package check distinguishes missing declarations
 from incompatible SemVer ranges in `package.json`. It does not inspect installed
 versions in `node_modules`. Problems cause exit code 1. A warning about an
 unverifiable package manager specification alone does not fail the check.

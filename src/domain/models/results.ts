@@ -36,6 +36,7 @@ export type ListResult = typeof list.Type;
 const projectIssue = S.Union([
   S.Struct({ code: S.Literal("pending_operation"), path: text }),
   S.Struct({ code: S.Literal("missing_source"), component: componentId }),
+  S.Struct({ code: S.Literal("dependency_cycle"), source: text, cycle: S.Array(text) }),
   S.Struct({
     code: S.Literal("missing_registry_dependency"),
     component: componentId,

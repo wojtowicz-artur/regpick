@@ -100,6 +100,14 @@ from the remaining explicit choices. An installed copy from the same
 source can satisfy a skipped dependency. A component that only declares
 packages stays in the selection if it is still required or explicitly chosen.
 
+`src/domain/registryGraph.ts` walks the incoming manifest and the proposed
+installation separately. Each walk visits dependencies before their consumers
+using an explicit stack. The second walk starts at changed records and follows
+references within each registry, including older versions retained by the
+user. It catches missing dependencies and cycles introduced by mixing versions.
+`doctor` starts at every installed record so it can also flag existing problems
+outside the selection.
+
 After selection, `planComponent` in `src/domain/changeSet.ts` determines what
 each component requests. An update requests installation only for packages
 added since the last recorded version. Validation covers all packages required

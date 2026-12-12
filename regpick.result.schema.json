@@ -124,6 +124,32 @@
             "code": {
               "type": "string",
               "enum": [
+                "dependency_cycle"
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "cycle": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "code",
+            "source",
+            "cycle"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
                 "missing_registry_dependency"
               ]
             },

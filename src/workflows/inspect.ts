@@ -1,13 +1,13 @@
 import { Effect } from "effect";
 import path from "node:path";
 import type { AppError } from "@/core/errors.js";
-import { indexComponents } from "@/domain/changeSet.js";
+import { installedGraph } from "@/domain/registryGraph.js";
 import { planDependencies } from "@/domain/dependencies.js";
 import type { InspectionResult } from "@/domain/models/results.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { componentPackages, readDeclaredPackages } from "./dependencies.js";
+import { readDeclaredPackages } from "./dependencies.js";
 import { checkOwnership, inspectTargets } from "./targets.js";
 
 export const inspectProject = (
@@ -34,7 +34,6 @@ export const inspectProject = (
         issues.push({ code: "pending_operation", path: file });
     }
     yield* checkOwnership(cwd, state, state);
-    const bySource = indexComponents(state, cwd);
     const { snapshots } = yield* inspectTargets(
       cwd,
       Object.values(state.components).flatMap((record) => record.files.map((file) => file.path)),
@@ -43,12 +42,6 @@ export const inspectProject = (
     for (const [key, record] of Object.entries(state.components)) {
       const component = { name: record.name ?? key, source: record.source ?? null };
       if (!record.source) issues.push({ code: "missing_source", component });
-      else if (command === "doctor") {
-        for (const name of record.registryDependencies ?? []) {
-          if (!bySource(record.source).has(name))
-            issues.push({ code: "missing_registry_dependency", component, dependency: name });
-        }
-      }
       const files: InspectionResult["components"][number]["files"] = [];
       for (const file of record.files) {
         const current = snapshots.get(file.path)!.hash;
@@ -72,8 +65,12 @@ export const inspectProject = (
       result.components.push({ ...component, version: record.version ?? null, files });
     }
     if (command === "doctor") {
+      const graph = installedGraph(cwd, state);
+      for (const issue of graph.missing)
+        issues.push({ code: "missing_registry_dependency", ...issue });
+      for (const issue of graph.cycles) issues.push({ code: "dependency_cycle", ...issue });
       const { packages, conflicts, unverified } = planDependencies(
-        componentPackages(state),
+        graph.components,
         yield* readDeclaredPackages(cwd),
       );
       for (const issue of conflicts) issues.push({ code: "dependency_conflict", ...issue });

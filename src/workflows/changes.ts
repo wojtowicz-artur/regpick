@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
+import { installedGraph } from "@/domain/registryGraph.js";
 import type { DependencyIssue, PreviewResult, ValidationDetails } from "@/domain/models/results.js";
 import {
   buildChangeSet,
@@ -24,12 +25,7 @@ import { countLabel } from "@/interfaces/terminal.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
 import { describeFile, saveBases } from "./merge.js";
-import {
-  approveDependencies,
-  componentPackages,
-  describeDependency,
-  readDeclaredPackages,
-} from "./dependencies.js";
+import { approveDependencies, describeDependency, readDeclaredPackages } from "./dependencies.js";
 import { checkOwnership, inspectInstallTargets } from "./targets.js";
 
 export const prepareChanges = (
@@ -103,18 +99,28 @@ export const planInstallation = (
     const changes = scope.filter((change) => change.changed);
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
-    for (const record of plan.required)
+    const graph = installedGraph(cwd, plan.next, previous);
+    const [cyclic] = graph.cycles;
+    if (cyclic)
+      return yield* new ValidationError({
+        message: `Cyclic registry dependency in the planned installation from ${cyclic.source}: ${cyclic.cycle.join(" -> ")}. Review excluded or skipped components and update them together.`,
+      });
+    const [missing] = graph.missing;
+    if (missing)
+      return yield* new ValidationError({
+        message: `Missing registry dependency in the planned installation from ${missing.component.source}: ${missing.component.name} requires ${JSON.stringify(missing.dependency)}.`,
+      });
+    for (const record of graph.required)
       for (const spec of [...(record.dependencies ?? []), ...(record.devDependencies ?? [])])
         if (!isPackageSpec(spec))
           return yield* new ValidationError({
             message: `Invalid dependency specification in registry for ${record.name}: ${JSON.stringify(spec)}`,
           });
     const declarations = yield* readDeclaredPackages(cwd);
-    const { packages, conflicts, unverified } = planDependencies(
-      componentPackages(plan.next),
-      declarations,
-      { check: plan.required, install: changes.map((change) => change.packages) },
-    );
+    const { packages, conflicts, unverified } = planDependencies(graph.components, declarations, {
+      check: graph.required,
+      install: changes.map((change) => change.packages),
+    });
     if (conflicts.length)
       return yield* new ValidationError({
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,

@@ -17,6 +17,11 @@ export type ProjectIssue =
   | { readonly code: "pending_operation"; readonly path: string }
   | { readonly code: "missing_source"; readonly component: ComponentId }
   | {
+      readonly code: "dependency_cycle";
+      readonly source: string;
+      readonly cycle: globalThis.ReadonlyArray<string>;
+    }
+  | {
       readonly code: "missing_registry_dependency";
       readonly component: ComponentId;
       readonly dependency: string;

@@ -164,7 +164,6 @@ export function buildChangeSet(
   };
   const mutations: Pick<PreparedFile, "id" | "content">[] = [];
   const bySource = indexComponents(previous, cwd);
-  const required = new Set<ComponentLockItem>();
   for (const change of changes) {
     const name = change.item.name;
     const entries = bySource(change.source);
@@ -174,7 +173,6 @@ export function buildChangeSet(
       for (let i = 2; Object.hasOwn(next.components, key); i++) key = `${name}#${i}`;
     }
     const record = { ...change.record, installedAt };
-    required.add(record);
     entries.set(name, { key, record });
     Object.defineProperty(next.components, key, {
       value: record,
@@ -186,17 +184,6 @@ export function buildChangeSet(
       if (file.action === "create" || file.action === "replace" || file.action === "merge")
         mutations.push({ id: file.id, content: plannedContent(file) });
   }
-  // An unchanged (or explicitly retained) registry dependency still
-  // constrains the code being updated. Follow the proposed records so a
-  // removed requirement cannot keep a stale constraint alive.
-  for (const record of required) {
-    if (!record.source || !record.registryDependencies?.length) continue;
-    const installed = bySource(record.source);
-    for (const name of record.registryDependencies) {
-      const dependency = installed.get(name);
-      if (dependency) required.add(dependency.record);
-    }
-  }
-  return { cwd, previous, next, changes, mutations, required };
+  return { cwd, previous, next, changes, mutations };
 }
 export type ChangeSet = ReturnType<typeof buildChangeSet>;

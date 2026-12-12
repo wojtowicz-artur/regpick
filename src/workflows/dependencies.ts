@@ -2,7 +2,6 @@ import { Effect, Schema as S } from "effect";
 import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
 import type { DependencyIssue } from "@/domain/models/results.js";
-import type { RegpickLockfile } from "@/domain/models/state.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import type { AddFlags, DependencyPlan, InstallCommand } from "@/domain/models/index.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
@@ -16,13 +15,6 @@ const packages = S.Struct({
   devDependencies: declarations,
   optionalDependencies: declarations,
 });
-
-export function componentPackages(state: RegpickLockfile) {
-  return Object.entries(state.components).map(([key, record]) => ({
-    ...record,
-    name: record.name ?? key,
-  }));
-}
 
 export function describeDependency(issue: DependencyIssue) {
   const reason = {

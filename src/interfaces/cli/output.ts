@@ -66,6 +66,11 @@ const showInspection = (result: InspectionResult) =>
         case "missing_registry_dependency":
           yield* prompt.warn(describeMissingDependency(issue.dependency, issue.component.name));
           break;
+        case "dependency_cycle":
+          yield* prompt.warn(
+            `Cyclic registry dependency in ${issue.source}: ${issue.cycle.join(" -> ")}`,
+          );
+          break;
         case "missing_package":
           yield* prompt.warn(`Undeclared package in package.json: ${issue.spec}`);
           break;

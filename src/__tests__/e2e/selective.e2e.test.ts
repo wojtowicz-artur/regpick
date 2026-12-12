@@ -153,3 +153,61 @@ it("never satisfies an excluded new dependency with a component from a different
   expect(await read("badge.ts")).toBe("badge1");
   expect(await readdir(cwd)).not.toContain("other-text.ts");
 }, 15000);
+
+it("blocks cycles created by combining two valid releases and allows updating both items", async () => {
+  const before = await lock();
+  await manifest("catalog/registry.json", item("text", "2", ["label"]), item("label", "2"));
+  await run("validate", "ui");
+  const args = ["update", "text", "--exclude=label"];
+  const preview = await execa(process.execPath, [bin, ...args, "--check", "--json"], {
+    cwd,
+    reject: false,
+  });
+  expect(preview.exitCode).toBe(1);
+  expect(readResult(preview.stdout)).toMatchObject({
+    status: "error",
+    error: { code: "ValidationError", message: expect.stringContaining("text -> label -> text") },
+  });
+  await expect(run(...args, "--yes")).rejects.toThrow(/text -> label -> text/);
+  expect(await lock()).toEqual(before);
+  expect(await read("text.ts")).toBe("text1");
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+  await run("update", "text");
+  expect(await read("text.ts")).toBe("text2");
+  expect(await read("label.ts")).toBe("label2");
+  await run("doctor");
+}, 20000);
+
+it("diagnoses previously recorded cycles without blocking unrelated updates or repairs", async () => {
+  const state = await lock();
+  state.components.text = { ...state.components.text, registryDependencies: ["label"] };
+  await write(LOCKFILE_NAME, JSON.stringify(state));
+  const doctor = await execa(process.execPath, [bin, "doctor", "--json"], { cwd, reject: false });
+  expect(doctor.exitCode).toBe(1);
+  expect(readResult(doctor.stdout)).toMatchObject({
+    status: "issues_found",
+    issues: [
+      {
+        code: "dependency_cycle",
+        source: path.join("catalog", "registry.json"),
+        cycle: ["text", "label", "text"],
+      },
+    ],
+  });
+  await run("update", "dialog");
+  expect(await read("dialog.ts")).toBe("dialog2");
+  await run("update", "label");
+  await run("doctor");
+}, 15000);
+
+it("checks dependencies of the installed version kept by an exclusion", async () => {
+  const state = await lock();
+  state.components.label = { ...state.components.label, registryDependencies: ["ghost"] };
+  await write(LOCKFILE_NAME, JSON.stringify(state));
+  await expect(run("update", "button", "--exclude=label", "--yes")).rejects.toThrow(
+    /label requires "ghost"/,
+  );
+  expect(await lock()).toEqual(state);
+  expect(await read("button.ts")).toBe("button1");
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+});

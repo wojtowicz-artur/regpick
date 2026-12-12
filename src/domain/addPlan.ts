@@ -11,6 +11,7 @@ import type {
   ResolvedRegpickConfig,
 } from "@/domain/models/index.js";
 import { Effect } from "effect";
+import { registryGraph } from "./registryGraph.js";
 
 export function hasComponentName(item: RegistryItem) {
   return Boolean(item.name.trim()) && !item.sourceMeta.missingName;
@@ -21,54 +22,18 @@ export const resolveRegistryDependencies = (
   allItems: RegistryItem[],
   retained: ReadonlySet<string> = new Set(),
 ): Effect.Effect<{ resolvedItems: RegistryItem[]; missingDependencies: string[] }, RegistryError> =>
-  Effect.gen(function* () {
-    const itemsByName = new Map(allItems.map((item) => [item.name, item]));
-    const allResolvedItems = new Map<string, RegistryItem>();
-    const missingDependencies = new Set<string>();
-    const visiting = new Set<string>();
-
-    const resolveItem = (
-      current: RegistryItem,
-      path: string[],
-    ): Effect.Effect<void, RegistryError> =>
-      Effect.gen(function* () {
-        if (allResolvedItems.has(current.name)) return;
-
-        if (visiting.has(current.name)) {
-          const cyclePath = [...path, current.name].join(" -> ");
-          return yield* new RegistryError({
-            message: `Cyclic registry dependency detected: ${cyclePath}`,
-          });
-        }
-
-        visiting.add(current.name);
-        path.push(current.name);
-
-        if (current.registryDependencies && current.registryDependencies.length > 0) {
-          for (const depName of current.registryDependencies) {
-            if (allResolvedItems.has(depName) || retained.has(depName)) continue;
-            const found = itemsByName.get(depName);
-            if (found) {
-              yield* resolveItem(found, path);
-            } else {
-              missingDependencies.add(depName);
-            }
-          }
-        }
-
-        path.pop();
-        visiting.delete(current.name);
-        allResolvedItems.set(current.name, current);
-      });
-
-    for (const item of selectedItems) {
-      yield* resolveItem(item, []);
-    }
-
-    return {
-      resolvedItems: [...allResolvedItems.values()],
-      missingDependencies: [...missingDependencies],
-    };
+  Effect.suspend(() => {
+    const { ordered, missing, cycle } = registryGraph(selectedItems, allItems, retained);
+    if (cycle)
+      return Effect.fail(
+        new RegistryError({
+          message: `Cyclic registry dependency detected: ${cycle.join(" -> ")}`,
+        }),
+      );
+    return Effect.succeed({
+      resolvedItems: ordered,
+      missingDependencies: [...new Set(missing.map(({ dependency }) => dependency))],
+    });
   });
 
 // Validation can report several independent findings. An installation must
