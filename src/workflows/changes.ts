@@ -5,11 +5,11 @@ import {
   findComponent,
   planComponent,
   type ComponentChange,
+  type Snapshot,
 } from "@/domain/changeSet.js";
 import type {
   AddFlags,
   InstallPlan,
-  InstallCommand,
   PlannedWrite,
   RegpickLockfile,
 } from "@/domain/models/index.js";
@@ -18,7 +18,8 @@ import { PromptPort } from "@/interfaces/prompt/port.js";
 import { showPreview } from "./preview.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
-import { checkOwnership } from "./targets.js";
+import { approveDependencies, pendingPackages } from "./dependencies.js";
+import { checkOwnership, inspectTargets } from "./targets.js";
 
 export const prepareChanges = (
   command: "add" | "update",
@@ -27,6 +28,7 @@ export const prepareChanges = (
   source: string,
   plan: InstallPlan,
   skipped: PlannedWrite[] = [],
+  before?: ReadonlyMap<string, Snapshot>,
 ) =>
   Effect.gen(function* () {
     const records = new Map(
@@ -42,7 +44,13 @@ export const prepareChanges = (
             records.get(item.name)?.skippedPaths?.includes(relativeTarget),
           );
     const plannedWrites = plan.plannedWrites.filter((write) => !excluded.includes(write));
-    const byItem = yield* prepareFiles({ ...plan, plannedWrites }, flags.cwd);
+    const snapshots =
+      before ??
+      (yield* inspectTargets(
+        flags.cwd,
+        plannedWrites.map((write) => write.absoluteTarget),
+      )).snapshots;
+    const byItem = yield* prepareFiles({ ...plan, plannedWrites }, flags.cwd, snapshots);
     return plan.selectedItems.map((item) =>
       planComponent(
         source,
@@ -63,7 +71,6 @@ export const applyChanges = (
   flags: AddFlags,
   previous: RegpickLockfile,
   changes: ComponentChange[],
-  commands: InstallCommand[],
 ) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
@@ -71,8 +78,12 @@ export const applyChanges = (
     const exec = yield* ExecPort;
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
+    const packages = yield* pendingPackages(cwd, {
+      dependencies: changes.flatMap((change) => change.packages.dependencies),
+      devDependencies: changes.flatMap((change) => change.packages.devDependencies),
+    });
     if (flags.dryRun) {
-      yield* showPreview(plan, Boolean(flags.diff));
+      yield* showPreview(plan, packages, Boolean(flags.diff));
       if (flags.check)
         return yield* new ValidationError({
           message: `Updates available for ${changes.length} component(s).`,
@@ -90,6 +101,7 @@ export const applyChanges = (
       if (change.detached.length)
         yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
     }
+    const commands = yield* approveDependencies(packages, flags);
     yield* commitChanges({
       command,
       plan,

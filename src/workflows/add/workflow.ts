@@ -23,6 +23,7 @@ export const addWorkflow = (intent: AddIntent) =>
       source,
       approved,
       approved.skipped,
+      approved.snapshots,
     );
-    yield* applyChanges("add", flags, previous, changes, approved.installCommands);
+    yield* applyChanges("add", flags, previous, changes);
   });

@@ -5,13 +5,13 @@ import {
   resolveOverwritePolicy,
   resolveRegistryDependencies,
 } from "@/domain/addPlan.js";
-import type { AddFlags, AddIntent, InstallPlan, ResolvedPlan } from "@/domain/models/index.js";
+import type { AddFlags, AddIntent, InstallPlan } from "@/domain/models/index.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
-import { FileSystemPort } from "@/interfaces/fs/port.js";
+import { RegistryError } from "@/core/errors.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { approveDependencies } from "../dependencies.js";
+import { inspectTargets } from "../targets.js";
 
 export const loadSelection = (intent: AddIntent) =>
   Effect.gen(function* () {
@@ -27,18 +27,23 @@ export const loadSelection = (intent: AddIntent) =>
       manifest.items,
     );
     if (missingDependencies.length) {
-      yield* prompt.warn(`Missing registry dependencies: ${missingDependencies.join(", ")}`);
+      return yield* new RegistryError({
+        message: `Missing registry dependencies: ${missingDependencies.join(", ")}`,
+      });
     }
     return { source: manifest.source, items: resolvedItems };
   });
 
 export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystemPort;
     const config = yield* ConfigTag;
     const prompt = yield* PromptPort;
-    const conflicts = yield* Effect.filter(plan.plannedWrites, (write) =>
-      fs.pathExists(write.absoluteTarget),
+    const { snapshots } = yield* inspectTargets(
+      flags.cwd,
+      plan.plannedWrites.map((write) => write.absoluteTarget),
+    );
+    const conflicts = plan.plannedWrites.filter(
+      (write) => snapshots.get(write.absoluteTarget)?.hash !== null,
     );
     const policy = resolveOverwritePolicy(flags, config.install.overwritePolicy);
     const { skipped } = flags.dryRun
@@ -50,8 +55,5 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
     if (!flags.dryRun && !flags.yes && approved.plannedWrites.length)
       yield* prompt.confirmInstall(approved);
 
-    const installCommands = flags.dryRun
-      ? []
-      : yield* approveDependencies(approved.dependencyPlan, flags);
-    return { ...approved, skipped, installCommands } satisfies ResolvedPlan;
+    return { ...approved, skipped, snapshots };
   });

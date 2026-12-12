@@ -51,6 +51,12 @@ npx regpick add ui --select=button,card --yes
 
 This approves dependency installation and overwrites files under the default policy.
 Set `install.overwritePolicy` to `"skip"` to preserve existing files.
+A missing registry dependency stops installation before any writes.
+
+Regpick skips unversioned package requests already declared in the project's
+`dependencies`, `devDependencies` or `optionalDependencies`. Versioned requests
+are skipped when the declared version string matches exactly. A different
+version or range is sent to the package manager after approval.
 
 ## Check for updates
 
@@ -91,7 +97,9 @@ with code 1 for pending changes or an error such as a failed registry request.
 
 Use `status` for a local comparison against installed hashes. A modified file is
 a normal part of customizing a component. Use `doctor` to check project state,
-ownership, tracked files and interrupted operations. It exits with code 1 on
+ownership, tracked files, missing registry dependencies, package declarations
+and interrupted operations. The package check looks for declared names in
+`package.json`. It does not inspect installed versions in `node_modules`. It exits with code 1 on
 problems. Neither command contacts the original registries or runs recovery.
 
 ## Pack a directory

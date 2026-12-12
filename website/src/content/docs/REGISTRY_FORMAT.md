@@ -42,11 +42,15 @@ dependency and a custom output path.
 - `name`: The unique identifier for the component.
 - `type`: Used to determine the target installation folder based on your `resolve.targets` configuration.
 - `dependencies` & `devDependencies`: Packages that `regpick` will automatically prompt to install.
+- `registryDependencies` lists other component names from the same registry. Both `add` and `update` check for missing names and cycles.
 - `files`: The source files for the component.
   - `path`: The path relative to the registry root (or the file itself if local).
   - `target` (optional): If `registry.preferManifestTarget` is enabled in your config, `regpick` will use this path instead of the one inferred from `resolve.targets`.
   - `url` (optional): A URL pointing to the raw file content for HTTP registries.
   - `content` (optional): You can embed the file contents directly as a string to avoid additional network/file reads.
+
+An entry can also reference a separate component JSON using `path`, `href` or
+`url`. See [how to split a registry into component manifests](/how_to/#split-a-registry-into-component-manifests).
 
 ## The `pack` command
 

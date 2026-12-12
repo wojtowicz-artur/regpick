@@ -1,11 +1,12 @@
 import { Effect } from "effect";
 import { createTwoFilesPatch } from "diff";
 import { stripVTControlCharacters } from "node:util";
+import type { DependencyPlan } from "@/domain/models/plan.js";
 import type { ChangeSet } from "@/domain/changeSet.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 
-export const showPreview = (plan: ChangeSet, diff: boolean) =>
+export const showPreview = (plan: ChangeSet, packages: DependencyPlan, diff: boolean) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     const fs = yield* FileSystemPort;
@@ -30,7 +31,7 @@ export const showPreview = (plan: ChangeSet, diff: boolean) =>
         yield* print(patch ?? "Diff too large. Review this file separately.");
       }
       for (const file of change.detached) yield* print(`  untrack    ${file} (keep on disk)`);
-      for (const name of change.packages.dependencies) yield* print(`  dependency ${name}`);
-      for (const name of change.packages.devDependencies) yield* print(`  dev        ${name}`);
     }
+    for (const name of packages.dependencies) yield* print(`  dependency ${name}`);
+    for (const name of packages.devDependencies) yield* print(`  dev        ${name}`);
   });

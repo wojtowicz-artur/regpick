@@ -9,13 +9,17 @@ import { LockfilePort } from "@/execution/lockfile/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { applyChanges, prepareChanges } from "../changes.js";
-import { approveDependencies } from "../dependencies.js";
 
 const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
     const config = yield* ConfigTag;
     const updates: ComponentChange[] = [];
+    const unknown = Object.entries(lockfile.components).filter(([, record]) => !record.source);
+    if (unknown.length)
+      return yield* new RegistryError({
+        message: `Missing registry source for ${unknown.map(([key]) => key).join(", ")}. Check the lockfile.`,
+      });
     for (const [source, keys] of groupBySource(lockfile)) {
       const manifest = yield* registry.loadManifest(source);
       const items = new Map(manifest.items.map((item) => [item.name, item]));
@@ -85,18 +89,7 @@ export const updateWorkflow = ({ flags }: UpdateIntent) =>
       approved = includeDependencies(updates, selected);
     }
     if (!approved.length) return yield* prompt.info("No updates approved.");
-    const commands = flags.dryRun
-      ? []
-      : yield* approveDependencies(
-          {
-            dependencies: [...new Set(approved.flatMap((change) => change.packages.dependencies))],
-            devDependencies: [
-              ...new Set(approved.flatMap((change) => change.packages.devDependencies)),
-            ],
-          },
-          flags,
-        );
-    yield* applyChanges("update", flags, previous, approved, commands);
+    yield* applyChanges("update", flags, previous, approved);
     if (flags.dryRun) return;
     yield* prompt.success(`Updated ${approved.length} components.`);
   });

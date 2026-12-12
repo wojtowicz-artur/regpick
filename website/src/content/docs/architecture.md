@@ -27,19 +27,23 @@ implementations to reproduce failures without running a real package manager.
 
 ## Installing and updating components
 
-1. **Select the work.** For `add`, resolve the source, selected items and their
-   registry dependencies. Apply the overwrite policy and prepare approved package
-   manager commands. For `update`, group installed components by their original
-   registry and resolve their dependencies. Both commands build a per-file plan in `src/domain/changeSet.ts`.
-2. **Prepare the files.** Both commands use `src/workflows/files.ts`. It loads source
-   content, rewrites import aliases, runs transform plugins in order and computes
-   hashes from the resulting content.
-3. **Check the targets.** `src/workflows/targets.ts` resolves existing directories,
-   including symlinks, and checks the whole batch for collisions and reserved paths.
-   New project files get an expected hash for recovery. Existing project files get before and after hashes.
-4. **Commit.** `src/workflows/commit.ts` writes the journal, backs up overwritten project files, saves component files,
-   replaces the lockfile, runs approved dependency commands and clears the journal.
-   Each file replacement uses a temporary file in its own directory.
+1. **Select components.** For `add`, resolve the source and item selection. For
+   `update`, group installed components by their original registry. Both commands
+   resolve registry dependencies before planning destinations.
+2. **Read the project.** `src/workflows/targets.ts` checks destinations, including
+   linked directories, and snapshots file hashes. For `add`, the user can skip
+   existing files. Unmanaged paths skipped during installation stay excluded.
+3. **Prepare files.** `src/workflows/files.ts` loads content with bounded
+   concurrency, rewrites import aliases, runs transform plugins in order and
+   hashes the results.
+4. **Plan changes.** `src/domain/changeSet.ts` compares the installed, local and
+   incoming hashes for each file. The same plan drives previews and writes.
+   Regpick checks ownership across registries and compares requested packages
+   with the project's declarations before asking for approval.
+5. **Commit.** `src/workflows/commit.ts` rechecks the project snapshot, writes
+   the journal and backs up existing project files. The file writer saves
+   approved changes and the workflow replaces the lockfile, runs approved
+   package commands and clears the journal.
 
 ## Recovery limits
 

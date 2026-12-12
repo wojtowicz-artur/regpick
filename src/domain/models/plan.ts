@@ -18,11 +18,6 @@ export type InstallPlan = {
   dependencyPlan: DependencyPlan;
 };
 
-export type ResolvedPlan = InstallPlan & {
-  skipped: PlannedWrite[];
-  installCommands: InstallCommand[];
-};
-
 export type OverwritePolicy = "prompt" | "overwrite" | "skip";
 
 export interface InstallCommand {

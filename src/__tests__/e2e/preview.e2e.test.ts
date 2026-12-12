@@ -68,3 +68,64 @@ it("distinguishes local modifications, missing files and interrupted installs of
   await expect(cli("doctor")).rejects.toThrow(/2 project issue/);
   expect(await read(JOURNAL_NAME)).toBe("pending");
 }, 15000);
+
+it("reports undeclared packages and skips already declared versions in both preview and execution", async () => {
+  await manifest("content", ["react", "@example/kit@^2", "missing"]);
+  await write(
+    "package.json",
+    JSON.stringify({ dependencies: { react: "18", "@example/kit": "^2" } }),
+  );
+  await write(
+    "regpick.mjs",
+    `export default {plugins: [{
+    type:"package-manager",name:"test",lockfiles:[],detect:()=>true,
+    buildInstallCommands:(deps)=>[{command:process.execPath,args:["pm.cjs",...deps]}]
+  }]}`,
+  );
+  await write(
+    "pm.cjs",
+    `require("node:fs").writeFileSync("calls",process.argv.slice(2).join(","))`,
+  );
+  const preview = await cli("add", "registry.json", "button", "--dry-run");
+  expect(preview.stdout).toContain("dependency missing");
+  expect(preview.stdout).not.toMatch(/dependency (react|@example)/);
+  await cli("add", "registry.json", "button", "--yes");
+  expect(await read("calls")).toBe("missing");
+  await expect(cli("doctor")).rejects.toThrow(/1 project issue/);
+}, 15000);
+
+it("does not commit when a target changes during preparation", async () => {
+  await write(
+    "regpick.mjs",
+    `import fs from "node:fs";
+  export default {plugins:[{type:"transform",name:"test",transform(code){
+    fs.writeFileSync("button.ts","concurrent change");
+    return code;
+  }}]}`,
+  );
+  await expect(cli("add", "registry.json", "button", "--yes")).rejects.toThrow(
+    /Target changed while planning/,
+  );
+  expect(await read("button.ts")).toBe("concurrent change");
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("rejects incomplete dependency graphs before planning any writes", async () => {
+  await write(
+    "registry.json",
+    JSON.stringify({
+      items: [
+        {
+          name: "button",
+          registryDependencies: ["missing"],
+          files: [{ path: "button.ts", content: "button" }],
+        },
+      ],
+    }),
+  );
+  await expect(cli("add", "registry.json", "button", "--yes")).rejects.toThrow(
+    /Missing registry dependencies/,
+  );
+  expect(await readdir(cwd)).toEqual(["registry.json"]);
+});

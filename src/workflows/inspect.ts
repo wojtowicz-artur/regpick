@@ -5,6 +5,8 @@ import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
+import { pendingPackages } from "./dependencies.js";
+import { findComponent } from "@/domain/changeSet.js";
 import { checkOwnership, inspectTargets } from "./targets.js";
 
 export const inspectProject = (cwd: string, command: "status" | "doctor") =>
@@ -30,6 +32,14 @@ export const inspectProject = (cwd: string, command: "status" | "doctor") =>
         `${record.name ?? key} @ ${record.version ?? "unknown"} (${record.source ?? "missing registry source"})`,
       );
       if (!record.source) problems++;
+      else if (command === "doctor") {
+        for (const name of record.registryDependencies ?? []) {
+          if (!findComponent(state, cwd, record.source, name)) {
+            yield* prompt.warn(`Missing registry dependency: ${name}`);
+            problems++;
+          }
+        }
+      }
       const { snapshots } = yield* inspectTargets(
         cwd,
         record.files.map((file) => file.path),
@@ -51,6 +61,18 @@ export const inspectProject = (cwd: string, command: "status" | "doctor") =>
       for (const file of record.skippedPaths ?? []) yield* prompt.log(`  skipped    ${file}`);
     }
     if (command === "doctor") {
+      const missing = yield* pendingPackages(
+        cwd,
+        {
+          dependencies: entries.flatMap(([, record]) => record.dependencies ?? []),
+          devDependencies: entries.flatMap(([, record]) => record.devDependencies ?? []),
+        },
+        false,
+      );
+      for (const spec of [...missing.dependencies, ...missing.devDependencies]) {
+        yield* prompt.warn(`Undeclared package in package.json: ${spec}`);
+        problems++;
+      }
       if (problems)
         return yield* new ValidationError({
           message: `Found ${problems} project issue(s). Review the entries above.`,

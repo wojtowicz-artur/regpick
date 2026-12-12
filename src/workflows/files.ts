@@ -4,9 +4,7 @@ import { PluginError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { applyAliases } from "@/domain/aliasCore.js";
 import type { InstallPlan } from "@/domain/models/plan.js";
-import type { PreparedFile } from "@/domain/changeSet.js";
-import { inspectTargets } from "./targets.js";
-
+import type { PreparedFile, Snapshot } from "@/domain/changeSet.js";
 import { RegistryPort } from "@/registry/port.js";
 
 const hydrateFiles = (plan: InstallPlan) =>
@@ -26,13 +24,13 @@ const hydrateFiles = (plan: InstallPlan) =>
     );
   });
 
-export const prepareFiles = (plan: InstallPlan, cwd: string) =>
+export const prepareFiles = (
+  plan: InstallPlan,
+  cwd: string,
+  snapshots: ReadonlyMap<string, Snapshot>,
+) =>
   Effect.gen(function* () {
     const config = yield* ConfigTag;
-    const { snapshots } = yield* inspectTargets(
-      cwd,
-      plan.plannedWrites.map((write) => write.absoluteTarget),
-    );
     const files = yield* hydrateFiles(plan);
     const transforms = config.plugins.filter((plugin) => plugin.type === "transform");
     const filesByItem = new Map<string, PreparedFile[]>();

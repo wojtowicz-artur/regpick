@@ -21,6 +21,7 @@ import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/interfaces/fs/node.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
+import { approveDependencies } from "../dependencies.js";
 import { approveInstallation } from "../add/steps.js";
 import { commitChanges } from "../commit.js";
 
@@ -55,7 +56,6 @@ describe("installation steps", () => {
     prompt.resolveConflicts.mockReturnValue(
       Effect.succeed({ skipped: [plan.plannedWrites[0]], writes: [] }),
     );
-    prompt.confirmDependencyInstall.mockReturnValue(Effect.succeed(false));
     const result = await Effect.runPromise(
       approveInstallation(plan, { cwd }).pipe(
         Effect.provideService(ConfigTag, config),
@@ -68,8 +68,10 @@ describe("installation steps", () => {
     expect(prompt.confirmInstall).toHaveBeenCalledWith(
       expect.objectContaining({ plannedWrites: [plan.plannedWrites[1]] }),
     );
-    expect(prompt.confirmDependencyInstall).toHaveBeenCalledWith(["react"], [], "npm");
-    expect(result.installCommands).toEqual([]);
+    expect(result.snapshots.get(plan.plannedWrites[0].absoluteTarget)?.hash).toBe(
+      computeHash("original"),
+    );
+    expect(result.snapshots.get(plan.plannedWrites[1].absoluteTarget)?.hash).toBeNull();
   });
 
   it("detects the package manager once and plans commands for the approved manager", async () => {
@@ -85,7 +87,7 @@ describe("installation steps", () => {
     };
     const plan = Effect.runSync(buildInstallPlan([item], cwd, config));
     const result = await Effect.runPromise(
-      approveInstallation(plan, { cwd }).pipe(
+      approveDependencies(plan.dependencyPlan, { cwd }).pipe(
         Effect.provideService(ConfigTag, config),
         Effect.provideService(PromptPort, prompt),
         Effect.provide(createNodeFileSystemLive()),
@@ -94,7 +96,7 @@ describe("installation steps", () => {
     expect(detect).toHaveBeenCalledOnce();
     expect(prompt.confirmDependencyInstall).toHaveBeenCalledWith(["react"], [], "custom");
     expect(buildInstallCommands).toHaveBeenCalledWith(["react"], []);
-    expect(result.installCommands).toEqual(commands);
+    expect(result).toEqual(commands);
   });
 
   it("stops on cancellation before asking to install dependencies", async () => {
