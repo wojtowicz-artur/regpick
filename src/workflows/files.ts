@@ -15,14 +15,12 @@ export const hydrateFiles = (plan: InstallPlan) =>
     return yield* Effect.forEach(
       plan.plannedWrites,
       ({ item, sourceFile, absoluteTarget }) =>
-        registry
-          .loadFileContent(sourceFile, item)
-          .pipe(
-            Effect.map((content) => ({
-              id: absoluteTarget,
-              content: applyAliases(content, config),
-            })),
-          ),
+        registry.loadFileContent(sourceFile, item).pipe(
+          Effect.map((content) => ({
+            id: absoluteTarget,
+            content: applyAliases(content, config),
+          })),
+        ),
       { concurrency: "unbounded" },
     );
   });
@@ -32,7 +30,7 @@ export const prepareFiles = (plan: InstallPlan, cwd: string) =>
     const config = yield* ConfigTag;
     const vfs = yield* VFSPort;
     const files = yield* hydrateFiles(plan);
-    const transforms = config.plugins?.filter((plugin) => plugin.type === "transform") ?? [];
+    const transforms = config.plugins.filter((plugin) => plugin.type === "transform");
     const output = yield* vfs.transform(files, transforms, { cwd, config });
     const hashes = new Map(output.mutations.map(({ id, content }) => [id, computeHash(content)]));
     const filesByItem = new Map<string, ComponentLockItem["files"]>();

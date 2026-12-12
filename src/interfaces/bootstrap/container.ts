@@ -30,7 +30,7 @@ import {
 
 import path from "node:path";
 import { CommandContextTag, ConfigTag } from "../../core/context.js";
-import { readConfig } from "../../shell/config/index.js";
+import { DEFAULT_CONFIG, readConfig } from "../../shell/config/index.js";
 import { loadPlugins } from "../../shell/plugins/loader.js";
 
 import { runVFSEngine } from "../../execution/vfs/engine.js";
@@ -93,8 +93,10 @@ export const buildRootLayer = (options?: {
     ConfigTag,
     Effect.gen(function* () {
       const ctx = yield* CommandContextTag;
+      // init must be able to replace a broken config without executing it or loading plugins.
+      if (ctx.args.positionals[0] === "init") return { ...DEFAULT_CONFIG, plugins: [] };
       const { config } = yield* readConfig(ctx.cwd);
-      const resolvedPlugins = yield* loadPlugins(config.plugins ?? [], ctx.cwd);
+      const resolvedPlugins = yield* loadPlugins(config.plugins, ctx.cwd);
       return { ...config, plugins: resolvedPlugins };
     }),
   ).pipe(Layer.provideMerge(BaseLive));
@@ -116,8 +118,7 @@ export const buildRootLayer = (options?: {
       const fs = yield* FileSystemPort;
       const ctx = yield* CommandContextTag;
       const config = yield* ConfigTag;
-      const customAdapters =
-        config.plugins?.filter((plugin) => plugin.type === "registry-adapter") ?? [];
+      const customAdapters = config.plugins.filter((plugin) => plugin.type === "registry-adapter");
 
       const adapterCtx = createAdapterContext(http, fs, ctx.cwd);
 

@@ -1,169 +1,150 @@
 import { Schema as S } from "effect";
-import path from "node:path";
-import type { RegpickPlugin } from "../sdk/index.js";
+import type {
+  PackageManagerPlugin,
+  PathResolverPlugin,
+  RegistryAdapter,
+  RegpickPlugin,
+  TransformPlugin,
+} from "@/sdk/index.js";
 
-export const OverwritePolicySchema = S.Union(
-  S.Literal("prompt"),
-  S.Literal("overwrite"),
-  S.Literal("skip"),
-);
+const stringMap = S.Record({ key: S.String, value: S.String });
+const defaultTargets = {
+  "registry:icon": "src/components/ui/icons",
+  "registry:component": "src/components/ui",
+  "registry:file": "src/components/ui",
+};
 
-export const PackageManagerSchema = S.String;
+export const OverwritePolicySchema = S.Literal("prompt", "overwrite", "skip");
 
-export const isFunction = (val: unknown) => typeof val === "function";
-const FunctionType = S.declare(isFunction, {
-  identifier: "Function",
-}) as S.Schema<Function>;
-export const FunctionSchema = FunctionType;
+function setting<A, I>(schema: S.Schema<A, I>, fallback: () => NoInfer<A>, description: string) {
+  return S.optionalWith(schema, { exact: true, default: fallback }).annotations({
+    default: fallback(),
+    description,
+  });
+}
 
-export const RegistryAdapterSchema = S.Struct({
-  type: S.Literal("registry-adapter"),
-  name: S.String,
-  canHandle: FunctionSchema,
-  load: FunctionSchema,
-  loadFileContent: FunctionSchema,
-}).pipe(S.typeSchema);
+function section<A, I>(schema: S.Schema<A, I>) {
+  const decode = S.decodeUnknownSync(schema);
+  return S.optionalWith(schema, { exact: true, default: () => decode({}) });
+}
 
-export const TransformPluginSchema = S.Struct({
-  type: S.Literal("transform"),
-  name: S.String,
-  transform: FunctionSchema,
-}).pipe(S.typeSchema);
-
-export const PackageManagerPluginSchema = S.Struct({
-  type: S.Literal("package-manager"),
-  name: S.String,
-  lockfiles: S.Array(S.String),
-  detect: FunctionSchema,
-  buildInstallCommands: FunctionSchema,
-}).pipe(S.typeSchema);
-
-export const PathResolverPluginSchema = S.Struct({
-  type: S.Literal("path-resolver"),
-  name: S.String,
-  resolve: FunctionSchema,
-}).pipe(S.typeSchema);
-
-export const RegpickPluginSchema = S.Union(
-  RegistryAdapterSchema,
-  TransformPluginSchema,
-  PackageManagerPluginSchema,
-  PathResolverPluginSchema,
-);
-
-const BaseRegpickConfigSchema = S.Struct({
-  resolve: S.optionalWith(
+const configFields = {
+  $schema: S.optionalWith(S.String, { exact: true }),
+  resolve: section(
     S.Struct({
-      targets: S.optionalWith(S.Record({ key: S.String, value: S.String }), {
-        exact: true,
-        default: () => ({}),
-      }),
-      aliases: S.optionalWith(S.Record({ key: S.String, value: S.String }), {
-        exact: true,
-        default: () => ({}),
-      }),
+      targets: setting(
+        stringMap,
+        () => ({ ...defaultTargets }),
+        "Output directories by registry file or item type.",
+      ),
+      aliases: setting(
+        stringMap,
+        () => ({}),
+        "Import path prefixes to rewrite in downloaded files.",
+      ),
     }),
-    { exact: true, default: () => ({ targets: {}, aliases: {} }) },
   ),
-  registry: S.optionalWith(
+  registry: section(
     S.Struct({
-      sources: S.optionalWith(S.Record({ key: S.String, value: S.String }), {
-        exact: true,
-        default: () => ({}),
-      }),
-      preferManifestTarget: S.optionalWith(S.Boolean, {
-        exact: true,
-        default: () => true,
-      }),
+      sources: setting(stringMap, () => ({}), "Registry URLs and local paths keyed by alias."),
+      preferManifestTarget: setting(
+        S.Boolean,
+        () => true,
+        "Prefer a file's target over the configured output directory.",
+      ),
     }),
-    {
-      exact: true,
-      default: () => ({ sources: {}, preferManifestTarget: true }),
-    },
   ),
-  install: S.optionalWith(
+  install: section(
     S.Struct({
-      packageManager: S.optionalWith(PackageManagerSchema, {
-        exact: true,
-        default: () => "auto",
-      }),
-      overwritePolicy: S.optionalWith(OverwritePolicySchema, {
-        exact: true,
-        default: () => "prompt",
-      }),
-      allowOutsideProject: S.optionalWith(S.Boolean, {
-        exact: true,
-        default: () => false,
-      }),
+      packageManager: setting(
+        S.NonEmptyString,
+        () => "auto",
+        "Use auto, npm, pnpm, yarn, bun or a package manager plugin name.",
+      ),
+      overwritePolicy: setting(
+        OverwritePolicySchema,
+        () => "prompt" as const,
+        "How to handle existing files.",
+      ),
+      allowOutsideProject: setting(
+        S.Boolean,
+        () => false,
+        "Allow output paths outside the project root.",
+      ),
     }),
-    {
-      exact: true,
-      default: () => ({
-        packageManager: "auto" as const,
-        overwritePolicy: "prompt" as const,
-        allowOutsideProject: false,
-      }),
-    },
   ),
-  plugins: S.optionalWith(S.Array(S.Union(RegpickPluginSchema, S.String)), {
-    exact: true,
-    default: () => [],
+};
+
+const coreConfig = S.Struct(configFields);
+export type ResolvedRegpickConfig = S.Schema.Type<typeof coreConfig> & {
+  plugins: RegpickPlugin[];
+};
+
+// The SDK describes each signature. At the module boundary we can check callability.
+function method<F extends (...args: never[]) => unknown>() {
+  return S.declare((input: unknown): input is F => typeof input === "function", {
+    identifier: "Function",
+  });
+}
+
+export const RegpickPluginSchema: S.Schema<RegpickPlugin> = S.Union(
+  S.Struct({
+    type: S.Literal("registry-adapter"),
+    name: S.String,
+    canHandle: method<RegistryAdapter["canHandle"]>(),
+    load: method<RegistryAdapter["load"]>(),
+    loadFileContent: method<RegistryAdapter["loadFileContent"]>(),
   }),
+  S.Struct({
+    type: S.Literal("transform"),
+    name: S.String,
+    transform: method<TransformPlugin["transform"]>(),
+  }),
+  S.Struct({
+    type: S.Literal("package-manager"),
+    name: S.String,
+    lockfiles: S.mutable(S.Array(S.String)),
+    detect: method<PackageManagerPlugin["detect"]>(),
+    buildInstallCommands: method<PackageManagerPlugin["buildInstallCommands"]>(),
+  }),
+  S.Struct({
+    type: S.Literal("path-resolver"),
+    name: S.String,
+    resolve: method<PathResolverPlugin["resolve"]>(),
+  }),
+);
+
+// Only module references can be represented in a JSON document.
+const plugin = S.Union(S.NonEmptyString, RegpickPluginSchema).annotations({
+  jsonSchema: { type: "string", minLength: 1 },
 });
 
-export const RegpickConfigSchema = BaseRegpickConfigSchema.pipe(
+export const externalTarget = /^(?:\.\.(?:[\\/]|$)|[\\/]|[a-zA-Z]:[\\/])/;
+
+export const RegpickConfigSchema = S.Struct({
+  ...configFields,
+  plugins: setting(
+    S.mutable(S.Array(plugin)),
+    () => [],
+    "Plugin module names or paths. JS and TS also accept inline plugins.",
+  ),
+}).pipe(
   S.filter(
-    (input) => {
-      if (!input.install?.allowOutsideProject) {
-        const targets = input.resolve?.targets || {};
-        for (const target of Object.values(targets)) {
-          if (typeof target === "string" && (target.startsWith("..") || path.isAbsolute(target))) {
-            return false;
-          }
-        }
-      }
-      return true;
-    },
+    ({ install, resolve }) =>
+      install.allowOutsideProject ||
+      !Object.values(resolve.targets).some((target) => externalTarget.test(target)),
     {
       message: () =>
         "Target paths outside project are disallowed when install.allowOutsideProject is false",
     },
   ),
+  S.annotations({ title: "regpick config", parseOptions: { onExcessProperty: "error" } }),
 );
 
-type BaseRegpickConfig = S.Schema.Type<typeof RegpickConfigSchema>;
-export type RegpickConfig = Omit<BaseRegpickConfig, "plugins"> & {
-  plugins?: (string | RegpickPlugin)[];
-};
+export type RegpickConfigInput = S.Schema.Encoded<typeof RegpickConfigSchema>;
+export type RegpickConfig = S.Schema.Type<typeof RegpickConfigSchema>;
+export const DEFAULT_CONFIG = S.decodeUnknownSync(RegpickConfigSchema)({});
 
-export type ResolvedRegpickConfig = Omit<BaseRegpickConfig, "plugins"> & {
-  plugins?: RegpickPlugin[];
-};
-
-export type ResolutionConfig = Pick<RegpickConfig, "resolve" | "registry">;
-export type InstallPolicyConfig = Pick<RegpickConfig, "install">;
-
-export function defineConfig(config: RegpickConfig): RegpickConfig {
+export function defineConfig<T extends RegpickConfigInput>(config: T): T {
   return config;
 }
-
-export const DEFAULT_CONFIG: RegpickConfig = {
-  resolve: {
-    targets: {
-      "registry:icon": "src/components/ui/icons",
-      "registry:component": "src/components/ui",
-      "registry:file": "src/components/ui",
-    },
-    aliases: {},
-  },
-  registry: {
-    sources: {},
-    preferManifestTarget: true,
-  },
-  install: {
-    overwritePolicy: "prompt",
-    packageManager: "auto",
-    allowOutsideProject: false,
-  },
-  plugins: [],
-};

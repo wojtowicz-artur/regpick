@@ -54,18 +54,12 @@ export const resolveOutputPathFromPolicy = (
     }
 
     // Allow custom path resolvers to override the fallback logic
-    if (config.plugins && config.plugins.length > 0) {
-      for (const resolver of config.plugins) {
-        if (resolver.type === "path-resolver") {
-          const func = resolver.resolve;
-          if (typeof func === "function") {
-            const resolved = func(file, item, relativeTarget, config);
-            if (resolved) {
-              relativeTarget = resolved;
-              break;
-            }
-          }
-        }
+    for (const resolver of config.plugins) {
+      if (resolver.type !== "path-resolver") continue;
+      const resolved = resolver.resolve(file, item, relativeTarget, config);
+      if (resolved) {
+        relativeTarget = resolved;
+        break;
       }
     }
 

@@ -1,0 +1,79 @@
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { Schema as S } from "effect";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_CONFIG, RegpickConfigSchema, defineConfig } from "@/domain/configModel.js";
+import { createConfigJsonSchema } from "@/shell/config/jsonSchema.js";
+
+const schema = createConfigJsonSchema();
+const validateJson = new Ajv2020({ strict: true }).compile(schema);
+const decode = S.decodeUnknownEither(RegpickConfigSchema);
+
+describe("published configuration schema", () => {
+  it("is generated from the current domain model (npm run schema:generate)", () => {
+    const file = readFileSync("regpick.config.schema.json", "utf8");
+    expect(JSON.parse(file)).toEqual(schema);
+  });
+
+  it.each([
+    { input: {}, valid: true },
+    { input: DEFAULT_CONFIG, valid: true },
+    {
+      input: {
+        $schema: "./regpick.config.schema.json",
+        registry: { sources: { icons: "./icons" } },
+      },
+      valid: true,
+    },
+    {
+      input: { resolve: { targets: { icon: "src/icons" }, aliases: { "@/lib": "~/lib" } } },
+      valid: true,
+    },
+    { input: { plugins: ["./plugin.mjs"], install: { packageManager: "custom" } }, valid: true },
+    {
+      input: { resolve: { targets: { icon: "../icons" } }, install: { allowOutsideProject: true } },
+      valid: true,
+    },
+    { input: { resolve: { targets: { icon: "../icons" } } }, valid: false },
+    {
+      input: { resolve: { targets: { icon: "/icons" } }, install: { allowOutsideProject: false } },
+      valid: false,
+    },
+    { input: { registry: { sources: { foo: 42 } } }, valid: false },
+    { input: { registry: { preferManifestTarget: "false" } }, valid: false },
+    { input: { install: { packageManager: "" } }, valid: false },
+    { input: { install: { overwritePolicy: "replace" } }, valid: false },
+    { input: { install: { overwritePolicy: null } }, valid: false },
+    { input: { plugins: [{}] }, valid: false },
+    { input: { plugins: [""] }, valid: false },
+    { input: { registryUrl: "./missing.json" }, valid: false },
+    { input: { install: { targetPath: "./src" } }, valid: false },
+    { input: { targetsByType: {} }, valid: false },
+  ])("agrees with the runtime on $input", ({ input, valid }) => {
+    expect(validateJson(input)).toBe(valid);
+    expect(decode(input)._tag).toBe(valid ? "Right" : "Left");
+  });
+
+  it("types partial JS configurations and validates inline plugin methods", () => {
+    const input = defineConfig({
+      install: { overwritePolicy: "skip" },
+      plugins: [{ type: "transform", name: "test", transform: (code) => code.toUpperCase() }],
+    });
+    expect(decode(input)._tag).toBe("Right");
+    expect(decode({ plugins: [{ type: "transform", name: "bad", transform: true }] })._tag).toBe(
+      "Left",
+    );
+    expect(validateJson(input)).toBe(false);
+  });
+
+  it("uses the same defaults when entire sections or individual settings are omitted", () => {
+    const config = S.decodeUnknownSync(RegpickConfigSchema)({
+      install: {},
+      registry: {},
+      resolve: {},
+    });
+    expect(config).toEqual(DEFAULT_CONFIG);
+    expect(config.resolve.targets["registry:icon"]).toBe("src/components/ui/icons");
+    expect(config.install.allowOutsideProject).toBe(false);
+  });
+});

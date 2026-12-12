@@ -26,6 +26,8 @@ export const initWorkflow = (
     if (decision === "ask-overwrite") {
       if (intent.flags.force) {
         decision = "overwrite";
+      } else if (intent.flags.yes) {
+        decision = "keep";
       } else {
         const overwrite = yield* prompt
           .confirm({
@@ -43,7 +45,7 @@ export const initWorkflow = (
     }
 
     if (decision === "created" || decision === "overwrite") {
-      yield* writeDefaultConfig(intent.flags.cwd, { overwrite: true });
+      yield* writeDefaultConfig(intent.flags.cwd, { overwrite: decision === "overwrite" });
       yield* prompt.success(`Successfully initialized ${fileName}`);
     } else {
       yield* prompt.info(`Skipped overwriting ${fileName}`);

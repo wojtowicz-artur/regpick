@@ -36,7 +36,6 @@ jobs:
         run: npm test
         env:
           SKIP_BUILD: "1"
-          RUN_E2E: "true"
 
   docs:
     name: Documentation

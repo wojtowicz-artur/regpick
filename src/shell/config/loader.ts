@@ -1,10 +1,44 @@
-import { appError, type AppError } from "@/core/errors.js";
+import { appError, ConfigError, type AppError } from "@/core/errors.js";
 import { DEFAULT_CONFIG, RegpickConfigSchema, type RegpickConfig } from "@/domain/configModel.js";
 import { generateConfigCode } from "@/shell/config/generator.js";
 import { Effect, Schema as S } from "effect";
+import { createJiti } from "jiti";
 import fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { loadConfig } from "unconfig";
+import { createConfigLoader, loadConfig } from "unconfig";
+
+// Validate each partial file before merging. unconfig otherwise drops invalid null fields.
+const decodeInput = S.decodeUnknownSync(S.encodedSchema(RegpickConfigSchema), {
+  onExcessProperty: "error",
+});
+
+function validateSource(input: unknown, file: string) {
+  try {
+    return decodeInput(input);
+  } catch (cause) {
+    throw new ConfigError({ message: `Invalid config in ${file}: ${String(cause)}` });
+  }
+}
+
+const configFiles = {
+  async parser(file: string) {
+    const ext = path.extname(file);
+    if (ext === ".json" || ext === ".config" || !ext) {
+      return validateSource(JSON.parse(await fs.readFile(file, "utf8")), file);
+    }
+    // Older init templates import defineConfig even when regpick runs via npx.
+    const loader = createJiti(file, {
+      alias: { regpick: fileURLToPath(import.meta.resolve("regpick")) },
+      fsCache: false,
+      moduleCache: false,
+      tryNative: false,
+    });
+    return validateSource(await loader.import(file, { default: true }), file);
+  },
+  files: ["regpick.config", "regpick", ".regpickrc", "regpickrc"],
+  extensions: ["json", "js", "ts", "mjs", "cjs", ""],
+};
 
 export type ConfigFormat = "ts" | "mjs" | "cjs" | "js" | "json";
 
@@ -43,18 +77,16 @@ export function detectConfigFormat(cwd: string): Effect.Effect<ConfigFormat, App
 
 export function resolveTargetConfigPath(cwd: string): Effect.Effect<string, AppError> {
   return Effect.gen(function* () {
-    const { sources } = yield* Effect.tryPromise({
+    // Reading can inherit a parent config. Initialization must only write in the requested directory.
+    const directory = path.resolve(cwd);
+    const sources = yield* Effect.tryPromise({
       try: () =>
-        loadConfig<unknown>({
-          sources: [
-            {
-              files: ["regpick", ".regpickrc", "regpickrc"],
-              extensions: ["json", "js", "ts", "mjs", "cjs", ""],
-            },
-          ],
-          cwd,
-        }),
-      catch: (e: unknown) => appError("ConfigError", "Failed to resolve config sources", e),
+        createConfigLoader({
+          sources: [configFiles],
+          cwd: directory,
+          stopAt: path.dirname(directory),
+        }).findConfigs(),
+      catch: (e) => appError("ConfigError", "Failed to resolve config sources", e),
     });
 
     if (sources.length > 0) {
@@ -62,7 +94,7 @@ export function resolveTargetConfigPath(cwd: string): Effect.Effect<string, AppE
     }
 
     const format = yield* detectConfigFormat(cwd);
-    return path.join(cwd, `regpick.config.${format}`);
+    return path.join(directory, `regpick.config.${format}`);
   });
 }
 
@@ -74,16 +106,13 @@ export function readConfig(
       try: () =>
         loadConfig<unknown>({
           sources: [
-            {
-              files: ["regpick", ".regpickrc", "regpickrc"],
-              extensions: ["json", "js", "ts", "mjs", "cjs", ""],
-            },
+            configFiles,
             {
               files: "package.json",
               extensions: [],
-              rewrite(config: unknown) {
+              rewrite(config: unknown, file: string) {
                 if (typeof config === "object" && config !== null && "regpick" in config) {
-                  return (config as Record<string, unknown>).regpick;
+                  return validateSource(config.regpick, file);
                 }
                 return undefined;
               },
@@ -93,15 +122,16 @@ export function readConfig(
           merge: true,
           cwd,
         }),
-      catch: (e) => appError("ConfigError", "Failed to load config", e),
+      catch: (e) =>
+        e instanceof ConfigError ? e : appError("ConfigError", "Failed to load config", e),
     });
 
     const validConfig = yield* S.decodeUnknown(RegpickConfigSchema)(loadedConfig).pipe(
-      Effect.mapError((e) => appError("ConfigError", `Config validation failed: ${e.message}`, e)),
+      Effect.mapError((e) => appError("ConfigError", `Config validation failed: ${e.message}`)),
     );
 
     return {
-      config: validConfig as unknown as RegpickConfig,
+      config: validConfig,
       configPath: sources[0] || null,
     };
   });
@@ -138,12 +168,13 @@ export function writeConfig(
     let format: ConfigFormat = "mjs";
     if (ext === ".ts") format = "ts";
     else if (ext === ".cjs") format = "cjs";
-    else if (ext === ".json") format = "json";
-
-    const content = generateConfigCode(config, format);
+    else if (ext === ".json" || ext === ".config" || !ext) format = "json";
 
     yield* Effect.tryPromise({
-      try: () => fs.writeFile(filePath, content, "utf-8"),
+      try: () =>
+        fs.writeFile(filePath, generateConfigCode(config, format), {
+          flag: overwrite ? "w" : "wx",
+        }),
       catch: (e) => appError("ConfigError", `Failed to write config to ${filePath}`, e),
     });
 

@@ -32,12 +32,17 @@
     "regpick.config.schema.json"
   ],
   "type": "module",
-  "types": "./dist/index.d.mts",
+  "types": "./dist/config.d.mts",
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "types": "./dist/config.d.mts",
+      "default": "./dist/config.mjs"
+    },
+    "./regpick.config.schema.json": "./regpick.config.schema.json",
     "./package.json": "./package.json"
   },
   "scripts": {
+    "schema:generate": "tsx scripts/generate-config-schema.ts",
     "docs:dev": "npm run dev --prefix website",
     "docs:build": "npm run build --prefix website",
     "build": "npm run typecheck && npm run lint && tsdown",
@@ -61,6 +66,7 @@
     "@clack/prompts": "^1.1.0",
     "diff": "^8.0.3",
     "effect": "^3.19.19",
+    "jiti": "^2.6.1",
     "memfs": "^4.56.10",
     "unconfig": "^7.5.0"
   },
@@ -70,6 +76,8 @@
     "@release-it/conventional-changelog": "^10.0.5",
     "@types/node": "^24.3.3",
     "@vitest/coverage-v8": "^4.0.18",
+    "ajv": "^8.18.0",
+    "execa": "^8.0.1",
     "husky": "^9.1.7",
     "oxfmt": "^0.36.0",
     "oxlint": "^1.51.0",

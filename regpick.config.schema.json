@@ -1,53 +1,150 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "regpick config",
+  "$defs": {
+    "NonEmptyString": {
+      "type": "string",
+      "description": "a non empty string",
+      "title": "nonEmptyString",
+      "minLength": 1
+    }
+  },
   "type": "object",
-  "additionalProperties": false,
+  "required": [],
   "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "resolve": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "targets": {
+          "type": "object",
+          "required": [],
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Output directories by registry file or item type.",
+          "default": {
+            "registry:icon": "src/components/ui/icons",
+            "registry:component": "src/components/ui",
+            "registry:file": "src/components/ui"
+          }
+        },
+        "aliases": {
+          "type": "object",
+          "required": [],
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Import path prefixes to rewrite in downloaded files.",
+          "default": {}
+        }
+      },
+      "additionalProperties": false
+    },
     "registry": {
       "type": "object",
-      "additionalProperties": false,
+      "required": [],
       "properties": {
         "sources": {
           "type": "object",
-          "description": "Alias map for registry URLs or local paths.",
-          "additionalProperties": { "type": "string" }
+          "required": [],
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Registry URLs and local paths keyed by alias.",
+          "default": {}
         },
-        "preferManifestTarget": { "type": "boolean", "default": true }
-      }
-    },
-    "targetsByType": {
-      "type": "object",
-      "description": "Maps registry item types to local output directories.",
-      "additionalProperties": {
-        "type": "string"
-      }
-    },
-    "overwritePolicy": {
-      "type": "string",
-      "enum": ["prompt", "overwrite", "skip"],
-      "default": "prompt"
-    },
-    "packageManager": {
-      "type": "string",
-      "enum": ["auto", "npm", "yarn", "pnpm"],
-      "default": "auto"
-    },
-    "preferManifestTarget": {
-      "type": "boolean",
-      "default": true
-    },
-    "allowOutsideProject": {
-      "type": "boolean",
-      "default": false
-    },
-    "adapters": {
-      "type": "array",
-      "description": "Paths or module names of custom registry adapters.",
-      "items": {
-        "type": "string"
+        "preferManifestTarget": {
+          "type": "boolean",
+          "description": "Prefer a file's target over the configured output directory.",
+          "default": true
+        }
       },
+      "additionalProperties": false
+    },
+    "install": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "packageManager": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/NonEmptyString"
+            }
+          ],
+          "description": "Use auto, npm, pnpm, yarn, bun or a package manager plugin name.",
+          "default": "auto"
+        },
+        "overwritePolicy": {
+          "type": "string",
+          "enum": [
+            "prompt",
+            "overwrite",
+            "skip"
+          ],
+          "description": "How to handle existing files.",
+          "default": "prompt"
+        },
+        "allowOutsideProject": {
+          "type": "boolean",
+          "description": "Allow output paths outside the project root.",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Plugin module names or paths. JS and TS also accept inline plugins.",
       "default": []
+    }
+  },
+  "additionalProperties": false,
+  "title": "regpick config",
+  "if": {
+    "required": [
+      "install"
+    ],
+    "properties": {
+      "install": {
+        "type": "object",
+        "required": [
+          "allowOutsideProject"
+        ],
+        "properties": {
+          "allowOutsideProject": {
+            "const": true
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "resolve": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "not": {
+                "type": "string",
+                "pattern": "^(?:\\.\\.(?:[\\\\/]|$)|[\\\\/]|[a-zA-Z]:[\\\\/])"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

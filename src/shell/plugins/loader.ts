@@ -1,60 +1,37 @@
-import { appError, type AppError } from "@/core/errors.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
-import type { RegpickPlugin } from "@/sdk/index.js";
-import { Effect, Option, Schema as S } from "effect";
+import { Effect, Schema as S } from "effect";
 import path from "node:path";
-import { RegpickPluginSchema } from "../config/index.js";
+import { createJiti } from "jiti";
+import { appError } from "@/core/errors.js";
+import { RegpickPluginSchema } from "@/domain/configModel.js";
+import type { RegpickPlugin } from "@/sdk/index.js";
 
-export function loadPlugins(
-  configuredPlugins: (string | unknown)[],
-  cwd: string,
-): Effect.Effect<RegpickPlugin[], AppError, PromptPort> {
-  const decodePlugin = S.decodeUnknownOption(RegpickPluginSchema);
+const decodePlugin = S.decodeUnknown(RegpickPluginSchema);
 
-  return Effect.gen(function* () {
-    // We request PromptPort to make it explicitly part of the requirements,
-    // in case we need to log warnings in the future.
-    yield* PromptPort;
+export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd: string) {
+  return Effect.forEach(
+    configured,
+    (plugin) => {
+      // Inline plugins have already been checked when decoding the config.
+      if (typeof plugin !== "string") return Effect.succeed(plugin);
 
-    const results = yield* Effect.all(
-      configuredPlugins.map((plugin) => {
-        // Dynamic import case
-        if (typeof plugin === "string") {
-          let importPath = plugin;
-          if (plugin.startsWith(".") || plugin.startsWith("/")) {
-            importPath = path.resolve(cwd, plugin);
-          }
-
-          return Effect.tryPromise({
-            try: () => import(importPath).then((i) => i.default || i.plugin || i),
-            catch: (err) =>
-              appError(
-                "PluginError",
-                `Failed to load plugin module: ${plugin} - ${err instanceof Error ? err.message : String(err)}`,
-                err,
-              ),
-          }).pipe(
-            Effect.flatMap((resolved) =>
-              Option.match(decodePlugin(resolved), {
-                onNone: () =>
-                  Effect.fail(
-                    appError("PluginError", `Invalid plugin provided from module: ${plugin}`),
-                  ),
-                onSome: (validPlugin) => Effect.succeed(validPlugin as unknown as RegpickPlugin),
-              }),
+      return Effect.tryPromise({
+        try: async (): Promise<unknown> => {
+          // Resolve package names and relative paths from the consumer project.
+          const loader = createJiti(path.join(cwd, "package.json"));
+          const module = await import(loader.esmResolve(plugin));
+          return module.default ?? module.plugin ?? module;
+        },
+        catch: (cause) => appError("PluginError", `Failed to load plugin module: ${plugin}`, cause),
+      }).pipe(
+        Effect.flatMap((value) =>
+          decodePlugin(value).pipe(
+            Effect.mapError((cause) =>
+              appError("PluginError", `Invalid plugin provided from module: ${plugin}`, cause),
             ),
-          );
-        }
-
-        // Inline object or invalid item case
-        return Option.match(decodePlugin(plugin), {
-          onNone: () => Effect.fail(appError("PluginError", `Invalid inline plugin provided`)),
-          onSome: (validPlugin) => Effect.succeed(validPlugin as unknown as RegpickPlugin),
-        });
-      }),
-      { concurrency: "unbounded" },
-    );
-
-    return results.filter((p: unknown): p is RegpickPlugin => p !== null);
-  });
+          ),
+        ),
+      );
+    },
+    { concurrency: "unbounded" },
+  );
 }
