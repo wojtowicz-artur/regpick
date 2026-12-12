@@ -14,6 +14,8 @@ const options = {
   all: { type: "boolean", short: "a" },
   force: { type: "boolean", short: "f" },
   overwrite: { type: "boolean" },
+  registry: { type: "string" },
+  exclude: { type: "string", multiple: true },
   select: { type: "string" },
   components: { type: "string" },
   help: { type: "boolean", short: "h" },
@@ -26,7 +28,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   init: ["yes", "force"],
   list: ["json"],
   pack: ["force"],
-  update: ["dry-run", "diff", "check", "yes", "all", "overwrite", "json"],
+  update: ["dry-run", "diff", "check", "yes", "all", "overwrite", "json", "registry", "exclude"],
 };
 
 function parseOptions(args: string[]) {
@@ -107,11 +109,33 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
         output: rest[0] ?? path.join(source, "registry.json"),
         flags: { cwd, force },
       };
-    case "update":
-      if (source !== undefined)
+    case "update": {
+      const components = [...new Set(positionals.slice(1))];
+      if (components.some((name) => !name.trim()))
+        throw new ValidationError({ message: "Expected a non-empty component name." });
+      if (all && components.length)
+        throw new ValidationError({ message: "Choose either --all or specific components." });
+      if (values.exclude?.some((value) => !parseSelectedNames(value).length))
+        throw new ValidationError({ message: "Expected component names for --exclude." });
+      const exclude = [...new Set(values.exclude?.flatMap(parseSelectedNames))];
+      const overlap = components.filter((name) => exclude.includes(name));
+      if (overlap.length)
         throw new ValidationError({
-          message: "Run update without component names to select changes.",
+          message: `Cannot both update and exclude: ${overlap.join(", ")}.`,
         });
-      return { command, flags: { cwd, yes, all, overwrite, ...preview } };
+      return {
+        command,
+        flags: {
+          cwd,
+          yes,
+          all,
+          overwrite,
+          components,
+          registry: values.registry,
+          exclude,
+          ...preview,
+        },
+      };
+    }
   }
 }

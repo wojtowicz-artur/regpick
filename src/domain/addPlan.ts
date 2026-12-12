@@ -13,6 +13,7 @@ import { Array, Effect } from "effect";
 export const resolveRegistryDependencies = (
   selectedItems: RegistryItem[],
   allItems: RegistryItem[],
+  retained: ReadonlySet<string> = new Set(),
 ): Effect.Effect<{ resolvedItems: RegistryItem[]; missingDependencies: string[] }, RegistryError> =>
   Effect.gen(function* () {
     const itemsByName = new Map(allItems.map((item) => [item.name, item]));
@@ -39,7 +40,7 @@ export const resolveRegistryDependencies = (
 
         if (current.registryDependencies && current.registryDependencies.length > 0) {
           for (const depName of current.registryDependencies) {
-            if (allResolvedItems.has(depName)) continue;
+            if (allResolvedItems.has(depName) || retained.has(depName)) continue;
             const found = itemsByName.get(depName);
             if (found) {
               yield* resolveItem(found, path);

@@ -19,7 +19,7 @@ Usage:
   regpick init
   regpick list [registry-name-or-url]
   regpick add <registry-name-or-url> [components...]
-  regpick update [--diff | --check]
+  regpick update [components...] [--registry <source>] [--exclude <names>] [--diff | --check]
   regpick status
   regpick doctor
   regpick pack <directory> [manifest.json]
@@ -29,6 +29,8 @@ Options:
   --force                Replace an existing config (init) or manifest (pack)
   --all                  Select all items in add or update
   --select=a,b,c         Select explicit names for add (alias --components)
+  --registry=<source>    Limit updates to an alias, path or registry URL
+  --exclude=a,b,c        Keep installed components at their current versions (repeatable)
   --overwrite            Replace conflicting files even when configured to skip
   --dry-run              Preview add or update without writing files or running installs
   --diff                 Preview changes with a unified diff (implies --dry-run)

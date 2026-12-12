@@ -84,6 +84,33 @@ declared packages. Both flags stop on conflicting local edits or a new target th
 already exists. Review those files before using `update --overwrite` to replace them.
 An unavailable registry or a missing component stops the update before any writes.
 
+### Select a subset
+
+```bash
+npx regpick update button
+npx regpick update button dialog --diff
+npx regpick update --registry ui --check --json
+npx regpick update --exclude legacy-button --yes
+```
+
+Names, `--registry` and `--exclude` skip the interactive component picker.
+Combine these filters with any preview flag to see the same selection without
+writing. Use `--yes` to approve package installation in unattended runs.
+Regpick contacts only the registries needed for that selection. A registry
+filter accepts a configured alias, a local path or the saved source URL.
+When the same name is installed from multiple registries, specify
+`--registry` to select one copy by name.
+
+Updates include required registry dependencies, even through unchanged
+components. To keep an installed dependency at its current version, pass
+`--exclude name`. Repeat the flag or separate names with commas. Exclusions
+apply to all matching names in scope. An excluded dependency must already
+be installed from the required registry. Review compatibility when keeping
+an older copy.
+
+Unknown names and unknown registries stop the command. A name cannot be both
+selected and excluded. Use `--all` without positional component names.
+
 Regpick reads compatible v1 and v2 lockfiles. The next successful change saves v3,
 which identifies components by registry source and name. Two registries can supply
 a component with the same name if they target separate files. The first entry keeps

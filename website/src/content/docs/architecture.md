@@ -83,8 +83,10 @@ reported separately.
 ## Installing and updating components
 
 1. **Select components.** For `add`, resolve the source and item selection. For
-   `update`, group installed components by their original registry. Both commands
-   resolve registry dependencies before planning destinations.
+   `update`, apply name and source filters to installed components before
+   loading registry manifests. Both commands resolve registry dependencies
+   before planning destinations. Retain the full lockfile when checking
+   ownership and package compatibility for a partial update.
 2. **Read the project.** `src/workflows/targets.ts` checks destinations, including
    linked directories, and snapshots file hashes. For `add`, the user can skip
    existing files. Unmanaged paths skipped during installation stay excluded.

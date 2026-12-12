@@ -35,6 +35,17 @@ JSON output also works with `list`, `status`, `doctor` and installation previews
 Run `update` to select changes. Conflicting edits require an explicit
 `--overwrite`. See the [command guide](website/src/content/docs/COMMANDS_STORIES.md).
 
+## Select updates
+
+```bash
+npx regpick update button dialog --diff
+npx regpick update button --registry ui
+npx regpick update --registry ui --exclude legacy-button --check --json
+```
+
+An explicit selection skips the interactive component picker. Regpick also
+checks required registry dependencies. Use `--yes` to approve package installs.
+
 ## Development
 
 See the [architecture guide](website/src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.

@@ -41,6 +41,34 @@ describe("CLI arguments", () => {
     });
   });
 
+  it("combines update names, registry aliases, exclusions and previews", () => {
+    expect(
+      parseCliArgs([
+        "update",
+        "button",
+        "dialog",
+        "button",
+        "--registry",
+        "ui",
+        "--exclude=legacy, old",
+        "--exclude",
+        "unused",
+        "--check",
+        "--json",
+      ]),
+    ).toMatchObject({
+      command: "update",
+      flags: {
+        components: ["button", "dialog"],
+        registry: "ui",
+        exclude: ["legacy", "old", "unused"],
+        dryRun: true,
+        check: true,
+        json: true,
+      },
+    });
+  });
+
   it.each(
     [
       ["init", "--force=false"],
@@ -55,7 +83,14 @@ describe("CLI arguments", () => {
       ["add", "ui", "--all", "--select=button"],
       ["add", "ui", "--overwite"],
       ["update", "--select=button"],
-      ["update", "button"],
+      ["update", "button", "--all"],
+      ["update", " "],
+      ["update", "--exclude=,,"],
+      ["update", "--exclude", "button", "--exclude="],
+      ["update", "button", "--exclude=old,button"],
+      ["update", "--registry="],
+      ["add", "ui", "--registry=ui"],
+      ["list", "--exclude", "legacy"],
       ["list", "source", "extra"],
       ["pack", "source", "manifest.json", "extra"],
       ["pack"],

@@ -1,4 +1,4 @@
-import path from "node:path";
+import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
 import type {
   ComponentLockItem,
@@ -27,10 +27,6 @@ export type ComponentChange = {
   packages: DependencyPlan;
   changed: boolean;
 };
-
-export function registryId(source: string, cwd: string) {
-  return /^[a-z][\w+.-]*:\/\//i.test(source) ? source : path.resolve(cwd, source);
-}
 
 export function findComponent(
   previous: RegpickLockfile,

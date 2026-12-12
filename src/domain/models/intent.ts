@@ -19,7 +19,7 @@ export type AddIntent = {
 };
 
 export type UpdateIntent = {
-  flags: PlanFlags & { cwd: string; yes?: boolean; overwrite?: boolean; all?: boolean };
+  flags: AddFlags & { registry?: string; exclude?: string[] };
 };
 
 export type InitIntent = {

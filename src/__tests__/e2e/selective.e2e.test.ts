@@ -1,0 +1,154 @@
+import { execa } from "execa";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, expect, it } from "vitest";
+import { JOURNAL_NAME, LOCKFILE_NAME, type RegpickLockfile } from "@/domain/models/state.js";
+
+const bin = path.resolve("bin/regpick.js");
+let cwd: string;
+const run = (...args: string[]) =>
+  execa(process.execPath, [bin, ...args], { cwd, stdin: "ignore", timeout: 8000 });
+const read = (file: string) => readFile(path.join(cwd, file), "utf8");
+const write = (file: string, value: string) => writeFile(path.join(cwd, file), value);
+const lock = async (): Promise<RegpickLockfile> => JSON.parse(await read(LOCKFILE_NAME));
+const item = (
+  name: string,
+  version: string,
+  registryDependencies: string[] = [],
+  target = name + ".ts",
+) => ({
+  name,
+  version,
+  registryDependencies,
+  files: [{ path: target, target, content: name + version }],
+});
+const manifest = (source: string, ...items: ReturnType<typeof item>[]) =>
+  write(source, JSON.stringify({ items }));
+const catalog = (version: string) =>
+  manifest(
+    "catalog/registry.json",
+    item("button", version, ["label"]),
+    item("label", "1", ["text"]),
+    item("text", version),
+    item("dialog", version),
+    item("legacy", version),
+  );
+beforeEach(async () => {
+  cwd = await mkdtemp(path.join(tmpdir(), "regpick-selective-"));
+  await mkdir(path.join(cwd, "catalog"));
+  await write(
+    "regpick.json",
+    JSON.stringify({ registry: { sources: { ui: "./catalog", other: "./other.json" } } }),
+  );
+  await catalog("1");
+  await run("add", "ui", "--all", "--yes");
+  await catalog("2");
+  return () => rm(cwd, { recursive: true, force: true });
+});
+
+it("previews and applies explicit names and transitive dependencies through unchanged components", async () => {
+  const before = await lock();
+  const result = await execa(
+    process.execPath,
+    [bin, "update", "button", "dialog", "--check", "--json"],
+    { cwd, reject: false },
+  );
+  expect(result.exitCode).toBe(1);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    status: "updates_available",
+    components: [
+      { name: "text", currentVersion: "1", availableVersion: "2" },
+      { name: "button", files: { modified: 1 } },
+      { name: "dialog" },
+    ],
+  });
+  expect(await lock()).toEqual(before);
+  await run("update", "button", "dialog");
+  expect(await read("text.ts")).toBe("text2");
+  expect(await read("button.ts")).toBe("button2");
+  expect(await read("dialog.ts")).toBe("dialog2");
+  expect(await read("legacy.ts")).toBe("legacy1");
+  const after = await lock();
+  expect(after.components.legacy).toEqual(before.components.legacy);
+  expect(after.components.label).toEqual(before.components.label);
+  await run("update", "button", "--check");
+  await expect(run("update", "legacy", "--check")).rejects.toThrow(/Updates available/);
+}, 20000);
+
+it("does not load an unrelated broken registry or require an excluded item upstream", async () => {
+  await manifest("other.json", item("badge", "1"));
+  await run("add", "other", "badge", "--yes");
+  await write("other.json", "unavailable");
+  await manifest(
+    "catalog/registry.json",
+    item("button", "2", ["label"]),
+    item("label", "1", ["text"]),
+    item("dialog", "2"),
+  );
+  await run("update", "--registry", "ui", "--exclude", "text,legacy", "--exclude=dialog");
+  expect(await read("button.ts")).toBe("button2");
+  expect(await read("text.ts")).toBe("text1");
+  expect(await read("dialog.ts")).toBe("dialog1");
+  expect(await read("legacy.ts")).toBe("legacy1");
+  expect(await read("badge.ts")).toBe("badge1");
+  await run("update", "dialog", "--yes");
+  expect(await read("dialog.ts")).toBe("dialog2");
+  await expect(run("update", "badge", "--check")).rejects.toThrow(/RegistryError/);
+}, 20000);
+
+it("requires a registry to disambiguate equal names and updates only the right owner", async () => {
+  await manifest("other.json", item("button", "1", [], "second.ts"));
+  await run("add", "other", "button", "--yes");
+  await manifest("other.json", item("button", "3", [], "second.ts"));
+  const state = await lock();
+  await expect(run("update", "button", "--yes")).rejects.toThrow(/Choose one with --registry/);
+  expect(await lock()).toEqual(state);
+  await run("update", "button", "--registry", "other");
+  expect(await read("second.ts")).toBe("button3");
+  expect(await read("button.ts")).toBe("button1");
+  await run("update", "--registry", path.resolve(cwd, "catalog/registry.json"), "--exclude=legacy");
+  expect(await read("button.ts")).toBe("button2");
+  expect(await read("legacy.ts")).toBe("legacy1");
+  expect((await lock()).components["button#2"].version).toBe("3");
+}, 20000);
+
+it("rejects unknown scopes and contradictory names before committing any changes", async () => {
+  const before = await lock();
+  for (const args of [
+    ["button", "typo"],
+    ["--registry=unknown"],
+    ["--exclude=typo"],
+    ["button", "--exclude=button"],
+  ]) {
+    await expect(run("update", ...args, "--yes")).rejects.toThrow(/ValidationError/);
+  }
+  expect(await lock()).toEqual(before);
+  expect(await read("button.ts")).toBe("button1");
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+}, 15000);
+
+it("preserves excluded local changes and never bypasses conflict protection on selected files", async () => {
+  await write("legacy.ts", "local legacy");
+  await write("dialog.ts", "my edits");
+  await expect(run("update", "dialog", "--yes")).rejects.toThrow(/conflict.*dialog.ts/);
+  await run("update", "--exclude", "legacy", "--overwrite");
+  expect(await read("legacy.ts")).toBe("local legacy");
+  expect(await read("dialog.ts")).toBe("dialog2");
+  expect((await lock()).components.legacy.version).toBe("1");
+}, 15000);
+
+it("never satisfies an excluded new dependency with a component from a different registry", async () => {
+  await manifest("other.json", item("badge", "1"));
+  await run("add", "other", "badge", "--yes");
+  await manifest(
+    "other.json",
+    item("badge", "2", ["text"]),
+    item("text", "2", [], "other-text.ts"),
+  );
+  await expect(run("update", "badge", "--exclude=text", "--yes")).rejects.toThrow(
+    /Excluded component text/,
+  );
+  expect(await read("badge.ts")).toBe("badge1");
+  expect(await readdir(cwd)).not.toContain("other-text.ts");
+}, 15000);
