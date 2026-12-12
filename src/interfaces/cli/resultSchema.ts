@@ -16,7 +16,8 @@ function resultSchema() {
     }),
   });
   const help = S.Struct({ status: S.Literal("help"), usage: S.String });
-  const responses = [...commandResults, error, help].map((model) =>
+  const version = S.Struct({ status: S.Literal("version"), version: S.String });
+  const responses = [...commandResults, error, help, version].map((model) =>
     S.Struct({ schemaVersion: S.Literal(schemaVersion), ...model.fields }),
   );
   return S.Union(responses);

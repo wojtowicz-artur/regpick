@@ -45,6 +45,21 @@ beforeEach(async () => {
   return () => rm(cwd, { recursive: true, force: true });
 });
 
+it("reads its own version without loading user configuration or recovering a transaction", async () => {
+  const { version } = JSON.parse(await readFile("package.json", "utf8"));
+  await write("package.json", '{"version":"9.9.9"}');
+  await write("regpick.mjs", 'throw new Error("unexpected config access")');
+  await write(JOURNAL_NAME, "pending");
+  const before = await readdir(cwd);
+  expect(await json(["--version"])).toEqual({ schemaVersion: 1, status: "version", version });
+  expect((await execa(process.execPath, [bin, "-v"], { cwd })).stdout).toBe(version);
+  expect((await json(["add", "registry.json", "button", "--yes", "--version"], 1)).status).toBe(
+    "error",
+  );
+  expect(await readdir(cwd)).toEqual(before);
+  expect(await read(JOURNAL_NAME)).toBe("pending");
+});
+
 it("returns machine-readable help without opening a registry", async () => {
   expect(await json(["--help"])).toMatchObject({
     status: "help",

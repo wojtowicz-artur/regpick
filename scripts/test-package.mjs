@@ -41,6 +41,13 @@ async function installPackage() {
   const expected = await readJson("package.json");
   assert.equal(pkg.name, expected.name);
   assert.equal(pkg.version, expected.version);
+  assert.equal((await execa(bin, ["--version"], { cwd: consumer })).stdout, expected.version);
+  const version = await execa(bin, ["-v", "--json"], { cwd: consumer });
+  assert.deepEqual(JSON.parse(version.stdout), {
+    schemaVersion: 1,
+    status: "version",
+    version: expected.version,
+  });
   assert.equal(pkg.dependencies.effect, undefined);
   assert.equal(pkg.dependencies["@babel/parser"], undefined);
   assert.match(

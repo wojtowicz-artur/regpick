@@ -36,7 +36,7 @@ export const showNoChanges = (reason: NonNullable<PreviewResult["reason"]>) =>
   Effect.flatMap(PromptPort, (prompt) =>
     prompt.info(
       {
-        no_components: "No components installed. Nothing to update.",
+        no_components: "No components tracked. No registry updates were checked.",
         no_updates: "No updates found.",
         no_selection: "No components selected.",
       }[reason],
@@ -46,7 +46,8 @@ export const showNoChanges = (reason: NonNullable<PreviewResult["reason"]>) =>
 const showInspection = (result: InspectionResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
-    if (!result.components.length) yield* prompt.info("No components installed.");
+    if (!result.components.length)
+      yield* prompt.info("No components tracked. Existing files are outside this check.");
     for (const { name, version, source, files } of result.components) {
       yield* prompt.log(
         `${name} @ ${version ?? "unknown"} (${source ?? "missing registry source"})`,
@@ -81,7 +82,7 @@ const showInspection = (result: InspectionResult) =>
       }
     }
     for (const warning of result.warnings) yield* prompt.warn(describeDependency(warning));
-    if (result.command === "doctor" && !result.issues.length)
+    if (result.command === "doctor" && result.components.length && !result.issues.length)
       yield* prompt.success("Project checks passed.");
   });
 

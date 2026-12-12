@@ -1,5 +1,6 @@
 import { Cause, Effect } from "effect";
 import { Console } from "node:console";
+import { createRequire } from "node:module";
 import { styleText } from "node:util";
 
 import { runCommand } from "@/bootstrap.js";
@@ -48,6 +49,7 @@ Options:
   --check                Preview updates and exit nonzero if changes are pending
   --json                 JSON for list, validate, status, doctor, cache list and previews
   --yes                  Skip confirmation prompts where safe
+  -v, --version          Print the installed Regpick version
   --help                 Show this help
 `;
 
@@ -72,6 +74,15 @@ function run() {
       handleTerminate(reason instanceof Error ? reason : new Error(String(reason))),
     );
 
+    // Read the installed manifest, including after a release-time version bump.
+    // This must not depend on the caller's cwd or evaluate project configuration.
+    const options = args.filter((arg) => arg !== "--json");
+    if (options.length === 1 && (options[0] === "--version" || options[0] === "-v")) {
+      const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+      if (json) writeJson({ schemaVersion, status: "version", version });
+      else console.log(version);
+      return;
+    }
     const intent = parseCliArgs(args, hasInteractiveTerminal());
     if (!intent) {
       if (json) writeJson({ schemaVersion, status: "help", usage });

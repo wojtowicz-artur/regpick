@@ -215,4 +215,5 @@ export type RegpickResult =
             };
       };
     }
-  | { readonly schemaVersion: 1; readonly status: "help"; readonly usage: string };
+  | { readonly schemaVersion: 1; readonly status: "help"; readonly usage: string }
+  | { readonly schemaVersion: 1; readonly status: "version"; readonly version: string };

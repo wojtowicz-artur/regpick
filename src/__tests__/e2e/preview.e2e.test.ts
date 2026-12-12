@@ -130,6 +130,14 @@ it("rejects incomplete dependency graphs before planning any writes", async () =
   expect(await readdir(cwd)).toEqual(["registry.json"]);
 });
 
+it("distinguishes an empty tracking scope from a clean project", async () => {
+  for (const command of [["status"], ["doctor"], ["update", "--check"]]) {
+    const { stdout } = await cli(...command);
+    expect(stdout).toContain("No components tracked");
+    expect(stdout).not.toContain("checks passed");
+  }
+});
+
 it("inspects local files without executing the project's configuration", async () => {
   await cli("add", "registry.json", "button", "--yes");
   await write("regpick.mjs", 'throw new Error("config evaluated")');

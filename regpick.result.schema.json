@@ -1228,6 +1228,32 @@
         "usage"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "enum": [
+            1
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "version"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "status",
+        "version"
+      ],
+      "additionalProperties": false
     }
   ]
 }
