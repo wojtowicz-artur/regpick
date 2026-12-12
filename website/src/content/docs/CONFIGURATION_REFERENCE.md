@@ -2,6 +2,8 @@
 title: Configuration Reference
 ---
 
+This reference follows `main`. Check the [changelog](/changelog/) for differences between the published CLI and the development build.
+
 Run `npx regpick init` in your project to create a configuration with the default settings.
 The CLI generates `regpick.config.ts` when it finds a `tsconfig.json`, `regpick.config.cjs`
 for a CommonJS package, and `regpick.config.mjs` otherwise.

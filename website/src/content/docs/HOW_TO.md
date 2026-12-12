@@ -2,17 +2,15 @@
 title: How-to Guides
 ---
 
+:::caution[Before running these examples]
+These guides use the [development build](/changelog/#development-build). Regpick 0.22.0 can ignore preview flags and write files. For the npm package, start with the [0.22.0 walkthrough](/getting-started/).
+:::
+
 ## Try a local update
 
 Start in an empty project directory with Node.js 20.12.0 or newer. This
 example uses a local registry and a single TypeScript file. It needs no
 framework, project configuration or extra component dependencies.
-
-The guides follow the `main` branch. Check `npx regpick --help` for the
-commands in your installed version. To try the latest code before a release,
-build a [checkout](https://github.com/wojtowicz-artur/regpick) with
-`npm ci` and `npm run build` on Node.js 24. From your example directory,
-replace `npx regpick` with `node /path/to/regpick/bin/regpick.js`.
 
 Create a `catalog` directory and save this manifest as `catalog/registry.json`.
 

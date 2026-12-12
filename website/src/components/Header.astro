@@ -10,7 +10,7 @@ const links = [
   ["Docs", "/getting-started/"],
   ["Commands", "/commands_stories/"],
   ["Configuration", "/configuration_reference/"],
-  ["Changelog", "https://github.com/wojtowicz-artur/regpick/blob/main/CHANGELOG.md"],
+  ["Changelog", "/changelog/"],
 ];
 ---
 
@@ -22,7 +22,7 @@ const links = [
   <nav aria-label="Regpick" class="links">
     {links.map(([label, url]) => (
       <a href={url} aria-current={Astro.url.pathname === url ? "page" : undefined}>
-        {label} {url.startsWith("https") && <Icon name="external" size="0.9rem" />}
+        {label}
       </a>
     ))}
   </nav>

@@ -1,0 +1,47 @@
+---
+title: Changelog
+description: Explore Regpick releases, check which commands ship on npm and try the latest changes from source.
+---
+
+import ReleaseArchive from "../../components/ReleaseArchive.astro";
+
+## Published CLI
+
+[Regpick 0.22.0](https://www.npmjs.com/package/regpick/v/0.22.0) includes five commands. Use `init` to create a configuration, `list` to browse a registry, `add` to install files, `update` to refresh them and `pack` to create a registry.
+
+[Install your first component](/getting-started/) or check the commands in a specific release.
+
+```bash frame=none wrap
+npx regpick@0.22.0 --help
+```
+
+## Development build
+
+The reference pages follow the [main branch](https://github.com/wojtowicz-artur/regpick). The following features were added after 0.22.0.
+
+- [Preview file changes](/commands_stories/#preview-changes-and-inspect-the-project) with `--dry-run` or `--diff`. Use `status` and `doctor` to inspect installed files and dependencies.
+- [Merge local edits](/commands_stories/#merge-local-edits), [select updates](/commands_stories/#select-a-subset) and [remove components](/commands_stories/#remove-components) while preserving modified files.
+- [Validate a registry](/registry_format/#validate-before-publishing) before publishing or [cache it for offline use](/commands_stories/#work-offline).
+- [Read JSON results](/commands_stories/#read-json-in-scripts) in CI or [plan changes from Node.js](/commands_stories/#plan-from-nodejs) with `createRegpick`.
+
+:::caution[Use the matching CLI]
+Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
+:::
+
+To use these features, build the repository with Node.js 24 and npm.
+
+```bash frame=none wrap
+git clone https://github.com/wojtowicz-artur/regpick.git
+cd regpick
+npm ci
+npm run build
+node bin/regpick.js --help
+```
+
+From your project directory, replace `npx regpick` in the guides with `node /path/to/regpick/bin/regpick.js`, using the actual path to your checkout. The [local update walkthrough](/how_to/#try-a-local-update) shows how to test a merge.
+
+## Release history
+
+Dates reflect the original releases. The archive includes three patch versions originally published on npm and later added to GitHub Releases. The first three GitHub releases predate the available npm history.
+
+<ReleaseArchive />

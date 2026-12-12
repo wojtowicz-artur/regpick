@@ -1,0 +1,71 @@
+---
+import history from "../../../CHANGELOG.md?raw";
+
+const highlights: Record<string, string> = {
+  "0.22.0": "Regpick tracks installed files through a lockfile and uses a journal to recover interrupted writes. The CLI separates installation planning from file changes.",
+  "0.21.0": "The plugin system moves to Effect with adapters for Promise-based plugins. Registry loading reports more detail on invalid manifests.",
+  "0.20.6": "Omitted configuration sections receive complete defaults. Registry validation covers referenced items and packed files retain their source directory.",
+  "0.19.0": "The list command gets a new interface. Registry authors should check their manifests because this version drops v1 compatibility.",
+  "0.18.1": "The add command separates interactive prompts from decisions about existing files and overwrite policies.",
+  "0.16.6": "CLI errors include the underlying cause when available. The original npm package predates the lockfile hashing fix included in the Git tag and published in 0.16.7.",
+};
+
+const versions = Array.from(
+  history.matchAll(/^## \[(\d+\.\d+\.\d+)\]\([^)]+\) \((\d{4}-\d{2}-\d{2})\)/gm),
+  ([, version, date]) => ({
+    version, date,
+    url: `https://github.com/wojtowicz-artur/regpick/releases/tag/v${version}`,
+    summary: highlights[version],
+  }),
+);
+const formatDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+---
+
+<div class="archive not-content">
+  {versions.filter(release => release.summary).map(({version, date, summary, url}) => (
+    <article>
+      <div class="meta">
+        <a href={url}>v{version} <span aria-hidden="true">↗</span></a>
+        <time datetime={date}>{formatDate.format(new Date(date))}</time>
+      </div>
+      <p>{summary}</p>
+    </article>
+  ))}
+  <details>
+    <summary>All {versions.length} releases on GitHub</summary>
+    <ul>
+      {versions.map(({version, date, url}) => (
+        <li><a href={url}>v{version}</a><time datetime={date}>{date}</time></li>
+      ))}
+    </ul>
+  </details>
+</div>
+
+<style>
+  .archive { margin-top: 1.5rem; border-block: 1px solid var(--border); }
+  article {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    gap: 1rem;
+    padding-block: 1.3rem;
+    border-bottom: 1px dashed var(--rule);
+    font-size: .96rem;
+    line-height: 1.6;
+  }
+  .meta { display: flex; flex-direction: column; gap: .25rem; }
+  time { color: var(--muted); font-size: .82rem; }
+  a {
+    color: var(--command);
+    text-decoration: none;
+    font: 500 .9rem/1.6 var(--sl-font-mono);
+  }
+  a:hover { text-decoration: underline; }
+  summary { padding-block: 1rem; color: var(--ink); cursor: pointer; font-weight: 550; }
+  summary:hover { color: var(--command); }
+  ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 2rem; padding: 0 0 1rem; }
+  li { display: flex; justify-content: space-between; padding-block: .5rem; border-top: 1px solid var(--border); }
+  @media (max-width: 40rem) {
+    article { grid-template-columns: 1fr; gap: .6rem; }
+    .meta { flex-direction: row; align-items: baseline; justify-content: space-between; }
+  }
+</style>

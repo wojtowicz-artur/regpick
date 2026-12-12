@@ -22,7 +22,7 @@
 * **core:** migrate domain models and implement VFS engine with recovery (Sprints 2–4) ([f1d3317](https://github.com/wojtowicz-artur/regpick/commit/f1d3317f420d99824599b419a0d2064794ab651d))
 * **workflow:** extract add/update business logic into dedicated workflows (Sprint 6) ([f7c015b](https://github.com/wojtowicz-artur/regpick/commit/f7c015b90782c790ae0fb415193b14e74db4f4c7))
 
-## [0.21.0](https://github.com/wojtowicz-artur/regpick/compare/v0.20.5...v0.21.0) (2026-03-05)
+## [0.21.0](https://github.com/wojtowicz-artur/regpick/compare/v0.20.6...v0.21.0) (2026-03-05)
 
 ### Features
 
@@ -33,7 +33,6 @@
 * add log method to prompt and update related implementations for improved logging ([46fc424](https://github.com/wojtowicz-artur/regpick/commit/46fc42440bfda00553189e62576cf29665b3277d))
 * add type property to plugins and update related schemas for pipeline integration ([999102a](https://github.com/wojtowicz-artur/regpick/commit/999102adf070ff18d0b39b64d8a4f73718942a00))
 * enhance error handling and validation in registry and manifest processing ([1d33fdc](https://github.com/wojtowicz-artur/regpick/commit/1d33fdca31aeb968be5a6d5af305e1d94b4f65bb))
-* enhance error handling and validation in various functions for improved reliability ([c36e0f9](https://github.com/wojtowicz-artur/regpick/commit/c36e0f94396995b2b441090c382745402dfd4a2b))
 * improve error handling in normalizeManifestInline function for unsupported manifest structures ([196175e](https://github.com/wojtowicz-artur/regpick/commit/196175ec3f6c5470f92ca7edbc417be5e79cee7a))
 * refactor add and update commands for improved lockfile handling and plugin integration ([f2cd71e](https://github.com/wojtowicz-artur/regpick/commit/f2cd71e45d6790d441e4364e95f7fda61dea15b4))
 * refactor getPositionalArgs function for improved argument handling in query functions ([a470552](https://github.com/wojtowicz-artur/regpick/commit/a470552989e0a069ac031879d1bdbfcefd6a9934))
@@ -42,6 +41,12 @@
 * update FileSystemPort methods to support both string and Uint8Array types for file operations ([271dd3d](https://github.com/wojtowicz-artur/regpick/commit/271dd3d838ac794d77ee6c6154e6fbfd67daea86))
 * update plugins handling in loadPlugins ([75714d8](https://github.com/wojtowicz-artur/regpick/commit/75714d8fde7045ae70f3eebc4ccbf8bcd99911c5))
 * update types to use ResolvedRegpickConfig across multiple modules for consistency ([b290e7a](https://github.com/wojtowicz-artur/regpick/commit/b290e7aad5395228e584fc3a2eb7a0626725673e))
+
+## [0.20.6](https://github.com/wojtowicz-artur/regpick/compare/v0.20.5...v0.20.6) (2026-03-05)
+
+### Bug Fixes
+
+* Supply complete defaults when a configuration section is omitted and report validation failures in referenced registry items. Packed components now carry their source directory ([c36e0f9](https://github.com/wojtowicz-artur/regpick/commit/c36e0f94396995b2b441090c382745402dfd4a2b)).
 
 ## [0.20.5](https://github.com/wojtowicz-artur/regpick/compare/v0.20.4...v0.20.5) (2026-03-05)
 
@@ -93,7 +98,7 @@
 
 * invalid usage on process.cwd ([d2fc9a7](https://github.com/wojtowicz-artur/regpick/commit/d2fc9a71cd2db700186554e46afee41841bbdc41))
 
-## [0.19.0](https://github.com/wojtowicz-artur/regpick/compare/v0.18.0...v0.19.0) (2026-03-05)
+## [0.19.0](https://github.com/wojtowicz-artur/regpick/compare/v0.18.1...v0.19.0) (2026-03-05)
 
 ### Features
 
@@ -101,11 +106,16 @@
 
 ### Code Refactoring
 
-* add command and orchestrator for improved modularity and readability ([f7916e2](https://github.com/wojtowicz-artur/regpick/commit/f7916e2a146cce5784266bcc4ea9896f33a92a66))
 * extract orchestrators for init, list, and pack commands to improve modularity ([7ff3f90](https://github.com/wojtowicz-artur/regpick/commit/7ff3f900c55f453106c4c22b9517d4ebcf918d99))
 * reorganize update command logic and introduce update orchestrator ([633b1f9](https://github.com/wojtowicz-artur/regpick/commit/633b1f9574640668f0da41d517d1c924208d9024))
 * simplify code by consolidating imports and streamlining function logic ([3ca3a2f](https://github.com/wojtowicz-artur/regpick/commit/3ca3a2fc6af11b9733b1f47ded13283bf31bac09))
 * streamline test setup and improve code readability across multiple files ([4c5aeec](https://github.com/wojtowicz-artur/regpick/commit/4c5aeecacca57275d324eee32bf402b1056f97f9))
+
+## [0.18.1](https://github.com/wojtowicz-artur/regpick/compare/v0.18.0...v0.18.1) (2026-03-04)
+
+### Code Refactoring
+
+* Separate interactive `add` prompts from the logic that chooses file writes based on existing targets and overwrite decisions ([f7916e2](https://github.com/wojtowicz-artur/regpick/commit/f7916e2a146cce5784266bcc4ea9896f33a92a66)).
 
 ## [0.18.0](https://github.com/wojtowicz-artur/regpick/compare/v0.17.0...v0.18.0) (2026-03-04)
 
@@ -131,6 +141,18 @@
 * **core:** reorder add plugin steps to prevent partial failures ([4d4c291](https://github.com/wojtowicz-artur/regpick/commit/4d4c2914782e38955d828ded6367da277fef0b26))
 
 ## [0.16.7](https://github.com/wojtowicz-artur/regpick/compare/v0.16.6...v0.16.7) (2026-03-04)
+
+### Bug Fixes
+
+* Track source and local file hashes separately to avoid repeated update prompts for unchanged components ([7b24ee8](https://github.com/wojtowicz-artur/regpick/commit/7b24ee8c2cf2bf6cde5a2c2a588e3acf5b88a6d0)).
+
+## [0.16.6](https://github.com/wojtowicz-artur/regpick/compare/v0.16.5...v0.16.6) (2026-03-04)
+
+### Bug Fixes
+
+* Show the underlying cause of CLI failures, including stack traces and structured error details when available ([fb92044](https://github.com/wojtowicz-artur/regpick/commit/fb9204413acf8ebd5a433b222e5dd46857e613a4)).
+
+The existing Git tag includes the hash change that first shipped on npm in 0.16.7. The npm package for 0.16.6 was built from `fb92044`.
 
 ## [0.16.5](https://github.com/wojtowicz-artur/regpick/compare/v0.16.4...v0.16.5) (2026-03-04)
 
@@ -381,3 +403,9 @@
 * refine dry run condition in release workflow ([1973f02](https://github.com/wojtowicz-artur/regpick/commit/1973f022ea3912e6999fe763b8e0c116a4edc177))
 
 ## [0.2.1](https://github.com/wojtowicz-artur/regpick/compare/v0.2.0...v0.2.1) (2026-02-26)
+
+## [0.2.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.2.0) (2026-02-26)
+
+### Features
+
+* Add autocomplete to the component picker ([813d82a](https://github.com/wojtowicz-artur/regpick/commit/813d82a371e7628be2f211f99af194738c2ee6aa)).

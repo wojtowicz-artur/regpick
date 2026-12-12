@@ -2,6 +2,8 @@
 title: Registry Format
 ---
 
+This reference follows `main`. The registry schema and `validate` command require a [build newer than 0.22.0](/changelog/#development-build).
+
 `regpick` uses a registry format compatible with **shadcn-ui v2**. However, it extends the way you can serve and define registries to allow more flexible local development and directory-based structures.
 
 ## Supported Registry Sources

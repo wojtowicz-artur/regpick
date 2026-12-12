@@ -12,7 +12,15 @@ configuration file.
 Full documentation, guides, and configuration references are available at:  
 **👉 [https://regpick.vercel.app/](https://regpick.vercel.app/)**
 
+[Published CLI walkthrough](https://regpick.vercel.app/getting-started/) · [Changelog](https://regpick.vercel.app/changelog/)
+
 ## Quick Start
+
+This README follows `main`. **Regpick 0.22.0 can ignore unsupported flags**, including
+`--dry-run` and `--diff`. Follow the [published CLI walkthrough](https://regpick.vercel.app/getting-started/)
+for that version. To try the examples below, build the checkout with `npm ci` and
+`npm run build` on Node.js 24. From your project, replace `npx regpick` with
+`node /path/to/regpick/bin/regpick.js`.
 
 Use Node.js 20.12.0 or newer. Point Regpick at a local catalog or a registry URL.
 
@@ -26,11 +34,6 @@ Replace `button` with a name from your registry. Run `npx regpick init` if
 you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
-
-This README follows `main`. Check `npx regpick --help` for the commands in
-the published version. To try the checkout before a release, run `npm ci`
-and `npm run build` on Node.js 24. Use `node bin/regpick.js` in place of
-`npx regpick` from the repository root and pass `--cwd` to select a project.
 
 ## Inspect changes
 
