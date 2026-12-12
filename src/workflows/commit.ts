@@ -1,35 +1,43 @@
 import { Effect } from "effect";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import type { InstallError } from "@/core/errors.js";
-import { LOCKFILE_NAME, type JournalEntry, type RegpickLockfile } from "@/domain/models/state.js";
+import { isDeepStrictEqual } from "node:util";
+import type { ChangeSet } from "@/domain/changeSet.js";
+import { ValidationError, type InstallError } from "@/core/errors.js";
+import { LOCKFILE_NAME, type JournalEntry } from "@/domain/models/state.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { VFSPort, type VFSOutput } from "@/execution/vfs/port.js";
+import { VFSPort } from "@/execution/vfs/port.js";
 import { inspectTargets } from "./targets.js";
 
 type Commit = {
   command: JournalEntry["command"];
-  cwd: string;
-  output: VFSOutput;
-  previous: RegpickLockfile;
-  next: RegpickLockfile;
+  plan: ChangeSet;
   installDependencies?: Effect.Effect<void, InstallError>;
 };
 
 export const commitChanges = ({
   command,
-  cwd,
-  output,
-  previous,
-  next,
+  plan: { cwd, output, previous, next, changes },
   installDependencies,
 }: Commit) =>
   Effect.gen(function* () {
     const journal = yield* JournalPort;
     const lockfile = yield* LockfilePort;
     const vfs = yield* VFSPort;
+    if (!isDeepStrictEqual(previous, yield* lockfile.read(cwd)))
+      return yield* new ValidationError({
+        message: "Project lockfile changed while planning. Retry the command.",
+      });
     const { checked, plannedHashes, hasExternalFiles } = yield* inspectTargets(cwd, output);
+    const all = changes.flatMap((change) => change.files);
+    const { snapshots } = yield* inspectTargets(cwd, { ...output, mutations: all });
+    for (const file of all) {
+      if (!isDeepStrictEqual(file.before, snapshots.get(file.id)))
+        return yield* new ValidationError({
+          message: `Target changed while planning: ${file.path}. Retry the command.`,
+        });
+    }
     const id = randomUUID();
     // No disk mutations until the journal is durable. A failed operation leaves it for recovery.
     yield* journal.write(

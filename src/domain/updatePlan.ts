@@ -15,7 +15,7 @@ export function hasFileChanges(
   stored: ComponentLockItem,
   incoming: ComponentLockItem["files"],
 ): boolean {
-  if (!stored.files?.length || stored.files.length !== incoming.length) return true;
+  if (stored.files.length !== incoming.length) return true;
   const hashes = new Map(stored.files.map((file) => [file.path, file.hash]));
   return incoming.some(({ path, hash }) => !hash || hashes.get(path) !== hash);
 }

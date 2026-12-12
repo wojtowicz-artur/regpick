@@ -30,7 +30,7 @@ implementations to reproduce failures without running a real package manager.
 1. **Select the work.** For `add`, resolve the source, selected items and their
    registry dependencies. Apply the overwrite policy and prepare approved package
    manager commands. For `update`, group installed components by their original
-   registry, compare prepared file paths and hashes with the lockfile, and request approval.
+   registry and resolve their dependencies. Both commands build a per-file plan in `src/domain/changeSet.ts`.
 2. **Prepare the files.** Both commands use `src/workflows/files.ts`. It loads source
    content, rewrites import aliases, runs transform plugins in order and computes
    hashes from the resulting content.
@@ -58,8 +58,7 @@ At the next write command, `src/workflows/recover.ts` checks
 
 A failed rollback leaves the journal in place and stops the command. Regpick cannot
 restore previous contents of overwritten files or automatically remove external files.
-Keep existing work in version control. Review edits before approving updates, which
-compare registry content with the lockfile and can overwrite local changes.
+Keep existing work in version control. The update planner compares transformed registry content with the last installed hash and the current file. A conflict stops the batch unless the user explicitly passes `--overwrite`.
 
 ## Verifying a change
 

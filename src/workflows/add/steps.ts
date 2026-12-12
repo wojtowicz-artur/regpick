@@ -5,20 +5,13 @@ import {
   resolveOverwritePolicy,
   resolveRegistryDependencies,
 } from "@/domain/addPlan.js";
-import type {
-  AddFlags,
-  AddIntent,
-  InstallCommand,
-  InstallPlan,
-  ResolvedPlan,
-} from "@/domain/models/index.js";
+import type { AddFlags, AddIntent, InstallPlan, ResolvedPlan } from "@/domain/models/index.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { planInstallCommands } from "@/shell/packageManagers/strategy.js";
-import { resolvePackageManager } from "@/shell/packageManagers/resolver.js";
+import { approveDependencies } from "../dependencies.js";
 
 export const loadSelection = (intent: AddIntent) =>
   Effect.gen(function* () {
@@ -52,20 +45,6 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
     const approved = excludeSkippedWrites(plan, skipped);
     if (!flags.yes && approved.plannedWrites.length) yield* prompt.confirmInstall(approved);
 
-    const { dependencies, devDependencies } = approved.dependencyPlan;
-    let installCommands: InstallCommand[] = [];
-    if (dependencies.length || devDependencies.length) {
-      const manager = yield* resolvePackageManager(
-        flags.cwd,
-        config.install.packageManager,
-        { fs },
-        config,
-      );
-      const confirmed =
-        flags.yes ||
-        (yield* prompt.confirmDependencyInstall(dependencies, devDependencies, manager));
-      if (confirmed)
-        installCommands = yield* planInstallCommands(manager, approved.dependencyPlan, config);
-    }
+    const installCommands = yield* approveDependencies(approved.dependencyPlan, flags);
     return { ...approved, skipped, installCommands } satisfies ResolvedPlan;
   });

@@ -12,7 +12,7 @@ export type AddIntent = {
 };
 
 export type UpdateIntent = {
-  flags: { cwd: string; yes?: boolean; all?: boolean };
+  flags: { cwd: string; yes?: boolean; overwrite?: boolean; all?: boolean };
 };
 
 export type InitIntent = {

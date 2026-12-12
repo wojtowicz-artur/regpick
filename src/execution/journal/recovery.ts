@@ -24,7 +24,7 @@ export function determineRecoveryAction(entry: {
     case "commit_lockfile":
       // The files and their lock records are already committed together.
       // Older add journals did not record whether dependencies were requested.
-      return entry.command === "add" && entry.installDependencies !== false
+      return (entry.installDependencies ?? entry.command === "add")
         ? "warn_deps_incomplete"
         : "cleanup_journal";
     default:

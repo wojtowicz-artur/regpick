@@ -32,10 +32,10 @@ all remaining conflicts.
 After confirmation, the CLI reads the files, rewrites import aliases, and runs transform
 plugins. It records the pending operation in `.regpick-journal.json`, writes the files,
 updates `regpick.lock.json`, and installs dependencies if you approved them.
-If dependency installation fails after the files and lockfile are saved, the next CLI
+If dependency installation fails after the files and lockfile are saved, the next write
 command keeps both and warns you to check the dependencies with your package manager.
 
-If writing the files was interrupted, the next CLI command attempts to remove newly
+If writing the files was interrupted, the next write command attempts to remove newly
 created files. Regpick checks their hashes first and stops if you have edited them.
 Recovery also stops for directories, links outside the project, and unreadable state
 files. The journal remains available so you can inspect it, back up your edits,
@@ -54,12 +54,20 @@ Set `install.overwritePolicy` to `"skip"` to preserve existing files.
 ## Check for updates
 
 Run `npx regpick update` to group installed components by their original registry.
-Regpick compares the paths and hashes of transformed registry files with the records
-in `regpick.lock.json`. It lists changed components for selection and saves the ones
-you approve. If a registry is unreachable, the CLI warns you and checks the other sources.
+For each file Regpick compares the last installed hash, local content, and transformed
+registry content. Local edits and deletions survive updates to other files. Paths skipped
+during the original installation stay excluded. Use `add --overwrite` to opt back in.
+When a registry drops a path, Regpick stops tracking it and leaves the file on disk.
 
-Review local edits before updating. Regpick compares against the lockfile and can
-overwrite edits in approved components. The `--yes` and `--all` flags approve all updates.
+Use `--all` to select every update. `--yes` also approves installation of newly
+declared packages. Both flags stop on conflicting local edits or a new target that
+already exists. Review those files before using `update --overwrite` to replace them.
+An unavailable registry or a missing component stops the update before any writes.
+
+Regpick reads compatible v1 and v2 lockfiles. The next successful change saves v3,
+which identifies components by registry source and name. Two registries can supply
+a component with the same name if they target separate files. The first entry keeps
+its original key and subsequent entries can have a suffix such as `button#2`.
 
 ## Pack a directory
 

@@ -40,12 +40,12 @@ at the top level for editor completions and validation.
 
 ## Registry and paths
 
-| Setting | Default | Behavior |
-| --- | --- | --- |
-| `registry.sources` | `{}` | Maps an alias to a URL, a local JSON file, or a directory containing `registry.json`. With no source argument, `list` uses the first alias or asks for a source. |
-| `registry.preferManifestTarget` | `true` | Gives a file's explicit `target` priority. Set to `false` to prefer a matching directory in `resolve.targets`. |
-| `resolve.targets` | See below | Maps each registry type to an output directory. Custom mappings merge with the built-in ones. |
-| `resolve.aliases` | `{}` | Rewrites import prefixes in downloaded files before transform plugins run. |
+| Setting                         | Default   | Behavior                                                                                                                                                         |
+| ------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registry.sources`              | `{}`      | Maps an alias to a URL, a local JSON file, or a directory containing `registry.json`. With no source argument, `list` uses the first alias or asks for a source. |
+| `registry.preferManifestTarget` | `true`    | Gives a file's explicit `target` priority. Set to `false` to prefer a matching directory in `resolve.targets`.                                                   |
+| `resolve.targets`               | See below | Maps each registry type to an output directory. Custom mappings merge with the built-in ones.                                                                    |
+| `resolve.aliases`               | `{}`      | Rewrites import prefixes in downloaded files before transform plugins run.                                                                                       |
 
 Components and generic files default to `src/components/ui`. Icons default to
 `src/components/ui/icons`. When no mapping or manifest target applies, regpick uses
@@ -94,16 +94,16 @@ export default defineConfig({
 Unknown fields now produce a configuration error. Move settings from older examples
 into these sections before running the CLI.
 
-| Old field | Current field |
-| --- | --- |
-| `registries` | `registry.sources` |
-| `preferManifestTarget` | `registry.preferManifestTarget` |
-| `targetsByType` | `resolve.targets` |
-| `aliases` | `resolve.aliases` |
-| `overwritePolicy` | `install.overwritePolicy` |
-| `packageManager` | `install.packageManager` |
-| `allowOutsideProject` | `install.allowOutsideProject` |
-| `adapters` | `plugins` with modules that implement the registry adapter interface |
+| Old field              | Current field                                                        |
+| ---------------------- | -------------------------------------------------------------------- |
+| `registries`           | `registry.sources`                                                   |
+| `preferManifestTarget` | `registry.preferManifestTarget`                                      |
+| `targetsByType`        | `resolve.targets`                                                    |
+| `aliases`              | `resolve.aliases`                                                    |
+| `overwritePolicy`      | `install.overwritePolicy`                                            |
+| `packageManager`       | `install.packageManager`                                             |
+| `allowOutsideProject`  | `install.allowOutsideProject`                                        |
+| `adapters`             | `plugins` with modules that implement the registry adapter interface |
 
 ## CLI overrides
 
@@ -118,4 +118,4 @@ not apply to the selected command.
   Use `--all` on its own to select the entire registry.
 - `add --yes` approves installation and dependencies. It treats `"prompt"` as
   `"overwrite"` and respects `"skip"`. Use `--overwrite` to override `"skip"`.
-- `update --yes` applies all detected updates. Review local edits before using this option.
+- `update --yes` applies updates and approves new package installations. Conflicts require an explicit `--overwrite`.

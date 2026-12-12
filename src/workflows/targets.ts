@@ -3,7 +3,8 @@ import path from "node:path";
 import { ConfigTag } from "@/core/context.js";
 import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
-import { isStatePath } from "@/domain/models/state.js";
+import type { Snapshot } from "@/domain/changeSet.js";
+import { isStatePath, type RegpickLockfile } from "@/domain/models/state.js";
 import { isProjectFile } from "@/domain/pathPolicy.js";
 import type { VFSFile, VFSOutput } from "@/execution/vfs/port.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
@@ -17,6 +18,7 @@ export const inspectTargets = (cwd: string, output: VFSOutput) =>
     const plannedHashes: Record<string, string> = {};
     const mutations: VFSFile[] = [];
     const paths = new Set<string>();
+    const snapshots = new Map<string, Snapshot>();
     let hasExternalFiles = false;
     for (const { id, content } of output.mutations) {
       const absolute = path.resolve(cwd, id);
@@ -42,6 +44,10 @@ export const inspectTargets = (cwd: string, output: VFSOutput) =>
         });
       }
       paths.add(resolved);
+      snapshots.set(id, {
+        resolved,
+        hash: exists ? computeHash(yield* fs.readFile(resolved)) : null,
+      });
       mutations.push({ id: resolved, content });
       // Only new files inside the project are eligible for automatic removal.
       if (!inside) hasExternalFiles = true;
@@ -57,5 +63,26 @@ export const inspectTargets = (cwd: string, output: VFSOutput) =>
         parent = path.dirname(parent);
       }
     }
-    return { checked: { ...output, mutations }, plannedHashes, hasExternalFiles };
+    return { snapshots, checked: { ...output, mutations }, plannedHashes, hasExternalFiles };
+  });
+
+// Compare physical destinations, including aliases through a symlinked directory.
+// Check both states so a single command cannot silently transfer ownership.
+export const checkOwnership = (cwd: string, previous: RegpickLockfile, next: RegpickLockfile) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystemPort;
+    const owners = new Map<string, string>();
+    for (const state of [previous, next]) {
+      for (const [key, record] of Object.entries(state.components)) {
+        for (const file of record.files) {
+          const { resolved } = yield* fs.inspectPath(path.resolve(cwd, file.path));
+          const owner = owners.get(resolved);
+          if (owner !== undefined && owner !== key)
+            return yield* new ValidationError({
+              message: `Multiple registry files target the same path: ${file.path} is already owned by ${owner} (requested by ${key}).`,
+            });
+          owners.set(resolved, key);
+        }
+      }
+    }
   });

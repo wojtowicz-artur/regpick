@@ -7,7 +7,7 @@ import {
   resolveOverwritePolicy,
   resolveRegistryDependencies,
 } from "@/domain/addPlan.js";
-import { buildInstallLockfile } from "@/domain/installLockfile.js";
+import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
 import type {
   RegpickLockfile,
   RegistryItem,
@@ -256,20 +256,33 @@ describe("partial installs", () => {
     const plan = Effect.runSync(buildInstallPlan([item], "/tmp/project", config));
     const [tracked, local, added] = plan.plannedWrites;
     const skipped = [tracked, local];
-    const approved = { ...excludeSkippedWrites(plan, skipped), skipped, installCommands: [] };
+
     const previousFile = { path: tracked.relativeTarget, hash: "original" };
     const newFile = { path: added.relativeTarget, hash: "new" };
     const previous: RegpickLockfile = {
       lockfileVersion: 2,
-      components: { check: { files: [previousFile], installedAt: "before" } },
+      components: {
+        check: { source: "registry.json", files: [previousFile], installedAt: "before" },
+      },
     };
-    const lock = buildInstallLockfile(
-      previous,
-      approved,
+    const change = planComponent(
       "registry.json",
-      new Map([[item.name, [newFile]]]),
-      "after",
+      item,
+      previous.components.check,
+      [
+        {
+          ...newFile,
+          id: added.absoluteTarget,
+          content: "example",
+          before: { hash: null, resolved: added.absoluteTarget },
+        },
+      ],
+      skipped.map((file) => file.relativeTarget),
+      "add",
+      false,
     );
+    const { next: lock } = buildChangeSet("/tmp/project", previous, [change], "after");
+    expect(lock.components.check.skippedPaths).toEqual([local.relativeTarget]);
     expect(lock.components.check.files).toEqual([newFile, previousFile]);
     expect(previous.components.check.files).toEqual([previousFile]);
     expect(previous.components.check.installedAt).toBe("before");

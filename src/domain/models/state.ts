@@ -11,6 +11,10 @@ export function isStatePath(relative: string) {
 }
 
 const component = S.Struct({
+  name: S.optional(S.NonEmptyString),
+  skippedPaths: S.optional(S.mutable(S.Array(S.NonEmptyString))),
+  devDependencies: S.optional(S.mutable(S.Array(S.String))),
+  registryDependencies: S.optional(S.mutable(S.Array(S.String))),
   version: S.optional(S.String),
   installedAt: S.String,
   source: S.optional(S.String),
@@ -29,7 +33,7 @@ export type ComponentLockItem = typeof component.Type;
 
 export const LockfileSchema = S.Struct({
   // Accept older files only when their component records are compatible.
-  lockfileVersion: S.Union(S.Literal(2), S.transformLiteral(1, 2)),
+  lockfileVersion: S.Union(S.Literal(2, 3), S.transformLiteral(1, 2)),
   components: S.mutable(S.Record({ key: S.String, value: component })),
 });
 

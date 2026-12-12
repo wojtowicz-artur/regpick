@@ -7,6 +7,7 @@ import { createMockPrompt } from "@/__tests__/helpers/integration.js";
 import { computeHash } from "@/core/hash.js";
 import { ConfigTag } from "@/core/context.js";
 import { FileSystemError, InstallError, UserCancelled } from "@/core/errors.js";
+import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import type {
@@ -123,7 +124,13 @@ describe("installation steps", () => {
     const previous: RegpickLockfile = { lockfileVersion: 2, components: {} };
     const mutations = ["old.ts", "new.ts"].map((file) => ({
       id: path.join(cwd, file),
+      path: file,
       content: "updated",
+      hash: computeHash("updated"),
+      before: {
+        resolved: path.join(cwd, file),
+        hash: file === "old.ts" ? computeHash("original") : null,
+      },
     }));
     const record = (step: string) =>
       Effect.sync(() => {
@@ -134,10 +141,12 @@ describe("installation steps", () => {
     const result = await Effect.runPromise(
       commitChanges({
         command: "add",
-        cwd,
-        previous,
-        next: previous,
-        output: { mutations, additionalDeps: [] },
+        plan: buildChangeSet(
+          cwd,
+          previous,
+          [planComponent("registry.json", item, undefined, mutations, [], "add", false)],
+          "now",
+        ),
         installDependencies: record("deps").pipe(
           Effect.zipRight(
             scenario === "deps failure"

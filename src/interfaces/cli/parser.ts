@@ -20,7 +20,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   init: ["yes", "force"],
   list: [],
   pack: ["force"],
-  update: ["yes", "all"],
+  update: ["yes", "all", "overwrite"],
 };
 
 function parseOptions(args: string[]) {
@@ -89,6 +89,6 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
         throw new ValidationError({
           message: "Run update without component names to select changes.",
         });
-      return { command, flags: { cwd, yes, all } };
+      return { command, flags: { cwd, yes, all, overwrite } };
   }
 }
