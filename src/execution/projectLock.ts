@@ -5,7 +5,7 @@ import { hostname } from "node:os";
 import path from "node:path";
 import { FileSystemError } from "@/core/errors.js";
 import { PROJECT_LOCK } from "@/domain/models/state.js";
-import { isMissing } from "@/interfaces/fs/files.js";
+import { isMissing } from "@/execution/fs/files.js";
 
 const host = Buffer.from(hostname()).toString("hex");
 

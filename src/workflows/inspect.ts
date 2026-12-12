@@ -3,7 +3,7 @@ import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { FileSystemPort } from "@/interfaces/fs/port.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { readDeclaredPackages } from "./dependencies.js";
 import { planDependencies } from "@/domain/dependencies.js";

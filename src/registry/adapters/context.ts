@@ -1,5 +1,5 @@
-import { FileSystemPort } from "@/interfaces/fs/port.js";
-import { HttpPort } from "@/interfaces/http/port.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
+import { HttpPort } from "@/execution/http/port.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
 import { Context, Effect } from "effect";
 

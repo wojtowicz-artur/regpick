@@ -1,7 +1,7 @@
 import { Context, Effect } from "effect";
 import path from "node:path";
 import type { FileSystemError } from "@/core/errors.js";
-import type { FileSystemPort } from "@/interfaces/fs/port.js";
+import type { FileSystemPort } from "@/execution/fs/port.js";
 
 export type Write = { id: string; content: string };
 
@@ -18,7 +18,7 @@ export const createFileWriter = (fs: Context.Tag.Service<FileSystemPort>) =>
         (file) =>
           Effect.gen(function* () {
             yield* fs.ensureDir(path.dirname(file.id));
-            yield* fs.writeFile(file.id, file.content, "utf-8");
+            yield* fs.writeFile(file.id, file.content);
           }),
         { discard: true },
       );

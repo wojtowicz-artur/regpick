@@ -3,7 +3,7 @@ import { FileSystemError } from "@/core/errors.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { determineRecoveryAction, executeRecovery } from "@/execution/journal/recovery.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { FileSystemPort } from "@/interfaces/fs/port.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 
 export const recoverPending = (cwd: string) =>

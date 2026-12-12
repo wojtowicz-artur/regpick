@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getPackageManagerPlugin } from "@/shell/packageManagers/strategy.js";
+import { getPackageManagerPlugin } from "@/execution/packageManagers/strategy.js";
 
 describe("package manager strategy", () => {
   it("builds npm commands for deps and devDeps", () => {

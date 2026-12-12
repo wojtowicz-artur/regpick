@@ -4,7 +4,7 @@ import { ValidationError } from "@/core/errors.js";
 import type { PackIntent } from "@/domain/models/intent.js";
 import { isStatePath } from "@/domain/models/state.js";
 import { buildRegistryItemFromFile } from "@/domain/packCore.js";
-import { FileSystemPort } from "@/interfaces/fs/port.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 
 export const packWorkflow = ({ flags, source, output }: PackIntent) =>

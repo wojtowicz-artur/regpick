@@ -3,10 +3,10 @@ import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
 import { ConfigTag } from "@/core/context.js";
 import type { AddFlags, DependencyPlan, InstallCommand } from "@/domain/models/index.js";
-import { FileSystemPort } from "@/interfaces/fs/port.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { planInstallCommands } from "@/shell/packageManagers/strategy.js";
-import { resolvePackageManager } from "@/shell/packageManagers/resolver.js";
+import { planInstallCommands } from "@/execution/packageManagers/strategy.js";
+import { resolvePackageManager } from "@/execution/packageManagers/resolver.js";
 
 const declarations = S.optional(S.Record({ key: S.String, value: S.String }));
 const packages = S.Struct({

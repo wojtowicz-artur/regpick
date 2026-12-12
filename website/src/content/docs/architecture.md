@@ -10,20 +10,30 @@ second CLI process.
 
 ## Where a change belongs
 
-| Concern                                                       | Source                                          | Test the change with                                  |
-| ------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------- |
-| Arguments, aliases for flags, command selection               | `src/interfaces/cli/parser.ts`                  | `src/interfaces/cli/__tests__`                        |
-| Configuration defaults and validation                         | `src/domain/configModel.ts`, `src/shell/config` | `npm run schema:generate` and the configuration tests |
-| Dependency ordering, output policy, selection and tracking    | `src/domain`                                    | `src/domain/__tests__`                                |
-| Local files, HTTP and registry formats                        | `src/registry`                                  | `src/registry/__tests__`                              |
-| Orchestration and user decisions                              | `src/workflows`                                 | `src/workflows/__tests__`                             |
-| File writes, lockfile, recovery and package manager processes | `src/interfaces/fs`, `src/execution`            | `src/execution` tests and `npm run test:integration`  |
+| Concern | Source | Test the change with |
+| --- | --- | --- |
+| Arguments, aliases for flags, command selection | `src/interfaces/cli/parser.ts` | `src/interfaces/cli/__tests__` |
+| Configuration defaults and validation | `src/domain/configModel.ts`, `src/interfaces/config` | `npm run schema:generate` and the configuration tests |
+| Plugin contracts | `src/sdk` | `npm run typecheck` and the plugin tests |
+| Dependency ordering, output policy, selection and tracking | `src/domain` | `src/domain/__tests__` |
+| Registry formats, source selection and adapters | `src/registry` | `src/registry/__tests__` |
+| Orchestration and user decisions | `src/workflows` | `src/workflows/__tests__` |
+| File operations, HTTP, recovery and package managers | `src/execution` | `src/execution` tests and `npm run test:integration` |
 
 The parser converts arguments to a typed command and resolves the project directory
-once. The composition root in `src/interfaces/bootstrap/container.ts` connects Effect
-services for configuration, plugins, prompts, filesystem access and registry adapters.
+once. The composition root in `src/bootstrap.ts` connects Effect services.
 A workflow requests services through their ports. Tests can supply controlled
 implementations to reproduce failures without running a real package manager.
+
+Plugin authors can import `PluginConfig`, `TransformContext` and `RegpickPlugin`
+as types from `regpick`. The SDK defines the settings available to a plugin.
+A type test checks this contract against the configuration after decoding and
+module resolution. The CLI owns validation and defaults.
+
+The `init` workflow asks `InitConfigPort` for the local destination and a deferred
+write. Discovery skips parent configurations and does not execute the existing
+file. The write stays bound to the path shown in the prompt. When the path was
+absent, exclusive creation protects a file created by another process in the meantime.
 
 ## Keeping package decisions consistent
 

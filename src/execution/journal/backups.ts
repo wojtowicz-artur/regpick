@@ -4,7 +4,7 @@ import path from "node:path";
 import { computeHash } from "@/core/hash.js";
 import { isStatePath, type JournalEntry, type FileBackup } from "@/domain/models/state.js";
 import { isProjectFile } from "@/domain/pathPolicy.js";
-import { inspectPath, writeAtomic } from "@/interfaces/fs/files.js";
+import { inspectPath, writeAtomic } from "@/execution/fs/files.js";
 
 // Never store project source in the journal. Only derive temporary paths from
 // digests, including the project and operation IDs, even when reading old state.

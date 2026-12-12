@@ -3,7 +3,7 @@ import { Schema as S } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, RegpickConfigSchema, defineConfig } from "@/domain/configModel.js";
-import { createConfigJsonSchema } from "@/shell/config/jsonSchema.js";
+import { createConfigJsonSchema } from "@/interfaces/config/jsonSchema.js";
 
 const schema = createConfigJsonSchema();
 const validateJson = new Ajv2020({ strict: true }).compile(schema);

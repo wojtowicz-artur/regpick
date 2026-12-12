@@ -67,6 +67,6 @@ Order used by installer:
 
 The CLI uses Effect services for the filesystem, HTTP, prompts, registry access,
 package installation, and persistence. The composition root in
-`src/interfaces/bootstrap/container.ts` provides the implementations.
+`src/bootstrap.ts` provides the implementations.
 The `add` and `update` workflows share file preparation and journaled writes.
 Errors are mapped to `AppError` in `src/core/errors.ts`.

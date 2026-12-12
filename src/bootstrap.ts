@@ -1,36 +1,38 @@
 import { Effect, Layer } from "effect";
-import { AppError } from "../../core/errors.js";
+import { AppError } from "@/core/errors.js";
 
-import { createNodeFileSystemLive } from "../fs/node.js";
-import { FileSystemPort } from "../fs/port.js";
-import { createFetchHttpLive } from "../http/fetch.js";
-import { HttpPort } from "../http/port.js";
-import { createClackPromptLive } from "../prompt/clack.js";
-import { PromptPort } from "../prompt/port.js";
+import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
+import { createFetchHttpLive } from "@/execution/http/fetch.js";
+import { HttpPort } from "@/execution/http/port.js";
+import { createClackPromptLive } from "@/interfaces/prompt/clack.js";
+import { PromptPort } from "@/interfaces/prompt/port.js";
 
-import { ExecPort } from "../../execution/exec/port.js";
-import { ExecService } from "../../execution/exec/service.js";
+import { ExecPort } from "@/execution/exec/port.js";
+import { ExecService } from "@/execution/exec/service.js";
 
-import { LockfilePort } from "../../execution/lockfile/port.js";
-import { LockfileService } from "../../execution/lockfile/service.js";
+import { LockfilePort } from "@/execution/lockfile/port.js";
+import { LockfileService } from "@/execution/lockfile/service.js";
 
-import { JournalPort } from "../../execution/journal/port.js";
-import { JournalService } from "../../execution/journal/service.js";
+import { JournalPort } from "@/execution/journal/port.js";
+import { JournalService } from "@/execution/journal/service.js";
 
-import { FileWriter, createFileWriter } from "../../execution/fileWriter.js";
-import { RegistryPort } from "../../registry/port.js";
-import { createRegistryService } from "../../registry/service.js";
+import { FileWriter, createFileWriter } from "@/execution/fileWriter.js";
+import { RegistryPort } from "@/registry/port.js";
+import { createRegistryService } from "@/registry/service.js";
 import {
   ShadcnRegistryAdapter,
   HttpRegistryAdapter,
   FileRegistryAdapter,
   DirectoryRegistryAdapter,
   createAdapterContext,
-} from "../../registry/adapters/index.js";
+} from "@/registry/adapters/index.js";
 
-import { CommandContextTag, ConfigTag } from "../../core/context.js";
-import { DEFAULT_CONFIG, readConfig } from "../../shell/config/index.js";
-import { loadPlugins } from "../../shell/plugins/loader.js";
+import { CommandContextTag, ConfigTag } from "@/core/context.js";
+import { DEFAULT_CONFIG, readConfig } from "@/interfaces/config/index.js";
+import { InitConfigLive } from "@/interfaces/config/init.js";
+import { InitConfigPort } from "@/interfaces/config/port.js";
+import { loadPlugins } from "@/interfaces/config/plugins.js";
 
 const createLockfileServiceLive = () => Layer.succeed(LockfilePort, LockfileService);
 const createJournalServiceLive = () => Layer.succeed(JournalPort, JournalService);
@@ -47,6 +49,7 @@ export const buildRootLayer = (options?: {
   | PromptPort
   | LockfilePort
   | JournalPort
+  | InitConfigPort
   | ConfigTag,
   AppError,
   CommandContextTag
@@ -106,5 +109,12 @@ export const buildRootLayer = (options?: {
     }),
   ).pipe(Layer.provideMerge(Layer.mergeAll(BaseLive, ConfigLive)));
 
-  return Layer.mergeAll(writer, LockfileLive, JournalLive, RegistryLive, ExecLive);
+  return Layer.mergeAll(
+    writer,
+    LockfileLive,
+    JournalLive,
+    RegistryLive,
+    ExecLive,
+    InitConfigLive.pipe(Layer.provide(FileSystemLive)),
+  );
 };

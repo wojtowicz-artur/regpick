@@ -1,15 +1,6 @@
-type InitDecision = "created" | "ask-overwrite" | "overwrite" | "keep" | "cancelled";
+import type { InitIntent } from "./models/intent.js";
 
-export function decideInitAfterFirstWrite(firstWriteSucceeded: boolean): InitDecision {
-  return firstWriteSucceeded ? "created" : "ask-overwrite";
-}
-
-export function decideInitAfterOverwritePrompt(
-  isPromptCancelled: boolean,
-  shouldOverwrite: boolean,
-): InitDecision {
-  if (isPromptCancelled) {
-    return "cancelled";
-  }
-  return shouldOverwrite ? "overwrite" : "keep";
+export function decideInit(exists: boolean, flags: InitIntent["flags"]) {
+  if (!exists || flags.force) return "write";
+  return flags.yes ? "keep" : "ask-overwrite";
 }

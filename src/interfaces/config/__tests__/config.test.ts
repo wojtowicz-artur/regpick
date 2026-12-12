@@ -5,12 +5,18 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import {
-  DEFAULT_CONFIG,
-  readConfig,
-  writeConfig,
-  writeDefaultConfig,
-} from "@/shell/config/index.js";
+import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { DEFAULT_CONFIG, generateConfigCode, readConfig } from "@/interfaces/config/index.js";
+import { InitConfigLive } from "../init.js";
+import { InitConfigPort } from "../port.js";
+
+const prepare = (cwd: string) =>
+  Effect.runPromise(
+    Effect.flatMap(InitConfigPort, (service) => service.prepare(cwd)).pipe(
+      Effect.provide(InitConfigLive),
+      Effect.provide(createNodeFileSystemLive()),
+    ),
+  );
 
 describe("readConfig", () => {
   it("returns defaults and null path when no config exists", async () => {
@@ -85,12 +91,14 @@ describe("config discovery and initialization", () => {
       if (extension === "ts") await fs.writeFile(path.join(cwd, "tsconfig.json"), "{}");
       if (extension === "cjs")
         await fs.writeFile(path.join(cwd, "package.json"), '{"type":"commonjs"}');
-      const written = await Effect.runPromise(writeDefaultConfig(cwd));
+      const written = await prepare(cwd);
+      expect(written.exists).toBe(false);
+      await Effect.runPromise(written.write);
       expect(written.filePath).toBe(path.join(cwd, "regpick.config." + extension));
       const loaded = await Effect.runPromise(readConfig(cwd));
       expect(loaded).toEqual({ config: DEFAULT_CONFIG, configPath: written.filePath });
-      const second = await Effect.runPromise(writeDefaultConfig(cwd));
-      expect(second).toEqual({ filePath: written.filePath, written: false });
+      const second = await prepare(cwd);
+      expect(second).toMatchObject({ filePath: written.filePath, exists: true });
     },
   );
 
@@ -124,7 +132,8 @@ describe("config discovery and initialization", () => {
     expect((await Effect.runPromise(readConfig(child))).config.install.overwritePolicy).toBe(
       "skip",
     );
-    const result = await Effect.runPromise(writeDefaultConfig(child, { overwrite: true }));
+    const result = await prepare(child);
+    await Effect.runPromise(result.write);
     expect(path.dirname(result.filePath)).toBe(child);
     expect(await fs.readFile(parent, "utf8")).toBe(text);
   });
@@ -145,7 +154,25 @@ describe("config discovery and initialization", () => {
   it("escapes quotes and slashes in generated JavaScript", async () => {
     const aliases = { 'some"prefix': "C:\\icons\\new" };
     const custom = { ...DEFAULT_CONFIG, resolve: { ...DEFAULT_CONFIG.resolve, aliases } };
-    await Effect.runPromise(writeConfig(cwd, custom));
+    await fs.writeFile(path.join(cwd, "regpick.config.mjs"), generateConfigCode(custom, "mjs"));
     expect((await Effect.runPromise(readConfig(cwd))).config.resolve.aliases).toEqual(aliases);
+  });
+
+  it("does not replace a new file created after discovery", async () => {
+    const target = await prepare(cwd);
+    await fs.writeFile(target.filePath, "created elsewhere");
+    await expect(Effect.runPromise(target.write)).rejects.toThrow(/Failed to write config/);
+    expect(await fs.readFile(target.filePath, "utf8")).toBe("created elsewhere");
+  });
+
+  it("keeps the approved path if a higher-priority config appears", async () => {
+    const original = path.join(cwd, "regpick.json");
+    await fs.writeFile(original, "broken");
+    const target = await prepare(cwd);
+    const other = path.join(cwd, "regpick.config.json");
+    await fs.writeFile(other, "created elsewhere");
+    await Effect.runPromise(target.write);
+    expect(JSON.parse(await fs.readFile(original, "utf8"))).toEqual(DEFAULT_CONFIG);
+    expect(await fs.readFile(other, "utf8")).toBe("created elsewhere");
   });
 });

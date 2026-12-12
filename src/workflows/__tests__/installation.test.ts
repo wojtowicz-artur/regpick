@@ -19,7 +19,7 @@ import type {
 import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
-import { createNodeFileSystemLive } from "@/interfaces/fs/node.js";
+import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { approveDependencies } from "../dependencies.js";
 import { approveInstallation } from "../add/steps.js";

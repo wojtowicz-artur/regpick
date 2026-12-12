@@ -1,6 +1,6 @@
 import { Effect, Schema as S } from "effect";
 import { readFile } from "node:fs/promises";
-import { statIfPresent, writeAtomic } from "@/interfaces/fs/files.js";
+import { statIfPresent, writeAtomic } from "@/execution/fs/files.js";
 import { FileSystemError } from "@/core/errors.js";
 
 export function readState<A, I>(file: string, schema: S.Schema<A, I>) {

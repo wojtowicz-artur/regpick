@@ -32,6 +32,12 @@ async function removeProjectFile(cwd: string, file: string, expectedHash?: strin
   }
 }
 
+function writeContent(file: string, content: string | Uint8Array, exclusive = false) {
+  return exclusive
+    ? fsPromises.writeFile(file, content, { flag: "wx" })
+    : writeAtomic(file, content);
+}
+
 export const createNodeFileSystemLive = () =>
   Layer.succeed(FileSystemPort, {
     existsSync: (path) => fs.existsSync(path),
@@ -59,9 +65,9 @@ export const createNodeFileSystemLive = () =>
             cause,
           }),
       }),
-    writeFile: (path, content, encoding) =>
+    writeFile: (path, content, options) =>
       Effect.tryPromise({
-        try: () => writeAtomic(path, content, encoding),
+        try: () => writeContent(path, content, options?.exclusive),
         catch: (cause) =>
           new FileSystemError({
             message: `Failed to write file: ${path}`,
@@ -89,9 +95,7 @@ export const createNodeFileSystemLive = () =>
       Effect.tryPromise({
         try: () => {
           const content = JSON.stringify(value, null, opts?.spaces ?? 2);
-          return opts?.exclusive
-            ? fsPromises.writeFile(path, content, { encoding: "utf8", flag: "wx" })
-            : writeAtomic(path, content, "utf8");
+          return writeContent(path, content, opts?.exclusive);
         },
         catch: (cause) => new JsonError({ message: `Failed to write JSON: ${path}`, cause }),
       }),

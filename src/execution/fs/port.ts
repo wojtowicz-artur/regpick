@@ -23,7 +23,7 @@ export class FileSystemPort extends Context.Tag("FileSystemPort")<
     writeFile(
       path: string,
       content: string | Uint8Array,
-      encoding?: BufferEncoding,
+      options?: { exclusive?: boolean },
     ): Effect.Effect<void, FileSystemError>;
     readFile(
       path: string,

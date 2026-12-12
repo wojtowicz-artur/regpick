@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
-import { resolvePackageManager } from "@/shell/packageManagers/resolver.js";
+import { resolvePackageManager } from "@/execution/packageManagers/resolver.js";
 
 describe("resolvePackageManager", () => {
   const dummyRuntime = { fs: { existsSync: vi.fn<(path: string) => boolean>() } };

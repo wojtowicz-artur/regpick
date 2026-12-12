@@ -6,7 +6,7 @@ import { type AppError, toAppError } from "@/core/errors.js";
 import { withProjectLock } from "@/execution/projectLock.js";
 import { recoverPending } from "@/workflows/recover.js";
 import { inspectProject } from "@/workflows/inspect.js";
-import { buildRootLayer } from "@/interfaces/bootstrap/container.js";
+import { buildRootLayer } from "@/bootstrap.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { addWorkflow } from "@/workflows/add/workflow.js";

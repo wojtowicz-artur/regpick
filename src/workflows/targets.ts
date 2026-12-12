@@ -7,7 +7,7 @@ import type { Snapshot } from "@/domain/changeSet.js";
 import { isStatePath, type RegpickLockfile, type FileBackup } from "@/domain/models/state.js";
 import { isProjectFile } from "@/domain/pathPolicy.js";
 import type { Write } from "@/execution/fileWriter.js";
-import { FileSystemPort } from "@/interfaces/fs/port.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
 
 // Validate the entire batch before opening the journal or creating directories.
 export const inspectTargets = (cwd: string, targets: string[], writes: readonly Write[] = []) =>

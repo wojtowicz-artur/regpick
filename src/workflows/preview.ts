@@ -3,7 +3,7 @@ import { createTwoFilesPatch } from "diff";
 import { stripVTControlCharacters } from "node:util";
 import type { DependencyPlan } from "@/domain/models/plan.js";
 import type { ChangeSet } from "@/domain/changeSet.js";
-import { FileSystemPort } from "@/interfaces/fs/port.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 
 export const showPreview = (plan: ChangeSet, packages: DependencyPlan, diff: boolean) =>
