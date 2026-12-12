@@ -1,6 +1,6 @@
 ---
-title: Install components from shadcn-compatible registries
-description: The lightweight CLI for selecting and installing registry entries.
+title: Install and update components from shadcn-compatible registries
+description: Preview changes from a registry and keep local edits when updating source files.
 template: splash
 hero:
   title: ""
@@ -39,13 +39,15 @@ import { Icon } from "@astrojs/starlight/components";
     <div class="bento-icon">
       <Icon name="setting" size="1.5rem" />
     </div>
-    <h3>Track updates</h3>
+    <h3>Keep your edits</h3>
     <p>
-      Regpick records installed file paths and hashes. Run the update command
-      to check the original registries and choose which changes to apply.
+      Compare local files with the latest registry version, merge independent
+      edits and review conflicts one file at a time.
     </p>
   </div>
 </div>
+
+[Try a local update from start to finish](/how_to/#try-a-local-update)
 
 ## Built to extend
 
@@ -61,10 +63,12 @@ import { Icon } from "@astrojs/starlight/components";
     <div class="bento-icon">
       <Icon name="random" size="1.5rem" />
     </div>
-    <h3>Typed configuration</h3>
-    <p>Use defineConfig in TypeScript or the JSON schema for editor suggestions.</p>
+    <h3>Node.js client</h3>
+    <p>Use createRegpick to inspect a project and preview changes in an editor or script.</p>
   </div>
 </div>
+
+[Plan from Node.js](/commands_stories/#plan-from-nodejs) · [Read JSON in scripts](/commands_stories/#read-json-in-scripts)
 
 ## At a glance
 
@@ -74,8 +78,8 @@ import { Icon } from "@astrojs/starlight/components";
     <span class="stat-label">Works out of the box</span>
   </div>
   <div class="stat-card">
-    <span class="stat-number">7 commands</span>
-    <span class="stat-label">init · list · add · update · status · doctor · pack</span>
+    <span class="stat-number">10 commands</span>
+    <span class="stat-label">init · list · validate · add · update · remove · status · doctor · cache · pack</span>
   </div>
   <div class="stat-card">
     <span class="stat-number">4 managers</span>

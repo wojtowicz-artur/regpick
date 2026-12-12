@@ -17,6 +17,8 @@
       "name": "use-debounce",
       "type": "registry:hook",
       "description": "React hook do opóźniania wywołań (debounce)",
+      "dependencies": ["react"],
+      "devDependencies": ["@types/react"],
       "files": [
         {
           "path": "useDebounce.ts",

@@ -73,9 +73,9 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/package-managers" pnpm@10.34.10 yarn@1.22.22 bun@1.4.5
           echo "$RUNNER_TEMP/package-managers/node_modules/.bin" >> "$GITHUB_PATH"
-          echo "EXTRA_MANAGERS=pnpm yarn bun" >> "$GITHUB_ENV"
+          echo "EXTRA_PACKAGE_TESTS=pnpm yarn bun --examples" >> "$GITHUB_ENV"
       - name: Pack, install and test the public CLI and TypeScript API
-        run: npm run test:package -- npm ${{ env.EXTRA_MANAGERS }}
+        run: npm run test:package -- npm ${{ env.EXTRA_PACKAGE_TESTS }}
 
   docs:
     name: Documentation

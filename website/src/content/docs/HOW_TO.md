@@ -2,6 +2,68 @@
 title: How-to Guides
 ---
 
+## Try a local update
+
+Start in an empty project directory with Node.js 20.12.0 or newer. This
+example uses a local registry and a single TypeScript file. It needs no
+framework, project configuration or extra component dependencies.
+
+The guides follow the `main` branch. Check `npx regpick --help` for the
+commands in your installed version. To try the latest code before a release,
+build a [checkout](https://github.com/wojtowicz-artur/regpick) with
+`npm ci` and `npm run build` on Node.js 24. From your example directory,
+replace `npx regpick` with `node /path/to/regpick/bin/regpick.js`.
+
+Create a `catalog` directory and save this manifest as `catalog/registry.json`.
+
+```json
+{
+  "items": [
+    {
+      "name": "label",
+      "files": [{ "path": "label.ts", "target": "src/label.ts" }]
+    }
+  ]
+}
+```
+
+Save the original source as `catalog/label.ts`.
+
+```ts
+const prefix = "Item";
+
+export function label(value: string) {
+  return prefix + " " + value;
+}
+```
+
+Check the registry and preview the file. The last command asks you to
+confirm installation and saves a private [merge base](/commands_stories/#merge-local-edits).
+
+```bash
+npx regpick validate ./catalog
+npx regpick add ./catalog label --diff
+npx regpick add ./catalog label --save-base
+```
+
+Change `"Item"` to `"Task"` in your installed copy, `src/label.ts`. Then
+simulate an upstream change in `catalog/label.ts` by replacing the return
+line with `return prefix + " " + value.trim();`. Leave the original prefix
+in the catalog.
+
+```bash
+npx regpick status
+npx regpick update label --merge --diff
+npx regpick update label --merge
+npx regpick doctor
+```
+
+The preview adds `.trim()` and keeps your local prefix. After the update,
+`label(" 42 ")` returns `"Task 42"`. The file still appears as `modified` in
+`status` because your prefix differs from the registry. Run
+`npx regpick remove label --dry-run --json` to see the `keep_modified`
+decision without removing the component.
+
 ## Install selected components in CI
 
 Choose a source and the components explicitly so the CLI can run without waiting for input.

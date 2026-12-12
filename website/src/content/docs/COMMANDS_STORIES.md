@@ -9,7 +9,8 @@ Regpick chooses the file format based on your project. See the [configuration re
 to customize output paths, registry aliases, and installation behavior.
 
 When the file already exists, you can confirm replacement interactively.
-Use `--yes` to keep it without prompting or `--force` to reset it to defaults.
+Regpick keeps the file when input or output is redirected. Use `--yes` to
+keep it without prompting in a terminal or `--force` to reset it to defaults.
 Initialization only changes the config in the requested directory.
 
 ## Browse a registry
@@ -17,7 +18,8 @@ Initialization only changes the config in the requested directory.
 Run `npx regpick list ui` with `ui` defined in `registry.sources`.
 The CLI resolves the alias and lists the number of items, each item's name, and its type.
 You can pass a URL or local path directly. If you omit the argument, the CLI uses the
-first configured source or asks for one.
+first configured source or asks for one in a terminal. In scripts, specify a
+source if the project has no configured registries.
 
 If loading the source fails, check the URL, the working directory, and the registry path.
 For a local directory, make sure it contains `registry.json`.

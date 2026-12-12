@@ -12,7 +12,9 @@ const lockfiles = {
   yarn: "yarn.lock",
   bun: "bun.lock",
 };
-const managers = process.argv.length > 2 ? process.argv.slice(2) : ["npm"];
+const args = process.argv.slice(2);
+const managers = args.filter((arg) => arg !== "--examples");
+if (!managers.length) managers.push("npm");
 const temp = await mkdtemp(path.join(tmpdir(), "regpick package "));
 const consumer = path.join(temp, "consumer");
 const bin = path.join(consumer, "node_modules", ".bin", "regpick");
@@ -215,9 +217,56 @@ async function testManager(manager) {
   );
 }
 
+// Optional network check. Compile an installation in a separate consumer
+// so dependencies in this repository cannot mask a missing package.
+async function testExamples() {
+  const cwd = path.join(temp, "examples");
+  await mkdir(cwd);
+  await writeJson(path.join(cwd, "package.json"), {
+    name: "example-consumer",
+    private: true,
+    type: "module",
+  });
+  const cli = (...args) =>
+    execa(bin, args, {
+      cwd,
+      timeout: 120000,
+      env: {
+        npm_config_ignore_scripts: "true",
+        npm_config_audit: "false",
+        npm_config_fund: "false",
+      },
+    });
+  for (const name of ["simple-utils-registry", "complex-ui-registry"]) {
+    const source = path.resolve("examples", name);
+    await cli("validate", source, "--json");
+    await cli("add", source, "--all", "--yes");
+  }
+  const report = JSON.parse((await cli("doctor", "--json")).stdout);
+  assert.equal(report.components.length, 4);
+  assert.deepEqual(report.issues, []);
+  await writeJson(path.join(cwd, "tsconfig.json"), {
+    compilerOptions: {
+      strict: true,
+      noEmit: true,
+      noUnusedParameters: true,
+      noUnusedLocals: true,
+      verbatimModuleSyntax: true,
+      module: "esnext",
+      moduleResolution: "bundler",
+      target: "es2022",
+      jsx: "react-jsx",
+    },
+    include: ["src"],
+  });
+  await execa(process.execPath, [path.resolve("node_modules/typescript/bin/tsc")], { cwd });
+  console.log("Both example registries installed and passed strict TypeScript checks.");
+}
+
 try {
   await installPackage();
   for (const manager of managers) await testManager(manager);
+  if (args.includes("--examples")) await testExamples();
 } finally {
   await rm(temp, { recursive: true, force: true, maxRetries: 3 });
 }

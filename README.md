@@ -3,7 +3,9 @@
 [![npm version](https://img.shields.io/npm/v/regpick.svg)](https://www.npmjs.com/package/regpick)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-A powerful, lightweight CLI tool to browse, select, and install components from any shadcn-compatible registry. Zero configuration required.
+Install source files from shadcn-compatible registries, customize them in your
+project and review upstream changes before updating. Regpick works without a
+configuration file.
 
 ## Documentation
 
@@ -12,10 +14,23 @@ Full documentation, guides, and configuration references are available at:
 
 ## Quick Start
 
+Use Node.js 20.12.0 or newer. Point Regpick at a local catalog or a registry URL.
+
 ```bash
-npx regpick init
-npx regpick add <registry-url>
+npx regpick list ./catalog
+npx regpick add ./catalog button --dry-run
+npx regpick add ./catalog button --save-base
 ```
+
+Replace `button` with a name from your registry. Run `npx regpick init` if
+you want to configure aliases or output paths. The
+[local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
+includes a complete registry, a local edit and an upstream update.
+
+This README follows `main`. Check `npx regpick --help` for the commands in
+the published version. To try the checkout before a release, run `npm ci`
+and `npm run build` on Node.js 24. Use `node bin/regpick.js` in place of
+`npx regpick` from the repository root and pass `--cwd` to select a project.
 
 ## Inspect changes
 
@@ -134,6 +149,10 @@ After `npm run build`, use `npm run test:package` to pack the CLI, install it in
 a temporary consumer project, check its public types and run it with npm.
 Use `npm run test:package -- npm pnpm yarn bun` with those tools on your PATH
 to exercise automatic detection and installation of local fixture packages.
+Add `--examples` to install both [example registries](examples/README.md)
+in a temporary npm project and compile their source with strict TypeScript.
+This additional check downloads the examples' dependencies with lifecycle
+scripts disabled.
 CI tests the packed CLI on Linux, Windows and macOS, including a separate
 Linux check on the minimum supported runtime, Node.js 20.12.0.
 

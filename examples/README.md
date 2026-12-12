@@ -1,29 +1,45 @@
-# Przykłady użycia `regpick`
+# Przykładowe rejestry Regpick
 
-Ten folder zawiera przykłady różnych rodzajów rejestrów i komponentów, które można dystrybuować za pomocą `regpick`. Pokazują one elastyczność narzędzia - od prostych funkcji pomocniczych po złożone komponenty UI z własnymi zależnościami NPM.
+Oba rejestry działają lokalnie. Poniższe polecenia uruchom w katalogu głównym
+repozytorium po `npm ci` i `npm run build`. Korzystają z bieżącej wersji kodu.
 
-## Jak przetestować przykłady?
-
-Możesz uruchomić komendę `list` lub `add` bezpośrednio na plikach JSON z tego folderu:
+## Sprawdź rejestr i plan instalacji
 
 ```bash
-# Wylistowanie zawartości prostego rejestru:
-npx regpick list ./examples/simple-utils-registry/registry.json
-
-# Interaktywne dodanie komponentu ze złożonego rejestru:
-npx regpick add ./examples/complex-ui-registry/registry.json
+node bin/regpick.js list ./examples/simple-utils-registry
+node bin/regpick.js validate ./examples/complex-ui-registry --json
+node bin/regpick.js add ./examples/complex-ui-registry button --diff
 ```
 
-## Dostępne przykłady:
+Podgląd pokazuje docelowe pliki i wymagane pakiety. Nie zapisuje zmian w projekcie.
+Do instalacji w osobnym projekcie przekaż jego katalog przez `--cwd` oraz
+bezwzględną ścieżkę do rejestru. W powłoce Bash możesz użyć `$PWD`.
 
-### 1. `simple-utils-registry`
+```bash
+node bin/regpick.js add "$PWD/examples/simple-utils-registry" format-date --cwd ../app --save-base
+node bin/regpick.js status --cwd ../app
+node bin/regpick.js update format-date --cwd ../app --merge --diff
+```
 
-Pokazuje najprostsze zastosowanie: dystrybucję czystej logiki biznesowej (funkcje pomocnicze, hooki) bez dodatkowych zależności NPM. Idealne do uwspólniania kodu między projektami backendowymi i frontendowymi.
+Katalog `../app` powinien już istnieć. W tym przykładzie lockfile przechowuje
+lokalną ścieżkę rejestru. Jeśli chcesz udostępnić projekt zespołowi, użyj
+wspólnego adresu URL lub ścieżki względnej dostępnej dla pozostałych osób.
 
-### 2. `complex-ui-registry`
+## Co zawierają przykłady
 
-Pokazuje zaawansowane możliwości:
+| Rejestr | Komponent | Zastosowanie |
+| --- | --- | --- |
+| `simple-utils-registry` | `format-date` | Formatowanie dat po polsku bez dodatkowych pakietów. |
+| `simple-utils-registry` | `use-debounce` | Hook React zwracający wartość po zadanym opóźnieniu. |
+| `complex-ui-registry` | `button` | Przycisk React z ikoną ładowania i opcją `asChild`. Klasy stylów korzystają z Tailwind CSS. |
+| `complex-ui-registry` | `auth-form` | Formularz z walidacją przez Zod i React Hook Form. Lokalna funkcja demonstracyjna symuluje odpowiedź serwera bez wysyłania danych. |
 
-- Komponenty składające się z wielu plików (np. główny plik TSX + plik ze stylami CSS/Tailwind).
-- Automatyczne instalowanie zależności NPM (np. `lucide-react`, `clsx`, `tailwind-merge`).
-- Różne typy elementów w jednym rejestrze (`registry:component`, `registry:hook`, `registry:ui`).
+## Sprawdź instalację z paczki
+
+```bash
+npm run test:package -- npm --examples
+```
+
+Test tworzy tymczasowy projekt poza repozytorium, instaluje komponenty
+przez CLI z `npm pack`, uruchamia `doctor` i kompiluje kod z rygorystycznymi
+ustawieniami TypeScript. Pobranie zależności wymaga połączenia z npm.
