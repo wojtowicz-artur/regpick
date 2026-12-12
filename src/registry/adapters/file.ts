@@ -1,38 +1,39 @@
-import type {
-  AdapterContext,
-  RawRegistryData,
-  RegistryAdapter,
-} from "../../sdk/RegistryAdapter.js";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { AdapterContext, RawRegistryData, RegistryAdapter } from "@/sdk/RegistryAdapter.js";
+import { parseManifest } from "./manifest.js";
+
+export function localPath(source: string) {
+  return source.startsWith("file://") ? fileURLToPath(source) : source;
+}
+
+export function isLocalSource(source: string) {
+  return source.startsWith("file://") || !/^[a-z][\w+.-]*:\/\//i.test(source);
+}
 
 export class FileRegistryAdapter implements RegistryAdapter {
   readonly type = "registry-adapter" as const;
-  readonly name = "file";
+  readonly name: string = "file";
 
   canHandle(source: string): boolean {
-    return source.startsWith("file://") || source.endsWith(".json");
+    return isLocalSource(source) && source.endsWith(".json");
   }
 
   async load(source: string, ctx: AdapterContext): Promise<RawRegistryData> {
-    const filePath = source.startsWith("file://") ? source.slice("file://".length) : source;
-    const text = await ctx.fs.readFile(path.resolve(ctx.cwd, filePath), "utf-8");
-    const data = JSON.parse(text.toString());
-    const items = Array.isArray(data) ? data : (data.items ?? []);
-    return { items, source: filePath };
+    const file = localPath(source);
+    const content = await ctx.fs.readFile(path.resolve(ctx.cwd, file), "utf-8");
+    return parseManifest(content, file);
   }
 
   async loadFileContent(
-    file: { path?: string; url?: string; content?: string },
+    file: { path?: string },
     item: { sourceMeta: { originalSource?: string } },
     ctx: AdapterContext,
   ): Promise<string> {
-    if (!file.path) {
-      throw new Error("File path is missing");
-    }
-    const baseRaw = item.sourceMeta.originalSource ?? "";
-    const base = baseRaw.startsWith("file://") ? baseRaw.slice("file://".length) : baseRaw;
-    const fullPath = path.resolve(ctx.cwd, path.dirname(base), file.path);
-    const text = await ctx.fs.readFile(fullPath, "utf-8");
-    return text.toString();
+    if (!file.path) throw new Error("File path is missing");
+    const manifest = localPath(item.sourceMeta.originalSource ?? "");
+    const fullPath = path.resolve(ctx.cwd, path.dirname(manifest), file.path);
+    const content = await ctx.fs.readFile(fullPath, "utf-8");
+    return typeof content === "string" ? content : new TextDecoder().decode(content);
   }
 }

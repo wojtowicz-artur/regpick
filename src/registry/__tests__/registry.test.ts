@@ -80,6 +80,48 @@ describe("RegistryService (Infra Adapters)", () => {
     }
   });
 
+  it("loads a single shadcn item and resolves its relative file URL", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        Response.json({
+          name: "button",
+          type: "registry:component",
+          files: [{ path: "button.ts", url: "./src/button.ts" }],
+        }),
+      )
+      .mockResolvedValueOnce(new Response("button content"));
+    const manifest = await Effect.runPromise(RegistryService.loadManifest("shadcn://button.json"));
+    expect(fetch).toHaveBeenNthCalledWith(1, "https://ui.shadcn.com/r/button.json");
+    const [item] = manifest.items;
+    expect(item.name).toBe("button");
+    const result = await Effect.runPromise(RegistryService.loadFileContent(item.files[0], item));
+    expect(result).toBe("button content");
+    expect(fetch).toHaveBeenNthCalledWith(2, "https://ui.shadcn.com/r/src/button.ts");
+  });
+
+  it("decodes a local file URL and reads UTF-8 bytes from the adapter", async () => {
+    mockFs.readFile.mockResolvedValueOnce(
+      new TextEncoder().encode(JSON.stringify([{ name: "próba", files: [] }])),
+    );
+    const manifest = await Effect.runPromise(
+      RegistryService.loadManifest("file:///my%20registry/catalog.json"),
+    );
+    expect(mockFs.readFile).toHaveBeenCalledWith(
+      path.resolve("/my registry/catalog.json"),
+      "utf-8",
+    );
+    expect(manifest.items[0].name).toBe("próba");
+  });
+
+  it("reports invalid JSON shapes instead of listing an empty registry", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ items: "invalid" }));
+    const result = await loadManifest("https://registry.test/index.json");
+    expect(result).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "RegistryError", message: expect.stringContaining("Unsupported manifest") },
+    });
+  });
+
   it("should fetch file content over HTTP", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response("remote-content"));
     const item = {

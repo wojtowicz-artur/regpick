@@ -1,34 +1,26 @@
-import type {
-  AdapterContext,
-  RawRegistryData,
-  RegistryAdapter,
-} from "../../sdk/RegistryAdapter.js";
+import type { AdapterContext, RawRegistryData, RegistryAdapter } from "@/sdk/RegistryAdapter.js";
+import { parseManifest } from "./manifest.js";
 
 export class HttpRegistryAdapter implements RegistryAdapter {
   readonly type = "registry-adapter" as const;
-  readonly name = "http";
+  readonly name: string = "http";
 
   canHandle(source: string): boolean {
     return source.startsWith("http://") || source.startsWith("https://");
   }
 
   async load(source: string, ctx: AdapterContext): Promise<RawRegistryData> {
-    const text = await ctx.http.getText(source);
-    const data = JSON.parse(text);
-    const items = Array.isArray(data) ? data : (data.items ?? []);
-    return { items, source };
+    return parseManifest(await ctx.http.getText(source), source);
   }
 
   async loadFileContent(
-    file: { path?: string; url?: string; content?: string },
+    file: { path?: string; url?: string },
     item: { sourceMeta: { originalSource?: string } },
     ctx: AdapterContext,
   ): Promise<string> {
-    if (file.url) {
-      return ctx.http.getText(file.url);
-    }
-    const base = item.sourceMeta.originalSource ?? "";
-    const fileUrl = new URL(file.path ?? "", base).toString();
-    return ctx.http.getText(fileUrl);
+    const ref = file.url || file.path;
+    if (!ref) throw new Error("File path or URL is missing");
+    const fileUrl = new URL(ref, item.sourceMeta.originalSource);
+    return ctx.http.getText(fileUrl.toString());
   }
 }
