@@ -1,5 +1,6 @@
 import { appError, ConfigError, type AppError } from "@/core/errors.js";
 import { DEFAULT_CONFIG, RegpickConfigSchema, type RegpickConfig } from "@/domain/configModel.js";
+import { writeAtomic } from "@/interfaces/fs/files.js";
 import { generateConfigCode } from "@/shell/config/generator.js";
 import { Effect, Schema as S } from "effect";
 import { createJiti } from "jiti";
@@ -171,10 +172,12 @@ export function writeConfig(
     else if (ext === ".json" || ext === ".config" || !ext) format = "json";
 
     yield* Effect.tryPromise({
-      try: () =>
-        fs.writeFile(filePath, generateConfigCode(config, format), {
-          flag: overwrite ? "w" : "wx",
-        }),
+      try: () => {
+        const content = generateConfigCode(config, format);
+        return overwrite
+          ? writeAtomic(filePath, content)
+          : fs.writeFile(filePath, content, { flag: "wx" });
+      },
       catch: (e) => appError("ConfigError", `Failed to write config to ${filePath}`, e),
     });
 

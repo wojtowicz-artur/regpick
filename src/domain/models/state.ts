@@ -57,6 +57,7 @@ export const JournalSchema = S.Struct({
   ),
   lockfileBackup: S.optional(LockfileSchema),
   lockfilePath: S.NonEmptyString,
+  hasExternalFiles: S.optional(S.Boolean),
   installDependencies: S.optional(S.Boolean),
 }).pipe(
   S.filter(

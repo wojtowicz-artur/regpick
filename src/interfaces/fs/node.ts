@@ -6,10 +6,8 @@ import path from "node:path";
 import { Effect, Layer } from "effect";
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
+import { inspectPath, isMissing, statIfPresent, writeAtomic } from "./files.js";
 import { FileSystemPort } from "./port.js";
-
-const isMissing = (error: unknown) =>
-  error instanceof Error && "code" in error && error.code === "ENOENT";
 
 async function removeProjectFile(cwd: string, file: string, expectedHash?: string) {
   const target = path.resolve(cwd, file);
@@ -42,16 +40,13 @@ export const createNodeFileSystemLive = () =>
     existsSync: (path) => fs.existsSync(path),
     pathExists: (file) =>
       Effect.tryPromise({
-        try: async () => {
-          try {
-            await fsPromises.lstat(file);
-            return true;
-          } catch (error) {
-            if (isMissing(error)) return false;
-            throw error;
-          }
-        },
+        try: async () => Boolean(await statIfPresent(file)),
         catch: (cause) => new FileSystemError({ message: `Failed to check ${file}`, cause }),
+      }),
+    inspectPath: (file) =>
+      Effect.tryPromise({
+        try: () => inspectPath(file),
+        catch: (cause) => new FileSystemError({ message: `Failed to resolve ${file}`, cause }),
       }),
     removeProjectFile: (cwd, file, expectedHash) =>
       Effect.tryPromise({
@@ -69,7 +64,7 @@ export const createNodeFileSystemLive = () =>
       }),
     writeFile: (path, content, encoding) =>
       Effect.tryPromise({
-        try: () => fsPromises.writeFile(path, content, encoding),
+        try: () => writeAtomic(path, content, encoding),
         catch: (cause) =>
           new FileSystemError({
             message: `Failed to write file: ${path}`,
@@ -97,10 +92,9 @@ export const createNodeFileSystemLive = () =>
       Effect.tryPromise({
         try: () => {
           const content = JSON.stringify(value, null, opts?.spaces ?? 2);
-          return fsPromises.writeFile(path, content, {
-            encoding: "utf8",
-            flag: opts?.exclusive ? "wx" : "w",
-          });
+          return opts?.exclusive
+            ? fsPromises.writeFile(path, content, { encoding: "utf8", flag: "wx" })
+            : writeAtomic(path, content, "utf8");
         },
         catch: (cause) => new JsonError({ message: `Failed to write JSON: ${path}`, cause }),
       }),

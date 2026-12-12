@@ -146,6 +146,7 @@ describe("installation steps", () => {
           ),
         ),
       }).pipe(
+        Effect.provideService(ConfigTag, cwdConfig),
         Effect.provideService(JournalPort, {
           read: () => Effect.succeed(null),
           write: (entry) => {

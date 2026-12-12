@@ -6,6 +6,14 @@ export class FileSystemPort extends Context.Tag("FileSystemPort")<
   {
     existsSync(path: string): boolean;
     pathExists(path: string): Effect.Effect<boolean, FileSystemError>;
+    inspectPath(path: string): Effect.Effect<
+      {
+        resolved: string;
+        exists: boolean;
+        regular: boolean;
+      },
+      FileSystemError
+    >;
     ensureDir(path: string): Effect.Effect<void, FileSystemError>;
     removeProjectFile(
       cwd: string,

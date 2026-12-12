@@ -43,6 +43,11 @@ export function executeRecovery(entry: JournalEntry, ports: RecoveryPorts) {
   return Effect.gen(function* () {
     const action = determineRecoveryAction(entry);
     if (action === "rollback_files" || action === "rollback_full") {
+      if (entry.hasExternalFiles) {
+        yield* ports.warn(
+          "Review files outside the project manually. Recovery leaves them in place.",
+        );
+      }
       for (const file of entry.plannedFiles) yield* ports.removeFile(file);
     }
     if (action === "rollback_full" && entry.lockfileBackup) {

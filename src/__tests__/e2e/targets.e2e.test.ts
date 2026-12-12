@@ -1,0 +1,91 @@
+import { execa } from "execa";
+import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+
+describe("installation targets", () => {
+  const cli = path.resolve("bin/regpick.js");
+  let root: string;
+  let cwd: string;
+  let other: string;
+  const install = (...targets: string[]) => {
+    const files = targets.map((target, i) => ({
+      path: `file-${i}.ts`,
+      target,
+      content: "generated",
+    }));
+    return writeFile(
+      path.join(cwd, "registry.json"),
+      JSON.stringify({ items: [{ name: "button", files }] }),
+    ).then(() => execa("node", [cli, "add", "registry.json", "button", "--yes"], { cwd }));
+  };
+  const unchanged = async () => {
+    const files = await readdir(cwd);
+    for (const name of ["regpick.lock.json", ".regpick-journal.json", "first.ts"]) {
+      expect(files).not.toContain(name);
+    }
+  };
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "regpick-targets-"));
+    cwd = path.join(root, "project");
+    other = path.join(root, "other");
+    await mkdir(cwd);
+    await mkdir(other);
+    return () => rm(root, { force: true, recursive: true });
+  });
+
+  it("checks missing parents below a linked directory before committing any file", async () => {
+    await symlink(other, path.join(cwd, "linked"), "junction");
+    await expect(install("first.ts", "linked/new/src/button.ts")).rejects.toThrow(
+      /outside project/,
+    );
+    await unchanged();
+    expect(await readdir(other)).toEqual([]);
+  });
+
+  it("honors the explicit option to write outside the project", async () => {
+    await writeFile(
+      path.join(cwd, "regpick.config.json"),
+      '{"install":{"allowOutsideProject":true}}',
+    );
+    await install("../other/new/button.ts");
+    expect(await readFile(path.join(other, "new/button.ts"), "utf8")).toBe("generated");
+  });
+
+  it("allows linked directories inside a project but detects duplicate resolved destinations", async () => {
+    const ui = path.join(cwd, "ui");
+    await mkdir(ui);
+    await symlink(ui, path.join(cwd, "linked"), "junction");
+    await expect(install("ui/button.ts", "linked/button.ts")).rejects.toThrow(/same path/);
+    await unchanged();
+    expect(await readdir(ui)).toEqual([]);
+    await install("linked/button.ts");
+    expect(await readFile(path.join(ui, "button.ts"), "utf8")).toBe("generated");
+  });
+
+  it("replaces a hard-linked file without changing the other copy", async () => {
+    const original = path.join(other, "original.ts");
+    await writeFile(original, "original");
+    await link(original, path.join(cwd, "button.ts"));
+    await install("button.ts");
+    expect(await readFile(original, "utf8")).toBe("original");
+    expect(await readFile(path.join(cwd, "button.ts"), "utf8")).toBe("generated");
+  });
+
+  it.each(["regpick.lock.json", ".regpick-journal.json", ".regpick-journal.json/child"])(
+    "protects %s from registry writes",
+    async (file) => {
+      await expect(install("first.ts", file)).rejects.toThrow(/state files/);
+      await unchanged();
+    },
+  );
+
+  it("rejects a file that a later target would need as its parent directory", async () => {
+    await expect(install("first.ts", "ui", "ui/child/button.ts")).rejects.toThrow(
+      /also required as a directory/,
+    );
+    await unchanged();
+  });
+});
