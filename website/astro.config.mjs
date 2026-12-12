@@ -34,6 +34,7 @@ export default defineConfig({
             },
             { label: "Registry Format", slug: "registry_format" },
             { label: "Command Stories", slug: "commands_stories" },
+            { label: "Architecture", slug: "architecture" },
             { label: "MVP Decisions", slug: "mvp-decisions" },
           ],
         },

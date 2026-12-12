@@ -1,0 +1,71 @@
+---
+title: Architecture
+description: Follow a Regpick command from argument parsing to file writes and recovery.
+---
+
+Regpick has two entry points. The executable starts at `bin/regpick.js` and runs
+the CLI in `src/index.ts`. Importing `defineConfig` from `regpick` loads
+`src/config.ts`, so a configuration file can use the public API without launching a
+second CLI process.
+
+## Where a change belongs
+
+| Concern | Source | Test the change with |
+| --- | --- | --- |
+| Arguments, aliases for flags, command selection | `src/interfaces/cli/parser.ts` | `src/interfaces/cli/__tests__` |
+| Configuration defaults and validation | `src/domain/configModel.ts`, `src/shell/config` | `npm run schema:generate` and the configuration tests |
+| Dependency ordering, output policy, selection and tracking | `src/domain` | `src/domain/__tests__` |
+| Local files, HTTP and registry formats | `src/registry` | `src/registry/__tests__` |
+| Orchestration and user decisions | `src/workflows` | `src/workflows/__tests__` |
+| File writes, lockfile, recovery and package manager processes | `src/interfaces/fs`, `src/execution` | `src/execution` tests and `npm run test:integration` |
+
+The parser converts arguments to a typed command and resolves the project directory
+once. The composition root in `src/interfaces/bootstrap/container.ts` connects Effect
+services for configuration, plugins, prompts, filesystem access and registry adapters.
+A workflow requests services through their ports. Tests can supply controlled
+implementations to reproduce failures without running a real package manager.
+
+## Installing and updating components
+
+1. **Select the work.** For `add`, resolve the source, selected items and their
+   registry dependencies. Apply the overwrite policy and prepare approved package
+   manager commands. For `update`, group installed components by their original
+   registry, compare prepared file paths and hashes with the lockfile, and request approval.
+2. **Prepare the files.** Both commands use `src/workflows/files.ts`. It loads source
+   content, rewrites import aliases, runs transform plugins in order and computes
+   hashes from the resulting content.
+3. **Check the targets.** `src/workflows/targets.ts` resolves existing directories,
+   including symlinks, and checks the whole batch for collisions and reserved paths.
+   New project files get an expected hash for recovery.
+4. **Commit.** `src/workflows/commit.ts` writes the journal, saves component files,
+   replaces the lockfile, runs approved dependency commands and clears the journal.
+   Each file replacement uses a temporary file in its own directory.
+
+## Recovery limits
+
+Each file replacement is atomic. The whole operation spans several files and can
+stop between steps. At the next valid command, `src/workflows/recover.ts` checks
+`.regpick-journal.json` before starting new work.
+
+| Last completed step | Next command |
+| --- | --- |
+| Prepared files | Remove newly created project files that match the expected hashes. |
+| Committed files | Also restore the saved lockfile when available. |
+| Committed lockfile | Preserve the files and lock records. Warn if dependency installation may be incomplete. |
+| Installed dependencies | Clear the remaining journal. |
+
+A failed rollback leaves the journal in place and stops the command. Regpick cannot
+restore previous contents of overwritten files or automatically remove external files.
+Keep existing work in version control. Review edits before approving updates, which
+compare registry content with the lockfile and can overwrite local changes.
+
+## Verifying a change
+
+Run `npm test` for the CLI and `npm run docs:build` for the site. The test setup
+builds the executable before running tests. When iterating on a prebuilt executable,
+use `SKIP_BUILD=1 npm run test:integration` only if the build already contains the
+source changes under test.
+
+GitHub Actions runs project checks on pull requests and pushes to `main`.
+Publication has its own workflow and requires npm authentication. A successful
+project check verifies the code and documentation independently of publication.

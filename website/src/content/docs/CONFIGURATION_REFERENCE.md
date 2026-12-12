@@ -61,7 +61,9 @@ Components and generic files default to `src/components/ui`. Icons default to
 - `install.overwritePolicy` controls conflicts during `add`. The default `"prompt"` asks
   about existing files. Use `"skip"` to keep them or `"overwrite"` to replace them.
 - `install.allowOutsideProject` defaults to `false`. Only enable it if you intend to write
-  files outside the project and trust the registry and plugins.
+  files outside the project and trust the registry and plugins. The CLI checks the
+  actual destination of linked directories before writing. It leaves external files
+  in place during recovery. See [recovery limits](/architecture/#recovery-limits).
 
 ## Plugins and TypeScript
 

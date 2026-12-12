@@ -2,7 +2,7 @@
 title: MVP Decisions
 ---
 
-These notes record the original prototype decisions. See the [configuration reference](/configuration_reference/) for current options and migration instructions.
+These notes record the original prototype decisions. See the [architecture guide](/architecture/) for current behavior and the [configuration reference](/configuration_reference/) for options and migration instructions.
 
 ## 1) Configuration
 

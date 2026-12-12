@@ -19,6 +19,8 @@ npx regpick add <registry-url>
 
 ## Development
 
+See the [architecture guide](website/src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.
+
 Use Node.js 24 and npm. Checks on pull requests and pushes to `main` also exercise the CLI on Node.js 20.19 or newer in the 20.x series.
 
 ```bash
