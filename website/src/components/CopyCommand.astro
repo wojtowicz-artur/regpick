@@ -1,0 +1,89 @@
+---
+interface Props {
+  label: string;
+}
+const { label } = Astro.props;
+---
+
+<regpick-copy>
+  <code><slot /></code>
+  <button type="button" aria-label={label} title={label}>
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <g>
+        <rect x="8" y="8" width="13" height="13" rx="2.5" />
+        <path d="M15.5 5V4.5a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H5" />
+      </g>
+      <path class="check" d="m4 12 5 5L20 6" />
+    </svg>
+  </button>
+  <span role="status"></span>
+</regpick-copy>
+
+<script>
+  class RegpickCopy extends HTMLElement {
+    connectedCallback() {
+      const code = this.querySelector("code")!;
+      const button = this.querySelector("button")!;
+      const status = this.querySelector<HTMLElement>('[role="status"]')!;
+      let timeout: number;
+      const reset = () => {
+        status.textContent = "";
+        button.classList.remove("copied");
+      };
+      button.onclick = async () => {
+        window.clearTimeout(timeout);
+        const command = code.textContent;
+        try {
+          await navigator.clipboard.writeText(command);
+          if (code.textContent !== command) return;
+          button.classList.add("copied");
+          status.textContent = "Copied!";
+        } catch {
+          window.getSelection()?.selectAllChildren(code);
+          status.textContent = "Select Copy to finish";
+        }
+        timeout = window.setTimeout(reset, 2200);
+      };
+      this.addEventListener("command-changed", reset);
+    }
+  }
+  customElements.define("regpick-copy", RegpickCopy);
+</script>
+
+<style>
+  regpick-copy {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-width: 0;
+  }
+  code { overflow-wrap: anywhere; }
+  code::before { content: "$ "; color: var(--command); }
+  button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: .45rem;
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  button:hover, button.copied { color: var(--sl-color-accent); background: var(--soft); }
+  .check, .copied g { display: none; }
+  .copied .check { display: block; }
+  span:not(:empty) {
+    position: absolute;
+    bottom: 90%;
+    right: 0;
+    white-space: nowrap;
+    background: var(--sl-color-white);
+    color: var(--sl-color-black);
+    padding: .3rem .6rem;
+    border-radius: .4rem;
+    font: 500 .8rem var(--sl-font);
+  }
+</style>

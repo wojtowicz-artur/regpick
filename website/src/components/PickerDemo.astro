@@ -1,4 +1,5 @@
 ---
+import CopyCommand from "./CopyCommand.astro";
 import { items } from "../data/demo.json";
 ---
 
@@ -14,7 +15,7 @@ import { items } from "../data/demo.json";
       </button>
     </div>
     <div class="body">
-      <code><span aria-hidden="true">$ </span><span class="runner">npx regpick</span> add <a href="/demo.json" download title="Download the demo registry">./demo.json</a></code>
+      <CopyCommand label="Copy add command"><span class="runner">npx regpick</span> add <a href="/demo.json" download title="Download the demo registry">./demo.json</a><span class="selection"></span></CopyCommand>
       <form autocomplete="off">
         <fieldset>
           <legend>Select components to install</legend>
@@ -35,6 +36,7 @@ import { items } from "../data/demo.json";
         <ul>
           {items.map(({files}) => <li><span>src/components/ui/<wbr />{files[0].path}</span></li>)}
         </ul>
+        <p>Packages <span>react</span> and <span>@types/react</span></p>
         <div class="controls">
           <a href="/demo.json" download>Download registry</a>
           <button type="button">Back</button>
@@ -53,10 +55,14 @@ import { items } from "../data/demo.json";
       const submit = form.querySelector("button")!;
       const preview = this.querySelector<HTMLElement>(".preview")!;
       const rows = preview.querySelectorAll("li");
+      const selection = this.querySelector(".selection")!;
+      const copy = this.querySelector("regpick-copy")!;
       const update = () => {
-        const count = boxes.filter((box) => box.checked).length;
-        output.value = count + " selected";
-        submit.disabled = count === 0;
+        const names = boxes.filter(box => box.checked).map(box => box.value);
+        selection.textContent = names.length ? " " + names.join(" ") : "";
+        copy.dispatchEvent(new Event("command-changed"));
+        output.value = names.length + " selected";
+        submit.disabled = names.length === 0;
       };
       const edit = () => {
         form.hidden = false;
@@ -97,7 +103,10 @@ import { items } from "../data/demo.json";
 
   document.addEventListener("regpick-manager", (event) => {
     const runner = document.querySelector("regpick-demo .runner");
-    if (runner) runner.textContent = (event as CustomEvent<string>).detail;
+    if (runner) {
+      runner.textContent = (event as CustomEvent<string>).detail;
+      runner.dispatchEvent(new Event("command-changed", { bubbles: true }));
+    }
   });
 </script>
 
@@ -143,10 +152,14 @@ import { items } from "../data/demo.json";
     padding: 1.25rem clamp(1rem, 1.75vw, 1.45rem) 1rem;
     font: .9rem/1.5 var(--sl-font-mono);
   }
-  code { display: block; margin-bottom: 1.2rem; }
-  code span:first-child, .runner { color: var(--command); }
+  .body :global(regpick-copy) { justify-content: space-between; margin: -.25rem -.55rem 1rem 0; min-height: 3.1em; }
+  .body :global(regpick-copy code) { text-wrap: balance; }
+  .runner { color: var(--command); }
+  .selection { color: var(--muted); }
+  .preview p { margin: .35rem 0 0; font: .82rem var(--sl-font); color: var(--muted); }
+  .preview p span { font: .8rem var(--sl-font-mono); color: var(--ink); }
   a { color: inherit; text-underline-offset: .2em; }
-  code a { text-decoration: none; }
+  .body a[title] { text-decoration: underline dotted var(--node); }
   a:hover { color: var(--sl-color-accent); text-decoration: underline; }
   fieldset { border: 0; padding: 0; min-width: 0; }
   legend, h2 {
@@ -203,7 +216,7 @@ import { items } from "../data/demo.json";
     input { appearance: auto; }
     input:checked::before { content: none; }
   }
-  ul { padding: 0; min-height: 7.4rem; }
+  ul { padding: 0; min-height: 5.55rem; }
   li { padding-left: .9rem; font-size: .86rem; overflow-wrap: anywhere; }
   li::before { content: "+"; color: var(--sl-color-accent); }
   [hidden] { display: none; }
@@ -244,6 +257,6 @@ import { items } from "../data/demo.json";
     .body { padding: 1rem; }
     .body, legend, h2, li { font-size: clamp(.74rem, 3.35vw, .875rem); }
     label { min-height: 2.25rem; }
-    ul { min-height: 9rem; }
+    ul { min-height: 6.75rem; }
   }
 </style>

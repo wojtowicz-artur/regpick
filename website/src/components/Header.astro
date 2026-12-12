@@ -1,5 +1,5 @@
 ---
-import { version } from "../../../package.json";
+import { version } from "../data/release";
 import Search from "@astrojs/starlight/components/Search.astro";
 import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
 import SocialIcons from "@astrojs/starlight/components/SocialIcons.astro";
@@ -39,6 +39,7 @@ const links = [
           {links.map(([label, url]) => <a href={url}>{label}</a>)}
           <a href="/how_to/">How-to Guides</a>
           <a href="/registry_format/">Registry Format</a>
+          <a href="/roadmap/">Road to 1.0</a>
         </nav>
       </>
     )}
@@ -175,6 +176,9 @@ const links = [
       position: fixed;
       inset: var(--sl-nav-height) 0 auto;
       width: 100%;
+      max-height: calc(100dvh - var(--sl-nav-height));
+      overflow-y: auto;
+      overscroll-behavior: contain;
       background: var(--sl-color-bg);
       border: 0;
       border-bottom: 1px solid var(--border);

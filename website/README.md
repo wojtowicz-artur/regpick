@@ -1,49 +1,22 @@
-# Starlight Starter Kit: Basics
+# Regpick website
 
-[![Built with Starlight](https://astro.badg.es/v2/built-with-starlight/tiny.svg)](https://starlight.astro.build)
+The landing page and documentation use Astro and Starlight. Run the following commands in `website/` with Node.js 24 and npm.
 
-```
-npm create astro@latest -- --template starlight
-```
-
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
-
-## 🚀 Project Structure
-
-Inside of your Astro + Starlight project, you'll see the following folders and files:
-
-```
-.
-├── public/
-├── src/
-│   ├── assets/
-│   ├── content/
-│   │   └── docs/
-│   └── content.config.ts
-├── astro.config.mjs
-├── package.json
-└── tsconfig.json
+```sh
+npm ci
+npm run dev
 ```
 
-Starlight looks for `.md` or `.mdx` files in the `src/content/docs/` directory. Each file is exposed as a route based on its file name.
+## Verify a change
 
-Images can be added to `src/assets/` and embedded in Markdown with a relative link.
+- `npm run check` checks Astro components and TypeScript.
+- `npm run build` runs the type checker, generates the static site and Pagefind index, then verifies links, anchors and release checksums.
+- `npm run preview` serves the production build. Use it to test search, the package manager selector, copying commands and the demo on desktop and mobile.
 
-Static assets, like favicons, can be placed in the `public/` directory.
+## Update the site
 
-## 🧞 Commands
+Use `npm outdated` and `npm audit` to review dependencies. Check Starlight’s Astro and Markdown peer ranges before a major upgrade. Keep TypeScript within the range supported by `@astrojs/check`.
 
-All commands are run from the root of the project, from a terminal:
+Edit guides in `src/content/docs/` and sidebar entries in `astro.config.mjs`. The demo reads `src/data/demo.json`. The sample registry comes from `../examples/simple-utils-registry/`.
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Check out [Starlight’s docs](https://starlight.astro.build/), read [the Astro documentation](https://docs.astro.build), or jump into the [Astro Discord server](https://astro.build/chat).
+The homepage uses the downloadable build specified in `src/data/release.ts`. When changing it, update the getting started guide and provide the matching archive and SHA-256 file in `public/releases/`. Keep previous downloads available for projects that reference them. The archive on the changelog page reads `../CHANGELOG.md`.

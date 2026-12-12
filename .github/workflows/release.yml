@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    # Site deployments and changes to this workflow do not publish a new CLI.
+    paths-ignore:
+      - 'website/**'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
       dry_run:

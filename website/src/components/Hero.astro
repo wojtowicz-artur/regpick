@@ -1,6 +1,7 @@
 ---
 import DefaultHero from "@astrojs/starlight/components/Hero.astro";
 import { Icon } from "@astrojs/starlight/components";
+import { version } from "../data/release";
 import RegistryStack from "./RegistryStack.astro";
 import Terminal from "./Terminal.astro";
 import Features from "./Features.astro";
@@ -17,11 +18,15 @@ const github = "https://github.com/wojtowicz-artur/regpick";
       <h1 id="_top" data-page-title tabindex="-1">
         Pick components. <span>Own the code.</span>
       </h1>
-      <p>A lightweight CLI to install components from any shadcn-compatible registry.</p>
+      <p>Install from shadcn-compatible registries and preview every update.</p>
       <div class="actions">
         <a class="primary" href="/getting-started/">Get started <Icon name="right-arrow" size="1.15rem" /></a>
         <a href={github}><Icon name="github" size="1.12rem" /> View on GitHub</a>
       </div>
+      <a class="release" href="/changelog/">
+        <span>v{version}</span> File previews and three-way merges
+        <Icon name="right-arrow" size=".95rem" />
+      </a>
     </section>
     <div class="showcase grid-joints">
       <div class="inner">
@@ -39,7 +44,7 @@ const github = "https://github.com/wojtowicz-artur/regpick";
         <a href="/commands_stories/#plan-from-nodejs">Plan from Node.js</a>
         <a href="/commands_stories/#read-json-in-scripts">Read JSON in scripts</a>
       </nav>
-      <span>MIT License</span>
+      <a href="/roadmap/">Road to 1.0</a>
       <a href="/getting-started/">Docs</a>
       <a href="https://www.npmjs.com/package/regpick">npm</a>
       <a href={github}>GitHub</a>
@@ -52,7 +57,7 @@ const github = "https://github.com/wojtowicz-artur/regpick";
     text-align: center;
     position: relative;
     isolation: isolate;
-    padding: clamp(2.5rem, 6vh, 3.35rem) 1rem clamp(2.65rem, 6.7vh, 3.85rem);
+    padding: clamp(2.5rem, 6vh, 3.35rem) 1rem clamp(1.7rem, 4.2vh, 2.45rem);
     background: radial-gradient(ellipse at 50% 12%, color-mix(in srgb, var(--tint) 9%, transparent), transparent 70%);
   }
   .intro::before {
@@ -104,7 +109,7 @@ const github = "https://github.com/wojtowicz-artur/regpick";
     border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
     background-color: var(--soft);
     box-shadow: inset 0 1px 0 #ffffff0b;
-    transition: background-color .18s, border-color .18s;
+    transition: border-color .18s;
   }
   .actions a:hover { border-color: var(--muted); }
   .actions .primary {
@@ -113,6 +118,18 @@ const github = "https://github.com/wojtowicz-artur/regpick";
     font-weight: 560;
   }
   .primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--muted)); }
+  .release {
+    margin-top: 1.35rem;
+    gap: .55rem;
+    font-size: .865rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .release span {
+    font: 500 .78rem var(--sl-font-mono);
+    color: var(--command);
+  }
+  .release:hover { color: var(--sl-color-accent); }
   .showcase {
     border-block: 1px solid var(--border);
     position: relative;
@@ -151,7 +168,7 @@ const github = "https://github.com/wojtowicz-artur/regpick";
   }
   footer a:hover { color: var(--sl-color-accent); }
   @media (min-width: 50.01rem) and (max-height: 51rem) {
-    .intro { padding-block: 2rem 2.45rem; }
+    .intro { padding-block: 1.75rem 1.6rem; }
     h1 { margin-top: 1.35rem; }
     p { margin-block: .8rem 1.4rem; }
   }
@@ -159,7 +176,9 @@ const github = "https://github.com/wojtowicz-artur/regpick";
     .inner { width: 100%; border: none; }
   }
   @media (max-width: 50rem) {
-    .intro { padding: 2.6rem 1rem 2.7rem; }
+    .intro { padding: 2.3rem 1rem 1.8rem; }
+    .release { gap: .4rem; font-size: clamp(.72rem, 3.2vw, .85rem); }
+    .release span { font-size: .94em; }
     h1 { margin-top: 1.4rem; font-size: clamp(1.88rem, 8.6vw, 2.85rem); }
     h1 span { display: block; }
     p { margin-block: 1rem 1.55rem; max-width: 28rem; }
@@ -167,6 +186,6 @@ const github = "https://github.com/wojtowicz-artur/regpick";
     .actions { gap: .55rem; }
     .actions a { width: min(48%, 10rem); font-size: clamp(.77rem, 3.5vw, .93rem); gap: .4rem; }
     footer { flex-wrap: wrap; gap: .92rem; }
-    footer span { display: none; }
+    footer > a[href="/roadmap/"] { display: none; }
   }
 </style>
