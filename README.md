@@ -49,5 +49,8 @@ Use `npm run test:integration` to run the end-to-end CLI tests on their own.
 Run `npm run schema:generate` after changing the [configuration model](src/domain/configModel.ts).
 Tests compare the published JSON schema with the model and validate representative configurations.
 
-For the documentation site, run `npm ci --prefix website` and `npm run docs:dev` from the repository root.
+The documentation site uses Astro 7 and has a separate lockfile. Use Node.js 24 for this workflow.
+Run `npm ci --prefix website` and `npm run docs:dev` from the repository root.
+When Astro starts in the background, use `npm --prefix website run dev -- status` to check the server
+and `npm --prefix website run dev -- stop` to stop it.
 Use `npm run docs:build` to build the static site and check local links and section anchors.
