@@ -97,6 +97,25 @@ The cache is opt-in and scoped to the current project. Offline mode skips
 package installs. See the [cache guide](website/src/content/docs/COMMANDS_STORIES.md#work-offline)
 for freshness and cleanup rules.
 
+## Plan from Node.js
+
+Install `regpick` in your project and use the read-only client in an ES module.
+
+```js
+import { createRegpick } from "regpick";
+
+const regpick = createRegpick({ cwd: process.cwd() });
+const plan = await regpick.plan({ registry: "ui", components: ["button"] });
+if (plan.status === "error") throw new Error(plan.error.message);
+console.log(plan.components, plan.packages);
+```
+
+Use a configured alias such as `ui`, a path or a registry URL. The client
+returns the same versioned results as `--json`. It can inspect a project,
+validate a registry and preview additions, updates and removals. See the
+[Node.js guide](website/src/content/docs/COMMANDS_STORIES.md#plan-from-nodejs)
+for options, cancellation and trust requirements.
+
 ## Development
 
 See the [architecture guide](website/src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.

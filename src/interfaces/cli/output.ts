@@ -1,6 +1,8 @@
 import { Effect } from "effect";
 import { stripVTControlCharacters, styleText } from "node:util";
-import { type AppError, type AppErrorKind, ValidationError } from "@/core/errors.js";
+import { type AppError, ValidationError } from "@/core/errors.js";
+import type { RegpickResult } from "@/sdk/results.generated.js";
+import { commandResult, failureResult } from "../result.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
 import type {
   CommandResult,
@@ -13,24 +15,12 @@ import { PromptPort } from "@/interfaces/prompt/port.js";
 import { describeDependency } from "@/workflows/dependencies.js";
 import { describeFile } from "@/workflows/merge.js";
 
-export function writeJson(
-  result:
-    | CommandResult
-    | { status: "error"; error: { code: AppErrorKind; message: string; details?: unknown } }
-    | { status: "help"; usage: string },
-) {
-  process.stdout.write(JSON.stringify({ schemaVersion: 1, ...result }) + "\n");
+export function writeJson(result: RegpickResult) {
+  process.stdout.write(JSON.stringify(result) + "\n");
 }
 
 export function writeJsonError(error: AppError) {
-  writeJson({
-    status: "error",
-    error: {
-      code: error._tag,
-      message: error.message,
-      details: error._tag === "ValidationError" ? error.details : undefined,
-    },
-  });
+  writeJson(failureResult(error));
 }
 
 function failureMessage(result: CommandResult, check: boolean) {
@@ -203,7 +193,7 @@ export const presentCommand = (intent: CommandIntent, result: CommandResult | vo
     if (result) {
       const failure = failureMessage(result, "check" in intent.flags && !!intent.flags.check);
       if ("json" in intent.flags && intent.flags.json) {
-        writeJson(result);
+        writeJson(commandResult(result));
         return failure ? 1 : 0;
       }
       yield* showResult(result);

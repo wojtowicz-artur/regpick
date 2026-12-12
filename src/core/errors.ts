@@ -110,6 +110,8 @@ export function toAppError(error: unknown, fallbackKind: AppErrorKind = "Runtime
     typeof error === "object" &&
     "_tag" in error &&
     typeof error._tag === "string" &&
+    "message" in error &&
+    typeof error.message === "string" &&
     appErrorTags.has(error._tag as AppErrorKind)
   ) {
     return error as AppError;

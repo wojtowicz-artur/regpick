@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import type { RemoveIntent } from "./models/intent.js";
+import type { ValidationDetails } from "./models/results.js";
 import type { RegpickLockfile } from "./models/state.js";
 import { registryId } from "./registrySource.js";
 import { selectInstalled } from "./updatePlan.js";
@@ -46,7 +47,7 @@ export const selectRemoval = (
       const pairs = dependents.map(({ name, dependency }) => `${name} requires ${dependency}`);
       return yield* new ValidationError({
         message: `Cannot remove components still in use: ${pairs.join(", ")}. Include the dependents in the same removal or keep their dependencies.`,
-        details: { dependents },
+        details: { dependents } satisfies ValidationDetails,
       });
     }
     return { selected, next };

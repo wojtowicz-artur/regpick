@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
-import type { DependencyIssue, PreviewResult } from "@/domain/models/results.js";
+import type { DependencyIssue, PreviewResult, ValidationDetails } from "@/domain/models/results.js";
 import {
   buildChangeSet,
   type InstalledComponents,
@@ -115,7 +115,7 @@ export const planInstallation = (
     if (conflicts.length)
       return yield* new ValidationError({
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,
-        details: { conflicts },
+        details: { conflicts } satisfies ValidationDetails,
       });
     return { plan, declarations, packages, warnings: unverified, skipped };
   });

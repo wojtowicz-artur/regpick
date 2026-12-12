@@ -13,6 +13,21 @@ export function parseSelectedNames(rawSelectFlag: string | undefined): string[] 
     .filter(Boolean);
 }
 
+export function validateUpdateSelection(
+  components: string[],
+  exclude: string[],
+  flags: { merge?: boolean; overwrite?: boolean },
+) {
+  if (flags.merge && flags.overwrite)
+    throw new ValidationError({ message: "Choose either --merge or --overwrite." });
+  const excluded = new Set(exclude);
+  const overlap = components.filter((name) => excluded.has(name));
+  if (overlap.length)
+    throw new ValidationError({
+      message: `Cannot both update and exclude: ${overlap.join(", ")}.`,
+    });
+}
+
 export function filterItemsByQuery(items: RegistryItem[], query: string): RegistryItem[] {
   if (!query) {
     return items;

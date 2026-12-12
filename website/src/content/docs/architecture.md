@@ -6,8 +6,10 @@ description: Follow a Regpick command from argument parsing to file writes and r
 Regpick has two entry points. The executable starts at `bin/regpick.js` and runs
 the CLI in `src/index.ts`. Importing `defineConfig` from `regpick` loads
 `src/config.ts`, so a configuration file can use the public API without launching a
-second CLI process. This entry point exports an identity function and SDK
-types. It also works in older CommonJS templates loaded by Regpick.
+second CLI process. This entry point exports an identity function, SDK types and
+the [read-only Node.js client](/commands_stories/#plan-from-nodejs). The client
+loads its query implementation on first use. Configuration imports stay small
+and also work in older CommonJS templates loaded by Regpick.
 
 The CLI uses Effect 4. The build bundles the parts it uses and copies the
 upstream license and notices into `dist/licenses/effect`. Consumers do not
@@ -20,6 +22,7 @@ package test checks both use cases outside the development checkout.
 | --- | --- | --- |
 | Arguments, aliases for flags, command selection | `src/interfaces/cli/parser.ts` | `src/interfaces/cli/__tests__` |
 | Command results and terminal or JSON output | `src/domain/models/results.ts`, `src/interfaces/cli/output.ts` | `src/__tests__/e2e/json.e2e.test.ts` |
+| Programmatic plans and inspections | `src/sdk/client.ts`, `src/client.ts`, `src/query.ts` | `src/__tests__/e2e/client.e2e.test.ts` and `npm run test:package` |
 | Configuration defaults and validation | `src/domain/configModel.ts`, `src/interfaces/config` | `npm run schema:generate` and the configuration tests |
 | Plugin contracts | `src/sdk` | `npm run typecheck` and the plugin tests |
 | Dependency ordering, output policy, selection and tracking | `src/domain` | `src/domain/__tests__` |
@@ -37,6 +40,12 @@ The CLI renders the same result for a terminal or serializes it as JSON. It
 chooses the exit code separately so a failed project check or a pending update
 retains its detailed result. Only explicit diff requests add patch text to the
 preview. The JSON renderer never serializes a raw installation plan.
+
+`src/query.ts` validates method inputs and constructs only inspection or preview
+commands. It calls `commandProgram` directly, without invoking the CLI parser
+or terminal renderer. Both clients use `src/interfaces/result.ts` to add the
+schema version and expose only public error fields. A shared prompt service
+rejects unexpected interactive choices in JSON mode and in Node.js queries.
 
 `npm run schema:generate` emits the configuration and CLI result schemas.
 The result models in `src/domain/models/results.ts` provide the TypeScript

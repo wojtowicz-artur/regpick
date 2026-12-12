@@ -2,7 +2,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
-import { parseSelectedNames } from "@/domain/selection.js";
+import { parseSelectedNames, validateUpdateSelection } from "@/domain/selection.js";
 
 const options = {
   offline: { type: "boolean" },
@@ -173,8 +173,6 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
       };
     }
     case "update": {
-      if (values.merge && overwrite)
-        throw new ValidationError({ message: "Choose either --merge or --overwrite." });
       const components = [...new Set(positionals.slice(1))];
       if (components.some((name) => !name.trim()))
         throw new ValidationError({ message: "Expected a non-empty component name." });
@@ -183,11 +181,7 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
       if (values.exclude?.some((value) => !parseSelectedNames(value).length))
         throw new ValidationError({ message: "Expected component names for --exclude." });
       const exclude = [...new Set(values.exclude?.flatMap(parseSelectedNames))];
-      const overlap = components.filter((name) => exclude.includes(name));
-      if (overlap.length)
-        throw new ValidationError({
-          message: `Cannot both update and exclude: ${overlap.join(", ")}.`,
-        });
+      validateUpdateSelection(components, exclude, values);
       return {
         command,
         flags: {

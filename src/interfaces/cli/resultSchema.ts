@@ -1,34 +1,23 @@
 import { Codegen, Schema as S, SchemaRepresentation } from "effect";
 import { format } from "oxfmt";
 import { appErrorKinds } from "@/core/errors.js";
-import { commandResults, dependencyIssue } from "@/domain/models/results.js";
+import { commandResults, validationDetails } from "@/domain/models/results.js";
+import { schemaVersion } from "../result.js";
 
 // Schema generation and tests only. Runtime output uses the corresponding
 // TypeScript model, without a second encoding or a schema dependency at startup.
 function resultSchema() {
-  const details = S.Union([
-    S.Struct({ conflicts: S.Array(dependencyIssue) }),
-    S.Struct({
-      dependents: S.Array(
-        S.Struct({
-          name: S.String,
-          source: S.NullOr(S.String),
-          dependency: S.String,
-        }),
-      ),
-    }),
-  ]);
   const error = S.Struct({
     status: S.Literal("error"),
     error: S.Struct({
       code: S.Literals(appErrorKinds),
       message: S.String,
-      details: S.optionalKey(details),
+      details: S.optionalKey(validationDetails),
     }),
   });
   const help = S.Struct({ status: S.Literal("help"), usage: S.String });
   const responses = [...commandResults, error, help].map((model) =>
-    S.Struct({ schemaVersion: S.Literal(1), ...model.fields }),
+    S.Struct({ schemaVersion: S.Literal(schemaVersion), ...model.fields }),
   );
   return S.Union(responses);
 }

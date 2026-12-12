@@ -43,23 +43,64 @@ async function installPackage() {
     );
   }
   const run = (...args) => execa(process.execPath, args, { cwd: consumer });
-  await run(
+  await writeJson(path.join(consumer, "registry.json"), {
+    items: [
+      { name: "sample", files: [{ path: "sample.ts", target: "sample.ts", content: "sample" }] },
+    ],
+  });
+  const before = await readdir(consumer);
+  const result = await run(
     "--input-type=module",
     "-e",
     `
     import assert from "node:assert/strict";
     import {createRequire} from "node:module";
-    import {defineConfig} from "regpick";
+    const snapshot = () => ["SIGINT","SIGTERM","uncaughtException","unhandledRejection"].map(name => process.listeners(name));
+    const original = snapshot();
+    const cwd = process.cwd();
+    const exit = process.exitCode;
+    const { defineConfig, createRegpick } = await import("regpick");
     const require = createRequire(import.meta.url);
     assert.equal(require("regpick/regpick.config.schema.json").title, "regpick config");
     assert.equal(require("regpick/regpick.result.schema.json").title, "regpick CLI result v1");
     assert.equal(defineConfig({install:{overwritePolicy:"skip"}}).install.overwritePolicy, "skip");
+    const client = createRegpick({ cwd });
+    const plan = await client.plan({registry:"registry.json", components:["sample"]});
+    assert.equal(plan.status, "preview", JSON.stringify(plan));
+    assert.equal(plan.components[0].files.created, 1);
+    assert.equal((await client.list("unknown.json")).status, "error");
+    assert.equal(process.cwd(), cwd);
+    assert.equal(process.exitCode, exit);
+    assert.deepEqual(snapshot(), original);
   `,
   );
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr, "");
+  assert.deepEqual(await readdir(consumer), before);
   await writeFile(
     path.join(consumer, "config.ts"),
     `
-    import {defineConfig, type RegpickPlugin, type RegpickConfigInput, type RegpickResult} from "regpick";
+    import {createRegpick, defineConfig, type RegpickPlugin, type RegpickConfigInput, type RegpickResult, type RegpickResponse} from "regpick";
+    const client = createRegpick({ cwd: process.cwd(), signal: new AbortController().signal });
+    const plan: RegpickResponse<"add"> = await client.plan({ registry: "ui", components: ["button"] as const });
+    if (plan.status === "error") {
+      const code: string = plan.error.code;
+    } else {
+      const action: string = plan.components[0].files.details[0].action;
+      const command: "add" = plan.command;
+    }
+    const status = await client.status();
+    if (status.status !== "error") {
+      const command: "status" = status.command;
+      // @ts-expect-error Only previews report planned package installs.
+      status.packages;
+    }
+    // @ts-expect-error A plan cannot apply changes.
+    client.planUpdate({dryRun: false});
+    // @ts-expect-error The API requires explicit names for removals.
+    client.planRemoval({});
+    // @ts-expect-error No writable command exists on the client.
+    client.add("ui", "button");
     function inspect(result: RegpickResult) {
       if (result.status === "error") return result.error.code;
       if (result.status === "updates_available") return result.components[0]?.files.conflicts;

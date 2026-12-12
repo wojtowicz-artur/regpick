@@ -1,6 +1,16 @@
 import type { PluginConfig, RegpickPlugin } from "./sdk/index.js";
 export type { RegpickPlugin, PluginConfig, TransformContext } from "./sdk/index.js";
 export type { RegpickResult } from "./sdk/results.generated.js";
+export type {
+  PlanOptions,
+  RegpickClient,
+  RegpickFailure,
+  RegpickOptions,
+  RegpickResponse,
+  RemovalPlanOptions,
+  UpdatePlanOptions,
+} from "./sdk/client.js";
+export { createRegpick } from "./client.js";
 
 export type RegpickConfig = Omit<PluginConfig, "plugins"> & {
   readonly plugins: (string | RegpickPlugin)[];

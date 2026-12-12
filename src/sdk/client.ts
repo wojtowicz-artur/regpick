@@ -1,0 +1,49 @@
+import type { RegpickResult } from "./results.generated.js";
+
+type Success = Extract<RegpickResult, { command: string }>;
+type ByCommand = { [R in Success as R["command"]]: R };
+export type RegpickFailure = Extract<RegpickResult, { status: "error" }>;
+export type RegpickResponse<C extends keyof ByCommand> =
+  | (ByCommand[C] & { readonly command: C })
+  | RegpickFailure;
+
+export interface RegpickOptions {
+  /** Project directory, resolved when creating the client. */
+  readonly cwd?: string;
+  /** Read local registries or existing cached responses without HTTP. */
+  readonly offline?: boolean;
+  /** Cancel pending and future requests on this client. */
+  readonly signal?: AbortSignal;
+}
+
+export type PlanOptions = {
+  readonly registry: string;
+  readonly components: readonly string[];
+  readonly diff?: boolean;
+  readonly overwrite?: boolean;
+};
+
+export type UpdatePlanOptions = {
+  readonly registry?: string;
+  readonly components?: readonly string[];
+  readonly exclude?: readonly string[];
+  readonly diff?: boolean;
+  readonly merge?: boolean;
+  readonly overwrite?: boolean;
+};
+
+export type RemovalPlanOptions = {
+  readonly components: readonly string[];
+  readonly registry?: string;
+};
+
+/** Read-only operations. Check result.status before accessing command-specific fields. */
+export interface RegpickClient {
+  list(registry?: string): Promise<RegpickResponse<"list">>;
+  validate(registry: string): Promise<RegpickResponse<"validate">>;
+  status(): Promise<RegpickResponse<"status">>;
+  doctor(): Promise<RegpickResponse<"doctor">>;
+  plan(options: PlanOptions): Promise<RegpickResponse<"add">>;
+  planUpdate(options?: UpdatePlanOptions): Promise<RegpickResponse<"update">>;
+  planRemoval(options: RemovalPlanOptions): Promise<RegpickResponse<"remove">>;
+}

@@ -6,6 +6,7 @@ import { runCommand } from "@/bootstrap.js";
 import { type AppError, toAppError } from "@/core/errors.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { writeJson, writeJsonError } from "@/interfaces/cli/output.js";
+import { schemaVersion } from "@/interfaces/result.js";
 
 const args = process.argv.slice(2);
 const separator = args.indexOf("--");
@@ -71,7 +72,7 @@ function run() {
 
     const intent = parseCliArgs(args);
     if (!intent) {
-      if (json) writeJson({ status: "help", usage });
+      if (json) writeJson({ schemaVersion, status: "help", usage });
       else console.log(usage);
       return;
     }

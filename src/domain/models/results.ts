@@ -167,3 +167,11 @@ export type CacheResult = typeof cache.Type;
 
 export const commandResults = [list, inspection, add, update, validation, removal, cache] as const;
 export type CommandResult = (typeof commandResults)[number]["Type"];
+
+export const validationDetails = S.Union([
+  S.Struct({ conflicts: S.Array(dependencyIssue) }),
+  S.Struct({
+    dependents: S.Array(S.Struct({ name: text, source: nullable, dependency: text })),
+  }),
+]);
+export type ValidationDetails = typeof validationDetails.Type;

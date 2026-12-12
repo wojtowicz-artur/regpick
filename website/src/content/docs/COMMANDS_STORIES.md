@@ -401,6 +401,60 @@ and each component's requirement. A blocked removal lists the remaining users
 of each component in `error.details.dependents`. Use the codes and structured
 fields when branching in a script. Human-readable messages can change.
 
+## Plan from Node.js
+
+Install `regpick` as a project dependency. In a Node.js ES module, create a
+client for the directory that holds your project. This example checks whether
+updating a component would conflict with any local files.
+
+```ts
+import { createRegpick } from "regpick";
+
+const regpick = createRegpick({ cwd: process.cwd() });
+const result = await regpick.planUpdate({ registry: "ui", components: ["button"] });
+if (result.status === "error") throw new Error(result.error.message);
+for (const component of result.components) {
+  for (const file of component.files.details) {
+    if (file.action === "conflict") console.log(component.name, file.path);
+  }
+}
+```
+
+All methods return promises with the [JSON result format](#read-json-in-scripts).
+TypeScript narrows each result to the corresponding command or a `RegpickFailure`.
+Check `status === "error"` first. Findings such as `issues_found` and
+`updates_available` are successful queries with details for review.
+
+| Method | Use |
+| --- | --- |
+| `list(registry?)` | List a registry or the first configured source. |
+| `validate(registry)` | Check the manifest, source files and dependency graph. |
+| `status()` | Inspect tracked files and report local modifications. |
+| `doctor()` | Diagnose missing files, package conflicts and pending operations. |
+| `plan({ registry, components })` | Preview an addition, including required components and packages. |
+| `planUpdate(options?)` | Preview all updates or filter with `registry`, `components` and `exclude`. |
+| `planRemoval({ components, registry? })` | Check dependents and preview which files would be kept or deleted. |
+
+Use arrays of names for `components` and `exclude`. Supply at least one name
+when passing `components`. On additions and updates, `diff: true` includes
+patch text that may contain private code. Use `overwrite: true` to preview
+replacements. Updates also support `merge: true` to try
+[saved merge bases](#merge-local-edits). Choose only one of these two policies.
+
+`createRegpick({ cwd, offline, signal })` accepts three optional settings.
+It resolves `cwd` once, defaulting to the current working directory. Configuration
+discovery includes parent directories, as in the CLI. Use `offline: true` to
+restrict built-in adapters to local files and [existing cache entries](#work-offline).
+Pass an `AbortSignal` to cancel pending and future queries on that client.
+Cancelled queries return an error with code `UserCancelled`. Invalid client
+options throw a `TypeError` on construction. Invalid queries return `ValidationError`.
+
+The client never prompts, installs packages, applies a plan, writes cache
+entries or recovers a journal. It leaves the host process's working directory,
+exit code and signal handlers alone. Only use it with trusted projects.
+Configuration scripts and plugins run in the calling process and can perform
+their own I/O, including network requests.
+
 ## Pack a directory
 
 ```bash

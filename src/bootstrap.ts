@@ -21,6 +21,7 @@ import { readConfig } from "@/interfaces/config/loader.js";
 import { loadPlugins } from "@/interfaces/config/plugins.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { createClackPromptLive } from "@/interfaces/prompt/clack.js";
+import { nonInteractive } from "@/interfaces/prompt/nonInteractive.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import {
   ShadcnRegistryAdapter,
@@ -177,8 +178,12 @@ export function commandProgram(
 }
 
 export function runCommand(intent: CommandIntent, signal: AbortSignal) {
+  const prompts =
+    "json" in intent.flags && intent.flags.json
+      ? Layer.succeed(PromptPort, nonInteractive)
+      : createClackPromptLive();
   return commandProgram(intent, signal).pipe(
     Effect.flatMap((result) => presentCommand(intent, result)),
-    Effect.provide(Layer.merge(createNodeFileSystemLive(), createClackPromptLive())),
+    Effect.provide(Layer.merge(createNodeFileSystemLive(), prompts)),
   );
 }
