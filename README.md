@@ -19,7 +19,7 @@ npx regpick add <registry-url>
 
 ## Development
 
-Use Node.js 24 and npm. The pull request checks also exercise the CLI on Node.js 20.19 or newer in the 20.x series.
+Use Node.js 24 and npm. Checks on pull requests and pushes to `main` also exercise the CLI on Node.js 20.19 or newer in the 20.x series.
 
 ```bash
 npm ci
