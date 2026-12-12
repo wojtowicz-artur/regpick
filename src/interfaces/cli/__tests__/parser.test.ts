@@ -1,0 +1,68 @@
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { ValidationError } from "@/core/errors.js";
+import { parseCliArgs } from "../parser.js";
+
+describe("CLI arguments", () => {
+  it("normalizes the working directory and accepts the documented selection forms", () => {
+    const intent = parseCliArgs([
+      "--cwd",
+      "./nested",
+      "add",
+      "ui",
+      "button",
+      "--components=icon",
+      "--select",
+      "card, label",
+      "-y",
+    ]);
+    expect(intent).toMatchObject({
+      command: "add",
+      source: "ui",
+      flags: {
+        cwd: path.resolve("nested"),
+        components: ["button", "icon", "card", "label"],
+        yes: true,
+      },
+    });
+  });
+
+  it("supports help, short flags and a positional separator", () => {
+    expect(parseCliArgs([])).toBeNull();
+    expect(parseCliArgs(["add", "--help"])).toBeNull();
+    expect(parseCliArgs(["update", "-ay"])).toMatchObject({
+      command: "update",
+      flags: { all: true, yes: true },
+    });
+    expect(parseCliArgs(["init", "-f"])).toMatchObject({ command: "init", flags: { force: true } });
+    expect(parseCliArgs(["list", "--", "-custom"])).toMatchObject({
+      command: "list",
+      source: "-custom",
+    });
+  });
+
+  it.each(
+    [
+      ["init", "--force=false"],
+      ["add", "ui", "--yes=false"],
+      ["add", "ui", "--overwrite=false"],
+      ["update", "--all=false"],
+      ["init", "--cwd"],
+      ["list", "--cwd="],
+      ["add", "ui", "--select"],
+      ["add", "ui", "--components=,,"],
+      ["add", "ui", "--all", "button"],
+      ["add", "ui", "--all", "--select=button"],
+      ["add", "ui", "--overwite"],
+      ["update", "--select=button"],
+      ["update", "button"],
+      ["list", "source", "extra"],
+      ["pack", "source", "manifest.json", "extra"],
+      ["pack"],
+      ["add"],
+      ["unknown"],
+    ].map((args) => ({ args })),
+  )("rejects invalid arguments $args", ({ args }) => {
+    expect(() => parseCliArgs(args)).toThrow(ValidationError);
+  });
+});

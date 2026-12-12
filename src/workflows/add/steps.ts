@@ -27,7 +27,7 @@ export const loadSelection = (intent: AddIntent) =>
     const config = yield* ConfigTag;
     const source = resolveRegistrySource(intent.source, config.registry.sources);
     const manifest = yield* registry.loadManifest(source);
-    const explicit = yield* selectItemsFromFlags(manifest.items, intent);
+    const explicit = yield* selectItemsFromFlags(manifest.items, intent.flags);
     const selection = explicit ?? (yield* prompt.selectItems(manifest.items, intent));
     const { resolvedItems, missingDependencies } = yield* resolveRegistryDependencies(
       selection,

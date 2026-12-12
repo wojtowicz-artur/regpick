@@ -1,13 +1,13 @@
 import { Effect } from "effect";
-import { appError, type AppError } from "@/core/errors.js";
-import type { AddIntent, CommandContext, RegistryItem } from "@/domain/models/index.js";
+import { ValidationError } from "@/core/errors.js";
+import type { AddFlags, RegistryItem } from "@/domain/models/index.js";
 
-export function parseSelectedNames(rawSelectFlag: string | boolean | undefined): string[] {
+export function parseSelectedNames(rawSelectFlag: string | undefined): string[] {
   if (!rawSelectFlag) {
     return [];
   }
 
-  return String(rawSelectFlag)
+  return rawSelectFlag
     .split(",")
     .map((entry) => entry.trim())
     .filter(Boolean);
@@ -30,25 +30,18 @@ export function filterItemsByQuery(items: RegistryItem[], query: string): Regist
 
 export function selectItemsFromFlags(
   items: RegistryItem[],
-  contextOrIntent: CommandContext | AddIntent,
-): Effect.Effect<RegistryItem[] | null, AppError> {
-  const flags = "args" in contextOrIntent ? contextOrIntent.args.flags : contextOrIntent.flags;
-  let explicit = parseSelectedNames(flags.select);
-  if (explicit.length === 0 && Array.isArray(flags.components)) {
-    explicit = flags.components;
-  }
+  { all, components }: Pick<AddFlags, "all" | "components">,
+): Effect.Effect<RegistryItem[] | null, ValidationError> {
+  if (all) return Effect.succeed(items);
+  if (!components?.length) return Effect.succeed(null);
 
-  if (flags.all) {
-    return Effect.succeed(items);
+  const names = new Set(components);
+  const selected = items.filter((item) => names.has(item.name));
+  for (const item of selected) names.delete(item.name);
+  if (names.size) {
+    return Effect.fail(
+      new ValidationError({ message: `Unknown components: ${[...names].join(", ")}` }),
+    );
   }
-
-  if (explicit.length) {
-    const selected = items.filter((item) => explicit.includes(item.name));
-    if (!selected.length) {
-      return Effect.fail(appError("ValidationError", `No items matched the provided selection.`));
-    }
-    return Effect.succeed(selected);
-  }
-
-  return Effect.succeed(null);
+  return Effect.succeed(selected);
 }

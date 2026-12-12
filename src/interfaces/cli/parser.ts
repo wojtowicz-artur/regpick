@@ -1,29 +1,94 @@
-import type { CliArgs } from "@/domain/models/intent.js";
+import path from "node:path";
 import { parseArgs } from "node:util";
+import { ValidationError } from "@/core/errors.js";
+import type { CommandIntent } from "@/domain/models/intent.js";
+import { parseSelectedNames } from "@/domain/selection.js";
 
-export function parseCliArgs(args: string[]): CliArgs {
-  const { values, positionals } = parseArgs({
-    args,
-    options: {
-      cwd: { type: "string" },
-      yes: { type: "boolean", short: "y" },
-      all: { type: "boolean", short: "a" },
-      force: { type: "boolean", short: "f" },
-      overwrite: { type: "boolean" },
-      select: { type: "string" },
-      components: { type: "string" }, // expected format: a,b,c
-      help: { type: "boolean", short: "h" },
-    },
-    strict: false,
-    allowPositionals: true,
-  });
+const options = {
+  cwd: { type: "string" },
+  yes: { type: "boolean", short: "y" },
+  all: { type: "boolean", short: "a" },
+  force: { type: "boolean", short: "f" },
+  overwrite: { type: "boolean" },
+  select: { type: "string" },
+  components: { type: "string" },
+  help: { type: "boolean", short: "h" },
+} as const;
 
-  const flags: Record<string, string | boolean> = {};
-  for (const [key, value] of Object.entries(values)) {
-    if (value !== undefined) {
-      flags[key] = value as string | boolean;
-    }
+const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof options)[]> = {
+  add: ["yes", "all", "overwrite", "select", "components"],
+  init: ["yes", "force"],
+  list: [],
+  pack: ["force"],
+  update: ["yes", "all"],
+};
+
+function parseOptions(args: string[]) {
+  try {
+    return parseArgs({ args, options, strict: true, allowPositionals: true });
+  } catch (error) {
+    throw new ValidationError({ message: error instanceof Error ? error.message : String(error) });
   }
+}
 
-  return { flags, positionals };
+function isCommand(value: string): value is CommandIntent["command"] {
+  return Object.hasOwn(supportedOptions, value);
+}
+
+export function parseCliArgs(args: string[]): CommandIntent | null {
+  const { values, positionals } = parseOptions(args);
+  const [command, source, ...rest] = positionals;
+  if (!command || values.help) return null;
+  if (!isCommand(command))
+    throw new ValidationError({
+      message: `Unknown command: ${command}. Run regpick --help for usage.`,
+    });
+
+  const supported = new Set<string>(["cwd", "help", ...supportedOptions[command]]);
+  for (const [option, value] of Object.entries(values)) {
+    if (!supported.has(option))
+      throw new ValidationError({ message: `Unsupported option --${option} for ${command}.` });
+    if (typeof value === "string" && !value.trim())
+      throw new ValidationError({ message: `Expected a value for --${option}.` });
+  }
+  const cwd = path.resolve(values.cwd ?? ".");
+  const { yes, all, force, overwrite } = values;
+  switch (command) {
+    case "init":
+      if (source !== undefined)
+        throw new ValidationError({ message: "Use init --cwd to select a project directory." });
+      return { command, flags: { cwd, yes, force } };
+    case "list":
+      if (rest.length)
+        throw new ValidationError({ message: "Expected at most one registry for list." });
+      return { command, source, flags: { cwd } };
+    case "add": {
+      if (!source) throw new ValidationError({ message: "Missing registry source for 'add'." });
+      const components = [
+        ...rest,
+        ...parseSelectedNames(values.components),
+        ...parseSelectedNames(values.select),
+      ];
+      if (all && components.length)
+        throw new ValidationError({ message: "Choose either --all or specific components." });
+      if (!components.length && (values.select || values.components))
+        throw new ValidationError({ message: "Expected a non-empty list of component names." });
+      return { command, source, flags: { cwd, yes, all, overwrite, components } };
+    }
+    case "pack":
+      if (!source || rest.length > 1)
+        throw new ValidationError({ message: "Expected pack <directory> [manifest.json]." });
+      return {
+        command,
+        source,
+        output: rest[0] ?? path.join(source, "registry.json"),
+        flags: { cwd, force },
+      };
+    case "update":
+      if (source !== undefined)
+        throw new ValidationError({
+          message: "Run update without component names to select changes.",
+        });
+      return { command, flags: { cwd, yes, all } };
+  }
 }

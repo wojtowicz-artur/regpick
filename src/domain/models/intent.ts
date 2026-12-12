@@ -1,21 +1,8 @@
-export type FlagValue = string | boolean;
-
-export type CliArgs = {
-  flags: Record<string, FlagValue>;
-  positionals: string[];
-};
-
-export type CommandContext = {
-  cwd: string;
-  args: CliArgs;
-};
-
 export type AddFlags = {
   cwd: string;
   yes?: boolean;
   overwrite?: boolean;
   all?: boolean;
-  select?: string;
   components?: string[];
 };
 
@@ -24,26 +11,12 @@ export type AddIntent = {
   flags: AddFlags;
 };
 
-export type UpdateFlags = {
-  cwd: string;
-  yes?: boolean;
-  all?: boolean;
-  [key: string]: FlagValue | undefined;
-};
-
 export type UpdateIntent = {
-  flags: UpdateFlags;
-};
-
-export type InitFlags = {
-  cwd: string;
-  yes?: boolean;
-  force?: boolean;
-  [key: string]: FlagValue | undefined;
+  flags: { cwd: string; yes?: boolean; all?: boolean };
 };
 
 export type InitIntent = {
-  flags: InitFlags;
+  flags: { cwd: string; yes?: boolean; force?: boolean };
 };
 
 export type ListIntent = {
@@ -55,4 +28,16 @@ export type PackIntent = {
   source: string;
   output: string;
   flags: { cwd: string; force?: boolean };
+};
+
+export type CommandIntent =
+  | ({ command: "add" } & AddIntent)
+  | ({ command: "init" } & InitIntent)
+  | ({ command: "list" } & ListIntent)
+  | ({ command: "pack" } & PackIntent)
+  | ({ command: "update" } & UpdateIntent);
+
+export type CommandContext = {
+  cwd: string;
+  command: CommandIntent["command"];
 };

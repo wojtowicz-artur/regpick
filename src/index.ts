@@ -1,15 +1,10 @@
 import { Cause, Effect } from "effect";
-import path from "node:path";
 import { styleText } from "node:util";
 
 import { CommandContextTag } from "@/core/context.js";
 import { type AppError, toAppError } from "@/core/errors.js";
 import { recoverPending } from "@/workflows/recover.js";
 import { container } from "@/interfaces/bootstrap/container.js";
-import { buildAddIntent } from "@/interfaces/cli/commands/addCli.js";
-import { buildInitIntent } from "@/interfaces/cli/commands/initCli.js";
-import { buildListIntent } from "@/interfaces/cli/commands/listCli.js";
-import { buildPackIntent } from "@/interfaces/cli/commands/packCli.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { addWorkflow } from "@/workflows/add/workflow.js";
@@ -17,7 +12,6 @@ import { initWorkflow } from "@/workflows/init/workflow.js";
 import { listWorkflow } from "@/workflows/list/workflow.js";
 import { packWorkflow } from "@/workflows/pack/workflow.js";
 import { updateWorkflow } from "@/workflows/update/workflow.js";
-import { buildUpdateIntent } from "@/interfaces/cli/commands/updateCli.js";
 
 function printHelp(): void {
   console.log(`
@@ -32,7 +26,7 @@ Options:
   --cwd=<path>           Working directory (default: current directory)
   --force                Replace an existing config (init) or manifest (pack)
   --all                  Select all items in add or update
-  --select=a,b,c         Select explicit item names in add flow
+  --select=a,b,c         Select explicit names for add (alias --components)
   --overwrite            Replace conflicting files even when configured to skip
   --yes                  Skip confirmation prompts where safe
   --help                 Show this help
@@ -60,18 +54,12 @@ function run() {
       handleTerminate(reason instanceof Error ? reason : new Error(String(reason))),
     );
 
-    const parsed = parseCliArgs(process.argv.slice(2));
-    const command = parsed.positionals[0];
-
-    if (!command || parsed.flags.help) {
+    const intent = parseCliArgs(process.argv.slice(2));
+    if (!intent) {
       printHelp();
       return;
     }
-
-    const context = {
-      cwd: parsed.flags.cwd ? path.resolve(process.cwd(), String(parsed.flags.cwd)) : process.cwd(),
-      args: parsed,
-    };
+    const context = { cwd: intent.flags.cwd, command: intent.command };
 
     console.log(styleText("cyan", "regpick"));
 
@@ -79,27 +67,22 @@ function run() {
       const prompt = yield* PromptPort;
       yield* recoverPending(context.cwd);
 
-      switch (command) {
+      switch (intent.command) {
         case "add":
-          yield* addWorkflow(buildAddIntent(parsed));
+          yield* addWorkflow(intent);
           break;
         case "init":
-          yield* initWorkflow(buildInitIntent(parsed));
+          yield* initWorkflow(intent);
           break;
         case "list":
-          yield* listWorkflow(buildListIntent(parsed));
+          yield* listWorkflow(intent);
           break;
         case "pack":
-          yield* packWorkflow(buildPackIntent(parsed));
+          yield* packWorkflow(intent);
           break;
         case "update":
-          yield* updateWorkflow(buildUpdateIntent(parsed));
+          yield* updateWorkflow(intent);
           break;
-        default:
-          yield* prompt.error(`Unknown command: ${command}`);
-          printHelp();
-          process.exitCode = 1;
-          return;
       }
 
       yield* prompt.outro(styleText("green", "Done."));

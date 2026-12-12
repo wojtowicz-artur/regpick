@@ -105,10 +105,15 @@ into these sections before running the CLI.
 
 ## CLI overrides
 
+Boolean flags such as `--force`, `--overwrite`, and `--yes` do not take a value.
+Omit the flag to leave it off. The CLI rejects unknown options and options that do
+not apply to the selected command.
+
 - `--cwd=<path>` selects the project directory for configuration, local registries, and output.
 - `init --yes` keeps an existing config. `init --force` replaces it with defaults.
 - `add <source> button card` selects components by name. You can also use
-  `--select=button,card`, `--components=button,card`, or `--all`.
+  `--select=button,card` or `--components=button,card`. Every selected name must exist.
+  Use `--all` on its own to select the entire registry.
 - `add --yes` approves installation and dependencies. It treats `"prompt"` as
   `"overwrite"` and respects `"skip"`. Use `--overwrite` to override `"skip"`.
 - `update --yes` applies all detected updates. Review local edits before using this option.

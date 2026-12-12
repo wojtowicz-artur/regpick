@@ -6,7 +6,7 @@ import {
   parseSelectedNames,
   selectItemsFromFlags,
 } from "@/domain/selection.js";
-import type { CommandContext, RegistryItem } from "@/domain/models/index.js";
+import type { RegistryItem } from "@/domain/models/index.js";
 
 const items: RegistryItem[] = [
   {
@@ -33,13 +33,6 @@ const items: RegistryItem[] = [
   },
 ];
 
-function context(flags: CommandContext["args"]["flags"]): CommandContext {
-  return {
-    cwd: "/tmp/project",
-    args: { flags, positionals: ["add"] },
-  };
-}
-
 describe("selection core", () => {
   it("parses --select values", () => {
     expect(parseSelectedNames("check,calendar")).toEqual(["check", "calendar"]);
@@ -51,11 +44,21 @@ describe("selection core", () => {
   });
 
   it("selects all when --all is set", () => {
-    expect(Effect.runSync(selectItemsFromFlags(items, context({ all: true })))).toEqual(items);
+    expect(Effect.runSync(selectItemsFromFlags(items, { all: true }))).toEqual(items);
   });
 
-  it("selects explicit items when --select is set", () => {
-    const result = Effect.runSync(selectItemsFromFlags(items, context({ select: "check" })));
+  it("rejects partial matches so a typo cannot install a subset", () => {
+    const result = Effect.runSync(
+      Effect.either(selectItemsFromFlags(items, { components: ["check", "missing"] })),
+    );
+    expect(result).toMatchObject({
+      _tag: "Left",
+      left: { message: "Unknown components: missing" },
+    });
+  });
+
+  it("selects explicit items", () => {
+    const result = Effect.runSync(selectItemsFromFlags(items, { components: ["check"] }));
     expect(result?.map((item) => item.name)).toEqual(["check"]);
   });
 });

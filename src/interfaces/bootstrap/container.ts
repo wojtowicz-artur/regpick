@@ -94,7 +94,7 @@ export const buildRootLayer = (options?: {
     Effect.gen(function* () {
       const ctx = yield* CommandContextTag;
       // init must be able to replace a broken config without executing it or loading plugins.
-      if (ctx.args.positionals[0] === "init") return { ...DEFAULT_CONFIG, plugins: [] };
+      if (ctx.command === "init") return { ...DEFAULT_CONFIG, plugins: [] };
       const { config } = yield* readConfig(ctx.cwd);
       const resolvedPlugins = yield* loadPlugins(config.plugins, ctx.cwd);
       return { ...config, plugins: resolvedPlugins };
