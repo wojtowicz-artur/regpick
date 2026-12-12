@@ -103,6 +103,7 @@ it("rechecks package declarations changed during the install prompt before writi
 it.each([
   { args: ["status"], registry: false, recovery: false, writes: false },
   { args: ["doctor"], registry: false, recovery: false, writes: false },
+  { args: ["cache", "list"], registry: false, recovery: false, writes: false },
   { args: ["init"], registry: false, recovery: true, writes: false },
   { args: ["pack", ".", "packed.json"], registry: false, recovery: true, writes: false },
   { args: ["list", "registry.json"], registry: true, recovery: false, writes: false },

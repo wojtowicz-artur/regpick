@@ -58,6 +58,7 @@ Every command uses filesystem and prompt services. After parsing the intent,
 | --- | --- |
 | `status`, `doctor` | Read the lockfile. Resolve the external path policy only if a target lies outside the project. |
 | `list` | Load registry settings, plugins, HTTP and registry adapters. |
+| `cache list`, `cache clean` | Inspect or clear the current project's cache without loading project configuration, registry adapters or recovery. |
 | `validate` | Resolve registry dependencies and output paths, check package requirements and read all source files without installing components. |
 | `remove` | Read the lockfile and inspect ownership and file hashes. Resolve configured aliases only with `--registry`. The write path also uses the project lock and journal. |
 | `init`, `pack` | Lock the project and check for pending recovery. Only `init` needs the configuration writer. |
@@ -148,6 +149,15 @@ recalculates the selection through unchanged dependencies before checking
 ownership and package requirements. A batch update stops on conflicts unless
 the user explicitly passes `--overwrite`.
 
+## HTTP cache
+
+`src/execution/cache.ts` scopes files to a digest of the absolute project
+directory. A SHA-256 checksum covers each key and payload, detecting
+corruption and accidental swaps. It does not authenticate a publisher.
+The HTTP service handles freshness, conditional requests and offline reads.
+The default service bypasses disk caching. An explicit `--cache` can write
+to the cache even when a project operation is a preview.
+
 ## Measuring larger registries
 
 Run the benchmark after building the CLI.
@@ -162,7 +172,8 @@ dependency chains of up to five items. It reports median elapsed time,
 including CLI startup, and HTTP requests per run. A loopback server simulates
 the specified latency in milliseconds for each response. The inline and split
 registries serve the same source code. The split registry uses a separate
-HTTP request for each file.
+HTTP request for each file. The script measures the first cache fill separately,
+then compares warm and offline reads against the same split registry.
 
 The planner indexes installed components by normalized registry source and
 name. It keeps the original storage key for updates and the previous record

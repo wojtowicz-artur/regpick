@@ -58,7 +58,8 @@ export async function restoreBackups(cwd: string, entry: JournalEntry) {
     const data = await readFile(backup);
     if (computeHash(data) !== file.before)
       throw new Error(`Backup checksum mismatch: ${file.path}`);
-    if (file.after === null) await writeAtomic(target, data, { restoreMode: file.mode ?? 0o600 });
+    if (file.after === null)
+      await writeAtomic(target, data, { mode: file.mode ?? 0o600, exclusive: true });
     else await writeAtomic(target, data);
   }
 }

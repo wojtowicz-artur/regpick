@@ -39,11 +39,11 @@ export async function inspectPath(file: string) {
 export async function writeAtomic(
   file: string,
   content: string | Uint8Array,
-  options?: { restoreMode: number },
+  options?: { mode: number; exclusive?: boolean },
 ) {
   const previous = await statIfPresent(file);
   if (previous) {
-    if (options) throw new Error(`File already exists: ${file}`);
+    if (options?.exclusive) throw new Error(`File already exists: ${file}`);
     if (!previous.isFile()) throw new Error(`Expected a regular file: ${file}`);
     await access(file, constants.W_OK);
   }
@@ -57,12 +57,12 @@ export async function writeAtomic(
   try {
     try {
       await handle.writeFile(content);
-      if (options) await handle.chmod(options.restoreMode);
+      if (options) await handle.chmod(options.mode);
       await handle.sync();
     } finally {
       await handle.close();
     }
-    if (options) {
+    if (options?.exclusive) {
       // Link publishes the complete restored file only if no one recreated it.
       await link(temp, file);
       await rm(temp);

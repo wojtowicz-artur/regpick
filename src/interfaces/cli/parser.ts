@@ -5,6 +5,8 @@ import type { CommandIntent } from "@/domain/models/intent.js";
 import { parseSelectedNames } from "@/domain/selection.js";
 
 const options = {
+  offline: { type: "boolean" },
+  cache: { type: "boolean" },
   json: { type: "boolean" },
   "dry-run": { type: "boolean" },
   diff: { type: "boolean" },
@@ -22,15 +24,39 @@ const options = {
 } as const;
 
 const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof options)[]> = {
+  cache: ["json", "yes"],
   doctor: ["json"],
   status: ["json"],
-  add: ["dry-run", "diff", "yes", "all", "overwrite", "select", "components", "json"],
+  add: [
+    "cache",
+    "offline",
+    "dry-run",
+    "diff",
+    "yes",
+    "all",
+    "overwrite",
+    "select",
+    "components",
+    "json",
+  ],
   init: ["yes", "force"],
-  list: ["json"],
-  validate: ["json"],
+  list: ["cache", "offline", "json"],
+  validate: ["cache", "offline", "json"],
   remove: ["registry", "yes", "dry-run", "json"],
   pack: ["force"],
-  update: ["dry-run", "diff", "check", "yes", "all", "overwrite", "json", "registry", "exclude"],
+  update: [
+    "cache",
+    "offline",
+    "dry-run",
+    "diff",
+    "check",
+    "yes",
+    "all",
+    "overwrite",
+    "json",
+    "registry",
+    "exclude",
+  ],
 };
 
 function parseOptions(args: string[]) {
@@ -63,7 +89,13 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
   }
   const cwd = path.resolve(values.cwd ?? ".");
   const { yes, all, force, overwrite, json } = values;
+  if (values.offline && values.cache)
+    throw new ValidationError({
+      message: "Choose --cache for online use or --offline for cached reads.",
+    });
+  const network = { cache: values.cache, offline: values.offline };
   const preview = {
+    ...network,
     json,
     dryRun: values["dry-run"] || values.diff || values.check,
     diff: values.diff,
@@ -78,6 +110,12 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
       message: `Use ${command} --dry-run with --json to preview changes.`,
     });
   switch (command) {
+    case "cache":
+      if (rest.length || (source !== "list" && source !== "clean"))
+        throw new ValidationError({ message: "Expected cache list or cache clean." });
+      if ((source === "list" && yes) || (source === "clean" && json))
+        throw new ValidationError({ message: "Use cache list [--json] or cache clean [--yes]." });
+      return { command, operation: source, flags: { cwd, json, yes } };
     case "status":
     case "doctor":
       if (source !== undefined)
@@ -90,11 +128,11 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
     case "list":
       if (rest.length)
         throw new ValidationError({ message: "Expected at most one registry for list." });
-      return { command, source, flags: { cwd, json } };
+      return { command, source, flags: { cwd, json, ...network } };
     case "validate":
       if (!source?.trim() || rest.length)
         throw new ValidationError({ message: "Expected validate <registry-name-or-url>." });
-      return { command, source, flags: { cwd, json } };
+      return { command, source, flags: { cwd, json, ...network } };
     case "add": {
       if (!source) throw new ValidationError({ message: "Missing registry source for 'add'." });
       const components = [

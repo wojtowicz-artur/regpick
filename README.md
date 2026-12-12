@@ -70,6 +70,18 @@ Check manifests, file availability, dependency cycles, destination collisions
 and package compatibility before publishing. See the
 [registry guide](website/src/content/docs/REGISTRY_FORMAT.md).
 
+## Work offline
+
+```bash
+npx regpick validate ui --cache
+npx regpick add ui button --offline --yes
+npx regpick cache list
+```
+
+The cache is opt-in and scoped to the current project. Offline mode skips
+package installs. See the [cache guide](website/src/content/docs/COMMANDS_STORIES.md#work-offline)
+for freshness and cleanup rules.
+
 ## Development
 
 See the [architecture guide](website/src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.

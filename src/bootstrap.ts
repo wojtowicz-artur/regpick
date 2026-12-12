@@ -1,7 +1,8 @@
 import { Effect, Layer } from "effect";
 import type { AppError } from "@/core/errors.js";
-import type { CommandIntent } from "@/domain/models/intent.js";
+import type { CommandIntent, RegistryFlags } from "@/domain/models/intent.js";
 import type { CommandResult } from "@/domain/models/results.js";
+import { createProjectCache } from "@/execution/cache.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import { ExecService } from "@/execution/exec/service.js";
 import { FileWriter, createFileWriter } from "@/execution/fileWriter.js";
@@ -31,6 +32,7 @@ import {
 import { RegistryPort } from "@/registry/port.js";
 import { createRegistryService } from "@/registry/service.js";
 import { planAdd } from "@/workflows/add/workflow.js";
+import { manageCache } from "@/workflows/cache.js";
 import { applyInstallation } from "@/workflows/changes.js";
 import { previewInstallation } from "@/workflows/preview.js";
 import { initWorkflow } from "@/workflows/init/workflow.js";
@@ -42,7 +44,10 @@ import { applyRemoval, planRemoval } from "@/workflows/remove.js";
 import { planUpdate } from "@/workflows/update/workflow.js";
 import { validateRegistry } from "@/workflows/validate.js";
 
-function registryLayer(cwd: string, signal?: AbortSignal) {
+function registryLayer({ cwd, cache, offline }: RegistryFlags, signal?: AbortSignal) {
+  const http = createFetchHttpLive(
+    cache || offline ? { signal, cache: createProjectCache(cwd), offline } : { signal },
+  );
   const settings = Layer.effect(
     ConfigTag,
     Effect.gen(function* () {
@@ -68,7 +73,7 @@ function registryLayer(cwd: string, signal?: AbortSignal) {
         createAdapterContext(http, fs, cwd),
       );
     }),
-  ).pipe(Layer.provideMerge(settings), Layer.provide(createFetchHttpLive({ signal })));
+  ).pipe(Layer.provideMerge(settings), Layer.provide(http));
 }
 
 // Lock ownership covers service setup, recovery and the entire write operation.
@@ -88,6 +93,8 @@ export function commandProgram(
 ): Effect.Effect<CommandResult | void, AppError, FileSystemPort | PromptPort> {
   const { cwd } = intent.flags;
   switch (intent.command) {
+    case "cache":
+      return manageCache(intent, createProjectCache(cwd));
     case "status":
     case "doctor": {
       const access = readConfig(cwd).pipe(
@@ -107,9 +114,9 @@ export function commandProgram(
     case "pack":
       return withWriteServices(cwd, Effect.andThen(recoverPending(cwd), packWorkflow(intent)));
     case "list":
-      return listWorkflow(intent).pipe(Effect.provide(registryLayer(cwd, signal)));
+      return listWorkflow(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
     case "validate":
-      return validateRegistry(intent).pipe(Effect.provide(registryLayer(cwd, signal)));
+      return validateRegistry(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
     case "remove": {
       const planning = Effect.gen(function* () {
         const sources = intent.flags.registry
@@ -134,7 +141,7 @@ export function commandProgram(
     }
     case "add":
     case "update": {
-      const registry = registryLayer(cwd, signal);
+      const registry = registryLayer(intent.flags, signal);
       const planning = intent.command === "add" ? planAdd(intent) : planUpdate(intent);
       if (intent.flags.dryRun) {
         return planning.pipe(

@@ -157,6 +157,13 @@ export const showRemovalPlan = (result: RemovalResult) =>
 const showResult = (result: CommandResult) =>
   Effect.gen(function* () {
     switch (result.command) {
+      case "cache": {
+        const prompt = yield* PromptPort;
+        for (const entry of result.entries)
+          yield* prompt.log(`${entry.name}  ${entry.bytes} bytes  ${entry.modifiedAt}`);
+        yield* prompt.info(`Cached entries for this project: ${result.entries.length}`);
+        return;
+      }
       case "remove": {
         const prompt = yield* PromptPort;
         yield* prompt.info("Preview only. No project files will be changed.");

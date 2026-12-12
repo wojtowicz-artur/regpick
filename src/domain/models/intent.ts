@@ -5,13 +5,20 @@ export type PlanFlags = {
   check?: boolean;
 };
 
-export type AddFlags = PlanFlags & {
+export type RegistryFlags = {
   cwd: string;
-  yes?: boolean;
-  overwrite?: boolean;
-  all?: boolean;
-  components?: string[];
+  cache?: boolean;
+  offline?: boolean;
+  json?: boolean;
 };
+
+export type AddFlags = PlanFlags &
+  RegistryFlags & {
+    yes?: boolean;
+    overwrite?: boolean;
+    all?: boolean;
+    components?: string[];
+  };
 
 export type AddIntent = {
   source: string;
@@ -39,12 +46,17 @@ export type InitIntent = {
 
 export type ListIntent = {
   source?: string;
-  flags: { cwd: string; json?: boolean };
+  flags: RegistryFlags;
 };
 
 export type ValidateIntent = {
   source: string;
-  flags: { cwd: string; json?: boolean };
+  flags: RegistryFlags;
+};
+
+export type CacheIntent = {
+  operation: "list" | "clean";
+  flags: { cwd: string; json?: boolean; yes?: boolean };
 };
 
 export type PackIntent = {
@@ -55,6 +67,7 @@ export type PackIntent = {
 
 export type CommandIntent =
   | { command: "status" | "doctor"; flags: { cwd: string; json?: boolean } }
+  | ({ command: "cache" } & CacheIntent)
   | ({ command: "add" } & AddIntent)
   | ({ command: "init" } & InitIntent)
   | ({ command: "list" } & ListIntent)

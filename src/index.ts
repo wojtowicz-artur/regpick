@@ -24,6 +24,8 @@ Usage:
   regpick remove <component> [components...] [--registry <source>] [--dry-run]
   regpick status
   regpick doctor
+  regpick cache list [--json]
+  regpick cache clean [--yes]
   regpick pack <directory> [manifest.json]
 
 Options:
@@ -34,10 +36,12 @@ Options:
   --registry=<source>    Limit updates or removals to an alias, path or registry URL
   --exclude=a,b,c        Keep installed components at their current versions (repeatable)
   --overwrite            Replace conflicting files even when configured to skip
+  --cache                Cache registry responses and revalidate stale entries
+  --offline              Use local or cached registry data and skip package installs
   --dry-run              Preview add, update or remove without changing the project
   --diff                 Preview changes with a unified diff (implies --dry-run)
   --check                Preview updates and exit nonzero if changes are pending
-  --json                 JSON for list, validate, status, doctor and previews
+  --json                 JSON for list, validate, status, doctor, cache list and previews
   --yes                  Skip confirmation prompts where safe
   --help                 Show this help
 `;

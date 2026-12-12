@@ -212,11 +212,50 @@ configuration to verify `install.allowOutsideProject`. This can execute a
 JavaScript or TypeScript configuration file. Regpick skips loading the plugin
 modules listed in `plugins` during these checks.
 
+## Work offline
+
+```bash
+npx regpick validate ui --cache
+npx regpick cache list --json
+npx regpick add ui button --offline --yes
+npx regpick update --registry ui --offline --check --json
+npx regpick cache clean
+```
+
+Use `--cache` on `list`, `validate`, `add` or `update` to save HTTP responses
+in a private, project-specific cache. Without a cache flag, Regpick fetches
+the registry directly. To prepare for travel, run `validate --cache` with
+the registry name while online. It requests all referenced files. A cached
+`list` alone may lack the source files needed for installation.
+
+Use `--offline` instead of `--cache` to read cached responses without HTTP
+requests. Local registries still read their files from disk. An unavailable
+or corrupt entry stops installation before any project writes. Regpick skips
+package manager commands even with `--yes`. Run `doctor` to review missing
+packages and install them with your package manager when back online.
+Your configuration and plugins still run. Code using its own network client
+is outside Regpick's HTTP controls.
+
+Online cache reads respect the server's freshness policy and send `ETag`
+or `Last-Modified` validators when available. Network failures are reported.
+Offline mode can read an older copy unless the server requires revalidation.
+Responses marked `no-store`, redirects and unsupported variants are not cached.
+Use a regular online check before publishing a registry or reporting its latest version.
+
+`cache list` shows hashed entry names, byte counts and modification times.
+The files contain registry data, potentially including private source code.
+The default location is under the user's cache directory. Set
+`REGPICK_CACHE_DIR` to an absolute directory to choose a different parent.
+Both commands use the project selected with `--cwd`. Run `cache clean` to
+review and confirm cleanup, or `cache clean --yes` for unattended cleanup.
+Other projects and unrelated files are left alone.
+
 ## Read JSON in scripts
 
 ```bash
 npx regpick list ui --json
 npx regpick validate ui --json
+npx regpick cache list --json
 npx regpick status --json
 npx regpick doctor --json
 npx regpick update --check --json
@@ -233,6 +272,7 @@ registry for `list` unless one is configured, and provide names or `--all` for
 | Command | Status | Exit code |
 | --- | --- | --- |
 | `list` | `ok` | 0 |
+| `cache list` | `ok` | 0 |
 | [`validate`](/registry_format/#validate-before-publishing) | `ok` or `issues_found` | 0 or 1 respectively |
 | `status` | `ok` or `issues_found` | 0 |
 | `doctor` | `ok` or `issues_found` | 0 or 1 respectively |

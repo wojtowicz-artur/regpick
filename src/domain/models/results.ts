@@ -87,7 +87,15 @@ export type RemovalResult = {
   components: Array<ComponentId & { version: string | null; files: RemovalFile[] }>;
 };
 
+export type CacheResult = {
+  command: "cache";
+  operation: "list";
+  status: "ok";
+  entries: Array<{ name: string; bytes: number; modifiedAt: string }>;
+};
+
 export type CommandResult =
+  | CacheResult
   | ListResult
   | InspectionResult
   | PreviewResult

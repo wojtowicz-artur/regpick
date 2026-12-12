@@ -47,6 +47,7 @@ const separate = JSON.stringify({
 let requests = 0;
 const server = createServer((request, response) => {
   requests++;
+  response.setHeader("cache-control", "max-age=3600");
   const name = request.url.slice(1);
   const data =
     name === "inline.json"
@@ -57,13 +58,14 @@ const server = createServer((request, response) => {
   setTimeout(() => response.end(data), latency);
 });
 
-async function measure(label, cwd, args, expected) {
+async function measure(label, cwd, args, expected, repetitions = runs) {
   const times = [];
   requests = 0;
-  for (let i = 0; i < runs; i++) {
+  for (let i = 0; i < repetitions; i++) {
     const start = performance.now();
     const result = await execa(process.execPath, [bin, ...args, "--json"], {
       cwd,
+      env: { REGPICK_CACHE_DIR: path.join(root, "cache") },
       reject: false,
       timeout: 180000,
     });
@@ -78,9 +80,10 @@ async function measure(label, cwd, args, expected) {
     assert.equal(output.componentCount ?? output.components.length, size);
   }
   times.sort((a, b) => a - b);
-  const median = (times[Math.floor((runs - 1) / 2)] + times[Math.floor(runs / 2)]) / 2;
+  const median =
+    (times[Math.floor((repetitions - 1) / 2)] + times[Math.floor(repetitions / 2)]) / 2;
   console.log(
-    `${label.padEnd(27)} ${String(median).padStart(6)} ms   ${requests / runs} HTTP requests/run`,
+    `${label.padEnd(27)} ${String(median).padStart(6)} ms   ${requests / repetitions} HTTP requests/run`,
   );
 }
 
@@ -123,6 +126,25 @@ try {
   await measure("validate (local)", empty, ["validate", "registry.json"], "ok");
   await measure("validate (HTTP inline)", empty, ["validate", url + "/inline.json"], "ok");
   await measure("validate (HTTP split)", empty, ["validate", url + "/separate.json"], "ok");
+  await measure(
+    "cache fill (one run)",
+    empty,
+    ["validate", url + "/separate.json", "--cache"],
+    "ok",
+    1,
+  );
+  await measure(
+    "validate (warm cache)",
+    empty,
+    ["validate", url + "/separate.json", "--cache"],
+    "ok",
+  );
+  await measure(
+    "validate (offline)",
+    empty,
+    ["validate", url + "/separate.json", "--offline"],
+    "ok",
+  );
 } finally {
   server.close();
   server.closeAllConnections();

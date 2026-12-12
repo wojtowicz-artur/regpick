@@ -1,34 +1,43 @@
 import { Effect, Layer } from "effect";
 import { NetworkError } from "@/core/errors.js";
+import type { ProjectCache } from "@/execution/cache.js";
+import { readCachedText } from "./cache.js";
 import { HttpPort } from "./port.js";
 
-export function createFetchHttpLive(options?: { signal?: AbortSignal }) {
+type Options = { signal?: AbortSignal } & (
+  | { cache: ProjectCache; offline?: boolean }
+  | { cache?: undefined; offline?: false }
+);
+
+export function createFetchHttpLive(options?: Options) {
   function request<T>(
     url: string,
     timeoutMs: number,
     kind: "JSON" | "text",
-    decode: (response: Response) => Promise<T>,
+    decode: (body: string) => T,
   ) {
     return Effect.tryPromise({
       try: async (interrupted) => {
         const signals = [interrupted, AbortSignal.timeout(timeoutMs)];
         if (options?.signal) signals.push(options.signal);
-        const response = await fetch(url, { signal: AbortSignal.any(signals) });
-        if (!response.ok)
-          throw new Error(
-            `HTTP error! status: ${response.status} when fetching ${kind} from: ${url}`,
-          );
-        return decode(response);
+        const signal = AbortSignal.any(signals);
+        if (options?.cache)
+          return decode(await readCachedText(options.cache, url, signal, !!options.offline));
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return decode(await response.text());
       },
       catch: (cause) =>
-        new NetworkError({ message: `Failed to fetch ${kind} from: ${url}`, cause }),
+        new NetworkError({
+          message: `Failed to fetch ${kind} from: ${url}${cause instanceof Error ? ". " + cause.message : ""}`,
+          cause,
+        }),
     });
   }
 
   return Layer.succeed(HttpPort, {
     getJson: <T>(url: string, timeoutMs = 15000) =>
-      request(url, timeoutMs, "JSON", (response) => response.json() as Promise<T>),
-    getText: (url, timeoutMs = 15000) =>
-      request(url, timeoutMs, "text", (response) => response.text()),
+      request(url, timeoutMs, "JSON", (body) => JSON.parse(body) as T),
+    getText: (url, timeoutMs = 15000) => request(url, timeoutMs, "text", (body) => body),
   });
 }

@@ -63,6 +63,12 @@ export const approveDependencies = (plan: DependencyPlan, flags: AddFlags) =>
     const { dependencies, devDependencies } = plan;
     let installCommands: InstallCommand[] = [];
     if (dependencies.length || devDependencies.length) {
+      if (flags.offline) {
+        yield* prompt.warn(
+          "Offline mode skipped package installation. Run regpick doctor to review undeclared dependencies.",
+        );
+        return installCommands;
+      }
       const manager = yield* resolvePackageManager(
         flags.cwd,
         config.install.packageManager,
