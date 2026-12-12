@@ -8,7 +8,7 @@ import { LOCKFILE_NAME, type JournalEntry } from "@/domain/models/state.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
-import { inspectTargets } from "./targets.js";
+import { inspectInstallTargets } from "./targets.js";
 
 type Commit = {
   command: JournalEntry["command"];
@@ -30,11 +30,12 @@ export const commitChanges = ({
         message: "Project lockfile changed while planning. Retry the command.",
       });
     const all = changes.flatMap((change) => change.files);
-    const { backups, snapshots, checked, plannedHashes, hasExternalFiles } = yield* inspectTargets(
-      cwd,
-      all.map((file) => file.id),
-      mutations,
-    );
+    const { backups, snapshots, checked, plannedHashes, hasExternalFiles } =
+      yield* inspectInstallTargets(
+        cwd,
+        all.map((file) => file.id),
+        mutations,
+      );
     for (const file of all) {
       if (!isDeepStrictEqual(file.before, snapshots.get(file.id)))
         return yield* new ValidationError({

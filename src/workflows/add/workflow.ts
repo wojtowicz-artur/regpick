@@ -1,12 +1,12 @@
 import { Effect } from "effect";
-import { ConfigTag } from "@/core/context.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import type { AddIntent } from "@/domain/models/intent.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { applyChanges, prepareChanges } from "../changes.js";
+import { planInstallation, prepareChanges } from "../changes.js";
 import { approveInstallation, loadSelection } from "./steps.js";
 
-export const addWorkflow = (intent: AddIntent) =>
+export const planAdd = (intent: AddIntent) =>
   Effect.gen(function* () {
     const { flags } = intent;
     const config = yield* ConfigTag;
@@ -25,5 +25,5 @@ export const addWorkflow = (intent: AddIntent) =>
       approved.skipped,
       approved.snapshots,
     );
-    yield* applyChanges("add", flags, previous, changes);
+    return yield* planInstallation(flags.cwd, previous, changes);
   });

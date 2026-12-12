@@ -129,3 +129,11 @@ it("rejects incomplete dependency graphs before planning any writes", async () =
   );
   expect(await readdir(cwd)).toEqual(["registry.json"]);
 });
+
+it("inspects local files without executing the project's configuration", async () => {
+  await cli("add", "registry.json", "button", "--yes");
+  await write("regpick.mjs", 'throw new Error("config evaluated")');
+  expect((await cli("status")).stdout).toMatch(/clean +button.ts/);
+  expect((await cli("doctor")).stdout).toContain("Project checks passed.");
+  await expect(cli("list", "registry.json")).rejects.toThrow(/ConfigError/);
+}, 15000);

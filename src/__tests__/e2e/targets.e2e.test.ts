@@ -54,6 +54,18 @@ describe("installation targets", () => {
     expect(await readFile(path.join(other, "new/button.ts"), "utf8")).toBe("generated");
   });
 
+  it("checks external access once needed without loading registry plugins", async () => {
+    const file = path.join(cwd, "regpick.config.json");
+    await writeFile(file, '{"install":{"allowOutsideProject":true}}');
+    await install("../other/button.ts");
+    await writeFile(file, '{"install":{"allowOutsideProject":true},"plugins":["./missing.mjs"]}');
+    expect((await execa("node", [cli, "status"], { cwd })).stdout).toContain("clean");
+    await execa("node", [cli, "doctor"], { cwd });
+    await writeFile(file, "{}");
+    await expect(execa("node", [cli, "status"], { cwd })).rejects.toThrow(/outside project/);
+    await expect(execa("node", [cli, "doctor"], { cwd })).rejects.toThrow(/outside project/);
+  }, 15000);
+
   it("allows linked directories inside a project but detects duplicate resolved destinations", async () => {
     const ui = path.join(cwd, "ui");
     await mkdir(ui);

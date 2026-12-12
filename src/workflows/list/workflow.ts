@@ -1,4 +1,4 @@
-import { ConfigTag } from "@/core/context.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import { type AppError } from "@/core/errors.js";
 import { resolveListSourceDecision } from "@/domain/listCore.js";
 import { type ListIntent } from "@/domain/models/intent.js";

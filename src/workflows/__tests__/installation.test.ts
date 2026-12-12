@@ -5,7 +5,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockPrompt } from "@/__tests__/helpers/integration.js";
 import { computeHash } from "@/core/hash.js";
-import { ConfigTag } from "@/core/context.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import { FileSystemError, InstallError, UserCancelled } from "@/core/errors.js";
 import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";

@@ -1,6 +1,5 @@
 import { Effect, Schema as S } from "effect";
 import path from "node:path";
-import { createJiti } from "jiti";
 import { appError } from "@/core/errors.js";
 import { RegpickPluginSchema } from "@/domain/configModel.js";
 import type { RegpickPlugin } from "@/sdk/index.js";
@@ -17,6 +16,7 @@ export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd
       return Effect.tryPromise({
         try: async (): Promise<unknown> => {
           // Resolve package names and relative paths from the consumer project.
+          const { createJiti } = await import("jiti");
           const loader = createJiti(path.join(cwd, "package.json"));
           const module = await import(loader.esmResolve(plugin));
           return module.default ?? module.plugin ?? module;

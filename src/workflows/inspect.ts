@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import path from "node:path";
-import { ValidationError } from "@/core/errors.js";
+import { type AppError, ValidationError } from "@/core/errors.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
@@ -10,8 +10,14 @@ import { planDependencies } from "@/domain/dependencies.js";
 import { findComponent } from "@/domain/changeSet.js";
 import { checkOwnership, inspectTargets } from "./targets.js";
 
-export const inspectProject = (cwd: string, command: "status" | "doctor") =>
+export const inspectProject = (
+  cwd: string,
+  command: "status" | "doctor",
+  readExternalAccess: Effect.Effect<boolean, AppError>,
+) =>
   Effect.gen(function* () {
+    // A project-local inspection needs no executable configuration or plugin modules.
+    const allowOutside = yield* Effect.cached(readExternalAccess);
     const fs = yield* FileSystemPort;
     const prompt = yield* PromptPort;
     const lockfile = yield* LockfilePort;
@@ -44,6 +50,7 @@ export const inspectProject = (cwd: string, command: "status" | "doctor") =>
       const { snapshots } = yield* inspectTargets(
         cwd,
         record.files.map((file) => file.path),
+        allowOutside,
       );
       for (const file of record.files) {
         const current = snapshots.get(file.path)!.hash;

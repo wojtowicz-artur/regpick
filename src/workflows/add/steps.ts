@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { ConfigTag } from "@/core/context.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import {
   excludeSkippedWrites,
   resolveOverwritePolicy,
@@ -11,7 +11,7 @@ import { selectItemsFromFlags } from "@/domain/selection.js";
 import { RegistryError } from "@/core/errors.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { inspectTargets } from "../targets.js";
+import { inspectInstallTargets } from "../targets.js";
 
 export const loadSelection = (intent: AddIntent) =>
   Effect.gen(function* () {
@@ -38,7 +38,7 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
   Effect.gen(function* () {
     const config = yield* ConfigTag;
     const prompt = yield* PromptPort;
-    const { snapshots } = yield* inspectTargets(
+    const { snapshots } = yield* inspectInstallTargets(
       flags.cwd,
       plan.plannedWrites.map((write) => write.absoluteTarget),
     );

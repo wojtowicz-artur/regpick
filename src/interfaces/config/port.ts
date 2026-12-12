@@ -1,5 +1,8 @@
 import { Context, type Effect } from "effect";
 import type { AppError } from "@/core/errors.js";
+import type { ResolvedRegpickConfig } from "@/domain/configModel.js";
+
+export class ConfigTag extends Context.Tag("RegpickConfig")<ConfigTag, ResolvedRegpickConfig>() {}
 
 export type ConfigTarget = {
   filePath: string;

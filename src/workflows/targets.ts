@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import path from "node:path";
-import { ConfigTag } from "@/core/context.js";
-import { ValidationError } from "@/core/errors.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
+import { type AppError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { Snapshot } from "@/domain/changeSet.js";
 import { isStatePath, type RegpickLockfile, type FileBackup } from "@/domain/models/state.js";
@@ -10,10 +10,26 @@ import type { Write } from "@/execution/fileWriter.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 
 // Validate the entire batch before opening the journal or creating directories.
-export const inspectTargets = (cwd: string, targets: string[], writes: readonly Write[] = []) =>
+export const inspectInstallTargets = (
+  cwd: string,
+  targets: string[],
+  writes: readonly Write[] = [],
+) =>
+  inspectTargets(
+    cwd,
+    targets,
+    Effect.map(ConfigTag, (config) => config.install.allowOutsideProject),
+    writes,
+  );
+
+export const inspectTargets = <R>(
+  cwd: string,
+  targets: string[],
+  allowOutside: Effect.Effect<boolean, AppError, R>,
+  writes: readonly Write[] = [],
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
-    const config = yield* ConfigTag;
     const { resolved: root } = yield* fs.inspectPath(cwd);
     const backups: FileBackup[] = [];
     const plannedHashes: Record<string, string> = {};
@@ -26,9 +42,9 @@ export const inspectTargets = (cwd: string, targets: string[], writes: readonly 
       const absolute = path.resolve(cwd, id);
       const { resolved, exists, regular } = yield* fs.inspectPath(absolute);
       const inside = isProjectFile(cwd, absolute) && isProjectFile(root, resolved);
-      if (!inside && !config.install.allowOutsideProject) {
+      if (!inside && !(yield* allowOutside)) {
         return yield* new ValidationError({
-          message: `Refusing to write outside project: ${absolute}`,
+          message: `Refusing to access a path outside project: ${absolute}`,
         });
       }
       if (isStatePath(path.relative(root, resolved))) {

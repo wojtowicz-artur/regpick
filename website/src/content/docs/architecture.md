@@ -35,6 +35,23 @@ write. Discovery skips parent configurations and does not execute the existing
 file. The write stays bound to the path shown in the prompt. When the path was
 absent, exclusive creation protects a file created by another process in the meantime.
 
+## Services by command
+
+Every command uses filesystem and prompt services. After parsing the intent,
+`commandProgram` provides the additional services required by that branch.
+
+| Command | Additional work |
+| --- | --- |
+| `status`, `doctor` | Read the lockfile. Resolve the external path policy only if a target lies outside the project. |
+| `list` | Load registry settings, plugins, HTTP and registry adapters. |
+| `init`, `pack` | Lock the project and check for pending recovery. Only `init` needs the configuration writer. |
+| `add`, `update` with a preview flag | Load the registry and lockfile, then show the proposed changes. Only `--diff` loads the diff library. |
+| `add`, `update` with writes | Hold the project lock, check for recovery, plan changes and provide the file writer for a pending installation. The process runner loads Execa when it has a command to run. |
+
+The tests in `src/__tests__/bootstrap.test.ts` exercise these branches.
+`src/__tests__/architecture.test.ts` checks internal imports for cycles and
+keeps dependencies on adapters out of the domain and SDK.
+
 ## Keeping package decisions consistent
 
 The initial install plan lists components and file destinations. Skipping every

@@ -102,6 +102,12 @@ and interrupted operations. The package check looks for declared names in
 `package.json`. It does not inspect installed versions in `node_modules`. It exits with code 1 on
 problems. Neither command contacts the original registries or runs recovery.
 
+For files inside the project, both commands work even when the configuration
+is broken. If a tracked path leads outside the project, Regpick reads the
+configuration to verify `install.allowOutsideProject`. This can execute a
+JavaScript or TypeScript configuration file. Regpick skips loading the plugin
+modules listed in `plugins` during these checks.
+
 ## Pack a directory
 
 ```bash

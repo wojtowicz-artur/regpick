@@ -6,7 +6,9 @@ import os from "node:os";
 import path from "node:path";
 
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
-import { DEFAULT_CONFIG, generateConfigCode, readConfig } from "@/interfaces/config/index.js";
+import { DEFAULT_CONFIG } from "@/domain/configModel.js";
+import { generateConfigCode } from "../generator.js";
+import { readConfig } from "../loader.js";
 import { InitConfigLive } from "../init.js";
 import { InitConfigPort } from "../port.js";
 

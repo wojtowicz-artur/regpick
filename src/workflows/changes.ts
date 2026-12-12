@@ -5,11 +5,13 @@ import {
   buildChangeSet,
   findComponent,
   planComponent,
+  type ChangeSet,
   type ComponentChange,
   type Snapshot,
 } from "@/domain/changeSet.js";
 import type {
   AddFlags,
+  DependencyPlan,
   InstallPlan,
   PlannedWrite,
   RegpickLockfile,
@@ -20,7 +22,7 @@ import { showPreview } from "./preview.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
 import { approveDependencies, readDeclaredPackages } from "./dependencies.js";
-import { checkOwnership, inspectTargets } from "./targets.js";
+import { checkOwnership, inspectInstallTargets } from "./targets.js";
 
 export const prepareChanges = (
   command: "add" | "update",
@@ -47,7 +49,7 @@ export const prepareChanges = (
     const plannedWrites = plan.plannedWrites.filter((write) => !excluded.includes(write));
     const snapshots =
       before ??
-      (yield* inspectTargets(
+      (yield* inspectInstallTargets(
         flags.cwd,
         plannedWrites.map((write) => write.absoluteTarget),
       )).snapshots;
@@ -67,16 +69,14 @@ export const prepareChanges = (
     );
   });
 
-export const applyChanges = (
-  command: "add" | "update",
-  flags: AddFlags,
+type Installation = { plan: ChangeSet; packages: DependencyPlan };
+
+export const planInstallation = (
+  cwd: string,
   previous: RegpickLockfile,
   changes: ComponentChange[],
 ) =>
   Effect.gen(function* () {
-    const prompt = yield* PromptPort;
-    const { cwd } = flags;
-    const exec = yield* ExecPort;
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
     const packages = planDependencies(
@@ -84,14 +84,26 @@ export const applyChanges = (
       yield* readDeclaredPackages(cwd),
       "spec",
     );
-    if (flags.dryRun) {
-      yield* showPreview(plan, packages, Boolean(flags.diff));
-      if (flags.check)
-        return yield* new ValidationError({
-          message: `Updates available for ${changes.length} component(s).`,
-        });
-      return;
-    }
+    return { plan, packages };
+  });
+
+export const previewInstallation = (flags: AddFlags, { plan, packages }: Installation) =>
+  Effect.gen(function* () {
+    yield* showPreview(plan, packages, Boolean(flags.diff));
+    if (flags.check)
+      return yield* new ValidationError({
+        message: `Updates available for ${plan.changes.length} component(s).`,
+      });
+  });
+
+export const applyInstallation = (
+  command: "add" | "update",
+  flags: AddFlags,
+  { plan, packages }: Installation,
+) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    const { changes, cwd } = plan;
     const conflicts = changes.flatMap((change) =>
       change.files.filter((file) => file.action === "conflict").map((file) => file.path),
     );
@@ -104,9 +116,13 @@ export const applyChanges = (
         yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
     }
     const commands = yield* approveDependencies(packages, flags);
+    const installDependencies = commands.length
+      ? (yield* ExecPort).installPackages(cwd, commands)
+      : undefined;
     yield* commitChanges({
       command,
       plan,
-      installDependencies: commands.length ? exec.installPackages(cwd, commands) : undefined,
+      installDependencies,
     });
+    if (command === "update") yield* prompt.success(`Updated ${changes.length} components.`);
   });

@@ -2,11 +2,9 @@ import { appError, ConfigError, type AppError } from "@/core/errors.js";
 import { DEFAULT_CONFIG, RegpickConfigSchema, type RegpickConfig } from "@/domain/configModel.js";
 import { configSources } from "./sources.js";
 import { Effect, Schema as S } from "effect";
-import { createJiti } from "jiti";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { loadConfig } from "unconfig";
 
 // Validate each partial file before merging. unconfig otherwise drops invalid null fields.
 const decodeInput = S.decodeUnknownSync(S.encodedSchema(RegpickConfigSchema), {
@@ -28,6 +26,7 @@ const configFiles = {
       return validateSource(JSON.parse(await fs.readFile(file, "utf8")), file);
     }
     // Older init templates import defineConfig even when regpick runs via npx.
+    const { createJiti } = await import("jiti");
     const loader = createJiti(file, {
       alias: { regpick: fileURLToPath(import.meta.resolve("regpick")) },
       fsCache: false,
@@ -44,8 +43,9 @@ export function readConfig(
 ): Effect.Effect<{ config: RegpickConfig; configPath: string | null }, AppError> {
   return Effect.gen(function* () {
     const { config: loadedConfig, sources } = yield* Effect.tryPromise({
-      try: () =>
-        loadConfig<unknown>({
+      try: async () => {
+        const { loadConfig } = await import("unconfig");
+        return loadConfig<unknown>({
           sources: [
             configFiles,
             {
@@ -62,7 +62,8 @@ export function readConfig(
           defaults: DEFAULT_CONFIG,
           merge: true,
           cwd,
-        }),
+        });
+      },
       catch: (e) =>
         e instanceof ConfigError ? e : appError("ConfigError", "Failed to load config", e),
     });

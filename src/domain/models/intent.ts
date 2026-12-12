@@ -43,8 +43,3 @@ export type CommandIntent =
   | ({ command: "list" } & ListIntent)
   | ({ command: "pack" } & PackIntent)
   | ({ command: "update" } & UpdateIntent);
-
-export type CommandContext = {
-  cwd: string;
-  command: CommandIntent["command"];
-};

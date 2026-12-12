@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { ConfigTag } from "@/core/context.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryError } from "@/core/errors.js";
 import { buildInstallPlan, resolveRegistryDependencies } from "@/domain/addPlan.js";
 import type { ComponentChange } from "@/domain/changeSet.js";
@@ -8,7 +8,7 @@ import { groupBySource } from "@/domain/updatePlan.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { applyChanges, prepareChanges } from "../changes.js";
+import { planInstallation, prepareChanges } from "../changes.js";
 
 const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) =>
   Effect.gen(function* () {
@@ -65,7 +65,7 @@ function includeDependencies(updates: ComponentChange[], selected: string[]) {
   return updates.filter((change) => included.has(change));
 }
 
-export const updateWorkflow = ({ flags }: UpdateIntent) =>
+export const planUpdate = ({ flags }: UpdateIntent) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     const lockfile = yield* LockfilePort;
@@ -89,7 +89,5 @@ export const updateWorkflow = ({ flags }: UpdateIntent) =>
       approved = includeDependencies(updates, selected);
     }
     if (!approved.length) return yield* prompt.info("No updates approved.");
-    yield* applyChanges("update", flags, previous, approved);
-    if (flags.dryRun) return;
-    yield* prompt.success(`Updated ${approved.length} components.`);
+    return yield* planInstallation(flags.cwd, previous, approved);
   });

@@ -1,25 +1,24 @@
 import { Effect, Layer } from "effect";
-import { AppError } from "@/core/errors.js";
-
+import type { AppError } from "@/core/errors.js";
+import type { CommandIntent } from "@/domain/models/intent.js";
+import { ExecPort } from "@/execution/exec/port.js";
+import { ExecService } from "@/execution/exec/service.js";
+import { FileWriter, createFileWriter } from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { createFetchHttpLive } from "@/execution/http/fetch.js";
 import { HttpPort } from "@/execution/http/port.js";
-import { createClackPromptLive } from "@/interfaces/prompt/clack.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
-
-import { ExecPort } from "@/execution/exec/port.js";
-import { ExecService } from "@/execution/exec/service.js";
-
-import { LockfilePort } from "@/execution/lockfile/port.js";
-import { LockfileService } from "@/execution/lockfile/service.js";
-
 import { JournalPort } from "@/execution/journal/port.js";
 import { JournalService } from "@/execution/journal/service.js";
-
-import { FileWriter, createFileWriter } from "@/execution/fileWriter.js";
-import { RegistryPort } from "@/registry/port.js";
-import { createRegistryService } from "@/registry/service.js";
+import { LockfilePort } from "@/execution/lockfile/port.js";
+import { LockfileService } from "@/execution/lockfile/service.js";
+import { withProjectLock } from "@/execution/projectLock.js";
+import { InitConfigLive } from "@/interfaces/config/init.js";
+import { readConfig } from "@/interfaces/config/loader.js";
+import { loadPlugins } from "@/interfaces/config/plugins.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
+import { createClackPromptLive } from "@/interfaces/prompt/clack.js";
+import { PromptPort } from "@/interfaces/prompt/port.js";
 import {
   ShadcnRegistryAdapter,
   HttpRegistryAdapter,
@@ -27,94 +26,116 @@ import {
   DirectoryRegistryAdapter,
   createAdapterContext,
 } from "@/registry/adapters/index.js";
+import { RegistryPort } from "@/registry/port.js";
+import { createRegistryService } from "@/registry/service.js";
+import { planAdd } from "@/workflows/add/workflow.js";
+import { applyInstallation, previewInstallation } from "@/workflows/changes.js";
+import { initWorkflow } from "@/workflows/init/workflow.js";
+import { inspectProject } from "@/workflows/inspect.js";
+import { listWorkflow } from "@/workflows/list/workflow.js";
+import { packWorkflow } from "@/workflows/pack/workflow.js";
+import { recoverPending } from "@/workflows/recover.js";
+import { planUpdate } from "@/workflows/update/workflow.js";
 
-import { CommandContextTag, ConfigTag } from "@/core/context.js";
-import { DEFAULT_CONFIG, readConfig } from "@/interfaces/config/index.js";
-import { InitConfigLive } from "@/interfaces/config/init.js";
-import { InitConfigPort } from "@/interfaces/config/port.js";
-import { loadPlugins } from "@/interfaces/config/plugins.js";
-
-const createLockfileServiceLive = () => Layer.succeed(LockfilePort, LockfileService);
-const createJournalServiceLive = () => Layer.succeed(JournalPort, JournalService);
-
-export const buildRootLayer = (options?: {
-  signal?: AbortSignal;
-  cwd?: string;
-}): Layer.Layer<
-  | FileSystemPort
-  | HttpPort
-  | RegistryPort
-  | FileWriter
-  | ExecPort
-  | PromptPort
-  | LockfilePort
-  | JournalPort
-  | InitConfigPort
-  | ConfigTag,
-  AppError,
-  CommandContextTag
-> => {
-  // ── Infrastruktura bazowa ──────────────────────────────────────────────────
-  const FileSystemLive = createNodeFileSystemLive();
-  const HttpLive = createFetchHttpLive({ signal: options?.signal });
-  const PromptLive = createClackPromptLive();
-
-  const BaseLive = Layer.mergeAll(FileSystemLive, HttpLive, PromptLive);
-
-  // ── Execution subsystem ───────────────────────────────────────────────────
-  const writer = Layer.effect(FileWriter, Effect.map(FileSystemPort, createFileWriter)).pipe(
-    Layer.provideMerge(BaseLive),
-  );
-  const LockfileLive = createLockfileServiceLive();
-  const JournalLive = createJournalServiceLive();
-
-  // ── Config ────────────────────────────────────────────────────────────────
-  const ConfigLive = Layer.effect(
+function registryLayer(cwd: string, signal?: AbortSignal) {
+  const settings = Layer.effect(
     ConfigTag,
     Effect.gen(function* () {
-      const ctx = yield* CommandContextTag;
-      // init must be able to replace a broken config without executing it or loading plugins.
-      if (ctx.command === "init" || ctx.command === "pack")
-        return { ...DEFAULT_CONFIG, plugins: [] };
-      const { config } = yield* readConfig(ctx.cwd);
-      const resolvedPlugins = yield* loadPlugins(config.plugins, ctx.cwd);
-      return { ...config, plugins: resolvedPlugins };
+      const { config } = yield* readConfig(cwd);
+      const plugins = yield* loadPlugins(config.plugins, cwd);
+      return { ...config, plugins };
     }),
-  ).pipe(Layer.provideMerge(BaseLive));
-
-  const ExecLive = Layer.succeed(ExecPort, ExecService);
-
-  // ── Registry subsystem ────────────────────────────────────────────────────
-  const RegistryLive = Layer.effect(
+  );
+  return Layer.effect(
     RegistryPort,
     Effect.gen(function* () {
       const http = yield* HttpPort;
       const fs = yield* FileSystemPort;
-      const ctx = yield* CommandContextTag;
       const config = yield* ConfigTag;
-      const customAdapters = config.plugins.filter((plugin) => plugin.type === "registry-adapter");
-
-      const adapterCtx = createAdapterContext(http, fs, ctx.cwd);
-
       return createRegistryService(
         [
-          ...customAdapters,
+          ...config.plugins.filter((plugin) => plugin.type === "registry-adapter"),
           new ShadcnRegistryAdapter(),
           new HttpRegistryAdapter(),
           new FileRegistryAdapter(),
           new DirectoryRegistryAdapter(),
         ],
-        adapterCtx,
+        createAdapterContext(http, fs, cwd),
       );
     }),
-  ).pipe(Layer.provideMerge(Layer.mergeAll(BaseLive, ConfigLive)));
+  ).pipe(Layer.provideMerge(settings), Layer.provide(createFetchHttpLive({ signal })));
+}
 
-  return Layer.mergeAll(
-    writer,
-    LockfileLive,
-    JournalLive,
-    RegistryLive,
-    ExecLive,
-    InitConfigLive.pipe(Layer.provide(FileSystemLive)),
+// Lock ownership covers service setup, recovery and the entire write operation.
+function withWriteServices<R>(cwd: string, operation: Effect.Effect<void, AppError, R>) {
+  return withProjectLock(
+    cwd,
+    operation.pipe(
+      Effect.provideService(JournalPort, JournalService),
+      Effect.provideService(LockfilePort, LockfileService),
+    ),
   );
-};
+}
+
+export function commandProgram(
+  intent: CommandIntent,
+  signal?: AbortSignal,
+): Effect.Effect<void, AppError, FileSystemPort | PromptPort> {
+  const { cwd } = intent.flags;
+  switch (intent.command) {
+    case "status":
+    case "doctor": {
+      const access = readConfig(cwd).pipe(
+        Effect.map(({ config }) => config.install.allowOutsideProject),
+      );
+      return inspectProject(cwd, intent.command, access).pipe(
+        Effect.provideService(LockfilePort, LockfileService),
+      );
+    }
+    case "init":
+      return withWriteServices(
+        cwd,
+        Effect.zipRight(recoverPending(cwd), initWorkflow(intent)).pipe(
+          Effect.provide(InitConfigLive),
+        ),
+      );
+    case "pack":
+      return withWriteServices(cwd, Effect.zipRight(recoverPending(cwd), packWorkflow(intent)));
+    case "list":
+      return listWorkflow(intent).pipe(Effect.provide(registryLayer(cwd, signal)));
+    case "add":
+    case "update": {
+      const registry = registryLayer(cwd, signal);
+      const planning = intent.command === "add" ? planAdd(intent) : planUpdate(intent);
+      if (intent.flags.dryRun) {
+        return planning.pipe(
+          Effect.flatMap((pending) =>
+            pending ? previewInstallation(intent.flags, pending) : Effect.void,
+          ),
+          Effect.provide(registry),
+          Effect.provideService(LockfilePort, LockfileService),
+        );
+      }
+      const install = planning.pipe(
+        Effect.flatMap((pending) => {
+          if (!pending) return Effect.void;
+          return applyInstallation(intent.command, intent.flags, pending).pipe(
+            Effect.provideService(ExecPort, ExecService),
+            Effect.provideServiceEffect(FileWriter, Effect.map(FileSystemPort, createFileWriter)),
+          );
+        }),
+      );
+      return withWriteServices(
+        cwd,
+        Effect.zipRight(recoverPending(cwd), install).pipe(Effect.provide(registry)),
+      );
+    }
+  }
+}
+
+export function runCommand(intent: CommandIntent, signal: AbortSignal, done: string) {
+  return commandProgram(intent, signal).pipe(
+    Effect.tap(() => Effect.flatMap(PromptPort, (prompt) => prompt.outro(done))),
+    Effect.provide(Layer.merge(createNodeFileSystemLive(), createClackPromptLive())),
+  );
+}

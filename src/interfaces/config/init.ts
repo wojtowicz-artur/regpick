@@ -1,6 +1,5 @@
 import { Effect, Layer, type Context } from "effect";
 import path from "node:path";
-import { createConfigLoader } from "unconfig";
 import { ConfigError } from "@/core/errors.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
@@ -37,12 +36,14 @@ function createInitConfig(fs: FileSystem) {
         // Only discover the local file. Init must work even when loading it would fail.
         const directory = path.resolve(cwd);
         const [existing] = yield* Effect.tryPromise({
-          try: () =>
-            createConfigLoader({
+          try: async () => {
+            const { createConfigLoader } = await import("unconfig");
+            return createConfigLoader({
               sources: [configSources],
               cwd: directory,
               stopAt: path.dirname(directory),
-            }).findConfigs(),
+            }).findConfigs();
+          },
           catch: (cause) => new ConfigError({ message: "Failed to resolve config sources", cause }),
         });
         const filePath =

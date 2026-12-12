@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { ConfigTag } from "@/core/context.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import { PluginError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { applyAliases } from "@/domain/aliasCore.js";

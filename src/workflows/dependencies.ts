@@ -1,7 +1,7 @@
 import { Effect, Schema as S } from "effect";
 import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
-import { ConfigTag } from "@/core/context.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import type { AddFlags, DependencyPlan, InstallCommand } from "@/domain/models/index.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
