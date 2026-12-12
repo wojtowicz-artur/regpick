@@ -20,7 +20,7 @@ export type InstallPlan = {
 
 export type ResolvedPlan = InstallPlan & {
   skipped: PlannedWrite[];
-  shouldInstallDeps: boolean;
+  installCommands: InstallCommand[];
 };
 
 export type OverwritePolicy = "prompt" | "overwrite" | "skip";

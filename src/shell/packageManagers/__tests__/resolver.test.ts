@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import { resolvePackageManager } from "@/shell/packageManagers/resolver.js";
 
 describe("resolvePackageManager", () => {
@@ -34,6 +35,29 @@ describe("resolvePackageManager", () => {
     });
     const result = await Effect.runPromise(resolvePackageManager("/test", "auto", dummyRuntime));
     expect(result).toBe("bun");
+  });
+
+  it("stops when a custom detector fails instead of selecting another package manager", async () => {
+    const result = await Effect.runPromise(
+      resolvePackageManager("/test", "auto", dummyRuntime, {
+        ...DEFAULT_CONFIG,
+        plugins: [
+          {
+            type: "package-manager",
+            name: "broken",
+            lockfiles: [],
+            detect: async () => {
+              throw new Error("detection failed");
+            },
+            buildInstallCommands: () => [],
+          },
+        ],
+      }).pipe(Effect.either),
+    );
+    expect(result).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "PluginError", message: expect.stringContaining("broken") },
+    });
   });
 
   it("falls back to npm if no plugin detects", async () => {

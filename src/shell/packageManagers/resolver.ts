@@ -1,3 +1,4 @@
+import { PluginError } from "@/core/errors.js";
 import type { RegpickConfig } from "@/domain/models/index.js";
 import { Effect } from "effect";
 import { getAllPackageManagerPlugins } from "./strategy.js";
@@ -11,7 +12,7 @@ export function resolvePackageManager(
   configured: string | undefined,
   runtime: MinimalRuntime,
   config?: RegpickConfig,
-): Effect.Effect<string, never, never> {
+): Effect.Effect<string, PluginError> {
   return Effect.gen(function* () {
     if (configured && configured !== "auto") {
       return configured;
@@ -22,8 +23,9 @@ export function resolvePackageManager(
     for (const plugin of plugins) {
       const isDetected = yield* Effect.tryPromise({
         try: () => Promise.resolve(plugin.detect(cwd, runtime.fs)),
-        catch: () => false,
-      }).pipe(Effect.catchAll(() => Effect.succeed(false)));
+        catch: (cause) =>
+          new PluginError({ message: `Failed to detect package manager ${plugin.name}`, cause }),
+      });
 
       if (isDetected) {
         return plugin.name;

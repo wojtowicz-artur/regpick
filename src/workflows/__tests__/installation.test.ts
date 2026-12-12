@@ -68,7 +68,32 @@ describe("installation steps", () => {
       expect.objectContaining({ plannedWrites: [plan.plannedWrites[1]] }),
     );
     expect(prompt.confirmDependencyInstall).toHaveBeenCalledWith(["react"], [], "npm");
-    expect(result.shouldInstallDeps).toBe(false);
+    expect(result.installCommands).toEqual([]);
+  });
+
+  it("detects the package manager once and plans commands for the approved manager", async () => {
+    const prompt = createMockPrompt();
+    const detect = vi.fn(() => true);
+    const commands = [{ command: "custom", args: ["add", "react"] }];
+    const buildInstallCommands = vi.fn(() => commands);
+    const config: ResolvedRegpickConfig = {
+      ...cwdConfig,
+      plugins: [
+        { type: "package-manager", name: "custom", lockfiles: [], detect, buildInstallCommands },
+      ],
+    };
+    const plan = Effect.runSync(buildInstallPlan([item], cwd, config));
+    const result = await Effect.runPromise(
+      approveInstallation(plan, { cwd }).pipe(
+        Effect.provideService(ConfigTag, config),
+        Effect.provideService(PromptPort, prompt),
+        Effect.provide(createNodeFileSystemLive()),
+      ),
+    );
+    expect(detect).toHaveBeenCalledOnce();
+    expect(prompt.confirmDependencyInstall).toHaveBeenCalledWith(["react"], [], "custom");
+    expect(buildInstallCommands).toHaveBeenCalledWith(["react"], []);
+    expect(result.installCommands).toEqual(commands);
   });
 
   it("stops on cancellation before asking to install dependencies", async () => {

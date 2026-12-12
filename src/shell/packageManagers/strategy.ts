@@ -1,122 +1,81 @@
-import type { InstallCommand, RegpickConfig } from "@/domain/models/index.js";
-import type { PackageManagerPlugin } from "@/sdk/index.js";
+import { Effect, Schema as S } from "effect";
 import path from "node:path";
+import { InstallError } from "@/core/errors.js";
+import type { DependencyPlan, InstallCommand, RegpickConfig } from "@/domain/models/index.js";
+import type { PackageManagerPlugin } from "@/sdk/index.js";
 
-export const npmPlugin: PackageManagerPlugin & { type: "package-manager" } = {
-  type: "package-manager",
-  name: "npm",
-  lockfiles: ["package-lock.json"],
-  detect: (cwd: string, fs: { existsSync(path: string): boolean }) =>
-    fs.existsSync(path.join(cwd, "package-lock.json")),
-  buildInstallCommands: (dependencies: string[], devDependencies: string[]): InstallCommand[] => {
-    const commands: InstallCommand[] = [];
-    if (dependencies.length) {
-      commands.push({ command: "npm", args: ["install", ...dependencies] });
-    }
-    if (devDependencies.length) {
-      commands.push({
-        command: "npm",
-        args: ["install", "-D", ...devDependencies],
-      });
-    }
-    return commands;
-  },
-};
-
-export const yarnPlugin: PackageManagerPlugin & { type: "package-manager" } = {
-  type: "package-manager",
-  name: "yarn",
-  lockfiles: ["yarn.lock"],
-  detect: (cwd: string, fs: { existsSync(path: string): boolean }) =>
-    fs.existsSync(path.join(cwd, "yarn.lock")),
-  buildInstallCommands: (dependencies: string[], devDependencies: string[]): InstallCommand[] => {
-    const commands: InstallCommand[] = [];
-    if (dependencies.length) {
-      commands.push({ command: "yarn", args: ["add", ...dependencies] });
-    }
-    if (devDependencies.length) {
-      commands.push({
-        command: "yarn",
-        args: ["add", "-D", ...devDependencies],
-      });
-    }
-    return commands;
-  },
-};
-
-export const pnpmPlugin: PackageManagerPlugin & { type: "package-manager" } = {
-  type: "package-manager",
-  name: "pnpm",
-  lockfiles: ["pnpm-lock.yaml"],
-  detect: (cwd: string, fs: { existsSync(path: string): boolean }) =>
-    fs.existsSync(path.join(cwd, "pnpm-lock.yaml")),
-  buildInstallCommands: (dependencies: string[], devDependencies: string[]): InstallCommand[] => {
-    const commands: InstallCommand[] = [];
-    if (dependencies.length) {
-      commands.push({ command: "pnpm", args: ["add", ...dependencies] });
-    }
-    if (devDependencies.length) {
-      commands.push({
-        command: "pnpm",
-        args: ["add", "-D", ...devDependencies],
-      });
-    }
-    return commands;
-  },
-};
-
-export const bunPlugin: PackageManagerPlugin & { type: "package-manager" } = {
-  type: "package-manager",
-  name: "bun",
-  lockfiles: ["bun.lockb", "bun.lock"],
-  detect: (cwd: string, fs: { existsSync(path: string): boolean }) =>
-    fs.existsSync(path.join(cwd, "bun.lockb")) || fs.existsSync(path.join(cwd, "bun.lock")),
-  buildInstallCommands: (dependencies: string[], devDependencies: string[]): InstallCommand[] => {
-    const commands: InstallCommand[] = [];
-    if (dependencies.length) {
-      commands.push({ command: "bun", args: ["add", ...dependencies] });
-    }
-    if (devDependencies.length) {
-      commands.push({
-        command: "bun",
-        args: ["add", "-D", ...devDependencies],
-      });
-    }
-    return commands;
-  },
-};
-
-const defaultPluginRegistry: Record<string, PackageManagerPlugin & { type: "package-manager" }> = {
-  npm: npmPlugin,
-  yarn: yarnPlugin,
-  pnpm: pnpmPlugin,
-  bun: bunPlugin,
-};
-
-export function getPackageManagerPlugin(
-  name: string,
-  config?: RegpickConfig,
-): PackageManagerPlugin | undefined {
-  const userPlugin = config?.plugins?.find(
-    (p): p is PackageManagerPlugin & { type: "package-manager" } =>
-      typeof p === "object" &&
-      p !== null &&
-      "type" in p &&
-      p.type === "package-manager" &&
-      p.name === name,
-  );
-  return userPlugin ?? defaultPluginRegistry[name];
+function builtIn(name: string, verb: "add" | "install", lockfiles: string[]): PackageManagerPlugin {
+  return {
+    type: "package-manager",
+    name,
+    lockfiles,
+    detect: (cwd, fs) => lockfiles.some((file) => fs.existsSync(path.join(cwd, file))),
+    buildInstallCommands: (deps, devDeps) => {
+      const commands: InstallCommand[] = [];
+      if (deps.length) commands.push({ command: name, args: [verb, ...deps] });
+      if (devDeps.length) commands.push({ command: name, args: [verb, "-D", ...devDeps] });
+      return commands;
+    },
+  };
 }
 
+const builtIns = [
+  builtIn("npm", "install", ["package-lock.json"]),
+  builtIn("yarn", "add", ["yarn.lock"]),
+  builtIn("pnpm", "add", ["pnpm-lock.yaml"]),
+  builtIn("bun", "add", ["bun.lockb", "bun.lock"]),
+];
+
 export function getAllPackageManagerPlugins(config?: RegpickConfig): PackageManagerPlugin[] {
-  const userPlugins = (config?.plugins || []).filter(
-    (p): p is PackageManagerPlugin & { type: "package-manager" } =>
-      typeof p === "object" && p !== null && "type" in p && p.type === "package-manager",
+  const custom = (config?.plugins ?? []).filter(
+    (plugin): plugin is PackageManagerPlugin =>
+      typeof plugin !== "string" && plugin.type === "package-manager",
   );
+  return [...custom, ...builtIns.filter((pm) => !custom.some(({ name }) => name === pm.name))];
+}
 
-  const builtIns = Object.values(defaultPluginRegistry).filter(
-    (bp) => !userPlugins.some((up) => up.name === bp.name),
-  );
+export function getPackageManagerPlugin(name: string, config?: RegpickConfig) {
+  return getAllPackageManagerPlugins(config).find((plugin) => plugin.name === name);
+}
 
-  return [...userPlugins, ...builtIns];
+const argument = S.String.pipe(S.filter((value) => !value.includes("\0")));
+const decodeCommands = S.decodeUnknownSync(
+  S.mutable(
+    S.Array(
+      S.Struct({
+        command: argument.pipe(S.nonEmptyString(), S.trimmed()),
+        args: S.mutable(S.Array(argument)),
+      }),
+    ),
+  ),
+);
+
+export function planInstallCommands(
+  manager: string,
+  { dependencies, devDependencies }: DependencyPlan,
+  config: RegpickConfig,
+): Effect.Effect<InstallCommand[], InstallError> {
+  const plugin = getPackageManagerPlugin(manager, config);
+  if (!plugin) {
+    return Effect.fail(
+      new InstallError({ message: `Package manager plugin not found for ${manager}` }),
+    );
+  }
+  // Registry entries supply package specs. Flags belong to the selected manager.
+  for (const spec of [...dependencies, ...devDependencies]) {
+    const value = spec.trim();
+    if (!value || value.startsWith("-") || spec.includes("\0") || /[\r\n]/.test(spec)) {
+      return Effect.fail(
+        new InstallError({ message: "Invalid dependency specification in registry" }),
+      );
+    }
+  }
+  return Effect.try({
+    try: () => decodeCommands(plugin.buildInstallCommands([...dependencies], [...devDependencies])),
+    catch: (cause) =>
+      new InstallError({
+        message: `Cannot prepare installation commands for ${manager}`,
+        cause,
+      }),
+  });
 }

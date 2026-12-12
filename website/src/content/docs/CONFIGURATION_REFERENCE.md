@@ -55,6 +55,9 @@ Components and generic files default to `src/components/ui`. Icons default to
 
 - `install.packageManager` defaults to `"auto"`. The CLI looks for lockfiles and falls back
   to npm. You can specify `"npm"`, `"pnpm"`, `"yarn"`, `"bun"`, or a package manager plugin name.
+  The CLI validates the selected plugin and prepares its commands before writing files.
+  Each entry in `args` is a separate argument. Pass the executable in `command` and
+  avoid shell syntax. Registry dependencies must be package specifications, without flags.
 - `install.overwritePolicy` controls conflicts during `add`. The default `"prompt"` asks
   about existing files. Use `"skip"` to keep them or `"overwrite"` to replace them.
 - `install.allowOutsideProject` defaults to `false`. Only enable it if you intend to write

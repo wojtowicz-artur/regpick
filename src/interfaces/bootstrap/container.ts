@@ -9,7 +9,7 @@ import { createClackPromptLive } from "../prompt/clack.js";
 import { PromptPort } from "../prompt/port.js";
 
 import { ExecPort } from "../../execution/exec/port.js";
-import { createExecService } from "../../execution/exec/service.js";
+import { ExecService } from "../../execution/exec/service.js";
 
 import { LockfilePort } from "../../execution/lockfile/port.js";
 import { LockfileService } from "../../execution/lockfile/service.js";
@@ -101,14 +101,7 @@ export const buildRootLayer = (options?: {
     }),
   ).pipe(Layer.provideMerge(BaseLive));
 
-  const ExecLive = Layer.effect(
-    ExecPort,
-    Effect.gen(function* () {
-      const ctx = yield* CommandContextTag;
-      const config = yield* ConfigTag;
-      return createExecService(ctx.cwd, config);
-    }),
-  ).pipe(Layer.provideMerge(ConfigLive));
+  const ExecLive = Layer.succeed(ExecPort, ExecService);
 
   // ── Registry subsystem ────────────────────────────────────────────────────
   const RegistryLive = Layer.effect(

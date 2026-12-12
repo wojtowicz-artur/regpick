@@ -5,12 +5,19 @@ import {
   resolveOverwritePolicy,
   resolveRegistryDependencies,
 } from "@/domain/addPlan.js";
-import type { AddFlags, AddIntent, InstallPlan, ResolvedPlan } from "@/domain/models/index.js";
+import type {
+  AddFlags,
+  AddIntent,
+  InstallCommand,
+  InstallPlan,
+  ResolvedPlan,
+} from "@/domain/models/index.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
+import { planInstallCommands } from "@/shell/packageManagers/strategy.js";
 import { resolvePackageManager } from "@/shell/packageManagers/resolver.js";
 
 export const loadSelection = (intent: AddIntent) =>
@@ -46,23 +53,19 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
     if (!flags.yes && approved.plannedWrites.length) yield* prompt.confirmInstall(approved);
 
     const { dependencies, devDependencies } = approved.dependencyPlan;
-    let shouldInstallDeps = false;
+    let installCommands: InstallCommand[] = [];
     if (dependencies.length || devDependencies.length) {
-      if (flags.yes) {
-        shouldInstallDeps = true;
-      } else {
-        const manager = yield* resolvePackageManager(
-          flags.cwd,
-          config.install.packageManager,
-          { fs },
-          config,
-        );
-        shouldInstallDeps = yield* prompt.confirmDependencyInstall(
-          dependencies,
-          devDependencies,
-          manager,
-        );
-      }
+      const manager = yield* resolvePackageManager(
+        flags.cwd,
+        config.install.packageManager,
+        { fs },
+        config,
+      );
+      const confirmed =
+        flags.yes ||
+        (yield* prompt.confirmDependencyInstall(dependencies, devDependencies, manager));
+      if (confirmed)
+        installCommands = yield* planInstallCommands(manager, approved.dependencyPlan, config);
     }
-    return { ...approved, skipped, shouldInstallDeps } satisfies ResolvedPlan;
+    return { ...approved, skipped, installCommands } satisfies ResolvedPlan;
   });

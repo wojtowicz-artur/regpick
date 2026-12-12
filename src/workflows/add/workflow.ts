@@ -30,15 +30,14 @@ export const addWorkflow = (intent: AddIntent) =>
     );
 
     const exec = yield* ExecPort;
-    const { dependencies, devDependencies } = approved.dependencyPlan;
     yield* commitChanges({
       command: "add",
       cwd,
       output,
       previous,
       next,
-      installDependencies: approved.shouldInstallDeps
-        ? Effect.suspend(() => exec.installPackages(cwd, dependencies, devDependencies))
+      installDependencies: approved.installCommands.length
+        ? exec.installPackages(cwd, approved.installCommands)
         : undefined,
     });
   });
