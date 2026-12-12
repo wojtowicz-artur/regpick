@@ -190,8 +190,11 @@ entry checksum and the previous lockfile hash. It rechecks local bytes
 against the planning snapshot. A missing baseline leaves a conflict.
 
 `src/domain/merge.ts` expresses both diffs as edits in the original line
-coordinates. It retains line endings, rejects overlapping changes and requires
-an unchanged line between edits that shift line positions. Each input must
+coordinates. It retains line endings and prefers replacements at the original
+line numbers when they give a shortest diff. For edits that shift positions,
+it checks alignments from both ends of each file and requires an unchanged
+line between changes. Overlaps and alignments that produce different results
+remain in conflict. Each input must
 be UTF-8 text up to 1 MiB and 20,000 lines. Each diff has a 2,048-edit limit
 and a 500 ms time budget. Regpick loads this code only for eligible conflicts.
 

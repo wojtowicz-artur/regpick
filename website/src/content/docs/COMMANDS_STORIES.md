@@ -153,7 +153,8 @@ merge cannot check the behavior of your code. `status` still reports your
 customizations as modified. `--merge` also saves the new registry baseline
 for next time. Use it again on subsequent updates.
 
-Overlapping edits, missing or corrupt baselines, deleted or untracked files,
+Overlapping edits, ambiguous matches among repeated lines, missing or
+corrupt baselines, deleted or untracked files,
 binary data and changes beyond the merge limits stay in conflict. Regpick
 never writes conflict markers. Resolve these paths interactively or stop and
 edit them yourself. An unresolved conflict blocks the whole unattended update.

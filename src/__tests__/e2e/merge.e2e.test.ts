@@ -84,6 +84,18 @@ it("previews the actual merge, keeps local edits across releases and advances on
   expect(bases.map((f) => f.content).sort()).toEqual([base, incoming, incoming + "more\n"].sort());
 }, 20000);
 
+it("merges replacements inside a run of empty lines without inserting a spare line", async () => {
+  await registry("start\n\n\n\nend\n");
+  await add("--save-base");
+  const custom = "start\nlocal\n\n\nend\n";
+  await write("card.ts", custom);
+  await registry("start\n\nregistry\n\nend\n");
+  expect((await preview()).details).toEqual([{ path: "card.ts", action: "merge" }]);
+  expect(await read("card.ts")).toBe(custom);
+  await run("update", "card", "--merge", "--yes");
+  expect(await read("card.ts")).toBe("start\nlocal\nregistry\n\nend\n");
+}, 15000);
+
 it("can prepare existing installs using verified, transformed registry content without project writes", async () => {
   await write(
     "regpick.mjs",
