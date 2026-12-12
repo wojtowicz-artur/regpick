@@ -1,4 +1,5 @@
-import { RegistryError, type AppError } from "@/core/errors.js";
+import { RegistryError, ValidationError, type AppError } from "@/core/errors.js";
+import type { InstalledComponents } from "./changeSet.js";
 import { resolveOutputPathFromPolicy } from "@/domain/pathPolicy.js";
 import type {
   AddFlags,
@@ -89,17 +90,42 @@ export function resolveOverwritePolicy(
   return configured;
 }
 
-export function excludeSkippedWrites(plan: InstallPlan, skipped: PlannedWrite[]): InstallPlan {
-  if (skipped.length === 0) return plan;
+export type AddSelection = { roots: RegistryItem[]; installed: InstalledComponents };
 
-  const skippedPaths = new Set(skipped.map((write) => write.absoluteTarget));
-  const plannedWrites = plan.plannedWrites.filter(
-    (write) => !skippedPaths.has(write.absoluteTarget),
-  );
-  const retained = new Set(plannedWrites.map((write) => write.item.name));
-  // A registry item may only declare dependencies, with no files of its own.
-  const selectedItems = plan.selectedItems.filter(
-    (item) => !item.files.length || retained.has(item.name),
-  );
-  return { selectedItems, plannedWrites };
-}
+export const excludeSkippedWrites = (
+  plan: InstallPlan,
+  skipped: PlannedWrite[],
+  { roots, installed }: AddSelection,
+) =>
+  Effect.gen(function* () {
+    if (!skipped.length) return plan;
+    const skippedPaths = new Set(skipped.map((write) => write.absoluteTarget));
+    const writes = plan.plannedWrites.filter((write) => !skippedPaths.has(write.absoluteTarget));
+    const remaining = new Set(writes.map((write) => write.item.name));
+    // Components that only declare packages are still eligible.
+    const available = plan.selectedItems.filter(
+      (item) => !item.files.length || remaining.has(item.name),
+    );
+    if (available.length === plan.selectedItems.length)
+      return { selectedItems: available, plannedWrites: writes };
+
+    // Recompute the graph from the user's surviving choices. A skipped
+    // component may already be installed, in which case its recorded
+    // dependencies apply and its new upstream ones are irrelevant.
+    const names = new Set(available.map((item) => item.name));
+    const retained = new Set([...installed.keys()].filter((name) => !names.has(name)));
+    const { resolvedItems, missingDependencies } = yield* resolveRegistryDependencies(
+      roots.filter((item) => names.has(item.name)),
+      available,
+      retained,
+    );
+    if (missingDependencies.length)
+      return yield* new ValidationError({
+        message: `Required registry components were skipped and are not installed: ${missingDependencies.join(", ")}. Review their files with --overwrite --diff before retrying.`,
+      });
+    const included = new Set(resolvedItems.map((item) => item.name));
+    return {
+      selectedItems: resolvedItems,
+      plannedWrites: writes.filter((write) => included.has(write.item.name)),
+    };
+  });

@@ -77,7 +77,9 @@ describe("add plan core", () => {
 
   it("omits skipped items and their exclusive dependencies", () => {
     const plan = Effect.runSync(buildInstallPlan(items, "/tmp/project", config));
-    const approved = excludeSkippedWrites(plan, [plan.plannedWrites[1]]);
+    const approved = Effect.runSync(
+      excludeSkippedWrites(plan, [plan.plannedWrites[1]], { roots: items, installed: new Map() }),
+    );
     expect(approved.plannedWrites).toEqual([plan.plannedWrites[0]]);
     expect(approved.selectedItems).toEqual([items[0]]);
     expect(plannedPackages(approved.selectedItems).dependencies).toEqual(["react"]);

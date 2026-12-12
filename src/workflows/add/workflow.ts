@@ -11,17 +11,18 @@ export const planAdd = (intent: AddIntent) =>
   Effect.gen(function* () {
     const { flags } = intent;
     const config = yield* ConfigTag;
-    const { items, source } = yield* loadSelection(intent);
+    const { items, source, roots } = yield* loadSelection(intent);
     const plan = yield* buildInstallPlan(items, flags.cwd, config);
     const lockfile = yield* LockfilePort;
     const { value: previous } = yield* lockfile.read(flags.cwd);
-    const approved = yield* approveInstallation(plan, flags);
+    const installed = indexComponents(previous, flags.cwd)(source);
+    const approved = yield* approveInstallation(plan, flags, { roots, installed });
     const skipped = approved.skipped.map((file) => file.relativeTarget);
     if (!approved.selectedItems.length) return noChanges("no_selection", skipped);
     const changes = yield* prepareChanges(
       "add",
       flags,
-      indexComponents(previous, flags.cwd)(source),
+      installed,
       source,
       approved,
       approved.skipped,

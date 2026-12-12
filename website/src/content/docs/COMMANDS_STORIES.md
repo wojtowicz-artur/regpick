@@ -56,6 +56,13 @@ This approves dependency installation and overwrites files under the default pol
 Set `install.overwritePolicy` to `"skip"` to preserve existing files.
 A missing registry dependency stops installation before any writes.
 
+If you skip every file of a component, Regpick drops the dependencies needed
+only by that component. Shared or explicitly selected dependencies remain.
+If another selection needs the skipped component, Regpick uses its existing
+installation from the same registry. Without one, the command stops before
+writing. Use `add ui button --overwrite --diff` to review the conflicting
+files before deciding whether to replace them.
+
 Regpick compares package requests with the project's `dependencies`,
 `devDependencies` and `optionalDependencies`. If a component needs `react@^18`
 and the project declares `react@~18.3.0`, no install is needed. When multiple

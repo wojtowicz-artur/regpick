@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import {
+  type AddSelection,
   excludeSkippedWrites,
   resolveOverwritePolicy,
   resolveRegistryDependencies,
@@ -31,10 +32,10 @@ export const loadSelection = (intent: AddIntent) =>
         message: `Missing registry dependencies: ${missingDependencies.join(", ")}`,
       });
     }
-    return { source: manifest.source, items: resolvedItems };
+    return { source: manifest.source, items: resolvedItems, roots: selection };
   });
 
-export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
+export const approveInstallation = (plan: InstallPlan, flags: AddFlags, selection: AddSelection) =>
   Effect.gen(function* () {
     const config = yield* ConfigTag;
     const prompt = yield* PromptPort;
@@ -49,7 +50,7 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
     const { skipped } = flags.dryRun
       ? { skipped: policy === "skip" ? conflicts : [] }
       : yield* prompt.resolveConflicts(conflicts, policy);
-    const approved = excludeSkippedWrites(plan, skipped);
+    const approved = yield* excludeSkippedWrites(plan, skipped, selection);
     if (!flags.dryRun && !flags.yes && approved.plannedWrites.length)
       yield* prompt.confirmInstall(approved);
 

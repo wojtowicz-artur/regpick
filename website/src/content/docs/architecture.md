@@ -89,9 +89,11 @@ keeps dependencies on adapters out of the domain and SDK.
 
 ## Keeping package decisions consistent
 
-The initial install plan lists components and file destinations. Skipping every
-file in a component can remove it from the selection. A component that only
-declares packages stays in the selection.
+The initial install plan lists components and file destinations. If every
+file in a component is skipped, Regpick recomputes the dependency graph
+from the remaining explicit choices. An installed copy from the same
+source can satisfy a skipped dependency. A component that only declares
+packages stays in the selection if it is still required or explicitly chosen.
 
 After selection, `planComponent` in `src/domain/changeSet.ts` determines what
 each component requests. An update requests installation only for packages
