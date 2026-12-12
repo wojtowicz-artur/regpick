@@ -112,8 +112,9 @@ export const checkOwnership = (cwd: string, previous: RegpickLockfile, next: Reg
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const owners = new Map<string, string>();
-    for (const state of [previous, next]) {
+    for (const state of previous === next ? [previous] : [previous, next]) {
       for (const [key, record] of Object.entries(state.components)) {
+        if (state !== previous && previous.components[key] === record) continue;
         for (const file of record.files) {
           const { resolved } = yield* fs.inspectPath(path.resolve(cwd, file.path));
           const owner = owners.get(resolved);

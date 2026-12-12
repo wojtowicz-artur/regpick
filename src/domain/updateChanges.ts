@@ -1,5 +1,4 @@
 import type { ComponentChange, FileChange } from "./changeSet.js";
-import type { ComponentLockItem } from "./models/state.js";
 
 // Registry resolution returns dependencies before their consumers. A skipped
 // dependency blocks its consumers, even through unchanged intermediate items.
@@ -39,7 +38,6 @@ export type ConflictChoice = "local" | "registry";
 
 export function resolveUpdateFiles(
   change: ComponentChange,
-  previous: ComponentLockItem | undefined,
   choices: ReadonlyMap<FileChange, ConflictChoice>,
 ): ComponentChange {
   const untracked = new Set<string>();
@@ -48,7 +46,7 @@ export function resolveUpdateFiles(
       case "local":
         // For managed files, keep the incoming hash as the new comparison
         // base. A pre-existing unmanaged file must never become ours.
-        if (!previous?.files.some((old) => old.path === file.path)) untracked.add(file.path);
+        if (!change.previous?.files.some((old) => old.path === file.path)) untracked.add(file.path);
         return { ...file, action: "preserve" };
       case "registry":
         return { ...file, action: file.before.hash === null ? "create" : "replace" };

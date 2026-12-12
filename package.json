@@ -53,6 +53,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run src/__tests__/e2e",
+    "benchmark:registry": "node scripts/benchmark-registry.mjs",
     "test:package": "node scripts/test-package.mjs",
     "release": "release-it",
     "start": "node ./dist/index.mjs",

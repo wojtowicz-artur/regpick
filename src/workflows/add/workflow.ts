@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
+import { indexComponents } from "@/domain/changeSet.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import type { AddIntent } from "@/domain/models/intent.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
@@ -20,7 +21,7 @@ export const planAdd = (intent: AddIntent) =>
     const changes = yield* prepareChanges(
       "add",
       flags,
-      previous,
+      indexComponents(previous, flags.cwd)(source),
       source,
       approved,
       approved.skipped,

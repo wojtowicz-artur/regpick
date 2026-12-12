@@ -1,8 +1,7 @@
 import { Effect } from "effect";
 import { stripVTControlCharacters } from "node:util";
 import { UserCancelled } from "@/core/errors.js";
-import { findComponent, type ComponentChange, type FileChange } from "@/domain/changeSet.js";
-import type { RegpickLockfile } from "@/domain/models/state.js";
+import type { ComponentChange, FileChange } from "@/domain/changeSet.js";
 import {
   resolveUpdateFiles,
   selectUpdateChanges,
@@ -35,8 +34,6 @@ const chooseFile = (file: FileChange, component: string) =>
   });
 
 export const reviewUpdateConflicts = (
-  cwd: string,
-  previous: RegpickLockfile,
   candidates: ComponentChange[],
   roots: ComponentChange[],
   selected: ComponentChange[],
@@ -69,8 +66,7 @@ export const reviewUpdateConflicts = (
         choices.set(file, choice);
       }
       if (pending.has(change) && choices.size) {
-        const stored = findComponent(previous, cwd, change.source, change.item.name)?.[1];
-        reviewed.set(change, resolveUpdateFiles(change, stored, choices));
+        reviewed.set(change, resolveUpdateFiles(change, choices));
       }
     }
     return [...pending].map((change) => reviewed.get(change) ?? change);

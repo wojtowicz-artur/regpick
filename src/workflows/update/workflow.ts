@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryError, ValidationError } from "@/core/errors.js";
 import { buildInstallPlan, resolveRegistryDependencies } from "@/domain/addPlan.js";
-import { type ComponentChange, findComponent } from "@/domain/changeSet.js";
+import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
 import type { RegpickLockfile, UpdateIntent } from "@/domain/models/index.js";
 import { selectUpdateChanges } from "@/domain/updateChanges.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
@@ -18,6 +18,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
     const config = yield* ConfigTag;
     const candidates: ComponentChange[] = [];
     const selectedRoots: ComponentChange[] = [];
+    const bySource = indexComponents(lockfile, flags.cwd);
     const groups = yield* selectUpdateRoots(lockfile, flags, config.registry.sources);
     for (const [source, keys] of groups) {
       const manifest = yield* registry.loadManifest(source);
@@ -34,9 +35,8 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       }
       // Excluded dependencies can only be satisfied by an existing installation
       // from the same registry. Never silently reinstall an excluded name.
-      const retained = new Set(
-        flags.exclude?.filter((name) => findComponent(lockfile, flags.cwd, source, name)),
-      );
+      const installed = bySource(source);
+      const retained = new Set(flags.exclude?.filter((name) => installed.has(name)));
       const { resolvedItems, missingDependencies } = yield* resolveRegistryDependencies(
         roots,
         manifest.items,
@@ -52,7 +52,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
           message: `Missing registry dependencies in ${source}: ${missingDependencies.join(", ")}`,
         });
       const plan = yield* buildInstallPlan(resolvedItems, flags.cwd, config);
-      const changes = yield* prepareChanges("update", flags, lockfile, source, plan);
+      const changes = yield* prepareChanges("update", flags, installed, source, plan);
       candidates.push(...changes);
       const names = new Set(roots.map((root) => root.name));
       selectedRoots.push(...changes.filter((change) => names.has(change.item.name)));
@@ -92,7 +92,7 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
     }
     let approved = selectUpdateChanges(candidates, roots);
     if (review && prompt.interactive && !flags.overwrite)
-      approved = yield* reviewUpdateConflicts(flags.cwd, previous, candidates, roots, approved);
+      approved = yield* reviewUpdateConflicts(candidates, roots, approved);
     if (!approved.length) return noChanges("no_selection");
     return yield* planInstallation(flags.cwd, previous, approved);
   });

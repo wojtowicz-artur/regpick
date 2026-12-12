@@ -148,6 +148,26 @@ recalculates the selection through unchanged dependencies before checking
 ownership and package requirements. A batch update stops on conflicts unless
 the user explicitly passes `--overwrite`.
 
+## Measuring larger registries
+
+Run the benchmark after building the CLI.
+
+```bash
+npm run build
+npm run benchmark:registry -- --size=2000 --runs=3 --latency=10
+```
+
+The script creates temporary projects with one file per component and
+dependency chains of up to five items. It reports median elapsed time,
+including CLI startup, and HTTP requests per run. A loopback server simulates
+the specified latency in milliseconds for each response. The inline and split
+registries serve the same source code. The split registry uses a separate
+HTTP request for each file.
+
+The planner indexes installed components by normalized registry source and
+name. It keeps the original storage key for updates and the previous record
+for previews, avoiding repeated scans of the full lockfile.
+
 ## Verifying a change
 
 Run `npm test` for the CLI and `npm run docs:build` for the site. The test setup

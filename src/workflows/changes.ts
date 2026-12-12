@@ -5,7 +5,7 @@ import { planDependencies, type DependencyIssue } from "@/domain/dependencies.js
 import type { PreviewResult } from "@/domain/models/results.js";
 import {
   buildChangeSet,
-  findComponent,
+  type InstalledComponents,
   planComponent,
   type ChangeSet,
   type ComponentChange,
@@ -33,26 +33,27 @@ import { checkOwnership, inspectInstallTargets } from "./targets.js";
 export const prepareChanges = (
   command: "add" | "update",
   flags: AddFlags,
-  previous: RegpickLockfile,
+  installed: InstalledComponents,
   source: string,
   plan: InstallPlan,
   skipped: PlannedWrite[] = [],
   before?: ReadonlyMap<string, Snapshot>,
 ) =>
   Effect.gen(function* () {
-    const records = new Map(
-      plan.selectedItems.map((item) => [
-        item.name,
-        findComponent(previous, flags.cwd, source, item.name)?.[1],
-      ]),
-    );
-    const excluded =
+    const excluded = new Set(
       command === "add"
         ? skipped
         : plan.plannedWrites.filter(({ item, relativeTarget }) =>
-            records.get(item.name)?.skippedPaths?.includes(relativeTarget),
-          );
-    const plannedWrites = plan.plannedWrites.filter((write) => !excluded.includes(write));
+            installed.get(item.name)?.record.skippedPaths?.includes(relativeTarget),
+          ),
+    );
+    const skippedByItem = new Map<string, string[]>();
+    for (const write of excluded) {
+      const paths = skippedByItem.get(write.item.name) ?? [];
+      paths.push(write.relativeTarget);
+      skippedByItem.set(write.item.name, paths);
+    }
+    const plannedWrites = plan.plannedWrites.filter((write) => !excluded.has(write));
     const snapshots =
       before ??
       (yield* inspectInstallTargets(
@@ -64,11 +65,9 @@ export const prepareChanges = (
       planComponent(
         source,
         item,
-        records.get(item.name),
+        installed.get(item.name)?.record,
         byItem.get(item.name) ?? [],
-        excluded
-          .filter((write) => write.item.name === item.name)
-          .map((write) => write.relativeTarget),
+        skippedByItem.get(item.name) ?? [],
         command,
         Boolean(flags.overwrite),
       ),

@@ -3,6 +3,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
+import { buildChangeSet, indexComponents, planComponent } from "@/domain/changeSet.js";
+import type { RegpickLockfile } from "@/domain/models/state.js";
 import { groupBySource, hasFileChanges, selectUpdateRoots } from "@/domain/updatePlan.js";
 
 const button = {
@@ -13,6 +15,38 @@ const util = { path: "lib/utils.ts", hash: computeHash("export const cn = () => 
 const stored = { installedAt: "2024-01-01T00:00:00Z", files: [button, util] };
 
 describe("update plan core", () => {
+  it("indexes path aliases and updates the right storage key across registries", () => {
+    const cwd = process.cwd();
+    const previous: RegpickLockfile = {
+      lockfileVersion: 3,
+      components: {
+        button: { ...stored, source: "a.json" },
+        "button#2": { ...stored, source: "./b.json", name: "button", version: "2" },
+        legacy: stored,
+      },
+    };
+    const bySource = indexComponents(previous, cwd);
+    expect(bySource("b.json").get("button")?.key).toBe("button#2");
+    expect(bySource(path.resolve("a.json")).get("button")?.key).toBe("button");
+    expect(bySource("b.json").has("legacy")).toBe(false);
+    const item = { name: "button", type: "registry:file", sourceMeta: {}, version: "3", files: [] };
+    const change = planComponent(
+      "b.json",
+      item,
+      bySource("b.json").get("button")?.record,
+      [],
+      [],
+      "update",
+      false,
+    );
+    const additional = planComponent("c.json", item, undefined, [], [], "add", false);
+    const { next } = buildChangeSet(cwd, previous, [change, additional], "now");
+    expect(next.components.button).toBe(previous.components.button);
+    expect(next.components["button#2"].version).toBe("3");
+    expect(next.components["button#3"].source).toBe("c.json");
+    expect(change.previous?.version).toBe("2");
+  });
+
   it.each([
     ["./catalog", "catalog/registry.json"],
     [pathToFileURL(path.resolve("catalog/registry.json")).href, "catalog/registry.json"],

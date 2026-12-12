@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import path from "node:path";
 import type { AppError } from "@/core/errors.js";
-import { findComponent } from "@/domain/changeSet.js";
+import { indexComponents } from "@/domain/changeSet.js";
 import { planDependencies } from "@/domain/dependencies.js";
 import type { InspectionResult } from "@/domain/models/results.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
@@ -34,20 +34,21 @@ export const inspectProject = (
         issues.push({ code: "pending_operation", path: file });
     }
     yield* checkOwnership(cwd, state, state);
+    const bySource = indexComponents(state, cwd);
+    const { snapshots } = yield* inspectTargets(
+      cwd,
+      Object.values(state.components).flatMap((record) => record.files.map((file) => file.path)),
+      allowOutside,
+    );
     for (const [key, record] of Object.entries(state.components)) {
       const component = { name: record.name ?? key, source: record.source ?? null };
       if (!record.source) issues.push({ code: "missing_source", component });
       else if (command === "doctor") {
         for (const name of record.registryDependencies ?? []) {
-          if (!findComponent(state, cwd, record.source, name))
+          if (!bySource(record.source).has(name))
             issues.push({ code: "missing_registry_dependency", component, dependency: name });
         }
       }
-      const { snapshots } = yield* inspectTargets(
-        cwd,
-        record.files.map((file) => file.path),
-        allowOutside,
-      );
       const files: InspectionResult["components"][number]["files"] = [];
       for (const file of record.files) {
         const current = snapshots.get(file.path)!.hash;

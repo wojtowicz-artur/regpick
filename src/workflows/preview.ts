@@ -1,5 +1,4 @@
 import { Effect } from "effect";
-import { findComponent } from "@/domain/changeSet.js";
 import type { PlanFlags } from "@/domain/models/intent.js";
 import type { PreviewFile, PreviewResult } from "@/domain/models/results.js";
 import { fileDiff } from "./diff.js";
@@ -30,7 +29,6 @@ export const previewInstallation = (
     result.warnings = warnings;
     for (const change of plan.changes) {
       const { source, item } = change;
-      const current = findComponent(plan.previous, plan.cwd, source, item.name)?.[1];
       const details: PreviewFile[] = [];
       const files = { created: 0, modified: 0, conflicts: 0, details };
       for (const file of change.files) {
@@ -46,7 +44,7 @@ export const previewInstallation = (
       result.components.push({
         name: item.name,
         source,
-        currentVersion: current?.version ?? null,
+        currentVersion: change.previous?.version ?? null,
         availableVersion: item.version ?? null,
         files,
       });

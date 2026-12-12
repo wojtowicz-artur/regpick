@@ -23,22 +23,34 @@ export type ComponentChange = {
   item: RegistryItem;
   files: FileChange[];
   detached: string[];
+  previous?: ComponentLockItem;
   record: ComponentLockItem;
   packages: DependencyPlan;
   changed: boolean;
 };
 
-export function findComponent(
-  previous: RegpickLockfile,
-  cwd: string,
-  source: string,
-  name: string,
-) {
-  const identity = registryId(source, cwd);
-  return Object.entries(previous.components).find(
-    ([key, record]) =>
-      (record.name ?? key) === name && record.source && registryId(record.source, cwd) === identity,
-  );
+export type InstalledComponents = Map<string, { key: string; record: ComponentLockItem }>;
+
+// Keep the original storage key even when a name occurs in several registries.
+// Index once per lockfile instead of scanning the entire project for each item.
+export function indexComponents(state: RegpickLockfile, cwd: string) {
+  const sources = new Map<string, InstalledComponents>();
+  const bySource = (source: string) => {
+    const id = registryId(source, cwd);
+    let entries = sources.get(id);
+    if (!entries) {
+      entries = new Map();
+      sources.set(id, entries);
+    }
+    return entries;
+  };
+  for (const [key, record] of Object.entries(state.components)) {
+    if (!record.source) continue;
+    const entries = bySource(record.source);
+    const name = record.name ?? key;
+    if (!entries.has(name)) entries.set(name, { key, record });
+  }
+  return bySource;
 }
 
 // An unchanged upstream file never needs a write, even if it was deleted locally.
@@ -86,10 +98,10 @@ export function planComponent(
     path,
     hash,
   }));
-  for (const file of stored?.files ?? []) if (skipped.includes(file.path)) tracked.push(file);
-  const detached = (stored?.files ?? [])
-    .filter((old) => !tracked.some((f) => f.path === old.path))
-    .map((f) => f.path);
+  const skip = new Set(skipped);
+  for (const file of stored?.files ?? []) if (skip.has(file.path)) tracked.push(file);
+  const paths = new Set(tracked.map((file) => file.path));
+  const detached = (stored?.files ?? []).filter((old) => !paths.has(old.path)).map((f) => f.path);
   const record: ComponentLockItem = {
     ...stored,
     name: item.name,
@@ -105,6 +117,7 @@ export function planComponent(
   return {
     source,
     item,
+    previous: stored,
     record,
     files,
     detached,
@@ -141,15 +154,19 @@ export function buildChangeSet(
     components: { ...previous.components },
   };
   const mutations: FileChange[] = [];
+  const bySource = indexComponents(previous, cwd);
   for (const change of changes) {
     const name = change.item.name;
-    const existing = findComponent(next, cwd, change.source, name);
-    let key = existing?.[0] ?? name;
+    const entries = bySource(change.source);
+    const existing = entries.get(name);
+    let key = existing?.key ?? name;
     if (!existing) {
       for (let i = 2; Object.hasOwn(next.components, key); i++) key = `${name}#${i}`;
     }
+    const record = { ...change.record, installedAt };
+    entries.set(name, { key, record });
     Object.defineProperty(next.components, key, {
-      value: { ...change.record, installedAt },
+      value: record,
       enumerable: true,
       configurable: true,
       writable: true,
