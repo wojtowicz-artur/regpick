@@ -172,6 +172,15 @@ The release command also runs `npm run test:package` with npm after setting
 the new version and before publishing. A failed installation, type check
 or CLI test stops the release.
 
+The release workflow on `main` uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+In the npm settings for `regpick`, authorize the GitHub Actions publisher
+`wojtowicz-artur/regpick`, workflow `release.yml`, with no environment.
+The npm CLI exchanges the runner identity when it publishes. An expired
+`NPM_TOKEN` is ignored in this mode. To use a working token instead, set
+the Actions repository variable `NPM_AUTH_MODE` to `token` and configure
+the `NPM_TOKEN` secret. Use the Release workflow's dry run to check the
+release plan without publishing. It cannot verify the npm trust relationship.
+
 Run `npm run schema:generate` after changing the [configuration](src/domain/configModel.ts),
 [registry](src/domain/registryModel.ts) or [result](src/domain/models/results.ts)
 models. Tests check the published schemas against the models, examples, packed
