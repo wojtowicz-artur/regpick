@@ -132,39 +132,33 @@
         }
       },
       "additionalProperties": true,
-      "if": {
-        "type": "object",
-        "properties": {
-          "name": true
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "name"
+          ]
         },
-        "required": [
-          "name"
-        ]
-      },
-      "then": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "pattern": "\\S"
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "else": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string",
-            "pattern": "\\S"
-          }
-        },
-        "required": [
-          "title"
-        ]
-      },
+        {
+          "type": "object",
+          "properties": {
+            "name": false,
+            "title": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        }
+      ],
       "allOf": [
         {
           "type": "object",
@@ -206,6 +200,7 @@
       "type": "object",
       "description": "A link to a single component. An optional name overrides its original name.",
       "properties": {
+        "files": false,
         "name": {
           "type": "string",
           "pattern": "\\S"
@@ -257,46 +252,32 @@
       "type": "array",
       "items": {
         "type": "object",
-        "if": {
-          "properties": {
-            "files": false
+        "oneOf": [
+          {
+            "$ref": "#/$defs/reference"
           },
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "url": true
+          {
+            "$ref": "#/$defs/component",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "files": true
+                },
+                "required": [
+                  "files"
+                ]
               },
-              "required": [
-                "url"
-              ]
-            },
-            {
-              "type": "object",
-              "properties": {
-                "href": true
-              },
-              "required": [
-                "href"
-              ]
-            },
-            {
-              "type": "object",
-              "properties": {
-                "path": true
-              },
-              "required": [
-                "path"
-              ]
-            }
-          ]
-        },
-        "then": {
-          "$ref": "#/$defs/reference"
-        },
-        "else": {
-          "$ref": "#/$defs/component"
-        }
+              {
+                "properties": {
+                  "url": false,
+                  "href": false,
+                  "path": false
+                }
+              }
+            ]
+          }
+        ]
       }
     }
   }

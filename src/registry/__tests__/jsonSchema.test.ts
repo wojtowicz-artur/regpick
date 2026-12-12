@@ -33,6 +33,7 @@ it.each(
     { name: "invalid-list", files: [], items: [null] },
     { files: [] },
     [{ name: " " }],
+    [{ name: " ", title: "title" }],
     [{ title: " " }],
     [{ href: "" }],
     [{ name: "bad", path: false }],

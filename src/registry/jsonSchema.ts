@@ -42,9 +42,10 @@ export function createRegistryJsonSchema() {
       },
       component: {
         ...schema,
-        if: required("name"),
-        then: required("name", nonBlank),
-        else: required("title", nonBlank),
+        anyOf: [
+          required("name", nonBlank),
+          { type: "object", properties: { name: false, title: nonBlank }, required: ["title"] },
+        ],
         allOf: [
           {
             type: "object",
@@ -60,6 +61,7 @@ export function createRegistryJsonSchema() {
         type: "object",
         description: "A link to a single component. An optional name overrides its original name.",
         properties: {
+          files: false,
           name: nonBlank,
           ...Object.fromEntries(referenceKeys.map((key) => [key, nonBlank])),
         },
@@ -70,9 +72,16 @@ export function createRegistryJsonSchema() {
         items: {
           type: "object",
           // An entry with files is always inline, even when it also carries a URL.
-          if: { properties: { files: false }, anyOf: links },
-          then: { $ref: "#/$defs/reference" },
-          else: component,
+          oneOf: [
+            { $ref: "#/$defs/reference" },
+            {
+              ...component,
+              anyOf: [
+                required("files"),
+                { properties: Object.fromEntries(referenceKeys.map((key) => [key, false])) },
+              ],
+            },
+          ],
         },
       },
     },
