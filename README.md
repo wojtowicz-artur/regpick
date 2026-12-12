@@ -46,6 +46,12 @@ npm run list -- ./examples/simple-utils-registry/registry.json
 
 The test setup runs type checking, linting and the build before the unit and end-to-end tests.
 Use `npm run test:integration` to run the end-to-end CLI tests on their own.
+After `npm run build`, use `npm run test:package` to pack the CLI, install it in
+a temporary consumer project, check its public types and run it with npm.
+Use `npm run test:package -- npm pnpm yarn bun` with those tools on your PATH
+to exercise automatic detection and installation of local fixture packages.
+CI tests the packed CLI on Linux, Windows and macOS, including a separate
+Linux check on the minimum supported runtime, Node.js 20.12.0.
 Run `npm run schema:generate` after changing the [configuration model](src/domain/configModel.ts).
 Tests compare the published JSON schema with the model and validate representative configurations.
 

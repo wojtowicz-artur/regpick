@@ -39,6 +39,44 @@ jobs:
         env:
           SKIP_BUILD: "1"
 
+  package:
+    name: Packed CLI (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [24]
+        include:
+          - os: ubuntu-latest
+            node: "20.12.0"
+    env:
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # The published CLI supports older Node versions than the build tools.
+      - uses: actions/setup-node@v6
+        if: matrix.node != 24
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install additional package managers outside the checkout
+        if: runner.os == 'Linux' && matrix.node == 24
+        run: |
+          npm install --prefix "$RUNNER_TEMP/package-managers" pnpm@10.34.10 yarn@1.22.22 bun@1.4.5
+          echo "$RUNNER_TEMP/package-managers/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "EXTRA_MANAGERS=pnpm yarn bun" >> "$GITHUB_ENV"
+      - name: Pack, install and test the public CLI and TypeScript API
+        run: npm run test:package -- npm ${{ env.EXTRA_MANAGERS }}
+
   docs:
     name: Documentation
     runs-on: ubuntu-latest

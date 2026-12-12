@@ -6,7 +6,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
-import { JOURNAL_NAME, LOCKFILE_NAME, type JournalEntry } from "@/domain/models/state.js";
+import {
+  JOURNAL_NAME,
+  LOCKFILE_NAME,
+  PROJECT_LOCK,
+  type JournalEntry,
+} from "@/domain/models/state.js";
 
 describe("CLI recovery", () => {
   const cli = path.resolve("dist/index.mjs");
@@ -39,6 +44,97 @@ describe("CLI recovery", () => {
     await mkdir(cwd);
     return () => rm(root, { force: true, recursive: true });
   });
+
+  it.each([
+    ["transform_files", false],
+    ["button.ts", false],
+    ["commit_files", false],
+    [LOCKFILE_NAME, false],
+    ["commit_lockfile", true],
+    ["reconcile_deps", true],
+  ] as const)(
+    "recovers after the process exits immediately after writing %s",
+    async (stopAfter, committed) => {
+      // Interrupt the child after an actual atomic replacement without adding
+      // test hooks to production or relying on timing between writes.
+      await write(
+        "interrupt.mjs",
+        `
+      import fs from "node:fs/promises";
+      import path from "node:path";
+      import { syncBuiltinESMExports } from "node:module";
+      const rename = fs.rename;
+      fs.rename = async (from, to) => {
+        await rename(from, to);
+        const file = path.basename(to);
+        const step = file === "${JOURNAL_NAME}"
+          ? JSON.parse(await fs.readFile(to, "utf8")).lastCompletedStep
+          : file;
+        if (step === ${JSON.stringify(stopAfter)}) process.exit(86);
+      };
+      syncBuiltinESMExports();
+    `,
+      );
+      await write(
+        "regpick.mjs",
+        `export default {plugins: [{
+      type:"package-manager", name:"test", lockfiles:[], detect:()=>true,
+      buildInstallCommands:()=>[{command:process.execPath, args:["-e","process.exit(0)"]}]
+    }]}`,
+      );
+      await write("button.ts", "original");
+      const previous = {
+        lockfileVersion: 2,
+        components: { existing: { installedAt: "before", files: [] } },
+      };
+      await write(LOCKFILE_NAME, JSON.stringify(previous));
+      await write(
+        "registry.json",
+        JSON.stringify({
+          items: [
+            {
+              name: "button",
+              dependencies: ["test-package"],
+              files: ["button.ts", "new.ts"].map((target) => ({
+                path: target,
+                target,
+                content: "generated",
+              })),
+            },
+          ],
+        }),
+      );
+      const interrupted = await execa(
+        process.execPath,
+        ["--import", "./interrupt.mjs", cli, "add", "registry.json", "button", "--yes"],
+        { cwd, reject: false },
+      );
+      expect(interrupted.exitCode, interrupted.stderr).toBe(86);
+      const pending = await read(JOURNAL_NAME);
+      await run("status");
+      expect(await read(JOURNAL_NAME)).toBe(pending);
+      const recovered = await run("init", "--yes");
+      expect(recovered.stdout).toContain("Recovery completed.");
+      expect(recovered.stdout.includes("Dependency installation may be incomplete")).toBe(
+        stopAfter === "commit_lockfile",
+      );
+      await missing(JOURNAL_NAME);
+      await expect(readFile(path.join(cwd, PROJECT_LOCK))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      const state = JSON.parse(await read(LOCKFILE_NAME));
+      if (committed) {
+        expect(state.components.button.files).toHaveLength(2);
+        expect(await read("button.ts")).toBe("generated");
+        expect(await read("new.ts")).toBe("generated");
+      } else {
+        expect(state).toEqual(previous);
+        expect(await read("button.ts")).toBe("original");
+        await missing("new.ts");
+      }
+    },
+    15000,
+  );
 
   it("restores overwritten bytes after a partial commit and protects newer local edits", async () => {
     const original = Buffer.from([0xff, 0, 0x41]);

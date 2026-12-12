@@ -1,0 +1,142 @@
+// Exercise a consumer install outside the checkout so undeclared imports and
+// missing files cannot be satisfied by the development tree.
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { execa } from "execa";
+
+const lockfiles = {
+  npm: "package-lock.json",
+  pnpm: "pnpm-lock.yaml",
+  yarn: "yarn.lock",
+  bun: "bun.lock",
+};
+const managers = process.argv.length > 2 ? process.argv.slice(2) : ["npm"];
+const temp = await mkdtemp(path.join(tmpdir(), "regpick package "));
+const consumer = path.join(temp, "consumer");
+const bin = path.join(consumer, "node_modules", ".bin", "regpick");
+const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
+const writeJson = (file, value) => writeFile(file, JSON.stringify(value));
+
+async function installPackage() {
+  await mkdir(consumer);
+  await execa("npm", ["pack", "--ignore-scripts", "--pack-destination", temp]);
+  const archives = (await readdir(temp)).filter((name) => name.endsWith(".tgz"));
+  assert.equal(archives.length, 1);
+  await writeJson(path.join(consumer, "package.json"), {
+    name: "consumer",
+    private: true,
+    type: "module",
+  });
+  await execa(
+    "npm",
+    ["install", "--no-audit", "--no-fund", "--ignore-scripts", path.join(temp, archives[0])],
+    { cwd: consumer },
+  );
+  const run = (...args) => execa(process.execPath, args, { cwd: consumer });
+  await run(
+    "--input-type=module",
+    "-e",
+    `
+    import assert from "node:assert/strict";
+    import {createRequire} from "node:module";
+    import {defineConfig} from "regpick";
+    const require = createRequire(import.meta.url);
+    assert.equal(require("regpick/regpick.config.schema.json").title, "regpick config");
+    assert.equal(defineConfig({install:{overwritePolicy:"skip"}}).install.overwritePolicy, "skip");
+  `,
+  );
+  await writeFile(
+    path.join(consumer, "config.ts"),
+    `
+    import {defineConfig, type RegpickPlugin, type RegpickConfigInput} from "regpick";
+    const transform: RegpickPlugin = {
+      type: "transform", name: "test",
+      transform(code, id, { config }) { return config.resolve.targets[id] ?? code; }
+    };
+    const settings: RegpickConfigInput = {plugins: [transform], install: {overwritePolicy: "skip"}};
+    export default defineConfig(settings);
+    // @ts-expect-error Unknown overwrite policies must fail type checking.
+    defineConfig({install: {overwritePolicy: "invalid"}});
+  `,
+  );
+  await run(
+    path.resolve("node_modules/typescript/bin/tsc"),
+    "--noEmit",
+    "--strict",
+    "--module",
+    "nodenext",
+    "--target",
+    "esnext",
+    "--types",
+    "node",
+    "--typeRoots",
+    path.resolve("node_modules/@types"),
+    "config.ts",
+  );
+  assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick add/);
+}
+
+async function testManager(manager) {
+  assert(Object.hasOwn(lockfiles, manager), `Unknown package manager: ${manager}`);
+  const cwd = path.join(temp, manager);
+  await mkdir(cwd);
+  const cli = (...args) => execa(bin, args, { cwd, timeout: 60000 });
+  const json = (file, value) => writeJson(path.join(cwd, file), value);
+  const pkg = { name: "fixture", version: "1.0.0", private: true };
+  await json("package.json", { ...pkg, dependencies: { "test-seed": "file:./seed" } });
+  for (const name of ["seed", "runtime", "dev"]) {
+    await mkdir(path.join(cwd, name));
+    await json(`${name}/package.json`, { ...pkg, name: "test-" + name });
+  }
+  // Start with a real lockfile so Regpick has to detect this manager.
+  const { stdout: version } = await execa(manager, ["--version"], { cwd });
+  await execa(manager, ["install"], { cwd, timeout: 60000 });
+  const lock = path.join(cwd, lockfiles[manager]);
+  assert.match(await readFile(lock, "utf8"), /test-seed/);
+  const manifest = (content) =>
+    json("registry.json", {
+      items: [
+        {
+          name: "button",
+          dependencies: ["test-runtime@file:./runtime"],
+          devDependencies: ["test-dev@file:./dev"],
+          files: [{ path: "button.ts", target: "src/button.ts", content }],
+        },
+      ],
+    });
+  await manifest("first");
+  await cli("init", "--yes");
+  assert.match((await cli("list", "registry.json")).stdout, /button/);
+  await cli("add", "registry.json", "button", "--yes");
+  const project = await readJson(path.join(cwd, "package.json"));
+  assert.ok(project.dependencies["test-runtime"]);
+  assert.ok(project.devDependencies["test-dev"]);
+  for (const dep of ["test-runtime", "test-dev"]) {
+    assert.equal((await readJson(path.join(cwd, "node_modules", dep, "package.json"))).name, dep);
+    assert.ok((await readFile(lock, "utf8")).includes(dep));
+  }
+  const file = path.join(cwd, "src/button.ts");
+  assert.equal(await readFile(file, "utf8"), "first");
+  await cli("doctor");
+  await manifest("second");
+  await cli("update", "--yes");
+  assert.equal(await readFile(file, "utf8"), "second");
+  await cli("update", "--check");
+  assert.match((await cli("status")).stdout, /clean +src\/button.ts/);
+  assert.deepEqual(
+    (await readdir(cwd)).filter((name) => name.startsWith(".regpick-")),
+    [],
+  );
+  console.log(
+    `Packed CLI passed on ${process.platform} with Node ${process.version} and ${manager} ${version}`,
+  );
+}
+
+try {
+  await installPackage();
+  for (const manager of managers) await testManager(manager);
+} finally {
+  await rm(temp, { recursive: true, force: true, maxRetries: 3 });
+}
