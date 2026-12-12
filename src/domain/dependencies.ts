@@ -1,3 +1,4 @@
+import path from "node:path";
 import { Range } from "semver";
 import type { DependencyPlan } from "./models/plan.js";
 import type { DependencyIssue } from "./models/results.js";
@@ -15,9 +16,25 @@ export function isPackageSpec(spec: string) {
 function parseSpec(spec: string) {
   // A named spec can contain more @ signs, slashes or spaces after the name.
   // Leave standalone paths, URLs and Git shorthands to the package manager.
-  const match = /^((?:@[\w.~-]+\/)?[\w.~-]+)(?:@(.+))?$/.exec(spec);
+  const match = /^((?:@[\w.~-]+\/)?[\w.~-]+)(?:@(.*))?$/.exec(spec);
   if (!match || /^git@[^:]+:/.test(spec)) return { name: spec, version: undefined };
-  return { name: match[1], version: match[2] };
+  // npm treats a trailing @ as an unspecified version.
+  return { name: match[1], version: match[2]?.trim() ? match[2] : undefined };
+}
+
+// For a standalone path or URL the manager learns the name from the source
+// and writes it as a key in package.json. Match that source without guessing
+// a package name from a directory, a repository or a workspace wildcard.
+function sourceKey(spec: string) {
+  if (spec.startsWith("file:") && !spec.startsWith("file://"))
+    return "file:" + path.normalize(spec.slice(5));
+  if (/^(?:\.{1,2}[\\/]|\/|[a-z]:[\\/])/i.test(spec)) return "file:" + path.normalize(spec);
+  if (
+    /^(?:https?:\/\/|git(?:\+[\w.-]+)?:\/\/|git@[^:]+:|(?:github|gitlab|bitbucket|link|portal|file):|[\w.-]+\/)/i.test(
+      spec,
+    )
+  )
+    return spec;
 }
 
 function resolveVersion(requirements: Requirement[], declared?: string) {
@@ -63,12 +80,17 @@ export function planDependencies(
 ) {
   const checked = selection && packageNames(selection.check);
   const requested = selection && packageNames(selection.install);
+  const sources = new Set(Array.from(declared.values(), sourceKey));
   const groups = new Map<string, { kind: keyof DependencyPlan; requirements: Requirement[] }>();
   for (const kind of ["dependencies", "devDependencies"] as const) {
     for (const component of components) {
       for (const spec of new Set(component[kind])) {
         const { name, version } = parseSpec(spec);
         if (checked && !checked.has(name)) continue;
+        if (version === undefined) {
+          const source = sourceKey(spec);
+          if (source && sources.has(source)) continue;
+        }
         const group = groups.get(name) ?? { kind, requirements: [] };
         group.requirements.push({ component: component.name, source: component.source, version });
         groups.set(name, group);

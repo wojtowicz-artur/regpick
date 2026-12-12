@@ -164,3 +164,56 @@ it("does not pass two competing opaque sources to a package manager", () => {
   expect(result.conflicts).toMatchObject([{ package: "pkg", reason: "ambiguous" }]);
   expect(result.packages.dependencies).toEqual([]);
 });
+
+it("treats a trailing @ like a bare name for both simple and scoped packages", () => {
+  const requests = [
+    { name: "button", dependencies: ["react@", "@org/ui@", "test@"] },
+    { name: "card", devDependencies: ["react@19", "@org/ui@1", "test"] },
+  ];
+  expect(planDependencies(requests, new Map()).packages).toEqual({
+    dependencies: ["react@19", "@org/ui@1", "test"],
+    devDependencies: [],
+  });
+  const declared = new Map([
+    ["react", "18"],
+    ["@org/ui", "^1"],
+    ["test", "1.0.0"],
+  ]);
+  const plan = planDependencies(requests, declared);
+  expect(plan.packages.dependencies).toEqual([]);
+  expect(plan.conflicts).toMatchObject([
+    {
+      package: "react",
+      requirements: [{ component: "button" }, { component: "card", version: "19" }],
+    },
+  ]);
+});
+
+it("recognizes standalone sources saved under their actual package names", () => {
+  const specs = [
+    "file:./ui",
+    "../my kit",
+    "git+ssh://git@host/repo.git#one",
+    "https://example.test/lib.tgz",
+    "org/project#pin",
+  ];
+  const declared = new Map([
+    ["@org/ui", "file:ui"],
+    ["kit", "file:../my kit"],
+    ["repo", specs[2]],
+    ["lib", specs[3]],
+    ["project", specs[4]],
+  ]);
+  const components = [{ name: "button", dependencies: specs }];
+  expect(planDependencies(components, new Map()).packages.dependencies).toEqual(specs);
+  expect(planDependencies(components, declared).packages.dependencies).toEqual([]);
+  const different = [
+    "file:./ui-extra",
+    "alias@file:./ui",
+    "git+ssh://git@host/repo.git#two",
+    "org/project#other",
+  ];
+  expect(
+    planDependencies([{ name: "card", dependencies: different }], declared).packages.dependencies,
+  ).toEqual(different);
+});

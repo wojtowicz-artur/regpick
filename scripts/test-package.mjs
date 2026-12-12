@@ -161,7 +161,7 @@ async function testManager(manager) {
         {
           name: "button",
           dependencies: ["test-runtime@file:./runtime"],
-          devDependencies: ["test-dev@file:./dev"],
+          devDependencies: ["file:./dev"],
           files: [{ path: "button.ts", target: "src/button.ts", content }],
         },
       ],
@@ -184,6 +184,10 @@ async function testManager(manager) {
   const file = path.join(cwd, "src/button.ts");
   assert.equal(await readFile(file, "utf8"), "first");
   await cli("doctor");
+  const repeat = JSON.parse(
+    (await cli("add", "registry.json", "button", "--dry-run", "--json")).stdout,
+  );
+  assert.deepEqual(repeat.packages, { dependencies: [], devDependencies: [] });
   await manifest("second\nbody\nend\n");
   await cli("update", "--yes", "--save-base");
   assert.equal(await readFile(file, "utf8"), "second\nbody\nend\n");

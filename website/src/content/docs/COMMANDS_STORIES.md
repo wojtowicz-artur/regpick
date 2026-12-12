@@ -83,8 +83,15 @@ an unrelated component does not block a selective update. Regpick offers to
 install only newly requested packages. Use `doctor` to find missing packages
 that you skipped earlier.
 
-Regpick passes package manager specifications such as `ui@workspace:*`, Git URLs
-and local paths through unchanged. It warns when it cannot compare an existing
+Regpick treats `react@` like `react` and combines it with any explicit version
+request for the same package. It passes specifications such as `ui@workspace:*`,
+Git URLs and local paths through unchanged. When the registry supplies a path
+without a package name, Regpick recognizes a matching source in `package.json`.
+For example, npm can save `file:./ui` as `"@org/ui": "file:ui"`. A repeat
+installation and `doctor` both recognize that declaration. For Git URLs use
+the same URL and revision or provide an explicit package name.
+
+Regpick warns when it cannot compare an existing
 declaration with a request and keeps the project's declaration. If a missing
 package has competing sources that Regpick cannot combine, choose a source in
 `package.json` before retrying.
