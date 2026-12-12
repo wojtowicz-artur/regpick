@@ -1,5 +1,4 @@
 import { Effect } from "effect";
-import { stripVTControlCharacters } from "node:util";
 import { UserCancelled } from "@/core/errors.js";
 import type { ComponentChange, FileChange } from "@/domain/changeSet.js";
 import {
@@ -16,7 +15,7 @@ const chooseFile = (file: FileChange, component: string) =>
     const prompt = yield* PromptPort;
     while (true) {
       const choice = yield* prompt.select({
-        message: stripVTControlCharacters(`Conflict in ${describeFile(file)} (${component})`),
+        message: `Conflict in ${describeFile(file)} (${component})`,
         options: [
           { value: "diff", label: "Show diff" },
           { value: "local", label: "Keep local changes", hint: "Leave this path untouched" },
@@ -28,9 +27,7 @@ const chooseFile = (file: FileChange, component: string) =>
       if (choice === "local" || choice === "registry" || choice === "skip") return choice;
       if (choice !== "diff") return yield* new UserCancelled({ message: "Update cancelled." });
       const patch = yield* fileDiff(file);
-      yield* prompt.log(
-        stripVTControlCharacters(patch ?? "Diff too large. Review this file separately."),
-      );
+      yield* prompt.log(patch ?? "Diff too large. Review this file separately.");
     }
   });
 
@@ -57,9 +54,7 @@ export const reviewUpdateConflicts = (
           const remaining = new Set(selectUpdateScope(candidates, roots, skipped));
           const removed = [...pending].filter((item) => item.changed && !remaining.has(item));
           yield* prompt.warn(
-            stripVTControlCharacters(
-              "Skipped updates: " + removed.map((item) => item.item.name).join(", "),
-            ),
+            "Skipped updates: " + removed.map((item) => item.item.name).join(", "),
           );
           pending = remaining;
           break;

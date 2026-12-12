@@ -11,6 +11,7 @@ import { selectRemoval } from "@/domain/removePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
+import { countLabel } from "@/interfaces/terminal.js";
 import { commitProjectChange } from "./commit.js";
 import { checkOwnership } from "./targets.js";
 
@@ -124,7 +125,5 @@ export const applyRemoval = ({ flags: { cwd, yes } }: RemoveIntent, pending: Rem
         { discard: true },
       ),
     });
-    yield* prompt.success(
-      `Removed ${selected.length} component${selected.length === 1 ? "" : "s"}.`,
-    );
+    yield* prompt.success(`Removed ${countLabel(selected.length, "component")}.`);
   });

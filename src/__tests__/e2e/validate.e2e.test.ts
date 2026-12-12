@@ -66,10 +66,34 @@ it("checks aliases, references and packages without using project state, transfo
     issues: [],
   });
   const result = await run("./catalog");
+  expect(result.stdout).toContain("(2 components, 2 files)");
   expect(result.stdout).toMatch(/Registry checks passed/);
   expect(await readdir(cwd, { recursive: true })).toEqual(before);
   expect(await readFile(path.join(cwd, JOURNAL_NAME), "utf8")).toBe("untouched journal");
   expect(await readFile(path.join(cwd, LOCKFILE_NAME), "utf8")).toBe("untouched state");
+});
+
+it("keeps terminal controls out of messages while preserving structured values", async () => {
+  const name = "\u001b[34mbutton\u001b[0m\u0007";
+  await json("registry.json", [{ name, files: [{ path: "button.ts", content: "ok" }] }]);
+  const normal = await run("registry.json");
+  expect(normal.stdout).toContain("(1 component, 1 file)");
+  const list = await execa(process.execPath, [bin, "list", "registry.json"], { cwd });
+  expect(list.stdout).toContain("Registry loaded (1 item)");
+  expect(list.stdout).toContain("- button [registry:file]");
+  expect(list.stdout).not.toContain(name);
+  const { stdout } = await execa(process.execPath, [bin, "list", "registry.json", "--json"], {
+    cwd,
+  });
+  expect(readResult(stdout)).toMatchObject({ components: [{ name }] });
+
+  await json("registry.json", [{ name }, { name }]);
+  const duplicate = await run("registry.json");
+  expect(duplicate.stderr).toContain("Duplicate registry item: button");
+  expect(duplicate.stderr).not.toContain("\u0007");
+  expect(await validate(1)).toMatchObject({
+    error: { message: "Duplicate registry item: " + name },
+  });
 });
 
 it("reports independent graph, destination, file and package findings in one run", async () => {
@@ -112,6 +136,7 @@ it("reports independent graph, destination, file and package findings in one run
   expect(JSON.stringify(result)).not.toContain("secret");
   const human = await run("registry.json");
   expect(human.exitCode).toBe(1);
+  expect(human.stderr).toContain("Found 8 registry issues.");
   const output = human.stdout + human.stderr;
   expect(output).toMatch(/Missing registry dependency: missing/);
   expect(output).toMatch(/Cannot read a.ts for a/);
@@ -126,6 +151,7 @@ it("keeps blank dependency references visible and rejects them before add or upd
     execa(process.execPath, [bin, ...args, "--yes"], { cwd, reject: false });
   const invalid = { ...component, registryDependencies: ["", "", "  "] };
   await json("registry.json", invalid);
+  expect((await run("registry.json")).stdout).toContain('Missing registry dependency: ""');
   expect(await validate(1)).toMatchObject({
     issues: [
       { code: "missing_registry_dependency", dependency: "" },

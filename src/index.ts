@@ -8,6 +8,7 @@ import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { writeJson, writeJsonError } from "@/interfaces/cli/output.js";
 import { schemaVersion } from "@/interfaces/result.js";
 import { hasInteractiveTerminal } from "@/interfaces/prompt/clack.js";
+import { terminalText } from "@/interfaces/terminal.js";
 
 const args = process.argv.slice(2);
 const separator = args.indexOf("--");
@@ -59,7 +60,7 @@ function run() {
         abortController.abort(err);
       }
       if (err instanceof Error) {
-        console.error(styleText("red", `\n[Fatal Error] ${err.message}`));
+        console.error(styleText("red", `\n[Fatal Error] ${terminalText(err.message)}`));
       }
       process.exit(1);
     };
@@ -113,7 +114,7 @@ Effect.runPromise(
       Effect.sync(() => {
         const error = toAppError(Cause.squash(cause));
         if (json) writeJsonError(error);
-        else handleAppError(error, console.error);
+        else handleAppError(error, (message) => console.error(terminalText(message)));
         process.exitCode = 1;
       }),
     ),

@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { stripVTControlCharacters, styleText } from "node:util";
+import { countLabel } from "../terminal.js";
 import { type AppError, ValidationError } from "@/core/errors.js";
 import type { RegpickResult } from "@/sdk/results.generated.js";
 import { commandResult, failureResult } from "../result.js";
@@ -25,11 +25,11 @@ export function writeJsonError(error: AppError) {
 
 function failureMessage(result: CommandResult, check: boolean) {
   if (result.command === "validate" && result.issues.length)
-    return `Found ${result.issues.length} registry issue(s). Review the entries above.`;
+    return `Found ${countLabel(result.issues.length, "registry issue")}. Review the entries above.`;
   if (result.command === "doctor" && result.issues.length)
-    return `Found ${result.issues.length} project issue(s). Review the entries above.`;
+    return `Found ${countLabel(result.issues.length, "project issue")}. Review the entries above.`;
   if (check && result.status === "updates_available")
-    return `Updates available for ${result.components.length} component(s).`;
+    return `Updates available for ${countLabel(result.components.length, "component")}.`;
 }
 
 export const showNoChanges = (reason: NonNullable<PreviewResult["reason"]>) =>
@@ -49,13 +49,11 @@ const showInspection = (result: InspectionResult) =>
     if (!result.components.length) yield* prompt.info("No components installed.");
     for (const { name, version, source, files } of result.components) {
       yield* prompt.log(
-        stripVTControlCharacters(
-          `${name} @ ${version ?? "unknown"} (${source ?? "missing registry source"})`,
-        ),
+        `${name} @ ${version ?? "unknown"} (${source ?? "missing registry source"})`,
       );
       for (const file of files) {
         if (result.command === "status" || file.status !== "clean")
-          yield* prompt.log(stripVTControlCharacters(`  ${file.status.padEnd(10)} ${file.path}`));
+          yield* prompt.log(`  ${file.status.padEnd(10)} ${file.path}`);
       }
     }
     for (const issue of result.issues) {
@@ -66,16 +64,10 @@ const showInspection = (result: InspectionResult) =>
           );
           break;
         case "missing_registry_dependency":
-          yield* prompt.warn(
-            stripVTControlCharacters(
-              `Missing registry dependency: ${issue.dependency} (required by ${issue.component.name})`,
-            ),
-          );
+          yield* prompt.warn(describeMissingDependency(issue.dependency, issue.component.name));
           break;
         case "missing_package":
-          yield* prompt.warn(
-            stripVTControlCharacters(`Undeclared package in package.json: ${issue.spec}`),
-          );
+          yield* prompt.warn(`Undeclared package in package.json: ${issue.spec}`);
           break;
         case "dependency_conflict":
           yield* prompt.warn(describeDependency(issue));
@@ -91,33 +83,37 @@ const showInspection = (result: InspectionResult) =>
 const showPreview = (result: PreviewResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
-    const print = (text: string) => prompt.log(stripVTControlCharacters(text));
-    for (const file of result.skipped) yield* print(`skip     ${file}`);
+    for (const file of result.skipped) yield* prompt.log(`skip     ${file}`);
     if (result.reason) return yield* showNoChanges(result.reason);
     for (const warning of result.warnings) yield* prompt.warn(describeDependency(warning));
     yield* prompt.info("Preview only. No project files or dependencies will be changed.");
     for (const component of result.components) {
-      yield* print(
+      yield* prompt.log(
         `${component.name} @ ${component.availableVersion ?? component.currentVersion ?? "0.0.0"} (${component.source})`,
       );
       for (const file of component.files.details) {
-        yield* print(
+        yield* prompt.log(
           `  ${file.action.padEnd(10)} ${describeFile(file)}${file.action === "untrack" ? " (keep on disk)" : ""}`,
         );
         if (file.diff !== undefined)
-          yield* print(file.diff ?? "Diff too large. Review this file separately.");
+          yield* prompt.log(file.diff ?? "Diff too large. Review this file separately.");
       }
     }
-    for (const name of result.packages.dependencies) yield* print(`  dependency ${name}`);
-    for (const name of result.packages.devDependencies) yield* print(`  dev        ${name}`);
+    for (const name of result.packages.dependencies) yield* prompt.log(`  dependency ${name}`);
+    for (const name of result.packages.devDependencies) yield* prompt.log(`  dev        ${name}`);
   });
+
+function describeMissingDependency(name: string, component: string) {
+  const value = name.trim() ? name : JSON.stringify(name);
+  return `Missing registry dependency: ${value} (required by ${component})`;
+}
 
 function describeRegistryIssue(issue: RegistryIssue) {
   switch (issue.code) {
     case "invalid_name":
       return `Missing component name or title at items[${issue.index}].`;
     case "missing_registry_dependency":
-      return `Missing registry dependency: ${issue.dependency} (required by ${issue.component})`;
+      return describeMissingDependency(issue.dependency, issue.component);
     case "invalid_package":
       return `Invalid dependency specification in ${issue.component}: ${JSON.stringify(issue.spec)}`;
     case "invalid_target":
@@ -134,13 +130,9 @@ export const showRemovalPlan = (result: RemovalResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     for (const component of result.components) {
-      yield* prompt.log(
-        stripVTControlCharacters(
-          `Remove ${component.name} (${component.source ?? "unknown registry"})`,
-        ),
-      );
+      yield* prompt.log(`Remove ${component.name} (${component.source ?? "unknown registry"})`);
       for (const file of component.files)
-        yield* prompt.log(stripVTControlCharacters(`  ${file.action.padEnd(14)} ${file.path}`));
+        yield* prompt.log(`  ${file.action.padEnd(14)} ${file.path}`);
     }
     yield* prompt.info("Packages and unselected components will stay installed.");
   });
@@ -151,7 +143,9 @@ const showResult = (result: CommandResult) =>
       case "cache": {
         const prompt = yield* PromptPort;
         for (const entry of result.entries)
-          yield* prompt.log(`${entry.name}  ${entry.bytes} bytes  ${entry.modifiedAt}`);
+          yield* prompt.log(
+            `${entry.name}  ${countLabel(entry.bytes, "byte")}  ${entry.modifiedAt}`,
+          );
         yield* prompt.info(`Cached entries for this project: ${result.entries.length}`);
         return;
       }
@@ -163,20 +157,16 @@ const showResult = (result: CommandResult) =>
       case "validate": {
         const prompt = yield* PromptPort;
         yield* prompt.info(
-          stripVTControlCharacters(
-            `Checked ${result.source} (${result.componentCount} components, ${result.fileCount} files)`,
-          ),
+          `Checked ${result.source} (${countLabel(result.componentCount, "component")}, ${countLabel(result.fileCount, "file")})`,
         );
-        for (const issue of result.issues)
-          yield* prompt.warn(stripVTControlCharacters(describeRegistryIssue(issue)));
+        for (const issue of result.issues) yield* prompt.warn(describeRegistryIssue(issue));
         if (!result.issues.length) yield* prompt.success("Registry checks passed.");
         return;
       }
       case "list": {
         const prompt = yield* PromptPort;
-        yield* prompt.success(`Registry loaded (${result.components.length} items)`);
-        for (const item of result.components)
-          yield* prompt.info(stripVTControlCharacters(`- ${item.name} [${item.type}]`));
+        yield* prompt.success(`Registry loaded (${countLabel(result.components.length, "item")})`);
+        for (const item of result.components) yield* prompt.info(`- ${item.name} [${item.type}]`);
         return;
       }
       case "doctor":
@@ -200,6 +190,6 @@ export const presentCommand = (intent: CommandIntent, result: CommandResult | vo
       if (failure) return yield* new ValidationError({ message: failure });
     }
     const prompt = yield* PromptPort;
-    yield* prompt.outro(styleText("green", "Done."));
+    yield* prompt.outro("Done.");
     return 0;
   });

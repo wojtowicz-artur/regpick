@@ -6,6 +6,7 @@ import { isStatePath } from "@/domain/models/state.js";
 import { buildRegistryItemFromFile } from "@/domain/packCore.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
+import { countLabel } from "@/interfaces/terminal.js";
 
 export const packWorkflow = ({ flags, source, output }: PackIntent) =>
   Effect.gen(function* () {
@@ -64,5 +65,5 @@ export const packWorkflow = ({ flags, source, output }: PackIntent) =>
       },
       { exclusive: !flags.force },
     );
-    yield* prompt.success(`Packed ${items.length} items to ${outputPath}`);
+    yield* prompt.success(`Packed ${countLabel(items.length, "item")} to ${outputPath}`);
   });

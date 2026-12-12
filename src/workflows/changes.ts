@@ -20,6 +20,7 @@ import type {
 } from "@/domain/models/index.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
+import { countLabel } from "@/interfaces/terminal.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
 import { describeFile, saveBases } from "./merge.js";
@@ -160,8 +161,6 @@ export const applyInstallation = (
       for (const change of changes)
         for (const file of change.files)
           if (file.action === "merge") yield* prompt.success(`Merged ${file.path}`);
-      yield* prompt.success(
-        `Updated ${changes.length} component${changes.length === 1 ? "" : "s"}.`,
-      );
+      yield* prompt.success(`Updated ${countLabel(changes.length, "component")}.`);
     }
   });

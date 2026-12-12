@@ -3,24 +3,29 @@ import type { PlannedWrite } from "@/domain/models/plan.js";
 import { Effect, Layer } from "effect";
 import pc from "picocolors";
 import { PromptPort } from "./port.js";
+import { countLabel, terminalLabel, terminalText } from "../terminal.js";
 
 import * as p from "@clack/prompts";
 
 // Safe wrapper for clack
-const callPrompt = <T>(promise: Promise<T | symbol>) =>
+const callPrompt = <T extends string | boolean | string[]>(ask: () => Promise<T | symbol>) =>
   Effect.tryPromise({
-    try: () => promise,
+    try: ask,
     catch: () => new UserCancelled({ message: "User cancelled" }),
   }).pipe(
     Effect.flatMap((result) => {
-      if (p.isCancel(result)) {
+      if (typeof result === "symbol") {
         return Effect.fail(new UserCancelled({ message: "User cancelled" }));
       }
-      return Effect.succeed(result as T);
+      return Effect.succeed(result);
     }),
   );
 
 export const hasInteractiveTerminal = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
+
+function choice({ value, label, hint }: { value: string; label: string; hint?: string }) {
+  return { value, label: terminalLabel(label), hint: hint && terminalLabel(hint) };
+}
 
 export const createClackPromptLive = () =>
   Layer.succeed(PromptPort, {
@@ -28,16 +33,14 @@ export const createClackPromptLive = () =>
 
     selectItems: (items, _intent) =>
       Effect.gen(function* () {
-        const selectedNames = yield* callPrompt(
+        const selectedNames = yield* callPrompt<string[]>(() =>
           p.multiselect({
             message: "Which components would you like to install?",
-            options: items.map((item) => ({
-              value: item.name,
-              label: item.name,
-              hint: item.description,
-            })),
+            options: items.map(({ name, description }) =>
+              choice({ value: name, label: name, hint: description }),
+            ),
             required: true,
-          }) as Promise<string[] | symbol>,
+          }),
         );
 
         return items.filter((item) => selectedNames.includes(item.name));
@@ -55,9 +58,9 @@ export const createClackPromptLive = () =>
         for (const conflict of conflicts) {
           const targetPath = conflict.absoluteTarget;
 
-          const result = yield* callPrompt(
+          const result = yield* callPrompt<string>(() =>
             p.select({
-              message: `File ${pc.cyan(targetPath)} already exists. Overwrite?`,
+              message: `File ${pc.cyan(terminalLabel(targetPath))} already exists. Overwrite?`,
               options: [
                 { value: "yes", label: "Yes", hint: "Overwrite the file" },
                 { value: "no", label: "No", hint: "Skip this file" },
@@ -72,7 +75,7 @@ export const createClackPromptLive = () =>
                   hint: "Skip this and all following conflicts",
                 },
               ],
-            }) as Promise<string | symbol>,
+            }),
           );
 
           if (result === "all") {
@@ -99,11 +102,14 @@ export const createClackPromptLive = () =>
       Effect.gen(function* () {
         if (plan.plannedWrites.length === 0) return;
 
-        const result = yield* callPrompt(
+        p.log.info(
+          plan.plannedWrites.map((write) => terminalLabel(write.relativeTarget)).join("\n"),
+        );
+        const result = yield* callPrompt<boolean>(() =>
           p.confirm({
-            message: `Proceed with installation?`,
+            message: `Write ${countLabel(plan.plannedWrites.length, "file")} as listed?`,
             initialValue: true,
-          }) as Promise<boolean | symbol>,
+          }),
         );
 
         if (!result) {
@@ -112,23 +118,38 @@ export const createClackPromptLive = () =>
       }),
 
     confirmDependencyInstall: (deps, devDeps, packageManager) =>
-      callPrompt(
-        p.confirm({
-          message: `Install dependencies using ${packageManager}?`,
+      callPrompt<boolean>(() => {
+        if (deps.length) p.log.info(`Dependencies: ${deps.map(terminalLabel).join(", ")}`);
+        if (devDeps.length)
+          p.log.info(`Dev dependencies: ${devDeps.map(terminalLabel).join(", ")}`);
+        return p.confirm({
+          message: `Install dependencies using ${terminalLabel(packageManager)}?`,
           initialValue: true,
-        }) as Promise<boolean | symbol>,
+        });
+      }),
+
+    intro: (message) => Effect.sync(() => p.intro(terminalText(message))),
+    outro: (message) => Effect.sync(() => p.outro(pc.green(terminalText(message)))),
+    info: (message) => Effect.sync(() => p.log.info(terminalText(message))),
+    warn: (message) => Effect.sync(() => p.log.warn(terminalText(message))),
+    error: (message) => Effect.sync(() => p.log.error(terminalText(message))),
+    success: (message) => Effect.sync(() => p.log.success(terminalText(message))),
+    log: (message) => Effect.sync(() => console.log(terminalText(message))),
+
+    text: (options) =>
+      callPrompt<string>(() => p.text({ ...options, message: terminalLabel(options.message) })),
+    confirm: (options) =>
+      callPrompt<boolean>(() => p.confirm({ ...options, message: terminalLabel(options.message) })),
+    select: ({ message, options }) =>
+      callPrompt<string>(() =>
+        p.select({ message: terminalLabel(message), options: options.map(choice) }),
       ),
-
-    intro: (message) => Effect.sync(() => p.intro(message)),
-    outro: (message) => Effect.sync(() => p.outro(message)),
-    info: (message) => Effect.sync(() => p.log.info(message)),
-    warn: (message) => Effect.sync(() => p.log.warn(message)),
-    error: (message) => Effect.sync(() => p.log.error(message)),
-    success: (message) => Effect.sync(() => p.log.success(message)),
-    log: (message) => Effect.sync(() => console.log(message)),
-
-    text: (options) => callPrompt(p.text(options) as Promise<string | symbol>),
-    confirm: (options) => callPrompt(p.confirm(options) as Promise<boolean | symbol>),
-    select: (options) => callPrompt(p.select(options) as Promise<string | symbol>),
-    multiselect: (options) => callPrompt(p.multiselect(options) as Promise<string[] | symbol>),
+    multiselect: ({ message, options, required }) =>
+      callPrompt<string[]>(() =>
+        p.multiselect({
+          message: terminalLabel(message),
+          options: options.map(choice),
+          required,
+        }),
+      ),
   });

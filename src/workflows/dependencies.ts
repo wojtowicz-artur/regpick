@@ -1,6 +1,5 @@
 import { Effect, Schema as S } from "effect";
 import path from "node:path";
-import { stripVTControlCharacters } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import type { DependencyIssue } from "@/domain/models/results.js";
 import type { RegpickLockfile } from "@/domain/models/state.js";
@@ -35,7 +34,7 @@ export function describeDependency(issue: DependencyIssue) {
   if (issue.declared !== undefined) lines.push(`  Project: ${issue.declared}`);
   for (const { component, version, source } of issue.requirements)
     lines.push(`  ${component}: ${version ?? "*"}${source ? ` (${source})` : ""}`);
-  return stripVTControlCharacters(lines.join("\n"));
+  return lines.join("\n");
 }
 
 export const readDeclaredPackages = (cwd: string) =>
