@@ -13,7 +13,7 @@ export const RegistryFileSchema = S.Struct({
 });
 
 export const RegistryItemSchema = S.Struct({
-  name: S.optionalWith(S.String, {
+  name: S.optionalWith(S.NonEmptyString, {
     exact: true,
     default: () => "unnamed-item",
   }),
@@ -85,37 +85,19 @@ export function normalizeItem(
   });
 }
 
-const ReferenceItemSchema = S.Struct({
-  url: S.optionalWith(S.String, { exact: true }),
-  href: S.optionalWith(S.String, { exact: true }),
-  path: S.optionalWith(S.String, { exact: true }),
-});
-
-const ManifestItemsSchema = S.Struct({
-  items: S.Array(S.Union(S.Record({ key: S.String, value: S.Unknown }), ReferenceItemSchema)),
-});
-
-export function extractItemReferences(payload: unknown): string[] {
-  const result = S.decodeUnknownEither(ManifestItemsSchema)(payload);
-  if (result._tag === "Left") {
-    return [];
+// Reference entries and inline components are disjoint. File paths inside
+// an inline component are resolved relative to its own manifest.
+export function itemReference(entry: unknown) {
+  if (!entry || typeof entry !== "object" || "files" in entry) return undefined;
+  for (const key of ["url", "href", "path"] as const) {
+    if (Object.hasOwn(entry, key)) {
+      const value = (entry as Record<string, unknown>)[key];
+      if (typeof value !== "string" || !value.trim())
+        throw new Error(`Invalid registry reference: ${key}`);
+      return value;
+    }
   }
-
-  return result.right.items
-    .map((entry) => {
-      if (entry && typeof entry === "object" && "files" in entry) {
-        return null;
-      }
-      const safeEntry = entry as Record<string, unknown>;
-      return typeof safeEntry.url === "string"
-        ? safeEntry.url
-        : typeof safeEntry.href === "string"
-          ? safeEntry.href
-          : typeof safeEntry.path === "string"
-            ? safeEntry.path
-            : null;
-    })
-    .filter((value): value is string => Boolean(value));
+  return undefined;
 }
 
 export const ArrayManifestSchema = S.Array(S.Unknown);
@@ -125,51 +107,6 @@ export const ObjectWithItemsManifestSchema = S.Struct({
 });
 
 export const SingleItemManifestSchema = S.Struct({
-  name: S.optionalWith(S.String, { exact: true }),
+  name: S.optionalWith(S.NonEmptyString, { exact: true }),
   files: S.Array(S.Unknown),
 });
-
-export const PluginRawDataWrapperSchema = S.Struct({
-  rawData: S.Unknown,
-  sourceMeta: RegistrySourceMetaSchema,
-});
-
-export function normalizeManifestInline(
-  data: unknown,
-  sourceMeta: RegistrySourceMeta,
-): Effect.Effect<RegistryItem[], AppError> {
-  return Effect.gen(function* () {
-    const isArrayRes = S.decodeUnknownEither(ArrayManifestSchema)(data);
-    if (isArrayRes._tag === "Right") {
-      const entries = isArrayRes.right.filter((entry) =>
-        Boolean(entry && typeof entry === "object"),
-      );
-      return yield* Effect.all(entries.map((entry) => normalizeItem(entry, sourceMeta)));
-    }
-
-    const isObjectRes = S.decodeUnknownEither(ObjectWithItemsManifestSchema)(data);
-    if (isObjectRes._tag === "Right") {
-      const entries = isObjectRes.right.items.filter(
-        (entry) =>
-          entry &&
-          typeof entry === "object" &&
-          "files" in entry &&
-          Array.isArray((entry as Record<string, unknown>).files),
-      );
-      return yield* Effect.all(entries.map((entry) => normalizeItem(entry, sourceMeta)));
-    }
-
-    const isSingleRes = S.decodeUnknownEither(SingleItemManifestSchema)(data);
-    if (isSingleRes._tag === "Right") {
-      const item = yield* normalizeItem(data, sourceMeta);
-      return [item];
-    }
-
-    return yield* Effect.fail(
-      appError(
-        "RegistryError",
-        "Unsupported manifest structure. Allowed formats: Array of items, { items: array }, or { files: array }",
-      ),
-    );
-  });
-}

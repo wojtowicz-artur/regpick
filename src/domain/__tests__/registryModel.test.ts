@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { extractItemReferences, normalizeManifestInline } from "@/domain/registryModel.js";
+import { itemReference, normalizeItem } from "@/domain/registryModel.js";
 
 describe("registry model core", () => {
   it("normalizes inline items from registry.json", () => {
@@ -17,13 +17,13 @@ describe("registry model core", () => {
     };
 
     const normalized = Effect.runSync(
-      normalizeManifestInline(payload, {
+      normalizeItem(payload.items[0], {
         type: "file",
         pluginState: { baseDir: "/registry" },
       }),
     );
-    expect(normalized).toHaveLength(1);
-    expect(normalized[0].name).toBe("check");
+    expect(itemReference(payload.items[0])).toBeUndefined();
+    expect(normalized.name).toBe("check");
   });
 
   it("extracts item references from registry.json entries", () => {
@@ -34,6 +34,6 @@ describe("registry model core", () => {
         { name: "c", path: "./c.json" },
       ],
     };
-    expect(extractItemReferences(payload)).toEqual(["./a.json", "./b.json", "./c.json"]);
+    expect(payload.items.map(itemReference)).toEqual(["./a.json", "./b.json", "./c.json"]);
   });
 });

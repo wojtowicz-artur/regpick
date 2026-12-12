@@ -1,15 +1,15 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/core/context.js";
-import { VfsError } from "@/core/errors.js";
+import { PluginError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { applyAliases } from "@/domain/aliasCore.js";
 import type { InstallPlan } from "@/domain/models/plan.js";
 import type { PreparedFile } from "@/domain/changeSet.js";
 import { inspectTargets } from "./targets.js";
-import { VFSPort } from "@/execution/vfs/port.js";
+
 import { RegistryPort } from "@/registry/port.js";
 
-export const hydrateFiles = (plan: InstallPlan) =>
+const hydrateFiles = (plan: InstallPlan) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
     const config = yield* ConfigTag;
@@ -29,18 +29,27 @@ export const hydrateFiles = (plan: InstallPlan) =>
 export const prepareFiles = (plan: InstallPlan, cwd: string) =>
   Effect.gen(function* () {
     const config = yield* ConfigTag;
-    const vfs = yield* VFSPort;
+    const { snapshots } = yield* inspectTargets(
+      cwd,
+      plan.plannedWrites.map((write) => write.absoluteTarget),
+    );
     const files = yield* hydrateFiles(plan);
     const transforms = config.plugins.filter((plugin) => plugin.type === "transform");
-    const output = yield* vfs.transform(files, transforms, { cwd, config });
-    const { snapshots } = yield* inspectTargets(cwd, output);
-    const contents = new Map(output.mutations.map(({ id, content }) => [id, content]));
     const filesByItem = new Map<string, PreparedFile[]>();
-    for (const { item, relativeTarget, absoluteTarget } of plan.plannedWrites) {
-      const content = contents.get(absoluteTarget);
-      const before = snapshots.get(absoluteTarget);
-      if (content === undefined || !before)
-        return yield* new VfsError({ message: `Missing transformed file: ${relativeTarget}` });
+    for (const [index, { item, relativeTarget, absoluteTarget }] of plan.plannedWrites.entries()) {
+      let { content } = files[index];
+      for (const plugin of transforms) {
+        const result = yield* Effect.tryPromise({
+          try: async () => plugin.transform(content, absoluteTarget, { cwd, config }),
+          catch: (cause) =>
+            new PluginError({
+              message: `Plugin ${plugin.name} transform failed: ${String(cause)}`,
+              cause,
+            }),
+        });
+        if (result != null) content = result;
+      }
+      const before = snapshots.get(absoluteTarget)!;
       const records = filesByItem.get(item.name) ?? [];
       records.push({
         id: absoluteTarget,

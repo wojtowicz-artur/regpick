@@ -7,7 +7,7 @@ import { ValidationError, type InstallError } from "@/core/errors.js";
 import { LOCKFILE_NAME, type JournalEntry } from "@/domain/models/state.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { VFSPort } from "@/execution/vfs/port.js";
+import { FileWriter } from "@/execution/fileWriter.js";
 import { inspectTargets } from "./targets.js";
 
 type Commit = {
@@ -18,20 +18,23 @@ type Commit = {
 
 export const commitChanges = ({
   command,
-  plan: { cwd, output, previous, next, changes },
+  plan: { cwd, mutations, previous, next, changes },
   installDependencies,
 }: Commit) =>
   Effect.gen(function* () {
     const journal = yield* JournalPort;
     const lockfile = yield* LockfilePort;
-    const vfs = yield* VFSPort;
+    const writer = yield* FileWriter;
     if (!isDeepStrictEqual(previous, yield* lockfile.read(cwd)))
       return yield* new ValidationError({
         message: "Project lockfile changed while planning. Retry the command.",
       });
-    const { checked, plannedHashes, hasExternalFiles } = yield* inspectTargets(cwd, output);
     const all = changes.flatMap((change) => change.files);
-    const { snapshots } = yield* inspectTargets(cwd, { ...output, mutations: all });
+    const { snapshots, checked, plannedHashes, hasExternalFiles } = yield* inspectTargets(
+      cwd,
+      all.map((file) => file.id),
+      mutations,
+    );
     for (const file of all) {
       if (!isDeepStrictEqual(file.before, snapshots.get(file.id)))
         return yield* new ValidationError({
@@ -56,7 +59,7 @@ export const commitChanges = ({
       },
       cwd,
     );
-    yield* vfs.flush(checked, cwd);
+    yield* writer.write(checked);
     yield* journal.updateStep(id, "commit_files", cwd);
     yield* lockfile.write(cwd, next);
     yield* journal.updateStep(id, "commit_lockfile", cwd);

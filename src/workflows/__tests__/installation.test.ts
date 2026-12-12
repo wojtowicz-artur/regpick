@@ -18,7 +18,7 @@ import type {
 } from "@/domain/models/index.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { VFSPort } from "@/execution/vfs/port.js";
+import { FileWriter } from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/interfaces/fs/node.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { approveInstallation } from "../add/steps.js";
@@ -167,9 +167,8 @@ describe("installation steps", () => {
           updateStep: (_, step) => record(step),
           clear: () => record("clear"),
         }),
-        Effect.provideService(VFSPort, {
-          transform: () => Effect.die("unexpected transformation"),
-          flush: () =>
+        Effect.provideService(FileWriter, {
+          write: () =>
             record("flush").pipe(
               Effect.zipRight(scenario === "flush failure" ? fail : Effect.void),
             ),

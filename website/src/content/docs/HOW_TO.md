@@ -67,3 +67,19 @@ By default, the manifest is `./src/components/ui/registry.json`. To place it in 
 directory, run `npx regpick pack ./src/components/ui ./catalog/registry.json`. Paths in
 the manifest are relative to its location. Add `--force` when you intend to replace an
 existing manifest.
+
+## Split a registry into component manifests
+
+An item without inline files can point to a separate component JSON file.
+
+```json
+{
+  "items": [{ "name": "card", "path": "./items/card.json" }]
+}
+```
+
+The keys `path`, `url`, and `href` are supported. Each reference must resolve to one
+component with a `files` array. Use the name in the catalog to give the component
+an alias. Relative file paths inside the component resolve from its own JSON file.
+Remote catalogs can only reference HTTP or HTTPS resources. Regpick rejects nested
+references and duplicate names before installation.

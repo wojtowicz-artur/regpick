@@ -1,8 +1,10 @@
 import { RegistryError } from "../core/errors.js";
 import type { RegistryFile, RegistryItem } from "../domain/models/registry.js";
-import { normalizeManifestInline } from "../domain/registryModel.js";
+import path from "node:path";
+import { itemReference, normalizeItem } from "../domain/registryModel.js";
 import type { RegistryAdapter, AdapterContext } from "../sdk/RegistryAdapter.js";
 import { Context, Effect } from "effect";
+import { isLocalSource, localPath } from "./adapters/file.js";
 import { RegistryPort } from "./port.js";
 
 export const createRegistryService = (
@@ -12,38 +14,62 @@ export const createRegistryService = (
   const findAdapter = (source: string): RegistryAdapter | undefined =>
     adapters.find((a) => a.canHandle(source));
 
+  const load = (source: string) =>
+    Effect.tryPromise({
+      try: async () => {
+        const adapter = findAdapter(source);
+        if (!adapter) throw new Error(`No registry adapter found for: ${source}`);
+        const raw = await adapter.load(source, adapterCtx);
+        return { raw, meta: { type: adapter.name, originalSource: raw.source } };
+      },
+      catch: (cause) =>
+        new RegistryError({ message: `Cannot load registry ${source}: ${String(cause)}` }),
+    });
+
   return RegistryPort.of({
     loadManifest: (source: string) =>
       Effect.gen(function* () {
-        const adapter = findAdapter(source);
-        if (!adapter) {
-          return yield* Effect.fail(
-            new RegistryError({
-              message: `No registry adapter found for: ${source}`,
+        const { raw, meta } = yield* load(source);
+        const items = yield* Effect.forEach(
+          raw.items,
+          (entry) =>
+            Effect.gen(function* () {
+              const target = yield* Effect.try(() => resolveReference(entry, raw.source));
+              if (!target) return yield* normalizeItem(entry, meta);
+              const nested = yield* load(target);
+              const [component] = nested.raw.items;
+              if (
+                nested.raw.items.length !== 1 ||
+                !component ||
+                typeof component !== "object" ||
+                !("files" in component) ||
+                !Array.isArray(component.files)
+              )
+                return yield* new RegistryError({
+                  message: `Expected a single inline component at ${target}`,
+                });
+              const alias =
+                entry && typeof entry === "object" && "name" in entry ? entry.name : undefined;
+              return yield* normalizeItem(
+                alias ? { ...component, name: alias } : component,
+                nested.meta,
+              );
             }),
-          );
-        }
-
-        const raw = yield* Effect.tryPromise({
-          try: () => adapter.load(source, adapterCtx),
-          catch: (e) =>
-            new RegistryError({
-              message: `[${adapter.name}] load failed for '${source}': ${String(e)}`,
-            }),
-        });
-
-        const items = yield* normalizeManifestInline(raw.items, {
-          type: adapter.name,
-          originalSource: raw.source,
-        }).pipe(
+          { concurrency: 8 },
+        ).pipe(
           Effect.mapError(
-            (e) =>
+            (error) =>
               new RegistryError({
-                message: `Failed to normalize manifest from ${source}: ${e.message}`,
+                message: `Invalid item in ${source}: ${error._tag === "UnknownException" ? String(error.error) : error.message}`,
               }),
           ),
         );
-
+        const names = new Set<string>();
+        for (const { name } of items) {
+          if (names.has(name))
+            return yield* new RegistryError({ message: `Duplicate registry item: ${name}` });
+          names.add(name);
+        }
         return { items, source: raw.source };
       }),
 
@@ -74,3 +100,19 @@ export const createRegistryService = (
       }),
   });
 };
+
+function resolveReference(entry: unknown, source: string) {
+  const ref = itemReference(entry);
+  if (!ref) return undefined;
+  if (!isLocalSource(source)) {
+    const url = new URL(ref, source);
+    if (!["http:", "https:"].includes(url.protocol))
+      throw new Error("Remote registries require HTTP(S) references");
+    return url.href;
+  }
+  if (/^https?:\/\//i.test(ref)) return ref;
+  if (!isLocalSource(ref)) throw new Error("Unsupported registry reference");
+  return ref.startsWith("file://") || path.isAbsolute(ref)
+    ? ref
+    : path.join(path.dirname(localPath(source)), ref);
+}

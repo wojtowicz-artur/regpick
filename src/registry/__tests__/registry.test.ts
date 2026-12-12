@@ -159,3 +159,33 @@ describe("RegistryService (Infra Adapters)", () => {
     }
   });
 });
+
+it("resolves remote references relative to their own manifests and refuses a switch to local files", async () => {
+  const getText = vi
+    .fn()
+    .mockResolvedValueOnce(
+      JSON.stringify({ items: [{ name: "button", href: "./items/card.json" }] }),
+    )
+    .mockResolvedValueOnce(JSON.stringify({ name: "card", files: [{ path: "./card.ts" }] }))
+    .mockResolvedValueOnce("remote source")
+    .mockResolvedValueOnce(JSON.stringify({ items: [{ path: "file:///local.json" }] }));
+  const service = createRegistryService([new HttpRegistryAdapter()], {
+    cwd: "/",
+    http: { getText, getJson: vi.fn() },
+    fs: { readFile: vi.fn(), stat: vi.fn(), readdir: vi.fn(), existsSync: vi.fn() },
+  });
+  const url = "https://registry.test/index.json";
+  const {
+    items: [button],
+  } = await Effect.runPromise(service.loadManifest(url));
+  expect(button.name).toBe("button");
+  expect(await Effect.runPromise(service.loadFileContent(button.files[0], button))).toBe(
+    "remote source",
+  );
+  expect(getText.mock.calls.map(([url]) => url)).toEqual([
+    url,
+    "https://registry.test/items/card.json",
+    "https://registry.test/items/card.ts",
+  ]);
+  await expect(Effect.runPromise(service.loadManifest(url))).rejects.toThrow(/HTTP\(S\)/);
+});

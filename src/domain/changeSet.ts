@@ -154,6 +154,6 @@ export function buildChangeSet(
       ...change.files.filter((file) => file.action === "create" || file.action === "replace"),
     );
   }
-  return { cwd, previous, next, changes, output: { mutations, additionalDeps: [] } };
+  return { cwd, previous, next, changes, mutations };
 }
 export type ChangeSet = ReturnType<typeof buildChangeSet>;

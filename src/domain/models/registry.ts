@@ -1,28 +1,15 @@
-export type RegistryFile = {
-  path?: string;
-  target?: string;
-  url?: string;
-  content?: string;
-  type?: string;
-};
+import type {
+  RegistryFileSchema,
+  RegistryItemSchema,
+  RegistrySourceMeta,
+} from "../registryModel.js";
 
-export type RegistryItem = {
-  name: string;
-  version?: string;
-  title?: string;
-  description?: string;
-  type: string;
-  dependencies?: string[];
-  devDependencies?: string[];
-  registryDependencies?: string[];
-  files: RegistryFile[];
-  sourceMeta: {
-    originalSource?: string;
-    [key: string]: unknown;
+// The SDK accepts optional inputs for fields that the decoder supplies by default.
+export type RegistryFile = typeof RegistryFileSchema.Encoded;
+export type RegistryItem = Omit<typeof RegistryItemSchema.Encoded, "files" | "name" | "type"> &
+  Pick<typeof RegistryItemSchema.Type, "name" | "type"> & {
+    files: RegistryFile[];
+    sourceMeta: Partial<RegistrySourceMeta> & Record<string, unknown>;
   };
-};
 
-export type Registry = {
-  items: RegistryItem[];
-  source: string;
-};
+export type Registry = { items: RegistryItem[]; source: string };

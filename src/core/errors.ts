@@ -50,11 +50,6 @@ export class PluginError extends Data.TaggedError("PluginError")<{
   readonly cause?: unknown;
 }> {}
 
-export class VfsError extends Data.TaggedError("VfsError")<{
-  readonly message: string;
-  readonly cause?: unknown;
-}> {}
-
 export type AppError =
   | ConfigError
   | RegistryError
@@ -65,8 +60,7 @@ export type AppError =
   | FileSystemError
   | JsonError
   | NetworkError
-  | PluginError
-  | VfsError;
+  | PluginError;
 
 export type AppErrorKind = AppError["_tag"];
 
@@ -92,8 +86,6 @@ export function appError(kind: AppErrorKind, message: string, cause?: unknown): 
       return new NetworkError({ message, cause });
     case "PluginError":
       return new PluginError({ message, cause });
-    case "VfsError":
-      return new VfsError({ message, cause });
   }
 }
 
@@ -108,7 +100,6 @@ const appErrorTags = new Set<AppErrorKind>([
   "JsonError",
   "NetworkError",
   "PluginError",
-  "VfsError",
 ]);
 
 export function toAppError(error: unknown, fallbackKind: AppErrorKind = "RuntimeError"): AppError {

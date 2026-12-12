@@ -52,7 +52,7 @@ export const resolveOutputPathFromPolicy = (
       }
     }
 
-    const absoluteTarget = path.resolve(cwd, relativeTarget);
+    const absoluteTarget = path.resolve(cwd, normalizeSlashes(relativeTarget));
     if (!config.install.allowOutsideProject && !isProjectFile(cwd, absoluteTarget)) {
       return yield* appError(
         "ValidationError",

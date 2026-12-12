@@ -6,21 +6,22 @@ import { computeHash } from "@/core/hash.js";
 import type { Snapshot } from "@/domain/changeSet.js";
 import { isStatePath, type RegpickLockfile } from "@/domain/models/state.js";
 import { isProjectFile } from "@/domain/pathPolicy.js";
-import type { VFSFile, VFSOutput } from "@/execution/vfs/port.js";
+import type { Write } from "@/execution/fileWriter.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
 
 // Validate the entire batch before opening the journal or creating directories.
-export const inspectTargets = (cwd: string, output: VFSOutput) =>
+export const inspectTargets = (cwd: string, targets: string[], writes: readonly Write[] = []) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const config = yield* ConfigTag;
     const { resolved: root } = yield* fs.inspectPath(cwd);
     const plannedHashes: Record<string, string> = {};
-    const mutations: VFSFile[] = [];
+    const checked: Write[] = [];
+    const byId = new Map(writes.map((file) => [file.id, file]));
     const paths = new Set<string>();
     const snapshots = new Map<string, Snapshot>();
     let hasExternalFiles = false;
-    for (const { id, content } of output.mutations) {
+    for (const id of targets) {
       const absolute = path.resolve(cwd, id);
       const { resolved, exists, regular } = yield* fs.inspectPath(absolute);
       const inside = isProjectFile(cwd, absolute) && isProjectFile(root, resolved);
@@ -48,10 +49,12 @@ export const inspectTargets = (cwd: string, output: VFSOutput) =>
         resolved,
         hash: exists ? computeHash(yield* fs.readFile(resolved)) : null,
       });
-      mutations.push({ id: resolved, content });
+      const write = byId.get(id);
+      if (!write) continue;
+      checked.push({ id: resolved, content: write.content });
       // Only new files inside the project are eligible for automatic removal.
       if (!inside) hasExternalFiles = true;
-      else if (!exists) plannedHashes[absolute] = computeHash(content);
+      else if (!exists) plannedHashes[absolute] = computeHash(write.content);
     }
     for (const file of paths) {
       let parent = path.dirname(file);
@@ -63,7 +66,7 @@ export const inspectTargets = (cwd: string, output: VFSOutput) =>
         parent = path.dirname(parent);
       }
     }
-    return { snapshots, checked: { ...output, mutations }, plannedHashes, hasExternalFiles };
+    return { snapshots, checked, plannedHashes, hasExternalFiles };
   });
 
 // Compare physical destinations, including aliases through a symlinked directory.

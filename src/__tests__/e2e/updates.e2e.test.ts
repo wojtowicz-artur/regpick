@@ -151,3 +151,20 @@ it("handles dependency-only items without a perpetual update", async () => {
   await add();
   expect((await update()).stdout).toContain("No updates found");
 });
+
+it("installs and updates referenced components using their own relative paths", async () => {
+  await write("a.json", JSON.stringify({ items: [{ name: "card", path: "./card.json" }] }));
+  await write(
+    "card.json",
+    JSON.stringify({ name: "original", files: [{ path: "template.ts", target: "card.ts" }] }),
+  );
+  await write("template.ts", "one");
+  await add();
+  expect(await read("card.ts")).toBe("one");
+  await write("template.ts", "two");
+  await update();
+  expect(await read("card.ts")).toBe("two");
+  expect((await lock()).components.card.source).toBe("a.json");
+  await write("card.json", JSON.stringify({ items: [{ path: "a.json" }] }));
+  await expect(update()).rejects.toThrow(/single inline component/);
+}, 15000);

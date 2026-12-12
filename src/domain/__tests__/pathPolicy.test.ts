@@ -130,3 +130,16 @@ describe("path policy core", () => {
     expect(outputRes.relativeTarget).toBe("styles/theme.css");
   });
 });
+
+it("normalizes Windows targets before computing both the write path and lockfile path", () => {
+  const target = Effect.runSync(
+    resolveOutputPathFromPolicy(
+      item,
+      { path: "check.ts", target: "src\\ui\\check.ts" },
+      "/tmp/project",
+      baseConfig,
+    ),
+  );
+  expect(target.relativeTarget).toBe("src/ui/check.ts");
+  expect(target.absoluteTarget.replaceAll("\\", "/")).toMatch(/project\/src\/ui\/check.ts$/);
+});
