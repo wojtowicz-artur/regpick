@@ -1,4 +1,5 @@
 {
+  "$schema": "../../regpick.registry.schema.json",
   "name": "Tebra UI Components",
   "description": "Złożone komponenty UI dla projektów React z TailwindCSS.",
   "items": [

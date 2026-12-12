@@ -7,7 +7,7 @@ export const RegistryFileSchema = S.Struct({
   type: S.String.pipe(S.withDecodingDefaultKey(Effect.succeed("registry:file"))),
   content: S.optionalKey(S.String),
   url: S.optionalKey(S.String),
-});
+}).annotate({ identifier: "file" });
 
 export const RegistryItemSchema = S.Struct({
   name: S.optionalKey(S.NonEmptyString),
@@ -70,11 +70,13 @@ export function normalizeItem(
   });
 }
 
+export const referenceKeys = ["url", "href", "path"] as const;
+
 // Reference entries and inline components are disjoint. File paths inside
 // an inline component are resolved relative to its own manifest.
 export function itemReference(entry: unknown) {
   if (!entry || typeof entry !== "object" || "files" in entry) return undefined;
-  for (const key of ["url", "href", "path"] as const) {
+  for (const key of referenceKeys) {
     if (Object.hasOwn(entry, key)) {
       const value = (entry as Record<string, unknown>)[key];
       if (typeof value !== "string" || !value.trim())

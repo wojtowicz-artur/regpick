@@ -30,6 +30,7 @@
     "dist",
     "bin",
     "regpick.config.schema.json",
+    "regpick.registry.schema.json",
     "regpick.result.schema.json"
   ],
   "type": "module",
@@ -40,6 +41,7 @@
       "default": "./dist/config.mjs"
     },
     "./regpick.config.schema.json": "./regpick.config.schema.json",
+    "./regpick.registry.schema.json": "./regpick.registry.schema.json",
     "./regpick.result.schema.json": "./regpick.result.schema.json",
     "./package.json": "./package.json"
   },

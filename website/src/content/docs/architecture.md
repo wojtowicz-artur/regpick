@@ -26,7 +26,7 @@ package test checks both use cases outside the development checkout.
 | Configuration defaults and validation | `src/domain/configModel.ts`, `src/interfaces/config` | `npm run schema:generate` and the configuration tests |
 | Plugin contracts | `src/sdk` | `npm run typecheck` and the plugin tests |
 | Dependency ordering, output policy, selection and tracking | `src/domain` | `src/domain/__tests__` |
-| Registry formats, source selection and adapters | `src/registry` | `src/registry/__tests__` |
+| Registry formats, source selection and adapters | `src/domain/registryModel.ts`, `src/registry` | `npm run schema:generate` and `src/registry/__tests__` |
 | Orchestration and user decisions | `src/workflows` | `src/workflows/__tests__` |
 | File operations, HTTP, recovery and package managers | `src/execution` | `src/execution` tests and `npm run test:integration` |
 
@@ -47,7 +47,12 @@ or terminal renderer. Both clients use `src/interfaces/result.ts` to add the
 schema version and expose only public error fields. A shared prompt service
 rejects unexpected interactive choices in JSON mode and in Node.js queries.
 
-`npm run schema:generate` emits the configuration and CLI result schemas.
+`npm run schema:generate` emits the configuration, registry and CLI result
+schemas. `src/registry/jsonSchema.ts` uses the manifest decoder's field
+definitions and adds rules for inline components, references and file sources.
+The [registry schema](/registry_format/#check-a-manifest-in-your-editor) is
+checked against the example registries and output from `pack`.
+
 The result models in `src/domain/models/results.ts` provide the TypeScript
 types. `src/interfaces/cli/resultSchema.ts` adds the version field, help
 response and application error codes. End-to-end tests check real stdout

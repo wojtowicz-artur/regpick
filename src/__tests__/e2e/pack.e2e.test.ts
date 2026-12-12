@@ -1,9 +1,13 @@
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { execa } from "execa";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
+import { createRegistryJsonSchema } from "@/registry/jsonSchema.js";
+
+const validate = new Ajv2020({ strict: true }).compile(createRegistryJsonSchema());
 
 describe("portable registry manifests", () => {
   const cli = path.resolve("bin/regpick.js");
@@ -35,7 +39,9 @@ describe("portable registry manifests", () => {
       const content = await readFile(manifest, "utf8");
       expect(content).not.toContain("sourceMeta");
       expect(content).not.toContain(root);
-      expect(JSON.parse(content).items).toMatchObject([
+      const packed = JSON.parse(content);
+      expect(validate(packed), JSON.stringify(validate.errors)).toBe(true);
+      expect(packed.items).toMatchObject([
         {
           name: "button",
           files: [{ path: custom ? "../published components/button.tsx" : "button.tsx" }],

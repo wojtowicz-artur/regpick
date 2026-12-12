@@ -56,6 +56,34 @@ dependency and a custom output path.
 An entry can also reference a separate component JSON using `path`, `href` or
 `url`. See [how to split a registry into component manifests](/how_to/#split-a-registry-into-component-manifests).
 
+## Check a manifest in your editor
+
+The package exports `regpick/regpick.registry.schema.json` (JSON Schema draft
+2020-12). If Regpick is installed locally and `registry.json` sits next to
+`package.json`, use this example to enable completions and validation.
+
+```json
+{
+  "$schema": "./node_modules/regpick/regpick.registry.schema.json",
+  "items": [
+    {
+      "name": "label",
+      "files": [
+        { "path": "label.ts", "content": "export const label = 'Item';" }
+      ]
+    }
+  ]
+}
+```
+
+Adjust the path relative to the manifest. For a top-level array, associate
+the schema with the file in your editor settings. Regpick ignores the
+`$schema` field and never fetches it.
+
+The schema checks the built-in manifest shapes, item names, file sources and
+dependency lists. Extra metadata is allowed. Run `validate` to resolve linked
+manifests, read the files and check how the components work together.
+
 ## Validate before publishing
 
 ```bash

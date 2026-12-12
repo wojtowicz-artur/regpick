@@ -96,7 +96,10 @@ npx regpick validate ./registry.json
 npx regpick validate https://example.com/registry.json --json
 ```
 
-Check manifests, file availability, dependency cycles, destination collisions
+Use the [registry schema](regpick.registry.schema.json) for editor hints.
+For a root-level `registry.json` in a project with Regpick installed, add
+`"$schema": "./node_modules/regpick/regpick.registry.schema.json"` to the manifest.
+Run `validate` to check file availability, dependency cycles, destination collisions
 and package compatibility before publishing. See the
 [registry guide](website/src/content/docs/REGISTRY_FORMAT.md).
 
@@ -156,9 +159,10 @@ scripts disabled.
 CI tests the packed CLI on Linux, Windows and macOS, including a separate
 Linux check on the minimum supported runtime, Node.js 20.12.0.
 
-Run `npm run schema:generate` after changing the [configuration](src/domain/configModel.ts)
-or [result](src/domain/models/results.ts) models. Tests check both published
-schemas against the models, sample configurations and actual CLI responses.
+Run `npm run schema:generate` after changing the [configuration](src/domain/configModel.ts),
+[registry](src/domain/registryModel.ts) or [result](src/domain/models/results.ts)
+models. Tests check the published schemas against the models, examples, packed
+manifests and actual CLI responses.
 
 The documentation site uses Astro 7 and has a separate lockfile. Use Node.js 24 for this workflow.
 Run `npm ci --prefix website` and `npm run docs:dev` from the repository root.

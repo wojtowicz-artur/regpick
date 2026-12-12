@@ -1,4 +1,5 @@
 {
+  "$schema": "../../regpick.registry.schema.json",
   "name": "Utils Registry",
   "description": "Kolekcja prostych funkcji pomocniczych używanych w organizacji.",
   "items": [
