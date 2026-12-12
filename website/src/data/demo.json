@@ -4,6 +4,8 @@
     {
       "name": "button",
       "type": "registry:component",
+      "dependencies": ["react"],
+      "devDependencies": ["@types/react"],
       "files": [
         {
           "path": "button.tsx",
@@ -14,6 +16,8 @@
     {
       "name": "card",
       "type": "registry:component",
+      "dependencies": ["react"],
+      "devDependencies": ["@types/react"],
       "files": [
         {
           "path": "card.tsx",
@@ -24,6 +28,8 @@
     {
       "name": "input",
       "type": "registry:component",
+      "dependencies": ["react"],
+      "devDependencies": ["@types/react"],
       "files": [
         {
           "path": "input.tsx",
@@ -34,6 +40,8 @@
     {
       "name": "badge",
       "type": "registry:component",
+      "dependencies": ["react"],
+      "devDependencies": ["@types/react"],
       "files": [
         {
           "path": "badge.tsx",

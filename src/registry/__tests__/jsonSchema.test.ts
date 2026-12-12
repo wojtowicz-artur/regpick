@@ -73,3 +73,8 @@ it("accepts both example registries with local schema links", () => {
     expect(validate(file), JSON.stringify(validate.errors)).toBe(true);
   }
 });
+
+it("accepts the downloadable website demo", () => {
+  const demo = JSON.parse(readFileSync("website/src/data/demo.json", "utf8"));
+  expect(validate(demo), JSON.stringify(validate.errors)).toBe(true);
+});

@@ -152,8 +152,9 @@ After `npm run build`, use `npm run test:package` to pack the CLI, install it in
 a temporary consumer project, check its public types and run it with npm.
 Use `npm run test:package -- npm pnpm yarn bun` with those tools on your PATH
 to exercise automatic detection and installation of local fixture packages.
-Add `--examples` to install both [example registries](examples/README.md)
-in a temporary npm project and compile their source with strict TypeScript.
+Add `--examples` to install both [example registries](examples/README.md) and
+the [website demo](website/src/data/demo.json) in separate temporary npm
+projects and compile their source with strict TypeScript.
 This additional check downloads the examples' dependencies with lifecycle
 scripts disabled.
 CI tests the packed CLI on Linux, Windows and macOS, including a separate

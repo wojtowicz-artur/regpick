@@ -256,8 +256,8 @@ async function testPortableRegistry() {
 
 // Optional network check. Compile an installation in a separate consumer
 // so dependencies in this repository cannot mask a missing package.
-async function testExamples() {
-  const cwd = path.join(temp, "examples");
+async function testExamples(label, sources) {
+  const cwd = path.join(temp, label);
   await mkdir(cwd);
   await writeJson(path.join(cwd, "package.json"), {
     name: "example-consumer",
@@ -274,13 +274,16 @@ async function testExamples() {
         npm_config_fund: "false",
       },
     });
-  for (const name of ["simple-utils-registry", "complex-ui-registry"]) {
-    const source = path.resolve("examples", name);
-    await cli("validate", source, "--json");
+  let expected = 0;
+  for (const file of sources) {
+    const source = path.resolve(file);
+    const validation = JSON.parse((await cli("validate", source, "--json")).stdout);
+    assert.ok(validation.componentCount > 0);
+    expected += validation.componentCount;
     await cli("add", source, "--all", "--yes");
   }
   const report = JSON.parse((await cli("doctor", "--json")).stdout);
-  assert.equal(report.components.length, 4);
+  assert.equal(report.components.length, expected);
   assert.deepEqual(report.issues, []);
   await writeJson(path.join(cwd, "tsconfig.json"), {
     compilerOptions: {
@@ -297,14 +300,20 @@ async function testExamples() {
     include: ["src"],
   });
   await execa(process.execPath, [path.resolve("node_modules/typescript/bin/tsc")], { cwd });
-  console.log("Both example registries installed and passed strict TypeScript checks.");
+  console.log(`Installed and type-checked ${expected} components from ${label}.`);
 }
 
 try {
   await installPackage();
   await testPortableRegistry();
   for (const manager of managers) await testManager(manager);
-  if (args.includes("--examples")) await testExamples();
+  if (args.includes("--examples")) {
+    await testExamples("examples", [
+      "examples/simple-utils-registry",
+      "examples/complex-ui-registry",
+    ]);
+    await testExamples("website demo", ["website/src/data/demo.json"]);
+  }
 } finally {
   await rm(temp, { recursive: true, force: true, maxRetries: 3 });
 }
