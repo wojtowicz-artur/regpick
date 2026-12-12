@@ -12,6 +12,8 @@ export type ResolvedConflicts = {
 export class PromptPort extends Context.Service<
   PromptPort,
   {
+    readonly interactive: boolean;
+
     // SEMANTYCZNE
     selectItems(
       items: RegistryItem[],

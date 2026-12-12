@@ -4,12 +4,7 @@ import { Effect, Layer } from "effect";
 import pc from "picocolors";
 import { PromptPort } from "./port.js";
 
-// Use dynamic import but cast error away or use static
 import * as p from "@clack/prompts";
-
-const isCancelObj = (value: unknown): value is symbol => {
-  return typeof value === "symbol" && value.description === "clack:cancel";
-};
 
 // Safe wrapper for clack
 const callPrompt = <T>(promise: Promise<T | symbol>) =>
@@ -18,7 +13,7 @@ const callPrompt = <T>(promise: Promise<T | symbol>) =>
     catch: () => new UserCancelled({ message: "User cancelled" }),
   }).pipe(
     Effect.flatMap((result) => {
-      if (isCancelObj(result)) {
+      if (p.isCancel(result)) {
         return Effect.fail(new UserCancelled({ message: "User cancelled" }));
       }
       return Effect.succeed(result as T);
@@ -27,6 +22,8 @@ const callPrompt = <T>(promise: Promise<T | symbol>) =>
 
 export const createClackPromptLive = () =>
   Layer.succeed(PromptPort, {
+    interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+
     selectItems: (items, _intent) =>
       Effect.gen(function* () {
         const selectedNames = yield* callPrompt(

@@ -125,7 +125,12 @@ At the next write command, `src/workflows/recover.ts` checks
 | Installed dependencies | Clear the remaining journal.                                                            |
 
 A failed rollback leaves the journal in place and stops the command. Private backups of overwritten project files live in the system temporary directory until the journal is cleared. Recovery checks both the saved bytes and the current file before restoring. If the backup is unavailable or the file changed again, recovery stops for manual review. External files and package manager operations require manual recovery.
-Keep existing work in version control. The update planner compares transformed registry content with the last installed hash and the current file. A conflict stops the batch unless the user explicitly passes `--overwrite`.
+Keep existing work in version control. The update planner compares transformed
+registry content with the last installed hash and the current file. Interactive
+review and `--diff` use the same patch generator. Skipping a component
+recalculates the selection through unchanged dependencies before checking
+ownership and package requirements. A batch update stops on conflicts unless
+the user explicitly passes `--overwrite`.
 
 ## Verifying a change
 

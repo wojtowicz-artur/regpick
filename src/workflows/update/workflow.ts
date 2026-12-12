@@ -4,17 +4,20 @@ import { RegistryError, ValidationError } from "@/core/errors.js";
 import { buildInstallPlan, resolveRegistryDependencies } from "@/domain/addPlan.js";
 import { type ComponentChange, findComponent } from "@/domain/changeSet.js";
 import type { RegpickLockfile, UpdateIntent } from "@/domain/models/index.js";
+import { selectUpdateChanges } from "@/domain/updateChanges.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { noChanges, planInstallation, prepareChanges } from "../changes.js";
+import { reviewUpdateConflicts } from "./conflicts.js";
 
 const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
     const config = yield* ConfigTag;
     const candidates: ComponentChange[] = [];
+    const selectedRoots: ComponentChange[] = [];
     const groups = yield* selectUpdateRoots(lockfile, flags, config.registry.sources);
     for (const [source, keys] of groups) {
       const manifest = yield* registry.loadManifest(source);
@@ -51,25 +54,11 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       const plan = yield* buildInstallPlan(resolvedItems, flags.cwd, config);
       const changes = yield* prepareChanges("update", flags, lockfile, source, plan);
       candidates.push(...changes);
+      const names = new Set(roots.map((root) => root.name));
+      selectedRoots.push(...changes.filter((change) => names.has(change.item.name)));
     }
-    return candidates;
+    return { candidates, selectedRoots };
   });
-
-function includeDependencies(candidates: ComponentChange[], selected: ComponentChange[]) {
-  const included = new Set<ComponentChange>();
-  function visit(change: ComponentChange) {
-    if (included.has(change)) return;
-    included.add(change);
-    for (const dependency of change.item.registryDependencies ?? []) {
-      const other = candidates.find(
-        (candidate) => candidate.source === change.source && candidate.item.name === dependency,
-      );
-      if (other) visit(other);
-    }
-  }
-  for (const change of selected) visit(change);
-  return candidates.filter((change) => change.changed && included.has(change));
-}
 
 export const planUpdate = ({ flags }: UpdateIntent) =>
   Effect.gen(function* () {
@@ -80,13 +69,18 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
       return noChanges("no_components");
     }
 
-    const candidates = yield* detectUpdates(previous, flags);
+    const { candidates, selectedRoots } = yield* detectUpdates(previous, flags);
     const updates = candidates.filter((change) => change.changed);
     if (!updates.length) return noChanges("no_updates");
 
-    let approved = updates;
-    if (!filtered && !flags.dryRun && !flags.all && !flags.yes) {
-      const prompt = yield* PromptPort;
+    const prompt = yield* PromptPort;
+    const review = !flags.dryRun && !flags.all && !flags.yes;
+    let roots = selectedRoots;
+    if (!filtered && review) {
+      if (!prompt.interactive)
+        return yield* new ValidationError({
+          message: "Select updates by name or use --all or --yes in a non-interactive terminal.",
+        });
       const selected = yield* prompt.multiselect({
         message: "Select components to update, including their required dependencies",
         options: updates.map(({ item, source }, i) => ({
@@ -94,11 +88,11 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
           label: `${item.name} (${source})`,
         })),
       });
-      approved = includeDependencies(
-        candidates,
-        updates.filter((_, i) => selected.includes(String(i))),
-      );
+      roots = updates.filter((_, i) => selected.includes(String(i)));
     }
+    let approved = selectUpdateChanges(candidates, roots);
+    if (review && prompt.interactive && !flags.overwrite)
+      approved = yield* reviewUpdateConflicts(flags.cwd, previous, candidates, roots, approved);
     if (!approved.length) return noChanges("no_selection");
     return yield* planInstallation(flags.cwd, previous, approved);
   });

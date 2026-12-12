@@ -51,16 +51,20 @@ export const selectUpdateRoots = (
       return yield* new RegistryError({
         message: `Missing registry source for ${missing.map(([key]) => key).join(", ")}. Check the lockfile.`,
       });
-    return groupBySource({ ...lockfile, components: Object.fromEntries(selected) });
+    return groupBySource({ ...lockfile, components: Object.fromEntries(selected) }, cwd);
   });
 
-export function groupBySource(lockfile: RegpickLockfile): Map<string, string[]> {
+export function groupBySource(lockfile: RegpickLockfile, cwd: string): Map<string, string[]> {
   const groups = new Map<string, string[]>();
+  const sources = new Map<string, string>();
   for (const [name, { source }] of Object.entries(lockfile.components)) {
     if (!source) continue;
-    const names = groups.get(source) ?? [];
+    const identity = registryId(source, cwd);
+    const first = sources.get(identity) ?? source;
+    sources.set(identity, first);
+    const names = groups.get(first) ?? [];
     names.push(name);
-    groups.set(source, names);
+    groups.set(first, names);
   }
   return groups;
 }

@@ -52,10 +52,13 @@ describe("update plan core", () => {
 
   it("groups components by their original source, ignoring missing sources", () => {
     const lock = { ...stored, source: "local.json" };
-    const groups = groupBySource({
-      lockfileVersion: 2,
-      components: { button: lock, card: lock, legacy: stored },
-    });
+    const groups = groupBySource(
+      {
+        lockfileVersion: 2,
+        components: { button: lock, card: { ...lock, source: "./local.json" }, legacy: stored },
+      },
+      process.cwd(),
+    );
     expect(groups).toEqual(new Map([["local.json", ["button", "card"]]]));
   });
 });

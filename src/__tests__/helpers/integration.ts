@@ -4,8 +4,9 @@ import { vi } from "vitest";
 
 type Prompt = typeof PromptPort.Service;
 
-export const createMockPrompt = () =>
+export const createMockPrompt = (interactive = true) =>
   ({
+    interactive,
     selectItems: vi.fn<Prompt["selectItems"]>((items) => Effect.succeed(items)),
     resolveConflicts: vi.fn<Prompt["resolveConflicts"]>((conflicts, policy) =>
       Effect.succeed(

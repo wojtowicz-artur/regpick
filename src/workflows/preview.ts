@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { findComponent } from "@/domain/changeSet.js";
 import type { PlanFlags } from "@/domain/models/intent.js";
 import type { PreviewFile, PreviewResult } from "@/domain/models/results.js";
-import { FileSystemPort } from "@/execution/fs/port.js";
+import { fileDiff } from "./diff.js";
 import type { Installation, noChanges } from "./changes.js";
 
 export const previewInstallation = (
@@ -28,8 +28,6 @@ export const previewInstallation = (
     if (command === "update") result.status = "updates_available";
     result.packages = packages;
     result.warnings = warnings;
-    const fs = yield* FileSystemPort;
-    const patcher = flags.diff ? yield* Effect.promise(() => import("diff")) : undefined;
     for (const change of plan.changes) {
       const { source, item } = change;
       const current = findComponent(plan.previous, plan.cwd, source, item.name)?.[1];
@@ -41,19 +39,8 @@ export const previewInstallation = (
         if (file.action === "create") files.created++;
         if (file.action === "replace") files.modified++;
         if (file.action === "conflict") files.conflicts++;
-        if (!patcher || file.action === "preserve" || file.action === "sync") continue;
-        const old =
-          file.before.hash === null ? "" : yield* fs.readFile(file.before.resolved, "utf8");
-        entry.diff =
-          patcher.createTwoFilesPatch(
-            file.before.hash === null ? "/dev/null" : "a/" + file.path,
-            "b/" + file.path,
-            typeof old === "string" ? old : new TextDecoder().decode(old),
-            file.content,
-            undefined,
-            undefined,
-            { timeout: 1000, context: 3 },
-          ) ?? null;
+        if (flags.diff && file.action !== "preserve" && file.action !== "sync")
+          entry.diff = yield* fileDiff(file);
       }
       for (const path of change.detached) details.push({ action: "untrack", path });
       result.components.push({

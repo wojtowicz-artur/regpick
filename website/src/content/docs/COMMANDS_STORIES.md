@@ -84,6 +84,29 @@ declared packages. Both flags stop on conflicting local edits or a new target th
 already exists. Review those files before using `update --overwrite` to replace them.
 An unavailable registry or a missing component stops the update before any writes.
 
+### Review conflicting files
+
+Run `npx regpick update button` in a terminal. When both you and the registry
+changed a file, choose what to do for that path.
+
+| Choice | Effect |
+| --- | --- |
+| Show diff | Compare your current file with the incoming content after transforms, then return to the menu. |
+| Keep local changes | Preserve your edits or deletion. For tracked files, the new registry hash becomes the baseline for future updates. |
+| Accept registry version | Replace or restore this file only. |
+| Skip component | Leave its installed version untouched. Skip updates that require it and drop dependencies no longer needed by the selection. |
+| Abort | Cancel the entire update, including choices already made. |
+
+If a new target already exists, keeping it local leaves it untracked. Use
+`add --overwrite` to bring it under management later. For a tracked file,
+`status` will show your local edits as modified. Regpick asks about that file
+again when its registry content changes.
+
+Regpick finishes the review before writing files or starting package installs.
+With redirected input or output, name the components or use `--all` or `--yes`.
+These runs stop on conflicts unless you explicitly add `--overwrite`. Previews
+always show the plan without asking for decisions.
+
 ### Select a subset
 
 ```bash

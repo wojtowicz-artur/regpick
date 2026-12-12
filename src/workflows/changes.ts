@@ -136,5 +136,6 @@ export const applyInstallation = (
       plan,
       installDependencies,
     });
-    if (command === "update") yield* prompt.success(`Updated ${changes.length} components.`);
+    if (command === "update")
+      yield* prompt.success(`Updated ${changes.length} component${changes.length === 1 ? "" : "s"}.`);
   });
