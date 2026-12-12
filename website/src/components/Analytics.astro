@@ -4,4 +4,10 @@ import VercelAnalytics from "@vercel/analytics/astro";
 ---
 
 <Head {...Astro.props} />
+<script is:inline>
+  // Starlight stores an empty string when the user explicitly selects Auto.
+  if (typeof localStorage !== "undefined" && localStorage.getItem("starlight-theme") === null) {
+    localStorage.setItem("starlight-theme", "dark");
+  }
+</script>
 <VercelAnalytics />

@@ -1,0 +1,89 @@
+---
+const features = [
+  {
+    title: "Browse local and remote registries",
+    link: "/commands_stories/#browse-a-registry",
+    icon: "M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  },
+  {
+    title: "Pick components interactively",
+    link: "/commands_stories/#install-components",
+    icon: "M3 6V4a1 1 0 0 1 1-1h2 M10 3h3 M17 3h2a1 1 0 0 1 1 1v2 M20 10v1 M3 10v3 M3 17v2a1 1 0 0 0 1 1h2 M10 20h1 M10 10l4.3 12 2.4-5.3L22 14.3z M17 17l4 4",
+  },
+  {
+    title: "Review updates before applying them",
+    link: "/commands_stories/#check-for-updates",
+    icon: "M3 11a9 9 0 0 1 15.36-5.36L21 8M21 3v5h-5 M21 13a9 9 0 0 1-15.36 5.36L3 16M3 21v-5h5",
+  },
+  {
+    title: "Set output paths and import aliases",
+    link: "/configuration_reference/#registry-and-paths",
+    icon: "M3 5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18",
+  },
+  {
+    title: "Transform files with custom plugins",
+    link: "/configuration_reference/#plugins-and-typescript",
+    icon: "M14 4h-4a2 2 0 0 0-2 2v3L5 9a3 3 0 1 0 0 6h3v3a2 2 0 0 0 2 2h3v-2a3 3 0 1 1 6 0v2h2V5a1 1 0 0 0-1-1h-2a2 2 0 0 0-4 0z",
+  },
+  {
+    title: "Configure with TypeScript or JSON",
+    link: "/configuration_reference/",
+    icon: "M8 3H6a2 2 0 0 0-2 2v5l-2 2 2 2v5a2 2 0 0 0 2 2h2 M16 3h2a2 2 0 0 1 2 2v5l2 2-2 2v5a2 2 0 0 1-2 2h-2 M9 12l2 2 4-4",
+  },
+];
+---
+
+<nav aria-label="Feature guides">
+  {features.map(({ title, link, icon }) => (
+    <a href={link}>
+      <span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={icon} />
+        </svg>
+      </span>
+      {title}
+    </a>
+  ))}
+</nav>
+
+<style>
+  nav {
+    display: grid;
+    gap: 1rem;
+    padding: 2rem clamp(1.25rem, 3vw, 3rem);
+    align-content: space-evenly;
+    border-right: 1px dashed var(--rule);
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    text-decoration: none;
+    color: var(--ink);
+    font-size: clamp(.93rem, 1.24vw, 1.0625rem);
+    letter-spacing: -.012em;
+    line-height: 1.45;
+  }
+  span {
+    display: grid;
+    place-items: center;
+    background: var(--soft);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    color: var(--muted);
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    border-radius: .55rem;
+    box-shadow: inset 0 1px 0 #ffffff08;
+  }
+  a:hover, a:hover span { color: var(--sl-color-accent); }
+  a:hover span { border-color: var(--tint); }
+  @media (max-width: 50rem) {
+    nav {
+      border: none;
+      border-top: 1px dashed var(--rule);
+      padding: 1.5rem clamp(1rem, 5vw, 3rem);
+    }
+    a { gap: .85rem; }
+  }
+</style>

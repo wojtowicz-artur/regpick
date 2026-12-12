@@ -1,0 +1,200 @@
+---
+import { version } from "../../../package.json";
+import Search from "@astrojs/starlight/components/Search.astro";
+import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
+import SocialIcons from "@astrojs/starlight/components/SocialIcons.astro";
+import { Icon } from "@astrojs/starlight/components";
+
+const { hasSidebar, siteTitleHref, siteTitle } = Astro.locals.starlightRoute;
+const links = [
+  ["Docs", "/getting-started/"],
+  ["Commands", "/commands_stories/"],
+  ["Configuration", "/configuration_reference/"],
+  ["Changelog", "https://github.com/wojtowicz-artur/regpick/blob/main/CHANGELOG.md"],
+];
+---
+
+<div class="topbar grid-joints">
+  <a class="brand" href={siteTitleHref} translate="no">
+    <img src="/favicon.svg" width="27" height="27" alt="" />{siteTitle}
+    <span class="version">v{version}</span>
+  </a>
+  <nav aria-label="Regpick" class="links">
+    {links.map(([label, url]) => (
+      <a href={url} aria-current={Astro.url.pathname === url ? "page" : undefined}>
+        {label} {url.startsWith("https") && <Icon name="external" size="0.9rem" />}
+      </a>
+    ))}
+  </nav>
+  <div class="tools">
+    <Search />
+    <div class="social"><SocialIcons /></div>
+    <div title="Color theme"><ThemeSelect /></div>
+    {!hasSidebar && (
+      <>
+        <button popovertarget="navigation" type="button" aria-label="Navigation menu">
+          <Icon name="bars" size="1.45rem" />
+        </button>
+        <nav popover="auto" id="navigation" aria-label="Regpick">
+          {links.map(([label, url]) => <a href={url}>{label}</a>)}
+          <a href="/how_to/">How-to Guides</a>
+          <a href="/registry_format/">Registry Format</a>
+        </nav>
+      </>
+    )}
+  </div>
+</div>
+
+<script>
+  // Keep the search label and platform shortcut separate for voice control.
+  const search = document.querySelector<HTMLButtonElement>("button[data-open-modal]");
+  const shortcut = search?.querySelector("kbd");
+  if (search && shortcut) {
+    shortcut.before(" ");
+    shortcut.firstElementChild?.after(" ");
+    search.ariaLabel = search.textContent.trim();
+  }
+</script>
+
+<style>
+  .topbar, .links, .tools, .social, a, button {
+    display: flex;
+    align-items: center;
+  }
+  .topbar {
+    height: 100%;
+    margin-inline: auto;
+    gap: clamp(1.75rem, 3vw, 3rem);
+    color: var(--sl-color-white);
+  }
+  :global(html:not([data-has-sidebar])) .topbar {
+    width: var(--page-width);
+  }
+  :global([data-has-hero]) .topbar {
+    padding-inline: clamp(1rem, 2vw, 1.75rem);
+    position: relative;
+    border-inline: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .version {
+    color: var(--muted);
+    font: 400 .74rem var(--sl-font-mono);
+    letter-spacing: -.02em;
+    margin-top: .13rem;
+  }
+  a {
+    text-decoration: none;
+    color: var(--muted);
+    gap: 0.3rem;
+    font-weight: 500;
+    font-size: 0.9rem;
+  }
+  a:hover, a[aria-current], .social :global(a:hover), button:hover {
+    color: var(--sl-color-accent);
+  }
+  .brand {
+    color: inherit;
+    gap: 0.58rem;
+    font-weight: 620;
+    font-size: 1.21rem;
+    letter-spacing: -0.035em;
+  }
+  .links {
+    gap: clamp(1.3rem, 1.85vw, 1.75rem);
+  }
+  .tools {
+    margin-left: auto;
+    gap: 1.25rem;
+  }
+  .social {
+    font-size: 1.22rem;
+    color: inherit;
+    padding-right: 1.35rem;
+    border-right: 1px solid var(--border);
+  }
+  .social :global(a) { color: inherit; }
+  .tools :global(starlight-theme-select label) {
+    --sl-label-icon-size: 1.32rem;
+    color: inherit;
+    justify-content: center;
+  }
+  .tools :global(starlight-theme-select .caret),
+  .tools :global(.sl-theme-icon-auto) { display: none; }
+  :global([data-theme="light"]) .tools :global(.sl-theme-icon-light),
+  :global([data-theme="dark"]) .tools :global(.sl-theme-icon-dark) { display: block; }
+  .tools :global(starlight-theme-select label:hover) { color: var(--sl-color-accent); }
+  .tools :global(starlight-theme-select select) {
+    width: 2rem;
+    margin-inline: 0;
+    padding: 0;
+    height: 2.5rem;
+    color: transparent;
+  }
+
+  .tools :global(.label-icon) { inset-inline-start: auto; }
+  @media (min-width: 50rem) {
+    .tools :global(button[data-open-modal]) {
+      width: clamp(11rem, 15vw, 12.5rem);
+      height: 2.1rem;
+      border-color: var(--border);
+      background: var(--soft);
+      color: var(--muted);
+      font-size: 0.875rem;
+      font-weight: 400;
+    }
+    .tools :global(button[data-open-modal] > svg) { font-size: 1.1rem; }
+    .tools :global(button[data-open-modal]:hover) { border-color: var(--muted); }
+    .tools :global(button[data-open-modal] > kbd) {
+      background: var(--sl-color-bg);
+      border: 1px solid var(--border);
+      padding: 0.05rem 0.35rem;
+      font-size: 0.7rem;
+    }
+  }
+  button, #navigation:popover-open { display: none; }
+  @media (max-width: 66rem) {
+    .version { display: none; }
+    .tools { gap: .85rem; }
+    .social { padding-right: .9rem; }
+  }
+  @media (max-width: 59rem) {
+    .links { display: none; }
+    .topbar { gap: 0.75rem; }
+    .tools { gap: 0.9rem; }
+    .social { padding-right: 1rem; }
+    button {
+      display: flex;
+      border: 0;
+      background: none;
+      color: inherit;
+      padding: 0.4rem 0;
+      cursor: pointer;
+    }
+    #navigation:popover-open {
+      display: grid;
+      position: fixed;
+      inset: var(--sl-nav-height) 0 auto;
+      width: 100%;
+      background: var(--sl-color-bg);
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 6vw;
+      box-shadow: 0 1rem 2rem #10064412;
+    }
+    #navigation a { padding-block: 0.6rem; }
+  }
+  @media (max-width: 50rem) {
+    .tools :global(button[data-open-modal]) { padding: 0.3rem; }
+    .social { display: none; }
+    .brand { font-size: 1.15rem; }
+    .brand img { width: 1.55rem; }
+  }
+  @media (max-width: 26rem) {
+    :global([data-has-hero]) .topbar { padding-inline: .85rem; }
+    .tools { gap: .55rem; }
+  }
+  @media (max-width: 22rem) {
+    .brand { gap: .3rem; }
+    .tools { gap: .25rem; }
+  }
+</style>

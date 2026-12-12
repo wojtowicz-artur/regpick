@@ -1,0 +1,46 @@
+---
+title: Getting started
+description: Preview and install your first registry component with Regpick.
+---
+
+Regpick copies component source files into your project. You can edit those files and check for upstream changes later. You'll need Node.js 20.12 or newer and a shadcn-compatible registry.
+
+## Set up your project
+
+Open a terminal in your project directory. This optional step creates a [configuration file](/configuration_reference/) where you can set output folders and import aliases.
+
+```bash frame=none wrap
+npx regpick init
+```
+
+## Browse a registry
+
+Use your own registry URL or local path. To try the commands below, download <a href="/registry.json" download>the sample registry</a> and save it as `registry.json` in your project directory.
+
+```bash frame=none wrap
+npx regpick list ./registry.json
+```
+
+## Preview and install
+
+The sample includes a TypeScript utility called `format-date`. Check where Regpick would write the file before installing it.
+
+```bash frame=none wrap
+npx regpick add ./registry.json format-date --dry-run
+```
+
+Run the command without `--dry-run` and confirm the prompt to install the file. Leave out `format-date` to choose items interactively.
+
+```bash frame=none wrap
+npx regpick add ./registry.json format-date
+```
+
+## Review updates
+
+Regpick records the source and file hashes in `regpick.lock.json`. Keep your registry available at the same path. When it changes, preview the differences before applying updates.
+
+```bash frame=none wrap
+npx regpick update --diff
+```
+
+Read about [reviewing conflicts](/commands_stories/#review-conflicting-files) or [using a local registry alias](/how_to/#use-a-local-registry).

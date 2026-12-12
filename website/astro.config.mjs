@@ -10,12 +10,10 @@ export default defineConfig({
       title: "Regpick",
       components: {
         Hero: "./src/components/Hero.astro",
+        Header: "./src/components/Header.astro",
         Head: "./src/components/Analytics.astro",
       },
-      customCss: [
-        // Relative path to your custom CSS file
-        "./src/styles/custom.css",
-      ],
+      customCss: ["./src/styles/custom.css"],
       social: [
         {
           icon: "github",
@@ -27,6 +25,7 @@ export default defineConfig({
         {
           label: "Documentation",
           items: [
+            { label: "Getting started", slug: "getting-started" },
             { label: "How-to Guides", slug: "how_to" },
             {
               label: "Configuration Reference",

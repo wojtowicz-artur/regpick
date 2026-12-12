@@ -1,0 +1,45 @@
+{
+  "name": "Regpick demo",
+  "items": [
+    {
+      "name": "button",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "button.tsx",
+          "content": "import type { ComponentProps } from 'react';\n\nexport function Button(props: ComponentProps<'button'>) {\n  return <button type=\"button\" {...props} />;\n}\n"
+        }
+      ]
+    },
+    {
+      "name": "card",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "card.tsx",
+          "content": "import type { ComponentProps } from 'react';\n\nexport function Card(props: ComponentProps<'article'>) {\n  return <article className=\"rounded-xl border p-4\" {...props} />;\n}\n"
+        }
+      ]
+    },
+    {
+      "name": "input",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "input.tsx",
+          "content": "import type { ComponentProps } from 'react';\n\nexport function Input(props: ComponentProps<'input'>) {\n  return <input className=\"rounded-md border px-3 py-2\" {...props} />;\n}\n"
+        }
+      ]
+    },
+    {
+      "name": "badge",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "badge.tsx",
+          "content": "import type { ComponentProps } from 'react';\n\nexport function Badge(props: ComponentProps<'span'>) {\n  return <span className=\"rounded-full border px-2 text-sm\" {...props} />;\n}\n"
+        }
+      ]
+    }
+  ]
+}

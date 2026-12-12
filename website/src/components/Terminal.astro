@@ -1,47 +1,133 @@
 ---
 const commands = {
   npm: "npx regpick init",
-  yarn: "yarn dlx regpick init",
   pnpm: "pnpm dlx regpick init",
+  yarn: "yarn dlx regpick init",
   bun: "bunx regpick init",
 };
 ---
 
-<interactive-terminal class="hero-terminal">
-  <div class="hero-terminal-header" role="group" aria-label="Package manager">
-    <div class="terminal-dots" aria-hidden="true">
-      <span></span>
-      <span></span>
-      <span></span>
-    </div>
-    {Object.entries(commands).map(([name, command]) => (
-      <button type="button" aria-pressed={name === "npm"} data-command={command}>{name}</button>
-    ))}
-  </div>
-  <div class="hero-terminal-body">
-    <code><span style="color: #34d399;" aria-hidden="true">$</span>
-      <span class="cmd-text" aria-live="polite">{commands.npm}</span></code>
-  </div>
-</interactive-terminal>
+<regpick-command>
+  <label>
+    <select aria-label="Package manager" autocomplete="off">
+      {Object.entries(commands).map(([name, command]) => <option value={command}>{name}</option>)}
+    </select>
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </label>
+  <span aria-hidden="true">$</span>
+  <code aria-live="polite">{commands.npm}</code>
+  <button type="button" aria-label="Copy command" title="Copy command">
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <g>
+        <rect x="8" y="8" width="13" height="13" rx="2.5" />
+        <path d="M15.5 5V4.5a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H5" />
+      </g>
+      <path class="check" d="m4 12 5 5L20 6" />
+    </svg>
+    <span role="status"></span>
+  </button>
+</regpick-command>
 
 <script>
-  class InteractiveTerminal extends HTMLElement {
+  class RegpickCommand extends HTMLElement {
     connectedCallback() {
-      const buttons = this.querySelectorAll("button");
-      const text = this.querySelector(".cmd-text");
-      if (!text) return;
-      for (const button of buttons) {
-        button.onclick = () => {
-          for (const other of buttons) {
-            other.setAttribute("aria-pressed", String(button === other));
-          }
-          text.textContent = button.dataset.command ?? "";
-        };
-      }
+      const selector = this.querySelector("select")!;
+      const command = this.querySelector("code")!;
+      const copy = this.querySelector("button")!;
+      const status = copy.querySelector("span")!;
+      let timeout: number;
+      const reset = () => {
+        status.textContent = "";
+        copy.classList.remove("copied");
+      };
+      selector.onchange = () => {
+        command.textContent = selector.value;
+        this.dispatchEvent(new CustomEvent("regpick-manager", {
+          bubbles: true,
+          detail: selector.value.replace(/ init$/, ""),
+        }));
+        reset();
+      };
+      copy.onclick = async () => {
+        window.clearTimeout(timeout);
+        try {
+          await navigator.clipboard.writeText(selector.value);
+          copy.classList.add("copied");
+          status.textContent = "Copied!";
+        } catch {
+          window.getSelection()?.selectAllChildren(command);
+          status.textContent = "Select Copy to finish";
+        }
+        timeout = window.setTimeout(reset, 2200);
+      };
     }
   }
-
-  if (!customElements.get("interactive-terminal")) {
-    customElements.define("interactive-terminal", InteractiveTerminal);
-  }
+  customElements.define("regpick-command", RegpickCommand);
 </script>
+
+<style>
+  regpick-command {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 4.25rem;
+    padding: .35rem;
+    color: var(--muted);
+    font: 0.97rem/1.5 var(--sl-font-mono);
+  }
+  label, button {
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+  select, button {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    height: 3rem;
+    border-radius: 0.5rem;
+  }
+  select {
+    padding: 0 1.65rem 0 1rem;
+    font: 480 0.9rem var(--sl-font);
+    color: var(--sl-color-white);
+    appearance: none;
+  }
+  option { background: var(--sl-color-bg); }
+  label svg { position: absolute; right: 1.65rem; pointer-events: none; }
+  label::after {
+    content: "";
+    height: 1.25rem;
+    border-right: 1px solid var(--border);
+    margin-right: 1rem;
+  }
+  code { margin-left: 0.55rem; }
+  code, regpick-command > span { color: var(--command); }
+  button { margin-left: .5rem; padding: 0 1rem; }
+  button:hover, select:hover, button.copied { color: var(--sl-color-accent); }
+  button span:not(:empty) {
+    position: absolute;
+    bottom: 90%;
+    right: 0;
+    white-space: nowrap;
+    background: var(--sl-color-white);
+    color: var(--sl-color-black);
+    padding: 0.3rem 0.6rem;
+    border-radius: 0.4rem;
+    font: 500 0.8rem var(--sl-font);
+  }
+  .check, .copied g { display: none; }
+  .copied .check { display: block; }
+  @media (max-width: 27rem) {
+    regpick-command { min-height: 3.7rem; font-size: clamp(.68rem, 3.35vw, .875rem); }
+    button { margin-left: .1rem; }
+    button { padding: 0 0.65rem; }
+    label::after { margin-right: 0.55rem; }
+    label svg { right: 1.12rem; }
+    select { padding-left: 0.65rem; font-size: 0.82rem; }
+    code { margin-left: 0.35rem; }
+  }
+</style>

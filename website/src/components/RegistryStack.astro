@@ -1,0 +1,94 @@
+<div class="art" aria-hidden="true">
+  <svg class="traces" viewBox="-480 -72 960 144" fill="none">
+    <defs>
+      <linearGradient id="trace">
+        <stop stop-color="currentColor" stop-opacity=".85" />
+        <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+      </linearGradient>
+      <g id="wires">
+        <g stroke="url(#trace)">
+          <path d="M24 0H480" />
+          <path d="M24-12H97l36-36h202" />
+          <path d="M24 12h92l36 36h244" />
+          <path d="M24-6h136l18-18h264M24 6h166l18 18h260" opacity=".55" />
+        </g>
+        <circle cx="168" cy="-48" r="2" fill="currentColor" />
+        <circle cx="264" r="2.5" fill="currentColor" />
+        <circle cx="120" r="2" fill="currentColor" opacity=".6" />
+        <circle cx="216" cy="48" r="2" fill="currentColor" />
+      </g>
+    </defs>
+    <use href="#wires" />
+    <use href="#wires" transform="rotate(180)" />
+  </svg>
+
+  <svg class="stack" viewBox="-54 -32 108 104" fill="none">
+    <defs>
+      <linearGradient id="top" x1="0" x2=".95" y2=".8">
+        <stop stop-color="#cabaff" />
+        <stop offset=".54" stop-color="#946ffc" />
+        <stop offset="1" stop-color="#6838eb" />
+      </linearGradient>
+      <linearGradient id="edge">
+        <stop stop-color="#885efb" />
+        <stop offset=".065" stop-color="#bc9fff" />
+        <stop offset=".42" stop-color="#825cf0" />
+        <stop offset=".495" stop-color="#a98bff" />
+        <stop offset=".55" stop-color="#542eb8" />
+        <stop offset=".9" stop-color="#6436df" />
+        <stop offset="1" stop-color="#997aff" />
+      </linearGradient>
+      <radialGradient id="glass">
+        <stop stop-color="#35168f" />
+        <stop offset=".8" stop-color="#6f3ceb" />
+        <stop offset="1" stop-color="#b497ff" />
+      </radialGradient>
+      <path id="face" d="M-46-4-7-26Q0-30 7-26L46-4Q53 0 46 4L7 26Q0 30-7 26L-46 4Q-53 0-46-4Z" />
+      <path id="rim" d="M-49.5 0h99v7q0 2-3.5 4L7 33q-7 4-14 0l-39-22q-3.5-2-3.5-4z" fill="url(#edge)" stroke="#ae96ff" stroke-width=".7" />
+      <g id="layer">
+        <use href="#rim" />
+        <use href="#face" fill="url(#glass)" stroke="#d4c8ff" />
+      </g>
+    </defs>
+    <use href="#layer" y="34" opacity=".73" />
+    <use href="#layer" y="17" />
+    <g class="lid">
+      <use href="#rim" />
+      <use href="#face" fill="url(#top)" stroke="#ddcfff" stroke-width="1.1" />
+      <path transform="matrix(.98 .43 -.5 .67 1 -2)" d="M-16-11-5 0-16 11M1 11H16" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+  </svg>
+</div>
+
+<style>
+  .art {
+    display: grid;
+    place-items: center;
+    position: relative;
+    margin-inline: -1rem;
+    overflow: clip visible;
+
+  }
+  .stack {
+    width: 6rem;
+    overflow: visible;
+    filter: drop-shadow(0 6px 22px #7945ff55);
+  }
+  .traces {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 60rem;
+    color: var(--tint);
+    opacity: .46;
+  }
+  @media (max-width: 50rem) {
+    .stack { width: 4.9rem; }
+    .traces { width: 42rem; }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .lid { transition: transform 350ms ease; }
+    .stack:hover .lid { transform: translateY(-7px); }
+  }
+</style>
