@@ -59,7 +59,13 @@ async function installPackage() {
   await writeFile(
     path.join(consumer, "config.ts"),
     `
-    import {defineConfig, type RegpickPlugin, type RegpickConfigInput} from "regpick";
+    import {defineConfig, type RegpickPlugin, type RegpickConfigInput, type RegpickResult} from "regpick";
+    function inspect(result: RegpickResult) {
+      if (result.status === "error") return result.error.code;
+      if (result.status === "updates_available") return result.components[0]?.files.conflicts;
+      // @ts-expect-error Raw source and private state must stay out of public results.
+      return result.plan;
+    }
     const transform: RegpickPlugin = {
       type: "transform", name: "test",
       transform(code, id, { config }) { return config.resolve.targets[id] ?? code; }

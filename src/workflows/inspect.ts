@@ -81,6 +81,5 @@ export const inspectProject = (
       for (const spec of [...packages.dependencies, ...packages.devDependencies])
         issues.push({ code: "missing_package", spec });
     }
-    if (issues.length) result.status = "issues_found";
-    return result;
+    return issues.length ? { ...result, status: "issues_found" as const } : result;
   });

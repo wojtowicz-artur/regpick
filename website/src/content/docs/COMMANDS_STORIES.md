@@ -336,6 +336,19 @@ if (!validate(result)) throw new Error(JSON.stringify(validate.errors));
 if (result.status === "error") console.error(result.error.code, result.error.message);
 ```
 
+In TypeScript, import `RegpickResult` as a type. Narrow the union with
+`status` and `command` after validating the received data.
+
+```ts
+import type { RegpickResult } from "regpick";
+
+function pendingComponents(result: RegpickResult) {
+  if (result.status === "error") throw new Error(result.error.message);
+  if (result.status !== "updates_available") return [];
+  return result.components.map((item) => item.name);
+}
+```
+
 | Command | Status | Exit code |
 | --- | --- | --- |
 | `list` | `ok` | 0 |

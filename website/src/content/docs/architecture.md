@@ -42,7 +42,9 @@ preview. The JSON renderer never serializes a raw installation plan.
 The result models in `src/domain/models/results.ts` provide the TypeScript
 types. `src/interfaces/cli/resultSchema.ts` adds the version field, help
 response and application error codes. End-to-end tests check real stdout
-against the published `regpick.result.schema.json` with Ajv. The CLI uses
+against the published `regpick.result.schema.json` with Ajv. Effect Codegen
+also generates the standalone `RegpickResult` union in `src/sdk/results.generated.ts`.
+The consumer type tests compile this union without installing Effect. The CLI uses
 type-only imports for these models and loads no result validator at runtime.
 
 Plugin authors can import `PluginConfig`, `TransformContext` and `RegpickPlugin`

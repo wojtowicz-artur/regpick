@@ -55,7 +55,7 @@ const inspectedFile = S.Struct({
 });
 export const inspection = S.Struct({
   command: S.Literals(["status", "doctor"]),
-  status: S.mutableKey(findings),
+  status: findings,
   components: S.mutable(
     S.Array(
       S.Struct({
@@ -73,12 +73,10 @@ export type InspectionResult = typeof inspection.Type;
 const previewFile = S.Struct({
   path: text,
   action: S.Literals(["create", "replace", "merge", "preserve", "sync", "conflict", "untrack"]),
-  mergeIssue: S.mutableKey(
-    S.optionalKey(
-      S.Literals(["untracked", "deleted", "missing_base", "unsupported", "too_large", "overlap"]),
-    ),
+  mergeIssue: S.optionalKey(
+    S.Literals(["untracked", "deleted", "missing_base", "unsupported", "too_large", "overlap"]),
   ),
-  diff: S.mutableKey(S.optionalKey(nullable)),
+  diff: S.optionalKey(nullable),
 }).annotate({ identifier: "PreviewFile" });
 export type PreviewFile = typeof previewFile.Type;
 const plannedComponent = S.Struct({

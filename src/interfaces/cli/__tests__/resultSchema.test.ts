@@ -1,11 +1,24 @@
+import { readFileSync } from "node:fs";
 import { expect, expectTypeOf, it } from "vitest";
+import type { RegpickResult } from "@/config.js";
+import type { CommandResult } from "@/domain/models/results.js";
 import { resultSchema, validResult } from "@/__tests__/helpers/jsonResult.js";
 import { appErrorKinds, type AppErrorKind } from "@/core/errors.js";
-import { createResultJsonSchema } from "../resultSchema.js";
+import { createResultJsonSchema, createResultTypes } from "../resultSchema.js";
 
 it("publishes the schema generated from every result model and known error code", () => {
   expectTypeOf<(typeof appErrorKinds)[number]>().toEqualTypeOf<AppErrorKind>();
   expect(resultSchema).toEqual(createResultJsonSchema());
+});
+
+it("keeps the public result types in sync without exposing Effect", async () => {
+  type Success = Extract<RegpickResult, { command: string }>;
+  type Failure = Extract<RegpickResult, { status: "error" }>;
+  expectTypeOf<CommandResult & { schemaVersion: 1 }>().toExtend<Success>();
+  expectTypeOf<Failure["error"]["code"]>().toEqualTypeOf<AppErrorKind>();
+  const types = readFileSync("src/sdk/results.generated.ts", "utf8");
+  expect(types).toBe(await createResultTypes());
+  expect(types).not.toContain("import ");
 });
 
 const update = {
