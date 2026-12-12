@@ -136,7 +136,10 @@ npx regpick add ui button --save-base
 For an existing install, run `npx regpick update button --check` first. If it
 is up to date, `npx regpick update button --save-base` records the current
 registry content, even if you have edited your copy. If updates are already
-available, this command performs a normal update. Regpick cannot reconstruct a
+available, this command performs a normal update. It saves the registry
+content for all selected components and their required dependencies, even
+when only some of them changed. Exclusions and skipped components stay out
+of this selection. Regpick cannot reconstruct a
 missing baseline from a newer release or your local changes.
 
 When the next version arrives, review the proposed edits before applying them.

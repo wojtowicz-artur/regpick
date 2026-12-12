@@ -4,7 +4,7 @@ import { RegistryError, ValidationError } from "@/core/errors.js";
 import { buildInstallPlan, resolveRegistryDependencies } from "@/domain/addPlan.js";
 import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
 import type { RegpickLockfile, UpdateIntent } from "@/domain/models/index.js";
-import { selectUpdateChanges } from "@/domain/updateChanges.js";
+import { selectUpdateScope } from "@/domain/updateChanges.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -92,9 +92,9 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
       });
       roots = updates.filter((_, i) => selected.includes(String(i)));
     }
-    let approved = selectUpdateChanges(candidates, roots);
+    let approved = selectUpdateScope(candidates, roots);
     if (review && prompt.interactive && !flags.overwrite)
       approved = yield* reviewUpdateConflicts(candidates, roots, approved);
-    if (!approved.length) return noChanges("no_selection");
+    if (!approved.some((change) => change.changed)) return noChanges("no_selection", [], approved);
     return yield* planInstallation(flags.cwd, previous, approved);
   });

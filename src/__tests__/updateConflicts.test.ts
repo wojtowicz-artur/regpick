@@ -2,7 +2,8 @@ import { Effect } from "effect";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { createProjectCache } from "@/execution/cache.js";
 import { commandProgram } from "@/bootstrap.js";
 import { computeHash } from "@/core/hash.js";
 import { LOCKFILE_NAME, type RegpickLockfile } from "@/domain/models/state.js";
@@ -109,7 +110,17 @@ it("skips a root and its now unused dependencies before planning package install
   );
   const before = await state();
   prompt.select.mockReturnValueOnce(Effect.succeed("skip"));
-  await run("update", "card", "other");
+  vi.stubEnv("REGPICK_CACHE_DIR", path.join(cwd, "cache"));
+  try {
+    await run("update", "card", "other", "--save-base");
+    const cache = createProjectCache(cwd);
+    expect(await cache.read("base", computeHash("new"))).toBe("new");
+    expect(await cache.read("base", computeHash("shared"))).toBe("shared");
+    expect(await cache.read("base", computeHash("unused"))).toBeUndefined();
+    expect(await cache.read("base", computeHash("changed"))).toBeUndefined();
+  } finally {
+    vi.unstubAllEnvs();
+  }
   expect((await state()).components.card).toEqual(before.components.card);
   expect(await read("card.ts")).toBe("my card");
   expect(await read("other.ts")).toBe("new");

@@ -3,7 +3,9 @@ import type { ComponentChange, FileChange } from "./changeSet.js";
 // Registry resolution returns dependencies before their consumers. A skipped
 // dependency blocks its consumers, even through unchanged intermediate items.
 // Walk back from the remaining roots so orphan dependencies aren't installed.
-export function selectUpdateChanges(
+// Keep unchanged selections in scope for --save-base. Only changed records
+// become writes, package requests or rows in the preview.
+export function selectUpdateScope(
   candidates: ComponentChange[],
   roots: ComponentChange[],
   skipped: ReadonlySet<ComponentChange> = new Set(),
@@ -31,7 +33,7 @@ export function selectUpdateChanges(
     if (!included.has(change)) continue;
     for (const dependency of dependencies.get(change) ?? []) included.add(dependency);
   }
-  return candidates.filter((change) => change.changed && included.has(change));
+  return candidates.filter((change) => included.has(change));
 }
 
 export type ConflictChoice = "local" | "registry";

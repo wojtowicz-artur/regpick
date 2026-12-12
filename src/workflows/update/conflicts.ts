@@ -4,7 +4,7 @@ import { UserCancelled } from "@/core/errors.js";
 import type { ComponentChange, FileChange } from "@/domain/changeSet.js";
 import {
   resolveUpdateFiles,
-  selectUpdateChanges,
+  selectUpdateScope,
   type ConflictChoice,
 } from "@/domain/updateChanges.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -46,7 +46,7 @@ export const reviewUpdateConflicts = (
     let pending = new Set(selected);
     // Review consumers first. Skipping one can eliminate its new dependencies.
     for (const change of [...selected].reverse()) {
-      if (!pending.has(change)) continue;
+      if (!change.changed || !pending.has(change)) continue;
       const choices = new Map<FileChange, ConflictChoice>();
       const component = `${change.item.name} from ${change.source}`;
       for (const file of change.files) {
@@ -54,8 +54,8 @@ export const reviewUpdateConflicts = (
         const choice = yield* chooseFile(file, component);
         if (choice === "skip") {
           skipped.add(change);
-          const remaining = new Set(selectUpdateChanges(candidates, roots, skipped));
-          const removed = [...pending].filter((item) => !remaining.has(item));
+          const remaining = new Set(selectUpdateScope(candidates, roots, skipped));
+          const removed = [...pending].filter((item) => item.changed && !remaining.has(item));
           yield* prompt.warn(
             stripVTControlCharacters(
               "Skipped updates: " + removed.map((item) => item.item.name).join(", "),

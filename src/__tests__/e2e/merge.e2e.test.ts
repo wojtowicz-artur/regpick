@@ -116,6 +116,42 @@ it("can prepare existing installs using verified, transformed registry content w
   expect(await read("card.ts")).toBe(merged);
 }, 15000);
 
+it.each(["--save-base", "--merge"])(
+  "warms unchanged selections and required dependencies during a mixed %s update",
+  async (flag) => {
+    const publish = (card: string, button: string) =>
+      write(
+        "registry.json",
+        JSON.stringify({
+          items: Object.entries({ card, button, theme: "theme", extra: "excluded" }).map(
+            ([name, content]) => ({
+              name,
+              registryDependencies: name === "card" ? ["theme"] : [],
+              files: [{ path: name + ".ts", target: name + ".ts", content }],
+            }),
+          ),
+        }),
+      );
+    await publish("old", base);
+    await run("add", "registry.json", "--all", "--yes");
+    const old = JSON.parse(await read(LOCKFILE_NAME)).components;
+    await publish("new", base);
+    await write("button.ts", local);
+    const args = ["update", "card", "button", "--exclude", "extra", flag];
+    expect((await json(...args, "--dry-run")).components).toMatchObject([{ name: "card" }]);
+    expect((await json("cache", "list")).entries).toEqual([]);
+    await run(...args, "--yes");
+    expect((await snapshots()).map((f) => f.content).sort()).toEqual([base, "theme", "new"].sort());
+    const after = JSON.parse(await read(LOCKFILE_NAME)).components;
+    for (const name of ["theme", "button", "extra"]) expect(after[name]).toEqual(old[name]);
+    expect(await read("button.ts")).toBe(local);
+    await publish("new", incoming);
+    await run("update", "button", "--merge", "--yes");
+    expect(await read("button.ts")).toBe(merged);
+  },
+  15000,
+);
+
 it("stops the batch if any merge is ambiguous, including unattended updates", async () => {
   await registry(base, { "title.ts": base });
   await add("--save-base");

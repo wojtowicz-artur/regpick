@@ -77,6 +77,7 @@ export const prepareChanges = (
 
 export type Installation = {
   plan: ChangeSet;
+  bases: ComponentChange[];
   declarations: ReadonlyMap<string, string>;
   packages: DependencyPlan;
   warnings: DependencyIssue[];
@@ -94,10 +95,11 @@ export function noChanges(
 export const planInstallation = (
   cwd: string,
   previous: RegpickLockfile,
-  changes: ComponentChange[],
+  scope: ComponentChange[],
   skipped: string[] = [],
 ) =>
   Effect.gen(function* () {
+    const changes = scope.filter((change) => change.changed);
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
     for (const record of plan.required)
@@ -117,13 +119,13 @@ export const planInstallation = (
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,
         details: { conflicts } satisfies ValidationDetails,
       });
-    return { plan, declarations, packages, warnings: unverified, skipped };
+    return { plan, bases: scope, declarations, packages, warnings: unverified, skipped };
   });
 
 export const applyInstallation = (
   command: "add" | "update",
   flags: AddFlags,
-  { plan, declarations, packages, warnings }: Installation,
+  { plan, bases, declarations, packages, warnings }: Installation,
 ) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
@@ -141,7 +143,7 @@ export const applyInstallation = (
         yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
     }
     const commands = yield* approveDependencies(packages, flags);
-    if (flags.saveBase) yield* saveBases(cwd, changes);
+    if (flags.saveBase) yield* saveBases(cwd, bases);
     if (!isDeepStrictEqual(declarations, yield* readDeclaredPackages(cwd)))
       return yield* new ValidationError({
         message: "Project package declarations changed while planning. Retry the command.",
