@@ -20,10 +20,12 @@ export function readState<A, I>(file: string, schema: S.Codec<A, I>) {
   });
 }
 
+export const serializeState = (value: unknown) => JSON.stringify(value, null, 2);
+
 // Keep the previous state intact until the complete replacement is on disk.
 export function writeState(file: string, value: unknown) {
   return Effect.tryPromise({
-    try: () => writeAtomic(file, JSON.stringify(value, null, 2), "utf8"),
+    try: () => writeAtomic(file, serializeState(value)),
     catch: (cause) => new FileSystemError({ message: `Failed to write ${file}`, cause }),
   });
 }

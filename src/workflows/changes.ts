@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import { planDependencies, type DependencyIssue } from "@/domain/dependencies.js";
 import type { PreviewResult } from "@/domain/models/results.js";
@@ -76,6 +77,7 @@ export const prepareChanges = (
 
 export type Installation = {
   plan: ChangeSet;
+  declarations: ReadonlyMap<string, string>;
   packages: DependencyPlan;
   warnings: DependencyIssue[];
   skipped: string[];
@@ -94,9 +96,10 @@ export const planInstallation = (
   Effect.gen(function* () {
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
+    const declarations = yield* readDeclaredPackages(cwd);
     const { packages, conflicts, unverified } = planDependencies(
       componentPackages(plan.next),
-      yield* readDeclaredPackages(cwd),
+      declarations,
       changes.map((change) => change.packages),
     );
     if (conflicts.length)
@@ -104,13 +107,13 @@ export const planInstallation = (
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,
         details: { conflicts },
       });
-    return { plan, packages, warnings: unverified, skipped };
+    return { plan, declarations, packages, warnings: unverified, skipped };
   });
 
 export const applyInstallation = (
   command: "add" | "update",
   flags: AddFlags,
-  { plan, packages, warnings }: Installation,
+  { plan, declarations, packages, warnings }: Installation,
 ) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
@@ -128,6 +131,10 @@ export const applyInstallation = (
         yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
     }
     const commands = yield* approveDependencies(packages, flags);
+    if (!isDeepStrictEqual(declarations, yield* readDeclaredPackages(cwd)))
+      return yield* new ValidationError({
+        message: "Project package declarations changed while planning. Retry the command.",
+      });
     const installDependencies = commands.length
       ? (yield* ExecPort).installPackages(cwd, commands)
       : undefined;
@@ -137,5 +144,7 @@ export const applyInstallation = (
       installDependencies,
     });
     if (command === "update")
-      yield* prompt.success(`Updated ${changes.length} component${changes.length === 1 ? "" : "s"}.`);
+      yield* prompt.success(
+        `Updated ${changes.length} component${changes.length === 1 ? "" : "s"}.`,
+      );
   });

@@ -105,7 +105,8 @@ reported separately.
    incoming hashes for each file. The same plan drives previews and writes.
    Regpick checks ownership across registries and compares requested packages
    with the project's declarations before asking for approval.
-5. **Commit.** `src/workflows/commit.ts` rechecks the project snapshot, writes
+5. **Commit.** After dependency approval, Regpick rechecks package declarations.
+   `src/workflows/commit.ts` rechecks the project snapshot, writes
    the journal and backs up existing project files. The file writer saves
    approved changes and the workflow replaces the lockfile, runs approved
    package commands and clears the journal.
@@ -125,7 +126,13 @@ At the next write command, `src/workflows/recover.ts` checks
 | Committed lockfile     | Preserve the files and lock records. Warn if dependency installation may be incomplete. |
 | Installed dependencies | Clear the remaining journal.                                                            |
 
-A failed rollback leaves the journal in place and stops the command. Private backups of overwritten project files live in the system temporary directory until the journal is cleared. Recovery checks both the saved bytes and the current file before restoring. If the backup is unavailable or the file changed again, recovery stops for manual review. External files and package manager operations require manual recovery.
+A failed rollback leaves the journal in place and stops the command. Private
+backups of overwritten project files live in the system temporary directory
+until the journal is cleared. Recovery checks both the saved bytes and the
+current file before restoring. New journals also record the expected lockfile
+hash. If the lockfile matches neither the previous state nor the planned
+replacement, full rollback stops before touching any files. Missing backups,
+new edits, external files and package manager operations require manual review.
 Keep existing work in version control. The update planner compares transformed
 registry content with the last installed hash and the current file. Interactive
 review and `--diff` use the same patch generator. Skipping a component

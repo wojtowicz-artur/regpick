@@ -75,6 +75,7 @@ export const JournalSchema = stateRecord({
   plannedFiles: S.Array(S.NonEmptyString),
   plannedHashes: S.optional(S.Record(S.String, sha256)),
   lockfileBackup: S.optional(LockfileSchema),
+  lockfileAfterHash: S.optional(sha256),
   lockfilePath: S.NonEmptyString,
   hasExternalFiles: S.optional(S.Boolean),
   installDependencies: S.optional(S.Boolean),

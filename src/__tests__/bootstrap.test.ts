@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -26,6 +26,35 @@ beforeEach(async () => {
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+it("rechecks package declarations changed during the install prompt before writing", async () => {
+  const prompt = createMockPrompt();
+  await writeFile(
+    path.join(cwd, "registry.json"),
+    JSON.stringify([
+      { name: "demo", dependencies: ["react@18"], files: [{ path: "a.ts", content: "new" }] },
+    ]),
+  );
+  prompt.confirmDependencyInstall.mockReturnValueOnce(
+    Effect.promise(async () => {
+      await writeFile(
+        path.join(cwd, "package.json"),
+        JSON.stringify({ dependencies: { react: "19" } }),
+      );
+      return false;
+    }),
+  );
+  const intent = parseCliArgs(["add", "registry.json", "demo", "--cwd", cwd])!;
+  await expect(
+    Effect.runPromise(
+      commandProgram(intent).pipe(
+        Effect.provideService(PromptPort, prompt),
+        Effect.provide(createNodeFileSystemLive()),
+      ),
+    ),
+  ).rejects.toThrow(/package declarations changed/);
+  expect((await readdir(cwd)).sort()).toEqual(["demo.ts", "package.json", "registry.json"]);
+});
 
 it.each([
   { args: ["status"], registry: false, recovery: false, writes: false },

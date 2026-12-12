@@ -3,45 +3,50 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { ChangeSet } from "@/domain/changeSet.js";
-import { ValidationError, type InstallError } from "@/core/errors.js";
-import { LOCKFILE_NAME, type JournalEntry } from "@/domain/models/state.js";
+import { ValidationError, type FileSystemError, type InstallError } from "@/core/errors.js";
+import { computeHash } from "@/core/hash.js";
+import {
+  LOCKFILE_NAME,
+  type FileBackup,
+  type JournalEntry,
+  type RegpickLockfile,
+} from "@/domain/models/state.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
+import { serializeState } from "@/execution/stateFile.js";
 import { inspectInstallTargets } from "./targets.js";
 
-type Commit = {
+type ProjectChange = {
   command: JournalEntry["command"];
-  plan: ChangeSet;
+  cwd: string;
+  previous: RegpickLockfile;
+  next: RegpickLockfile;
+  backups: FileBackup[];
+  plannedHashes: Record<string, string>;
+  hasExternalFiles: boolean;
+  mutateFiles: Effect.Effect<void, FileSystemError>;
   installDependencies?: Effect.Effect<void, InstallError>;
 };
 
-export const commitChanges = ({
+export const commitProjectChange = ({
   command,
-  plan: { cwd, mutations, previous, next, changes },
+  cwd,
+  previous,
+  next,
+  backups,
+  plannedHashes,
+  hasExternalFiles,
+  mutateFiles,
   installDependencies,
-}: Commit) =>
+}: ProjectChange) =>
   Effect.gen(function* () {
     const journal = yield* JournalPort;
     const lockfile = yield* LockfilePort;
-    const writer = yield* FileWriter;
     if (!isDeepStrictEqual(previous, yield* lockfile.read(cwd)))
       return yield* new ValidationError({
         message: "Project lockfile changed while planning. Retry the command.",
       });
-    const all = changes.flatMap((change) => change.files);
-    const { backups, snapshots, checked, plannedHashes, hasExternalFiles } =
-      yield* inspectInstallTargets(
-        cwd,
-        all.map((file) => file.id),
-        mutations,
-      );
-    for (const file of all) {
-      if (!isDeepStrictEqual(file.before, snapshots.get(file.id)))
-        return yield* new ValidationError({
-          message: `Target changed while planning: ${file.path}. Retry the command.`,
-        });
-    }
     const id = randomUUID();
     // No disk mutations until the journal is durable. A failed operation leaves it for recovery.
     yield* journal.write(
@@ -57,11 +62,12 @@ export const commitChanges = ({
         hasExternalFiles,
         installDependencies: Boolean(installDependencies),
         lockfileBackup: previous,
+        lockfileAfterHash: computeHash(serializeState(next)),
         lockfilePath: path.join(cwd, LOCKFILE_NAME),
       },
       cwd,
     );
-    yield* writer.write(checked);
+    yield* mutateFiles;
     yield* journal.updateStep(id, "commit_files", cwd);
     yield* lockfile.write(cwd, next);
     yield* journal.updateStep(id, "commit_lockfile", cwd);
@@ -70,4 +76,41 @@ export const commitChanges = ({
       yield* journal.updateStep(id, "reconcile_deps", cwd);
     }
     yield* journal.clear(cwd);
+  });
+
+export const commitChanges = ({
+  command,
+  plan: { cwd, mutations, previous, next, changes },
+  installDependencies,
+}: {
+  command: "add" | "update";
+  plan: ChangeSet;
+  installDependencies?: Effect.Effect<void, InstallError>;
+}) =>
+  Effect.gen(function* () {
+    const writer = yield* FileWriter;
+    const all = changes.flatMap((change) => change.files);
+    const { backups, snapshots, checked, plannedHashes, hasExternalFiles } =
+      yield* inspectInstallTargets(
+        cwd,
+        all.map((file) => file.id),
+        mutations,
+      );
+    for (const file of all) {
+      if (!isDeepStrictEqual(file.before, snapshots.get(file.id)))
+        return yield* new ValidationError({
+          message: `Target changed while planning: ${file.path}. Retry the command.`,
+        });
+    }
+    yield* commitProjectChange({
+      command,
+      cwd,
+      previous,
+      next,
+      backups,
+      plannedHashes,
+      hasExternalFiles,
+      mutateFiles: Effect.suspend(() => writer.write(checked)),
+      installDependencies,
+    });
   });

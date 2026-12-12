@@ -191,6 +191,24 @@ describe("CLI recovery", () => {
     await missing(JOURNAL_NAME);
   });
 
+  it("stops before rolling back files when the lockfile was edited after interruption", async () => {
+    const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
+    const edited = JSON.stringify({ lockfileVersion: 3, components: {}, extension: "manual" });
+    await write("button.ts", "generated");
+    await write(LOCKFILE_NAME, edited);
+    await journal({ lastCompletedStep: "commit_files", lockfileAfterHash: computeHash(planned) });
+    const pending = await read(JOURNAL_NAME);
+    await expect(run("init", "--yes")).rejects.toThrow(/lockfile changed/);
+    expect(await read("button.ts")).toBe("generated");
+    expect(await read(LOCKFILE_NAME)).toBe(edited);
+    expect(await read(JOURNAL_NAME)).toBe(pending);
+    await write(LOCKFILE_NAME, planned);
+    await run("init", "--yes");
+    await missing("button.ts");
+    await missing(JOURNAL_NAME);
+    expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual({ lockfileVersion: 2, components: {} });
+  });
+
   it("restores only the project's lockfile when interrupted during lockfile commit", async () => {
     const other = path.join(root, LOCKFILE_NAME);
     await writeFile(other, "unrelated");
