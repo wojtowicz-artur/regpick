@@ -6,14 +6,14 @@ import path from "node:path";
 import { Effect, Layer } from "effect";
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
-import { inspectPath, isMissing, statIfPresent, writeAtomic } from "./files.js";
-import { FileSystemPort } from "./port.js";
+import { discardLinkedTemp, inspectPath, isMissing, statIfPresent, writeAtomic } from "./files.js";
+import { FileSystemPort, type RemovalGuard } from "./port.js";
 
 async function removeProjectFile(
   cwd: string,
   file: string,
-  expectedHash?: string,
-  expectedPath?: string,
+  expectedHash: string | undefined,
+  guard: RemovalGuard,
 ) {
   const target = path.resolve(cwd, file);
   const relative = path.relative(cwd, target);
@@ -25,8 +25,10 @@ async function removeProjectFile(
     if (!stat.isFile()) throw new Error(`Expected a regular file: ${file}`);
     const root = await fsPromises.realpath(cwd);
     const resolved = await fsPromises.realpath(target);
+    const expectedPath =
+      "expectedPath" in guard ? guard.expectedPath : path.resolve(root, relative);
     if (
-      (expectedPath ?? path.resolve(root, relative)) !== resolved ||
+      expectedPath !== resolved ||
       !isProjectFile(root, resolved) ||
       isGitMetadata(path.relative(root, resolved)) ||
       isStatePath(path.relative(root, resolved))
@@ -34,6 +36,7 @@ async function removeProjectFile(
       throw new Error(`Refusing to remove a protected path: ${file}`);
     }
     if (!expectedHash) throw new Error("The journal has no checksum. Move the file to safety");
+    if (stat.nlink > 1 && "journalId" in guard) await discardLinkedTemp(target, guard.journalId);
     if (computeHash(await fsPromises.readFile(target)) !== expectedHash) {
       throw new Error(`File has changed since installation: ${file}`);
     }
@@ -62,9 +65,9 @@ export const createNodeFileSystemLive = () =>
         try: () => inspectPath(file),
         catch: (cause) => new FileSystemError({ message: `Failed to resolve ${file}`, cause }),
       }),
-    removeProjectFile: (cwd, file, expectedHash, expectedPath) =>
+    removeProjectFile: (cwd, file, expectedHash, guard) =>
       Effect.tryPromise({
-        try: () => removeProjectFile(cwd, file, expectedHash, expectedPath),
+        try: () => removeProjectFile(cwd, file, expectedHash, guard),
         catch: (cause) =>
           new FileSystemError({
             message: `Failed to remove ${file}${cause instanceof Error ? ". " + cause.message : ""}`,
@@ -85,7 +88,7 @@ export const createNodeFileSystemLive = () =>
         try: () =>
           options?.expectedHash === undefined
             ? writeContent(path, content, options?.exclusive)
-            : writeAtomic(path, content, { expectedHash: options.expectedHash }),
+            : writeAtomic(path, content, options),
         catch: (cause) =>
           new FileSystemError({
             message: `Failed to write file: ${path}`,

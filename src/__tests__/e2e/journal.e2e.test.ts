@@ -2,7 +2,17 @@ import { interruptAfter } from "../helpers/interrupt.js";
 import { Effect } from "effect";
 import { JournalService } from "@/execution/journal/service.js";
 import { execa } from "execa";
-import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -23,6 +33,8 @@ describe("CLI recovery", () => {
   const read = (file: string) => readFile(path.join(cwd, file), "utf8");
   const write = (file: string, value: string) => writeFile(path.join(cwd, file), value);
   const missing = (file: string) => expect(read(file)).rejects.toMatchObject({ code: "ENOENT" });
+  const temps = async () =>
+    (await readdir(cwd, { recursive: true })).filter((name) => name.endsWith(".tmp"));
   const journal = (changes: Partial<JournalEntry> = {}) =>
     write(
       JOURNAL_NAME,
@@ -49,6 +61,7 @@ describe("CLI recovery", () => {
   it.each([
     ["transform_files", false],
     ["button.ts", false],
+    ["new.ts", false],
     ["commit_files", false],
     [LOCKFILE_NAME, false],
     ["commit_lockfile", true],
@@ -92,6 +105,8 @@ describe("CLI recovery", () => {
         { cwd, reject: false },
       );
       expect(interrupted.exitCode, interrupted.stderr).toBe(86);
+      if (stopAfter === "new.ts" || stopAfter === "transform_files")
+        expect(await temps()).toHaveLength(1);
       const pending = await read(JOURNAL_NAME);
       await run("status");
       expect(await read(JOURNAL_NAME)).toBe(pending);
@@ -101,6 +116,7 @@ describe("CLI recovery", () => {
         stopAfter === "commit_lockfile",
       );
       await missing(JOURNAL_NAME);
+      expect(await temps()).toEqual([]);
       await expect(readFile(path.join(cwd, PROJECT_LOCK))).rejects.toMatchObject({
         code: "ENOENT",
       });
@@ -117,6 +133,34 @@ describe("CLI recovery", () => {
     },
     15000,
   );
+
+  it("keeps a different hard link at a temporary path and ignores unrelated names", async () => {
+    await write("interrupt.mjs", interruptAfter("button.ts"));
+    await write(
+      "registry.json",
+      JSON.stringify([{ name: "button", files: [{ target: "button.ts", content: "generated" }] }]),
+    );
+    const child = await execa(
+      process.execPath,
+      ["--import", "./interrupt.mjs", cli, "add", "registry.json", "--all", "--yes"],
+      { cwd, reject: false },
+    );
+    expect(child.exitCode, child.stderr).toBe(86);
+    const [alias] = await temps();
+    const original = path.join(cwd, "saved.tmp");
+    const candidate = path.join(cwd, alias);
+    await rename(candidate, original);
+    // Both files now have two names. Only their inode numbers distinguish
+    // the replacement from Regpick's temporary link, even with equal bytes.
+    await write("mine.ts", "generated");
+    await link(path.join(cwd, "mine.ts"), candidate);
+    await run("init", "--yes");
+    await missing("button.ts");
+    await missing(JOURNAL_NAME);
+    expect(await read("saved.tmp")).toBe("generated");
+    expect(await read(alias)).toBe("generated");
+    expect(await read("mine.ts")).toBe("generated");
+  });
 
   it("restores overwritten bytes after a partial commit and protects newer local edits", async () => {
     const original = Buffer.from([0xff, 0, 0x41]);
@@ -222,7 +266,9 @@ describe("CLI recovery", () => {
         lockfileWasAbsent: absent,
       });
       expect(await read(LOCKFILE_NAME)).toContain("format-date");
+      expect(await temps()).toHaveLength(absent ? 1 : 0);
       await run("init", "--yes");
+      expect(await temps()).toEqual([]);
       if (absent) await missing(LOCKFILE_NAME);
       else
         expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual({

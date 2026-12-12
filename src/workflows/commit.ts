@@ -25,7 +25,7 @@ type ProjectChange = {
   backups: FileBackup[];
   plannedHashes: Record<string, string>;
   hasExternalFiles: boolean;
-  mutateFiles: Effect.Effect<void, FileSystemError>;
+  mutateFiles: (journalId: string) => Effect.Effect<void, FileSystemError>;
   installDependencies?: Effect.Effect<void, InstallError>;
 };
 
@@ -69,13 +69,13 @@ export const commitProjectChange = ({
       },
       cwd,
     );
-    yield* mutateFiles;
+    yield* mutateFiles(id);
     if (before.hash !== (yield* lockfile.read(cwd)).hash)
       return yield* new ValidationError({
         message: "Project lockfile changed while writing. Review the change before retrying.",
       });
     yield* journal.updateStep(id, "commit_files", cwd);
-    yield* lockfile.write(cwd, next, before.hash);
+    yield* lockfile.write(cwd, next, before.hash, id);
     yield* journal.updateStep(id, "commit_lockfile", cwd);
     if (installDependencies) {
       yield* installDependencies;
@@ -116,7 +116,7 @@ export const commitChanges = ({
       backups,
       plannedHashes,
       hasExternalFiles,
-      mutateFiles: Effect.suspend(() => writer.write(checked)),
+      mutateFiles: (id) => writer.write(checked, id),
       installDependencies,
     });
   });

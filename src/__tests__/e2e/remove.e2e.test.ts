@@ -31,7 +31,9 @@ const run = (...args: string[]) => execa(process.execPath, [bin, ...args], { cwd
 const missing = (file: string) => expect(read(file)).rejects.toMatchObject({ code: "ENOENT" });
 const clean = async () => {
   await missing(JOURNAL_NAME);
-  expect(await readdir(cwd)).not.toContain(PROJECT_LOCK);
+  const entries = await readdir(cwd);
+  expect(entries).not.toContain(PROJECT_LOCK);
+  expect(entries.filter((name) => name.endsWith(".tmp"))).toEqual([]);
 };
 const tracked = (file: string) => ({ path: file, hash: computeHash("original") });
 const component = (file: string, overrides: Partial<ComponentLockItem> = {}) => ({
@@ -277,6 +279,50 @@ it.each(["write_journal", "button.ts", "commit_files", LOCKFILE_NAME, "commit_lo
   },
   15000,
 );
+
+it("cleans up the restored file's temporary link after a second interruption", async () => {
+  await interrupt("button.ts");
+  const retried = await execa(
+    process.execPath,
+    ["--import", "./interrupt.mjs", bin, "init", "--yes"],
+    { cwd, reject: false },
+  );
+  expect(retried.exitCode, retried.stderr).toBe(86);
+  expect(await read("button.ts")).toBe("original");
+  expect((await readdir(cwd)).filter((name) => name.endsWith(".tmp"))).toHaveLength(1);
+  await run("init", "--yes");
+  expect(await read("button.ts")).toBe("original");
+  expect(await read("other.ts")).toBe("original");
+  await clean();
+});
+
+it("retries restoration without replacing a temporary file left before publication", async () => {
+  await interrupt("button.ts");
+  await write(
+    "before-link.mjs",
+    `import fs from "node:fs/promises";
+     import { syncBuiltinESMExports } from "node:module";
+     const link = fs.link;
+     fs.link = async (from, to) => {
+       if (to.endsWith("button.ts")) process.exit(86);
+       await link(from, to);
+     };
+     syncBuiltinESMExports();`,
+  );
+  const retried = await execa(
+    process.execPath,
+    ["--import", "./before-link.mjs", bin, "init", "--yes"],
+    { cwd, reject: false },
+  );
+  expect(retried.exitCode, retried.stderr).toBe(86);
+  await missing("button.ts");
+  const [unverified] = (await readdir(cwd)).filter((name) => name.endsWith(".tmp"));
+  await write(unverified, "local edits");
+  await run("init", "--yes");
+  expect(await read("button.ts")).toBe("original");
+  expect(await read(unverified)).toBe("local edits");
+  await missing(JOURNAL_NAME);
+});
 
 it("does not overwrite a file recreated between removal and recovery", async () => {
   await interrupt("button.ts");

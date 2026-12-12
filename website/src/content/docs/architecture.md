@@ -181,7 +181,12 @@ new edits, external files and package manager operations require manual review.
 Removal records the original file hash and permissions, with `after: null`
 for a planned deletion. Recovery restores a missing file by creating a hard
 link to a complete temporary copy in the same directory. It cannot replace a
-file recreated while recovery was running. If the filesystem lacks hard-link
+file recreated while recovery was running. If a process stops between creating
+the link and removing its temporary name, recovery derives that one name from
+the journal ID and target filename. It checks that both names still refer to
+the same file on the same device before cleaning up. A temporary file left
+before the link was created cannot be verified this way. Regpick leaves it
+for manual review and uses another name on retry. If the filesystem lacks hard-link
 support, the journal remains available for manual recovery.
 
 Keep existing work in version control. The update planner compares transformed

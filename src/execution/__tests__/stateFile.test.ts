@@ -84,7 +84,7 @@ describe("installation state files", () => {
     const file = path.join(cwd, LOCKFILE_NAME);
     const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
     const checksum = computeHash(planned);
-    const rollback = LockfileService.removeCreated(cwd, checksum);
+    const rollback = LockfileService.removeCreated(cwd, checksum, "installation");
     const editorSave = planned + "\n";
     await writeFile(file, editorSave);
     await expect(Effect.runPromise(rollback)).rejects.toThrow(/lockfile changed/);

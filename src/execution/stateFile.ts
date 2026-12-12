@@ -28,14 +28,19 @@ export function readState<A, I>(file: string, schema: S.Codec<A, I>) {
 export const serializeState = (value: unknown) => JSON.stringify(value, null, 2);
 
 // Keep the previous state intact until the complete replacement is on disk.
-export function writeState(file: string, value: unknown, expectedHash: string | null) {
+export function writeState(
+  file: string,
+  value: unknown,
+  expectedHash: string | null,
+  journalId?: string,
+) {
   return Effect.tryPromise({
     try: async () => {
       // A project may itself be reached through a symlink. Never follow
       // a symlink at the final state filename.
       const directory = await realpath(path.dirname(file));
       const target = path.join(directory, path.basename(file));
-      await writeAtomic(target, serializeState(value), { expectedHash });
+      await writeAtomic(target, serializeState(value), { expectedHash, journalId });
     },
     catch: (cause) => new FileSystemError({ message: `Failed to write ${file}`, cause }),
   });

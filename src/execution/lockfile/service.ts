@@ -4,6 +4,7 @@ import path from "node:path";
 import { FileSystemError } from "@/core/errors.js";
 import { LOCKFILE_NAME, LockfileSchema } from "@/domain/models/state.js";
 import { readState, writeState } from "../stateFile.js";
+import { discardLinkedTemp } from "../fs/files.js";
 import { LockfilePort } from "./port.js";
 
 export const LockfileService = LockfilePort.of({
@@ -14,13 +15,18 @@ export const LockfileService = LockfilePort.of({
         hash,
       })),
     ),
-  write: (cwd, lockfile, expectedHash) =>
-    writeState(path.join(cwd, LOCKFILE_NAME), lockfile, expectedHash),
-  removeCreated: (cwd, expectedHash) =>
+  write: (cwd, lockfile, expectedHash, journalId) =>
+    writeState(path.join(cwd, LOCKFILE_NAME), lockfile, expectedHash, journalId),
+  removeCreated: (cwd, expectedHash, journalId) =>
     Effect.gen(function* () {
       // Recheck the file after the component rollback. Only the exact
       // lockfile created by this installation may be removed.
       const file = path.join(cwd, LOCKFILE_NAME);
+      yield* Effect.tryPromise({
+        try: () => discardLinkedTemp(file, journalId),
+        catch: (cause) =>
+          new FileSystemError({ message: "Failed to clean up lockfile link", cause }),
+      });
       const { hash } = yield* readState(file, LockfileSchema);
       if (hash === null) return;
       if (hash !== expectedHash)

@@ -4,7 +4,7 @@ import path from "node:path";
 import { computeHash } from "@/core/hash.js";
 import { isStatePath, type JournalEntry, type FileBackup } from "@/domain/models/state.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
-import { inspectPath, writeAtomic } from "@/execution/fs/files.js";
+import { discardLinkedTemp, inspectPath, writeAtomic } from "@/execution/fs/files.js";
 
 // Never store project source in the journal. Only derive temporary paths from
 // digests, including the project and operation IDs, even when reading old state.
@@ -52,7 +52,10 @@ export async function restoreBackups(cwd: string, entry: JournalEntry) {
   for (const file of entry.backups) {
     const { target, hash } = await current(root, file);
     // Also covers interruption while creating backups and a retry after partial recovery.
-    if (hash === file.before) continue;
+    if (hash === file.before) {
+      if (file.after === null) await discardLinkedTemp(target, entry.id);
+      continue;
+    }
     if (hash !== file.after) throw new Error(`File has changed since installation: ${file.path}`);
     const backup = location(root, entry.id, file);
     if (!(await lstat(backup)).isFile()) throw new Error(`Invalid backup: ${backup}`);
@@ -60,7 +63,11 @@ export async function restoreBackups(cwd: string, entry: JournalEntry) {
     if (computeHash(data) !== file.before)
       throw new Error(`Backup checksum mismatch: ${file.path}`);
     if (file.after === null)
-      await writeAtomic(target, data, { mode: file.mode ?? 0o600, exclusive: true });
+      await writeAtomic(target, data, {
+        mode: file.mode ?? 0o600,
+        exclusive: true,
+        journalId: entry.id,
+      });
     else await writeAtomic(target, data, { expectedHash: file.after });
   }
 }

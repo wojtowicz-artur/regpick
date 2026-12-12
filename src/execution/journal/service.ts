@@ -5,6 +5,7 @@ import { FileSystemError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, JournalSchema } from "@/domain/models/state.js";
 import { readState, writeState } from "../stateFile.js";
+import { discardLinkedTemp } from "../fs/files.js";
 import { saveBackups, discardBackups, restoreBackups } from "./backups.js";
 import { JournalPort } from "./port.js";
 
@@ -15,7 +16,7 @@ const read = (cwd: string) => Effect.map(snapshot(cwd), ({ value }) => value);
 export const JournalService = JournalPort.of({
   read,
   write: (entry, cwd) =>
-    writeState(journalPath(cwd), entry, null).pipe(
+    writeState(journalPath(cwd), entry, null, entry.id).pipe(
       Effect.andThen(
         Effect.tryPromise({
           try: () => saveBackups(cwd, entry),
@@ -51,6 +52,7 @@ export const JournalService = JournalPort.of({
       yield* Effect.tryPromise({
         try: async () => {
           await discardBackups(cwd, entry);
+          await discardLinkedTemp(journalPath(cwd), entry.id);
           if (computeHash(await readFile(journalPath(cwd))) !== hash)
             throw new Error("Journal changed during cleanup.");
           await rm(journalPath(cwd), { force: true });

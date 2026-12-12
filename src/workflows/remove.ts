@@ -119,11 +119,15 @@ export const applyRemoval = ({ flags: { cwd, yes } }: RemoveIntent, pending: Rem
       backups,
       plannedHashes: {},
       hasExternalFiles: false,
-      mutateFiles: Effect.forEach(
-        backups,
-        (file) => fs.removeProjectFile(cwd, file.path, file.before, path.resolve(root, file.path)),
-        { discard: true },
-      ),
+      mutateFiles: () =>
+        Effect.forEach(
+          backups,
+          (file) =>
+            fs.removeProjectFile(cwd, file.path, file.before, {
+              expectedPath: path.resolve(root, file.path),
+            }),
+          { discard: true },
+        ),
     });
     yield* prompt.success(`Removed ${countLabel(selected.length, "component")}.`);
   });

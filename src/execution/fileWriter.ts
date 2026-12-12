@@ -8,12 +8,12 @@ export type CheckedWrite = Write & { expectedHash: string | null };
 
 export class FileWriter extends Context.Service<
   FileWriter,
-  { write(files: readonly CheckedWrite[]): Effect.Effect<void, FileSystemError> }
+  { write(files: readonly CheckedWrite[], journalId: string): Effect.Effect<void, FileSystemError> }
 >()("FileWriter") {}
 
 export const createFileWriter = (fs: typeof FileSystemPort.Service) =>
   FileWriter.of({
-    write(files) {
+    write(files, journalId) {
       return Effect.forEach(
         files,
         (file) =>
@@ -25,7 +25,10 @@ export const createFileWriter = (fs: typeof FileSystemPort.Service) =>
                 message: `Target changed while writing: ${file.id}`,
               });
             yield* fs.ensureDir(path.dirname(file.id));
-            yield* fs.writeFile(file.id, file.content, { expectedHash: file.expectedHash });
+            yield* fs.writeFile(file.id, file.content, {
+              expectedHash: file.expectedHash,
+              journalId,
+            });
           }),
         { discard: true },
       );

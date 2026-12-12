@@ -1,6 +1,8 @@
 import type { FileSystemError, JsonError } from "@/core/errors.js";
 import { Context, Effect } from "effect";
 
+export type RemovalGuard = { expectedPath: string } | { journalId: string };
+
 export class FileSystemPort extends Context.Service<
   FileSystemPort,
   {
@@ -19,13 +21,13 @@ export class FileSystemPort extends Context.Service<
     removeProjectFile(
       cwd: string,
       file: string,
-      expectedHash?: string,
-      expectedPath?: string,
+      expectedHash: string | undefined,
+      guard: RemovalGuard,
     ): Effect.Effect<void, FileSystemError>;
     writeFile(
       path: string,
       content: string | Uint8Array,
-      options?: { exclusive?: boolean; expectedHash?: string | null },
+      options?: { exclusive?: boolean; expectedHash?: string | null; journalId?: string },
     ): Effect.Effect<void, FileSystemError>;
     readFile(
       path: string,

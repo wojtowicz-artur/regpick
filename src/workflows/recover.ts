@@ -38,12 +38,13 @@ export const recoverPending = (cwd: string) =>
       if (!unchanged)
         restoreLockfile =
           entry.lockfileWasAbsent && entry.lockfileAfterHash
-            ? lockfile.removeCreated(cwd, entry.lockfileAfterHash)
+            ? lockfile.removeCreated(cwd, entry.lockfileAfterHash, entry.id)
             : lockfile.write(cwd, entry.lockfileBackup, current.hash);
     }
     yield* executeRecovery(entry, {
       restoreFiles: () => journal.restore(entry, cwd),
-      removeFile: (file) => fs.removeProjectFile(cwd, file, entry.plannedHashes?.[file]),
+      removeFile: (file) =>
+        fs.removeProjectFile(cwd, file, entry.plannedHashes?.[file], { journalId: entry.id }),
       restoreLockfile: () => restoreLockfile,
       deleteJournalEntry: () => journal.clear(cwd, entry.id),
       warn: prompt.warn,
