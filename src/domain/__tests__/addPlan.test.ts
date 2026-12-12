@@ -1,8 +1,18 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { buildInstallPlan, resolveRegistryDependencies } from "@/domain/addPlan.js";
-import type { RegistryItem, ResolvedRegpickConfig } from "@/domain/models/index.js";
+import {
+  buildInstallPlan,
+  excludeSkippedWrites,
+  resolveOverwritePolicy,
+  resolveRegistryDependencies,
+} from "@/domain/addPlan.js";
+import { buildInstallLockfile } from "@/domain/installLockfile.js";
+import type {
+  RegpickLockfile,
+  RegistryItem,
+  ResolvedRegpickConfig,
+} from "@/domain/models/index.js";
 
 const config: ResolvedRegpickConfig = {
   resolve: {
@@ -56,14 +66,20 @@ describe("add plan core", () => {
     expect(planRes.dependencyPlan.devDependencies).toEqual(["@types/react"]);
   });
 
-  it("detects conflicts based on existing target paths", () => {
-    const firstPlanRes = Effect.runSync(buildInstallPlan(items, "/tmp/project", config));
-    const existingTargets = new Set([firstPlanRes.plannedWrites[0].absoluteTarget]);
-    const planWithConflictsRes = Effect.runSync(
-      buildInstallPlan(items, "/tmp/project", config, existingTargets),
-    );
-    expect(planWithConflictsRes.conflicts).toHaveLength(1);
-    expect(planWithConflictsRes.conflicts[0].itemName).toBe("check");
+  it("omits skipped items and their exclusive dependencies", () => {
+    const plan = Effect.runSync(buildInstallPlan(items, "/tmp/project", config));
+    const approved = excludeSkippedWrites(plan, [plan.plannedWrites[1]]);
+    expect(approved.plannedWrites).toEqual([plan.plannedWrites[0]]);
+    expect(approved.selectedItems).toEqual([items[0]]);
+    expect(approved.dependencyPlan.dependencies).toEqual(["react"]);
+    expect(plan.selectedItems).toHaveLength(2);
+  });
+
+  it("preserves an explicit skip policy unless --overwrite is set", () => {
+    expect(resolveOverwritePolicy({ yes: true }, "skip")).toBe("skip");
+    expect(resolveOverwritePolicy({ yes: true }, "prompt")).toBe("overwrite");
+    expect(resolveOverwritePolicy({ overwrite: true }, "skip")).toBe("overwrite");
+    expect(resolveOverwritePolicy({}, "prompt")).toBe("prompt");
   });
 
   describe("resolveRegistryDependencies", () => {
@@ -228,5 +244,34 @@ describe("add plan core", () => {
       expect(missingDependencies).toHaveLength(0);
       expect(resolvedItems).toHaveLength(102); // 1 root + 100 mid + 1 base
     });
+  });
+});
+
+describe("partial installs", () => {
+  it("preserves previous hashes of skipped files and ignores untracked local files", () => {
+    const item = {
+      ...items[0],
+      files: [{ path: "tracked.ts" }, { path: "local.ts" }, { path: "new.ts" }],
+    };
+    const plan = Effect.runSync(buildInstallPlan([item], "/tmp/project", config));
+    const [tracked, local, added] = plan.plannedWrites;
+    const skipped = [tracked, local];
+    const approved = { ...excludeSkippedWrites(plan, skipped), skipped, shouldInstallDeps: false };
+    const previousFile = { path: tracked.relativeTarget, hash: "original" };
+    const newFile = { path: added.relativeTarget, hash: "new" };
+    const previous: RegpickLockfile = {
+      lockfileVersion: 2,
+      components: { check: { files: [previousFile], installedAt: "before" } },
+    };
+    const lock = buildInstallLockfile(
+      previous,
+      approved,
+      "registry.json",
+      new Map([[item.name, [newFile]]]),
+      "after",
+    );
+    expect(lock.components.check.files).toEqual([newFile, previousFile]);
+    expect(previous.components.check.files).toEqual([previousFile]);
+    expect(previous.components.check.installedAt).toBe("before");
   });
 });

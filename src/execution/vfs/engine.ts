@@ -30,22 +30,15 @@ export const runVFSEngine = (input: VFSEngineInput): Effect.Effect<VFSOutput, Pl
     for (const file of input.files) {
       let currentCode = file.content;
       for (const plugin of input.plugins) {
-        const res = plugin.transform(currentCode, file.id, input.ctx);
-        if (res != null) {
-          const resolved =
-            typeof res === "string"
-              ? res
-              : yield* Effect.tryPromise({
-                  try: () => Promise.resolve(res),
-                  catch: (e) =>
-                    new PluginError({
-                      message: `Plugin ${plugin.name} transform failed: ${String(e)}`,
-                    }),
-                });
-          if (resolved != null) {
-            currentCode = resolved;
-          }
-        }
+        const result = yield* Effect.tryPromise({
+          try: () => Promise.resolve(plugin.transform(currentCode, file.id, input.ctx)),
+          catch: (cause) =>
+            new PluginError({
+              message: `Plugin ${plugin.name} transform failed: ${String(cause)}`,
+              cause,
+            }),
+        });
+        if (result != null) currentCode = result;
       }
       transformedFiles.push({ ...file, content: currentCode });
     }

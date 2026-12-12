@@ -1,7 +1,9 @@
 import { RegistryError, type AppError } from "@/core/errors.js";
 import { resolveOutputPathFromPolicy } from "@/domain/pathPolicy.js";
 import type {
+  AddFlags,
   InstallPlan,
+  OverwritePolicy,
   PlannedWrite,
   RegistryItem,
   ResolvedRegpickConfig,
@@ -24,6 +26,7 @@ export const resolveRegistryDependencies = (
   allItems: RegistryItem[],
 ): Effect.Effect<{ resolvedItems: RegistryItem[]; missingDependencies: string[] }, RegistryError> =>
   Effect.gen(function* () {
+    const itemsByName = new Map(allItems.map((item) => [item.name, item]));
     const allResolvedItems = new Map<string, RegistryItem>();
     const missingDependencies: string[] = [];
     const visiting = new Set<string>();
@@ -48,7 +51,7 @@ export const resolveRegistryDependencies = (
         if (current.registryDependencies && current.registryDependencies.length > 0) {
           for (const depName of current.registryDependencies) {
             if (allResolvedItems.has(depName)) continue;
-            const found = allItems.find((i) => i.name === depName);
+            const found = itemsByName.get(depName);
             if (found) {
               yield* resolveItem(found, path);
             } else {
@@ -76,83 +79,37 @@ export const buildInstallPlan = (
   selectedItems: RegistryItem[],
   cwd: string,
   config: ResolvedRegpickConfig,
-  existingTargets: Set<string> = new Set(),
 ): Effect.Effect<InstallPlan, AppError> =>
   Effect.gen(function* () {
     const plannedWrites: PlannedWrite[] = [];
-    const conflicts: PlannedWrite[] = [];
-
     for (const item of selectedItems) {
-      for (const file of item.files) {
-        const { absoluteTarget, relativeTarget } = yield* resolveOutputPathFromPolicy(
-          item,
-          file,
-          cwd,
-          config,
-        );
-        const planned: PlannedWrite = {
-          itemName: item.name,
-          sourceFile: file,
-          absoluteTarget,
-          relativeTarget,
-        };
-        plannedWrites.push(planned);
-        if (existingTargets.has(absoluteTarget)) {
-          conflicts.push(planned);
-        }
+      for (const sourceFile of item.files) {
+        const target = yield* resolveOutputPathFromPolicy(item, sourceFile, cwd, config);
+        plannedWrites.push({ item, sourceFile, ...target });
       }
     }
-
-    return yield* Effect.succeed({
-      selectedItems,
-      plannedWrites,
-      dependencyPlan: buildDependencyPlan(selectedItems),
-      conflicts,
-    });
+    return { selectedItems, plannedWrites, dependencyPlan: buildDependencyPlan(selectedItems) };
   });
 
-export type InteractiveAddState = {
-  selectedItems: RegistryItem[];
-  plannedWrites: PlannedWrite[];
-  existingTargets: Set<string>;
-  missingDependencies: string[];
-  missingDevDependencies: string[];
-};
+export function resolveOverwritePolicy(
+  flags: Pick<AddFlags, "yes" | "overwrite">,
+  configured: OverwritePolicy,
+): OverwritePolicy {
+  if (flags.overwrite || (flags.yes && configured === "prompt")) return "overwrite";
+  return configured;
+}
 
-export type ApprovedAddPlan = {
-  selectedItems: RegistryItem[];
-  shouldInstallDeps: boolean;
-  finalWrites: PlannedWrite[];
-  dependencyPlan: { dependencies: string[]; devDependencies: string[] };
-};
+export function excludeSkippedWrites(plan: InstallPlan, skipped: PlannedWrite[]): InstallPlan {
+  if (skipped.length === 0) return plan;
 
-export type OverwriteResolution = "overwrite" | "skip" | "abort";
-
-export function computeFinalWrites(
-  plannedWrites: PlannedWrite[],
-  existingTargets: Set<string>,
-  resolutions: Map<string, OverwriteResolution>,
-  assumeYes: boolean,
-  overwritePolicy: "prompt" | "overwrite" | "skip" = "prompt",
-): PlannedWrite[] {
-  const finalWrites: PlannedWrite[] = [];
-
-  for (const write of plannedWrites) {
-    if (existingTargets.has(write.absoluteTarget)) {
-      if (assumeYes || overwritePolicy === "overwrite") {
-        finalWrites.push(write);
-      } else if (overwritePolicy === "skip") {
-        continue;
-      } else {
-        const res = resolutions.get(write.absoluteTarget);
-        if (res === "overwrite") {
-          finalWrites.push(write);
-        }
-      }
-    } else {
-      finalWrites.push(write);
-    }
-  }
-
-  return finalWrites;
+  const skippedPaths = new Set(skipped.map((write) => write.absoluteTarget));
+  const plannedWrites = plan.plannedWrites.filter(
+    (write) => !skippedPaths.has(write.absoluteTarget),
+  );
+  const retained = new Set(plannedWrites.map((write) => write.item.name));
+  // A registry item may only declare dependencies, with no files of its own.
+  const selectedItems = plan.selectedItems.filter(
+    (item) => !item.files.length || retained.has(item.name),
+  );
+  return { selectedItems, plannedWrites, dependencyPlan: buildDependencyPlan(selectedItems) };
 }

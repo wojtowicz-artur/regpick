@@ -1,7 +1,7 @@
 import type { RegistryFile, RegistryItem } from "./registry.js";
 
 export type PlannedWrite = {
-  itemName: string;
+  item: RegistryItem;
   sourceFile: RegistryFile;
   absoluteTarget: string;
   relativeTarget: string;
@@ -16,13 +16,10 @@ export type InstallPlan = {
   selectedItems: RegistryItem[];
   plannedWrites: PlannedWrite[];
   dependencyPlan: DependencyPlan;
-  conflicts: PlannedWrite[];
 };
 
-export type ResolvedPlan = {
-  selectedItems: RegistryItem[];
-  finalWrites: PlannedWrite[];
-  dependencyPlan: DependencyPlan;
+export type ResolvedPlan = InstallPlan & {
+  skipped: PlannedWrite[];
   shouldInstallDeps: boolean;
 };
 

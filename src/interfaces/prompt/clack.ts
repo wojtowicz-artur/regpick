@@ -54,8 +54,7 @@ export const createClackPromptLive = () =>
         const skipped: PlannedWrite[] = [];
 
         for (const conflict of conflicts) {
-          const targetPath =
-            (conflict as any).absoluteTarget || (conflict as any).targetPath || "unknown";
+          const targetPath = conflict.absoluteTarget;
 
           const result = yield* callPrompt(
             p.select({
@@ -99,8 +98,7 @@ export const createClackPromptLive = () =>
 
     confirmInstall: (plan) =>
       Effect.gen(function* () {
-        const writes = (plan as any).finalWrites ?? (plan as any).plannedWrites ?? [];
-        if (writes.length === 0) return;
+        if (plan.plannedWrites.length === 0) return;
 
         const result = yield* callPrompt(
           p.confirm({

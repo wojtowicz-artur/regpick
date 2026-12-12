@@ -10,6 +10,7 @@ export function parseCliArgs(args: string[]): CliArgs {
       all: { type: "boolean", short: "a" },
       force: { type: "boolean", short: "f" },
       overwrite: { type: "boolean" },
+      select: { type: "string" },
       components: { type: "string" }, // expected format: a,b,c
       help: { type: "boolean", short: "h" },
     },

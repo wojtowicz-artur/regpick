@@ -1,3 +1,4 @@
+import { parseSelectedNames } from "@/domain/selection.js";
 import type { AddIntent, CliArgs } from "@/domain/models/intent.js";
 
 export function buildAddIntent(args: CliArgs): AddIntent {
@@ -11,9 +12,7 @@ export function buildAddIntent(args: CliArgs): AddIntent {
 
   // Components can be specified as subsequent positionals or via --components flag
   const positionalComponents = args.positionals.slice(baseIndex + 1);
-  const rawComponents = args.flags.components as string | undefined;
-  const flagComponents = rawComponents ? rawComponents.split(",").map((c) => c.trim()) : [];
-
+  const flagComponents = parseSelectedNames(args.flags.components);
   const components = [...positionalComponents, ...flagComponents];
 
   return {
@@ -23,6 +22,7 @@ export function buildAddIntent(args: CliArgs): AddIntent {
       yes: args.flags.yes as boolean | undefined,
       all: args.flags.all as boolean | undefined,
       overwrite: args.flags.overwrite as boolean | undefined,
+      select: typeof args.flags.select === "string" ? args.flags.select : undefined,
       components,
     },
   };

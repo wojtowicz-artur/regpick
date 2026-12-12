@@ -1,160 +1,36 @@
-import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-
-import { buildUpdatePlanForItem } from "@/domain/updatePlan.js";
 import { computeHash } from "@/core/hash.js";
-import type {
-  ComponentLockItem,
-  RegistryItem,
-  ResolvedRegpickConfig,
-} from "@/domain/models/index.js";
+import { groupBySource, hasFileChanges } from "@/domain/updatePlan.js";
 
-const config: ResolvedRegpickConfig = {
-  resolve: {
-    aliases: {},
-    targets: {
-      "registry:icon": "src/components/ui/icons",
-      "registry:file": "src/components/ui",
-    },
-  },
-  registry: {
-    sources: {},
-    preferManifestTarget: false,
-  },
-  install: {
-    overwritePolicy: "prompt",
-    packageManager: "auto",
-    allowOutsideProject: false,
-  },
-  plugins: [],
+const button = {
+  path: "ui/button.tsx",
+  hash: computeHash("export const Button = () => <button />;"),
 };
-
-const mockItem: RegistryItem = {
-  name: "button",
-  title: "Button",
-  description: "",
-  type: "registry:file",
-  dependencies: [],
-  devDependencies: [],
-  registryDependencies: [],
-  files: [{ type: "registry:file", path: "button.tsx", target: "ui/button.tsx" }],
-  sourceMeta: { type: "directory", pluginState: { baseDir: "/registry" } },
-};
+const util = { path: "lib/utils.ts", hash: computeHash("export const cn = () => {};") };
+const stored = { installedAt: "2024-01-01T00:00:00Z", files: [button, util] };
 
 describe("update plan core", () => {
-  it("detects updates properly comparing file hashes", async () => {
-    const lockfileItem: ComponentLockItem = {
-      installedAt: "2024-01-01T00:00:00Z",
-      files: [{ path: "ui/button.tsx", hash: "old-hash" }],
-    };
-
-    const resolvedFiles = [
-      {
-        file: {
-          type: "registry:file",
-          path: "button.tsx",
-          target: "ui/button.tsx",
-        },
-        content: "export const Button = () => <button>Click me</button>;",
-      },
-    ];
-
-    const planRes = Effect.runSync(
-      buildUpdatePlanForItem(
-        "button",
-        mockItem,
-        resolvedFiles,
-        lockfileItem,
-        "/tmp/project",
-        config,
-      ),
-    );
-
-    expect(planRes.status).toBe("requires-diff-prompt");
-    expect(planRes.newFiles[0].hash).toBe(computeHash(resolvedFiles[0].content));
-    expect(planRes.files).toHaveLength(1);
-    expect(planRes.files[0].content).toBe(resolvedFiles[0].content);
+  it("compares hashes independently of file order", () => {
+    expect(hasFileChanges(stored, [util, button])).toBe(false);
+    expect(hasFileChanges(stored, [util, { ...button, hash: computeHash("changed") }])).toBe(true);
   });
 
-  it("handles pending hash by forcing update prompt", async () => {
-    const lockfileItem: ComponentLockItem = {
-      installedAt: "2024-01-01T00:00:00Z",
-      files: [],
-    };
-
-    const resolvedFiles = [
-      {
-        file: {
-          type: "registry:file",
-          path: "button.tsx",
-          target: "ui/button.tsx",
-        },
-        content: "export const Button = () => <button>Click me</button>;",
-      },
-    ];
-
-    const planRes = Effect.runSync(
-      buildUpdatePlanForItem(
-        "button",
-        mockItem,
-        resolvedFiles,
-        lockfileItem,
-        "/tmp/project",
-        config,
-      ),
-    );
-
-    expect(planRes.status).toBe("requires-diff-prompt");
+  it("detects removed and renamed files", () => {
+    expect(hasFileChanges(stored, [button])).toBe(true);
+    expect(hasFileChanges(stored, [button, { ...util, path: "lib/helpers.ts" }])).toBe(true);
   });
 
-  it("identifies as up-to-date when lockfile hashes match the computed source tree hash", async () => {
-    const resolvedFiles = [
-      {
-        file: {
-          type: "registry:file",
-          path: "button.tsx",
-          target: "ui/button.tsx",
-        },
-        content: "export const Button = () => <button>Click me</button>;",
-      },
-      {
-        file: {
-          type: "registry:file",
-          path: "utils.ts",
-          target: "lib/utils.ts",
-        },
-        content: "export const cn = () => {};",
-      },
-    ];
+  it("requires a fresh install for empty or unhashed records", () => {
+    expect(hasFileChanges({ ...stored, files: [] }, [button])).toBe(true);
+    expect(hasFileChanges({ ...stored, files: [{ path: button.path }] }, [button])).toBe(true);
+  });
 
-    const configPathPolicyResolvedFiles = [
-      {
-        path: "src/components/ui/button.tsx",
-        hash: computeHash("export const Button = () => <button>Click me</button>;"),
-      },
-      {
-        path: "src/components/ui/utils.ts",
-        hash: computeHash("export const cn = () => {};"),
-      },
-    ];
-
-    const lockfileItem: ComponentLockItem = {
-      installedAt: "2024-01-01T00:00:00Z",
-      files: configPathPolicyResolvedFiles,
-    };
-
-    const planRes = Effect.runSync(
-      buildUpdatePlanForItem(
-        "button",
-        mockItem,
-        resolvedFiles,
-        lockfileItem,
-        "/tmp/project",
-        config,
-      ),
-    );
-
-    expect(planRes.status).toBe("up-to-date");
-    expect(planRes.newFiles.length).toBe(2);
+  it("groups components by their original source, ignoring missing sources", () => {
+    const lock = { ...stored, source: "local.json" };
+    const groups = groupBySource({
+      lockfileVersion: 2,
+      components: { button: lock, card: lock, legacy: stored },
+    });
+    expect(groups).toEqual(new Map([["local.json", ["button", "card"]]]));
   });
 });

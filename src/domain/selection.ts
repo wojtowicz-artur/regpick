@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { appError, type AppError } from "@/core/errors.js";
-import type { RegistryItem } from "@/domain/models/index.js";
+import type { AddIntent, CommandContext, RegistryItem } from "@/domain/models/index.js";
 
 export function parseSelectedNames(rawSelectFlag: string | boolean | undefined): string[] {
   if (!rawSelectFlag) {
@@ -30,9 +30,9 @@ export function filterItemsByQuery(items: RegistryItem[], query: string): Regist
 
 export function selectItemsFromFlags(
   items: RegistryItem[],
-  contextOrIntent: any,
+  contextOrIntent: CommandContext | AddIntent,
 ): Effect.Effect<RegistryItem[] | null, AppError> {
-  const flags = contextOrIntent.args?.flags || contextOrIntent.flags || {};
+  const flags = "args" in contextOrIntent ? contextOrIntent.args.flags : contextOrIntent.flags;
   let explicit = parseSelectedNames(flags.select);
   if (explicit.length === 0 && Array.isArray(flags.components)) {
     explicit = flags.components;

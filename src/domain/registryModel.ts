@@ -17,6 +17,7 @@ export const RegistryItemSchema = S.Struct({
     exact: true,
     default: () => "unnamed-item",
   }),
+  version: S.optionalWith(S.String, { exact: true }),
   title: S.optionalWith(S.String, { exact: true }),
   description: S.optionalWith(S.String, { exact: true, default: () => "" }),
   type: S.optionalWith(S.String, {

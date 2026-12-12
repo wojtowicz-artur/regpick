@@ -14,8 +14,9 @@ export type AddFlags = {
   cwd: string;
   yes?: boolean;
   overwrite?: boolean;
+  all?: boolean;
+  select?: string;
   components?: string[];
-  [key: string]: FlagValue | undefined | string[];
 };
 
 export type AddIntent = {
