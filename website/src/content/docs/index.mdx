@@ -6,43 +6,43 @@ hero:
   title: ""
 ---
 
-import { Card, CardGrid, Icon } from "@astrojs/starlight/components";
+import { Icon } from "@astrojs/starlight/components";
 
-## Redefining developer experience
+## From registry to project
 
 <div class="bento-grid">
   <div class="bento-item bento-large">
     <div class="bento-icon">
       <Icon name="laptop" size="1.5rem" />
     </div>
-    <h3>Instant Registry Access</h3>
+    <h3>Browse registries</h3>
     <p>
-      On-demand component serving from any shadcn-compatible registry. Blazing fast dependency
-      resolution that keeps you in the flow.
+      List components from a URL, a local JSON file, or a directory. Give the registries
+      you use most a short name in your project config.
     </p>
   </div>
   <div class="bento-item">
     <div class="bento-icon">
       <Icon name="rocket" size="1.5rem" />
     </div>
-    <h3>Lightning Fast CLI</h3>
-    <p>Instantly reflect changes as you install, no matter how big your project is.</p>
+    <h3>Select components</h3>
+    <p>Choose items interactively or pass their names to the CLI in a script.</p>
   </div>
   <div class="bento-item">
     <div class="bento-icon">
       <Icon name="puzzle" size="1.5rem" />
     </div>
-    <h3>Rich Features</h3>
-    <p>TypeScript, JSX, CSS, and more — just a single command away.</p>
+    <h3>Set output paths</h3>
+    <p>Choose where files go and rewrite import aliases to match your project.</p>
   </div>
   <div class="bento-item bento-large">
     <div class="bento-icon">
       <Icon name="setting" size="1.5rem" />
     </div>
-    <h3>Optimized Installation</h3>
+    <h3>Track updates</h3>
     <p>
-      Advanced diffing, built-in validation, and fine-grained control over your component library to
-      ensure your codebase stays clean.
+      Regpick records installed file paths and hashes. Run the update command
+      to check the original registries and choose which changes to apply.
     </p>
   </div>
 </div>
@@ -54,19 +54,19 @@ import { Card, CardGrid, Icon } from "@astrojs/starlight/components";
     <div class="bento-icon">
       <Icon name="list-format" size="1.5rem" />
     </div>
-    <h3>Flexible Plugin System</h3>
-    <p>Extend regpick's well-designed interface with custom registry adapters and path policies.</p>
+    <h3>Custom plugins</h3>
+    <p>Add a registry adapter, transform source files, or customize package installation.</p>
   </div>
   <div class="bento-item">
     <div class="bento-icon">
       <Icon name="random" size="1.5rem" />
     </div>
-    <h3>Fully Typed API</h3>
-    <p>Designed to be built on top of. Full TypeScript support for your registry configurations.</p>
+    <h3>Typed configuration</h3>
+    <p>Use defineConfig in TypeScript or the JSON schema for editor suggestions.</p>
   </div>
 </div>
 
-## Why developers choose regpick
+## At a glance
 
 <div class="stats-grid">
   <div class="stat-card">
@@ -74,11 +74,11 @@ import { Card, CardGrid, Icon } from "@astrojs/starlight/components";
     <span class="stat-label">Works out of the box</span>
   </div>
   <div class="stat-card">
-    <span class="stat-number">100%</span>
-    <span class="stat-label">TypeScript coverage</span>
+    <span class="stat-number">5 commands</span>
+    <span class="stat-label">init · list · add · update · pack</span>
   </div>
   <div class="stat-card">
-    <span class="stat-number">4 PMs</span>
+    <span class="stat-number">4 managers</span>
     <span class="stat-label">npm · yarn · pnpm · bun</span>
   </div>
 </div>

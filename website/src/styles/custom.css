@@ -293,7 +293,7 @@ header {
 .hero-terminal-header button {
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.72);
   font-size: 0.8rem;
   cursor: pointer;
   padding: 0.85rem 1.1rem;
@@ -304,14 +304,14 @@ header {
 }
 
 .hero-terminal-header button:hover {
-  color: rgba(255, 255, 255, 0.65);
+  color: #fff;
 }
 
-.hero-terminal-header button.active {
+.hero-terminal-header button[aria-pressed="true"] {
   color: var(--sl-color-accent);
 }
 
-.hero-terminal-header button.active::after {
+.hero-terminal-header button[aria-pressed="true"]::after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -320,6 +320,33 @@ header {
   height: 2px;
   background: var(--sl-color-accent);
   border-radius: 2px 2px 0 0;
+}
+
+.hero-terminal-header button:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: -3px;
+}
+
+.hero-terminal-body .cmd-text {
+  margin-inline-start: 0.6em;
+}
+
+@media (max-width: 420px) {
+  .hero-terminal-header button {
+    flex: 1;
+    padding-inline: 0.35rem;
+  }
+
+  .terminal-dots {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-badge,
+  .hero-terminal .hero-terminal-body code::after {
+    animation: none;
+  }
 }
 
 .hero-terminal-body {

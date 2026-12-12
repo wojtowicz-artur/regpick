@@ -1,24 +1,26 @@
 ---
-
+const commands = {
+  npm: "npx regpick init",
+  yarn: "yarn dlx regpick init",
+  pnpm: "pnpm dlx regpick init",
+  bun: "bunx regpick init",
+};
 ---
 
 <interactive-terminal class="hero-terminal">
-  <div class="hero-terminal-header">
-    <div class="terminal-dots">
+  <div class="hero-terminal-header" role="group" aria-label="Package manager">
+    <div class="terminal-dots" aria-hidden="true">
       <span></span>
       <span></span>
       <span></span>
     </div>
-    <button class="active" data-pm="npm">npm</button>
-    <button data-pm="yarn">yarn</button>
-    <button data-pm="pnpm">pnpm</button>
-    <button data-pm="bun">bun</button>
+    {Object.entries(commands).map(([name, command]) => (
+      <button type="button" aria-pressed={name === "npm"} data-command={command}>{name}</button>
+    ))}
   </div>
   <div class="hero-terminal-body">
-    <code
-      ><span style="color: #34d399;">$</span>
-      <span class="cmd-text">npx regpick add</span></code
-    >
+    <code><span style="color: #34d399;" aria-hidden="true">$</span>
+      <span class="cmd-text" aria-live="polite">{commands.npm}</span></code>
   </div>
 </interactive-terminal>
 
@@ -26,25 +28,16 @@
   class InteractiveTerminal extends HTMLElement {
     connectedCallback() {
       const buttons = this.querySelectorAll("button");
-      const cmdText = this.querySelector(".cmd-text");
-
-      const commands = {
-        npm: "npx regpick add",
-        yarn: "yarn dlx regpick add",
-        pnpm: "pnpm dlx regpick add",
-        bun: "bunx regpick add",
-      };
-
-      buttons.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          buttons.forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          if (cmdText && btn.dataset.pm) {
-            cmdText.textContent =
-              commands[btn.dataset.pm as keyof typeof commands];
+      const text = this.querySelector(".cmd-text");
+      if (!text) return;
+      for (const button of buttons) {
+        button.onclick = () => {
+          for (const other of buttons) {
+            other.setAttribute("aria-pressed", String(button === other));
           }
-        });
-      });
+          text.textContent = button.dataset.command ?? "";
+        };
+      }
     }
   }
 

@@ -2,11 +2,15 @@
 
 ---
 
-<canvas id="bg3d" class="hero-canvas"></canvas>
+<canvas id="bg3d" class="hero-canvas" aria-hidden="true"></canvas>
 
 <script>
-    const canvas = document.getElementById("bg3d") as HTMLCanvasElement;
-    const ctx = canvas.getContext("2d")!;
+  const background = document.querySelector<HTMLCanvasElement>("#bg3d");
+  const context = background?.getContext("2d");
+  if (background && context) startBackground(background, context);
+
+  function startBackground(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     let width = 0;
     let height = 0;
@@ -63,7 +67,7 @@
     const GRID_LINES = 20;
     const HORIZON_Y = 0.38; // position of the horizon (% of viewport)
 
-    function drawGrid(t: number) {
+    function drawGrid() {
         const dark = isDark();
         const baseColor = dark ? [52, 211, 153] : [5, 150, 105]; // emerald
         const horizonPx = height * HORIZON_Y;
@@ -189,16 +193,23 @@
 
     function animate(t: number) {
         ctx.clearRect(0, 0, width, height);
-        drawGrid(t);
+        drawGrid();
         drawParticles(t);
         drawMouseGlow();
         animId = requestAnimationFrame(animate);
     }
 
-    // Init
+    function syncAnimation() {
+        cancelAnimationFrame(animId);
+        ctx.clearRect(0, 0, width, height);
+        if (!document.hidden && !reducedMotion.matches) {
+            animId = requestAnimationFrame(animate);
+        }
+    }
+
     resize();
     initParticles();
-    animId = requestAnimationFrame(animate);
+    syncAnimation();
 
     // Events
     window.addEventListener("resize", () => {
@@ -216,11 +227,7 @@
         mouseY = -1000;
     });
 
-    document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
-            cancelAnimationFrame(animId);
-        } else {
-            animId = requestAnimationFrame(animate);
-        }
-    });
+    document.addEventListener("visibilitychange", syncAnimation);
+    reducedMotion.addEventListener("change", syncAnimation);
+  }
 </script>
