@@ -24,15 +24,22 @@ export const recoverPending = (cwd: string) =>
     if (action === "rollback_full" && entry.lockfileBackup) {
       const current = yield* lockfile.read(cwd);
       const unchanged =
-        entry.lockfileAfterHash && isDeepStrictEqual(current.value, entry.lockfileBackup);
-      if (!unchanged && entry.lockfileAfterHash && current.hash !== entry.lockfileAfterHash)
+        (current.hash !== null || !!entry.lockfileAfterHash) &&
+        isDeepStrictEqual(current.value, entry.lockfileBackup);
+      // Older journals have no hash for the proposed state. They can
+      // restore an absent lockfile but cannot verify a different one.
+      if (!unchanged && current.hash !== (entry.lockfileAfterHash ?? null))
         return yield* new FileSystemError({
           message:
-            "Recovery stopped because the lockfile changed. Review the journal before retrying.",
+            "Recovery stopped because the lockfile changed. Back it up and review the journal before retrying.",
         });
       // When the replacement never happened, leave the original file (or
       // its absence) intact. A rollback must also reject late editor saves.
-      if (!unchanged) restoreLockfile = lockfile.write(cwd, entry.lockfileBackup, current.hash);
+      if (!unchanged)
+        restoreLockfile =
+          entry.lockfileWasAbsent && entry.lockfileAfterHash
+            ? lockfile.removeCreated(cwd, entry.lockfileAfterHash)
+            : lockfile.write(cwd, entry.lockfileBackup, current.hash);
     }
     yield* executeRecovery(entry, {
       restoreFiles: () => journal.restore(entry, cwd),
@@ -44,7 +51,7 @@ export const recoverPending = (cwd: string) =>
       Effect.mapError(
         (cause) =>
           new FileSystemError({
-            message: `Recovery failed: ${cause.message}. Check the journal before retrying.`,
+            message: `Recovery failed: ${cause.message.replace(/\.$/, "")}. Check the journal before retrying.`,
             cause,
           }),
       ),

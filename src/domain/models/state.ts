@@ -81,6 +81,7 @@ export const JournalSchema = stateRecord({
   plannedFiles: S.Array(S.NonEmptyString),
   plannedHashes: S.optional(S.Record(S.String, sha256)),
   lockfileBackup: S.optional(LockfileSchema),
+  lockfileWasAbsent: S.optional(S.Boolean),
   lockfileAfterHash: S.optional(sha256),
   lockfilePath: S.NonEmptyString,
   hasExternalFiles: S.optional(S.Boolean),
@@ -90,6 +91,15 @@ export const JournalSchema = stateRecord({
     ({ plannedFiles, plannedHashes }) =>
       !plannedHashes || plannedFiles.every((file) => Object.hasOwn(plannedHashes, file)),
     { message: "Expected a hash for every planned file" },
+  ),
+  S.makeFilter(
+    (entry) =>
+      !entry.lockfileWasAbsent ||
+      (entry.command === "add" &&
+        !!entry.lockfileAfterHash &&
+        entry.lockfileBackup?.lockfileVersion === 2 &&
+        Object.keys(entry.lockfileBackup.components).length === 0),
+    { message: "Invalid first installation journal" },
   ),
   S.makeFilter(
     (entry) =>

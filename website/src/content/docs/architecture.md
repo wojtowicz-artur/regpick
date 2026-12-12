@@ -171,7 +171,11 @@ until the journal is cleared. Recovery checks both the saved bytes and the
 current file before restoring. New journals also record the expected lockfile
 hash. If the lockfile matches neither the previous state nor the planned
 replacement, full rollback stops before touching any files. If the original
-lockfile is still in place, recovery skips the rewrite. Missing backups,
+lockfile is still in place, recovery skips the rewrite. A new journal records
+whether the project started without a lockfile. In that case rollback removes
+the first lockfile only if its bytes still match the interrupted write.
+With older journals, recovery refuses to delete files without checksums or
+overwrite a different lockfile it cannot verify. Missing backups,
 new edits, external files and package manager operations require manual review.
 
 Removal records the original file hash and permissions, with `after: null`

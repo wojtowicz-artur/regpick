@@ -63,6 +63,7 @@ export const commitProjectChange = ({
         hasExternalFiles,
         installDependencies: Boolean(installDependencies),
         lockfileBackup: previous,
+        lockfileWasAbsent: before.hash === null,
         lockfileAfterHash: computeHash(serializeState(next)),
         lockfilePath: path.join(cwd, LOCKFILE_NAME),
       },

@@ -1,5 +1,7 @@
 import { Effect } from "effect";
+import { unlink } from "node:fs/promises";
 import path from "node:path";
+import { FileSystemError } from "@/core/errors.js";
 import { LOCKFILE_NAME, LockfileSchema } from "@/domain/models/state.js";
 import { readState, writeState } from "../stateFile.js";
 import { LockfilePort } from "./port.js";
@@ -14,4 +16,18 @@ export const LockfileService = LockfilePort.of({
     ),
   write: (cwd, lockfile, expectedHash) =>
     writeState(path.join(cwd, LOCKFILE_NAME), lockfile, expectedHash),
+  removeCreated: (cwd, expectedHash) =>
+    Effect.gen(function* () {
+      // Recheck the file after the component rollback. Only the exact
+      // lockfile created by this installation may be removed.
+      const file = path.join(cwd, LOCKFILE_NAME);
+      const { hash } = yield* readState(file, LockfileSchema);
+      if (hash === null) return;
+      if (hash !== expectedHash)
+        return yield* new FileSystemError({ message: "Project lockfile changed during recovery." });
+      yield* Effect.tryPromise({
+        try: () => unlink(file),
+        catch: (cause) => new FileSystemError({ message: `Failed to remove ${file}`, cause }),
+      });
+    }),
 });

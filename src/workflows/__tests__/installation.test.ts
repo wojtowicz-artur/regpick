@@ -176,6 +176,7 @@ describe("installation steps", () => {
         }),
         Effect.provideService(LockfilePort, {
           read: () => Effect.succeed({ value: previous, hash: null }),
+          removeCreated: () => record("remove-created-lockfile"),
           write: () =>
             record("lockfile").pipe(
               Effect.andThen(scenario === "lockfile failure" ? fail : Effect.void),
@@ -193,6 +194,7 @@ describe("installation steps", () => {
       { path: "old.ts", before: computeHash("original"), after: computeHash("updated") },
     ]);
     expect(entries[0].installDependencies).toBe(true);
+    expect(entries[0].lockfileWasAbsent).toBe(true);
     const steps = [
       "journal",
       "flush",

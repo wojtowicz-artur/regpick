@@ -33,7 +33,8 @@ async function removeProjectFile(
     ) {
       throw new Error(`Refusing to remove a protected path: ${file}`);
     }
-    if (expectedHash && computeHash(await fsPromises.readFile(target)) !== expectedHash) {
+    if (!expectedHash) throw new Error("The journal has no checksum. Move the file to safety");
+    if (computeHash(await fsPromises.readFile(target)) !== expectedHash) {
       throw new Error(`File has changed since installation: ${file}`);
     }
     await fsPromises.unlink(target);
@@ -64,7 +65,11 @@ export const createNodeFileSystemLive = () =>
     removeProjectFile: (cwd, file, expectedHash, expectedPath) =>
       Effect.tryPromise({
         try: () => removeProjectFile(cwd, file, expectedHash, expectedPath),
-        catch: (cause) => new FileSystemError({ message: `Failed to remove ${file}`, cause }),
+        catch: (cause) =>
+          new FileSystemError({
+            message: `Failed to remove ${file}${cause instanceof Error ? ". " + cause.message : ""}`,
+            cause,
+          }),
       }),
     ensureDir: (path) =>
       Effect.tryPromise({

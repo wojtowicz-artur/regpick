@@ -80,6 +80,50 @@ describe("installation state files", () => {
     expect(await readFile(file, "utf8")).toBe(invalid);
   });
 
+  it("only removes a first lockfile if its bytes still match after restoring the project files", async () => {
+    const file = path.join(cwd, LOCKFILE_NAME);
+    const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
+    const checksum = computeHash(planned);
+    const rollback = LockfileService.removeCreated(cwd, checksum);
+    const editorSave = planned + "\n";
+    await writeFile(file, editorSave);
+    await expect(Effect.runPromise(rollback)).rejects.toThrow(/lockfile changed/);
+    expect(await readFile(file, "utf8")).toBe(editorSave);
+    await writeFile(file, planned);
+    await Effect.runPromise(rollback);
+    await Effect.runPromise(rollback);
+    expect(await readdir(cwd)).toEqual([]);
+  });
+
+  it("rejects a first-install rollback marker on an existing installation", async () => {
+    const file = path.join(cwd, JOURNAL_NAME);
+    const base = {
+      id: "interrupted",
+      command: "add",
+      status: "pending",
+      currentStep: "write_journal",
+      lastCompletedStep: "commit_files",
+      plannedFiles: [],
+      lockfilePath: path.join(cwd, LOCKFILE_NAME),
+      lockfileWasAbsent: true,
+      lockfileAfterHash: computeHash("planned"),
+      lockfileBackup: { lockfileVersion: 2, components: {} },
+    };
+    for (const change of [
+      { command: "update" },
+      { lockfileAfterHash: undefined },
+      {
+        lockfileBackup: {
+          lockfileVersion: 2,
+          components: { old: { installedAt: "before", files: [] } },
+        },
+      },
+    ]) {
+      await writeFile(file, JSON.stringify({ ...base, ...change }));
+      await expect(Effect.runPromise(JournalService.read(cwd))).rejects.toThrow(/Cannot read/);
+    }
+  });
+
   it("keeps the existing journal if updating a different operation", async () => {
     const entry: JournalEntry = {
       id: "original",

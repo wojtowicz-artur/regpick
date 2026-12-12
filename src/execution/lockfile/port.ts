@@ -13,5 +13,6 @@ export class LockfilePort extends Context.Service<
       lockfile: RegpickLockfile,
       expectedHash: string | null,
     ): Effect.Effect<void, FileSystemError>;
+    removeCreated(cwd: string, expectedHash: string): Effect.Effect<void, FileSystemError>;
   }
 >()("LockfilePort") {}

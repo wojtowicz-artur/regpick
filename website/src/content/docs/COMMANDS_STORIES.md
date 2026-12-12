@@ -39,6 +39,8 @@ command keeps both and warns you to check the dependencies with your package man
 
 If writing the files was interrupted, the next write command attempts to remove newly
 created files. Regpick checks their hashes first and stops if you have edited them.
+If an older journal lacks a checksum, move the affected file to a safe location
+and retry. Compare your saved copy with the result before discarding it.
 Recovery also stops for directories, links outside the project, and unreadable state
 files. The journal remains available so you can inspect it, back up your edits,
 correct the problem, and retry. Regpick also restores overwritten project files from temporary
