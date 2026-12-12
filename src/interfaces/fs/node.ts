@@ -70,7 +70,7 @@ export const createNodeFileSystemLive = () =>
       }),
     readFile: (path, encoding) =>
       Effect.tryPromise({
-        try: () => fsPromises.readFile(path, encoding),
+        try: () => fsPromises.readFile(path, encoding ?? null),
         catch: (cause) =>
           new FileSystemError({
             message: `Failed to read file: ${path}`,

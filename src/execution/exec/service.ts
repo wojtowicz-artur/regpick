@@ -9,7 +9,8 @@ export const ExecService = ExecPort.of({
       commands,
       ({ command, args }) =>
         Effect.tryPromise({
-          try: (signal) => execa(command, args, { cwd, stdio: "inherit", shell: false, signal }),
+          try: (signal) =>
+            execa(command, args, { cwd, stdio: "inherit", shell: false, cancelSignal: signal }),
           catch: (cause) => new InstallError({ message: `Failed to execute ${command}`, cause }),
         }),
       { discard: true, concurrency: 1 },
