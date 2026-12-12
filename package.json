@@ -52,7 +52,7 @@
     "test": "vitest run",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "test:integration": "vitest run src/**/*.integration.test.ts",
+    "test:integration": "vitest run src/__tests__/e2e",
     "release": "release-it",
     "start": "node ./dist/index.mjs",
     "dev": "tsx ./src/index.ts",

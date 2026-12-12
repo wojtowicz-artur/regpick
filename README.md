@@ -28,6 +28,7 @@ npm run list -- ./examples/simple-utils-registry/registry.json
 ```
 
 The test setup runs type checking, linting and the build before the unit and end-to-end tests.
+Use `npm run test:integration` to run the end-to-end CLI tests on their own.
 Run `npm run schema:generate` after changing the [configuration model](src/domain/configModel.ts).
 Tests compare the published JSON schema with the model and validate representative configurations.
 
