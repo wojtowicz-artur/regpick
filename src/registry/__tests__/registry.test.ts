@@ -161,17 +161,15 @@ describe("RegistryService (Infra Adapters)", () => {
 });
 
 it("resolves remote references relative to their own manifests and refuses a switch to local files", async () => {
-  const getText = vi
+  const getJson = vi
     .fn()
-    .mockResolvedValueOnce(
-      JSON.stringify({ items: [{ name: "button", href: "./items/card.json" }] }),
-    )
-    .mockResolvedValueOnce(JSON.stringify({ name: "card", files: [{ path: "./card.ts" }] }))
-    .mockResolvedValueOnce("remote source")
-    .mockResolvedValueOnce(JSON.stringify({ items: [{ path: "file:///local.json" }] }));
+    .mockResolvedValueOnce({ items: [{ name: "button", href: "./items/card.json" }] })
+    .mockResolvedValueOnce({ name: "card", files: [{ path: "./card.ts" }] })
+    .mockResolvedValueOnce({ items: [{ path: "file:///local.json" }] });
+  const getText = vi.fn().mockResolvedValueOnce("remote source");
   const service = createRegistryService([new HttpRegistryAdapter()], {
     cwd: "/",
-    http: { getText, getJson: vi.fn() },
+    http: { getText, getJson },
     fs: { readFile: vi.fn(), stat: vi.fn(), readdir: vi.fn(), existsSync: vi.fn() },
   });
   const url = "https://registry.test/index.json";
@@ -182,10 +180,15 @@ it("resolves remote references relative to their own manifests and refuses a swi
   expect(await Effect.runPromise(service.loadFileContent(button.files[0], button))).toBe(
     "remote source",
   );
-  expect(getText.mock.calls.map(([url]) => url)).toEqual([
+  expect(getJson.mock.calls.map(([url]) => url)).toEqual([
     url,
     "https://registry.test/items/card.json",
-    "https://registry.test/items/card.ts",
   ]);
+  await expect(
+    Effect.runPromise(
+      service.loadFileContent({ ...button.files[0], url: "file:///local.ts" }, button),
+    ),
+  ).rejects.toThrow(/HTTP\(S\)/);
+  expect(getText.mock.calls).toEqual([["https://registry.test/items/card.ts"]]);
   await expect(Effect.runPromise(service.loadManifest(url))).rejects.toThrow(/HTTP\(S\)/);
 });

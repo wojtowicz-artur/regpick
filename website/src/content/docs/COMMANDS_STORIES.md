@@ -290,6 +290,8 @@ Online cache reads respect the server's freshness policy and send `ETag`
 or `Last-Modified` validators when available. Network failures are reported.
 Offline mode can read an older copy unless the server requires revalidation.
 Responses marked `no-store`, redirects and unsupported variants are not cached.
+Regpick rejects partial responses and checks JSON syntax before caching a
+manifest. A failed request never silently switches to an older copy online.
 Use a regular online check before publishing a registry or reporting its latest version.
 
 `cache list` shows hashed entry names, byte counts and modification times.

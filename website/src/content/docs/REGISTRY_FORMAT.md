@@ -46,7 +46,9 @@ dependency and a custom output path.
 - `files`: The source files for the component.
   - `path`: The path relative to the registry root (or the file itself if local).
   - `target` (optional): If `registry.preferManifestTarget` is enabled in your config, `regpick` will use this path instead of the one inferred from `resolve.targets`.
-  - `url` (optional): A URL pointing to the raw file content for HTTP registries.
+  - `url` (optional) points to raw file content for HTTP registries. Remote
+    manifests resolve references and files relative to the containing URL.
+    Resolved URLs must use HTTP or HTTPS and serve the full response.
   - `content` (optional): You can embed the file contents directly as a string to avoid additional network/file reads.
 
 An entry can also reference a separate component JSON using `path`, `href` or

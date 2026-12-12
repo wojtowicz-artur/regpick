@@ -12,6 +12,8 @@ let cwd: string;
 let cache: string;
 let url: string;
 let policy: string;
+let malformed: boolean;
+let partial: boolean;
 let version: number;
 let requests: Array<{ url: string; headers: IncomingHttpHeaders }>;
 const run = (...args: string[]) =>
@@ -33,6 +35,8 @@ beforeEach(async () => {
   await mkdir(cwd);
   requests = [];
   version = 1;
+  malformed = false;
+  partial = false;
   policy = "max-age=0";
   const server = createServer((request, response) => {
     requests.push({ url: request.url!, headers: request.headers });
@@ -43,6 +47,7 @@ beforeEach(async () => {
       response.statusCode = 304;
       return response.end();
     }
+    if (malformed) return response.end("<html>temporarily unavailable</html>");
     if (request.url?.startsWith("/registry.json"))
       return response.end(JSON.stringify([{ name: "card", href: "./items/card.json" }]));
     if (request.url === "/items/card.json")
@@ -54,7 +59,14 @@ beforeEach(async () => {
           files: [{ path: "card.ts", target: "card.ts" }],
         }),
       );
-    if (request.url === "/items/card.ts") return response.end("private source " + version);
+    if (request.url === "/items/card.ts") {
+      if (partial) {
+        response.statusCode = 206;
+        response.setHeader("content-range", "bytes 0-3/16");
+        return response.end("priv");
+      }
+      return response.end("private source " + version);
+    }
     response.statusCode = 404;
     response.end();
   });
@@ -99,6 +111,33 @@ it("warms all referenced files, skips package commands offline and keeps output 
   );
   expect(requests).toHaveLength(6);
   expect(await list()).toEqual(loaded);
+}, 15000);
+
+it("retries an invalid JSON manifest even when the response advertised a long lifetime", async () => {
+  policy = "max-age=86400";
+  malformed = true;
+  await expect(run("list", url, "--cache")).rejects.toThrow(/JSON/);
+  expect((await list()).entries).toEqual([]);
+  await expect(run("list", url, "--offline")).rejects.toThrow(/offline copy/);
+  expect(requests).toHaveLength(1);
+  malformed = false;
+  await run("list", url, "--cache");
+  await run("list", url, "--offline");
+  expect(requests).toHaveLength(3);
+  expect(requests[1].headers["if-none-match"]).toBeUndefined();
+}, 15000);
+
+it("refuses partial HTTP responses for files both with and without a cache", async () => {
+  partial = true;
+  for (const flags of [[], ["--cache"]])
+    await expect(run("add", url, "card", "--yes", ...flags)).rejects.toThrow(/HTTP 206/);
+  expect((await list()).entries).toHaveLength(2);
+  await expect(run("add", url, "card", "--yes", "--offline")).rejects.toThrow(/offline copy/);
+  expect(await readdir(cwd)).toEqual([]);
+  expect(requests).toHaveLength(6);
+  partial = false;
+  await run("validate", url, "--cache");
+  expect((await list()).entries).toHaveLength(3);
 }, 15000);
 
 it("conditionally revalidates stale copies, reuses fresh responses and replaces changed content", async () => {

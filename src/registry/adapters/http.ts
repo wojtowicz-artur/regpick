@@ -1,5 +1,5 @@
 import type { AdapterContext, RawRegistryData, RegistryAdapter } from "@/sdk/RegistryAdapter.js";
-import { parseManifest } from "./manifest.js";
+import { readManifest } from "./manifest.js";
 
 export class HttpRegistryAdapter implements RegistryAdapter {
   readonly type = "registry-adapter" as const;
@@ -10,7 +10,7 @@ export class HttpRegistryAdapter implements RegistryAdapter {
   }
 
   async load(source: string, ctx: AdapterContext): Promise<RawRegistryData> {
-    return parseManifest(await ctx.http.getText(source), source);
+    return readManifest(await ctx.http.getJson(source), source);
   }
 
   async loadFileContent(
@@ -21,6 +21,8 @@ export class HttpRegistryAdapter implements RegistryAdapter {
     const ref = file.url || file.path;
     if (!ref) throw new Error("File path or URL is missing");
     const fileUrl = new URL(ref, item.sourceMeta.originalSource);
+    if (!["http:", "https:"].includes(fileUrl.protocol))
+      throw new Error("Remote registries require HTTP(S) file URLs");
     return ctx.http.getText(fileUrl.toString());
   }
 }

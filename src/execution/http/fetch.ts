@@ -1,7 +1,7 @@
 import { Effect, Layer } from "effect";
 import { NetworkError } from "@/core/errors.js";
 import type { ProjectCache } from "@/execution/cache.js";
-import { readCachedText } from "./cache.js";
+import { readCached } from "./cache.js";
 import { HttpPort } from "./port.js";
 
 type Options = { signal?: AbortSignal } & (
@@ -22,9 +22,9 @@ export function createFetchHttpLive(options?: Options) {
         if (options?.signal) signals.push(options.signal);
         const signal = AbortSignal.any(signals);
         if (options?.cache)
-          return decode(await readCachedText(options.cache, url, signal, !!options.offline));
+          return readCached(options.cache, url, signal, !!options.offline, decode);
         const response = await fetch(url, { signal });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok || response.status === 206) throw new Error(`HTTP ${response.status}`);
         return decode(await response.text());
       },
       catch: (cause) =>
