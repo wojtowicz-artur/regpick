@@ -1,89 +1,34 @@
-import { FileSystemError } from "@/core/errors.js";
-import { JournalEntry, WorkflowStep } from "@/domain/models/state.js";
 import { Effect } from "effect";
-import fs from "fs/promises";
-import path from "path";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { FileSystemError } from "@/core/errors.js";
+import { JOURNAL_NAME, JournalSchema } from "@/domain/models/state.js";
+import { readState, writeState } from "../stateFile.js";
 import { JournalPort } from "./port.js";
 
-const JOURNAL_NAME = ".regpick-journal.json";
+const journalPath = (cwd: string) => path.join(cwd, JOURNAL_NAME);
+const read = (cwd: string) => readState(journalPath(cwd), JournalSchema);
 
 export const JournalService = JournalPort.of({
-  write: (entry: JournalEntry, cwd: string) => {
-    return Effect.gen(function* () {
-      const journalPath = path.join(cwd, JOURNAL_NAME);
-      const json = JSON.stringify(entry, null, 2);
-
-      yield* Effect.tryPromise({
-        try: () => fs.writeFile(journalPath, json, "utf-8"),
-        catch: (e) =>
-          new FileSystemError({
-            message: `Failed to write journal to ${journalPath}`,
-            cause: e as Error,
-          }),
-      });
-    });
-  },
-
-  updateStep: (journalId: string, completedStep: WorkflowStep, cwd: string) => {
-    return Effect.gen(function* () {
-      const journalPath = path.join(cwd, JOURNAL_NAME);
-      const content = yield* Effect.tryPromise({
-        try: () => fs.readFile(journalPath, "utf-8"),
-        catch: (e) =>
-          new FileSystemError({
-            message: `Failed to read journal for update at ${journalPath}`,
-            cause: e as Error,
-          }),
-      });
-
-      const entry: JournalEntry = JSON.parse(content);
-      if (entry.id !== journalId) {
-        return yield* Effect.fail(new FileSystemError({ message: `Journal ID mismatch` }));
+  read,
+  write: (entry, cwd) => writeState(journalPath(cwd), entry),
+  updateStep: (journalId, completedStep, cwd) =>
+    Effect.gen(function* () {
+      const entry = yield* read(cwd);
+      if (entry?.id !== journalId) {
+        return yield* new FileSystemError({
+          message: `Journal ID mismatch in ${journalPath(cwd)}`,
+        });
       }
-
-      entry.lastCompletedStep = completedStep;
-
-      yield* Effect.tryPromise({
-        try: () => fs.writeFile(journalPath, JSON.stringify(entry, null, 2), "utf-8"),
-        catch: (e) =>
-          new FileSystemError({
-            message: `Failed to update journal step at ${journalPath}`,
-            cause: e as Error,
-          }),
-      });
-    });
-  },
-
-  clear: (cwd: string) => {
-    const journalPath = path.join(cwd, JOURNAL_NAME);
-    return (
-      Effect.tryPromise({
-        try: () => fs.unlink(journalPath),
-        catch: () => false, // Ignore if doesn't exist
-      })
-        .pipe(Effect.catchAll(() => Effect.succeed(undefined)))
-        // We map the return to void explicitly as requested by Signature
-        .pipe(Effect.map(() => undefined))
-    );
-  },
-
-  read: (cwd: string) => {
-    const journalPath = path.join(cwd, JOURNAL_NAME);
-    return Effect.tryPromise({
-      try: () => fs.readFile(journalPath, "utf-8"),
-      catch: () => null, // If completely missing
-    }).pipe(
-      Effect.map((content) => {
-        if (!content) return null;
-        try {
-          return JSON.parse(content) as JournalEntry;
-        } catch {
-          return null;
-        }
-      }),
-      Effect.catchAll(() => Effect.succeed(null)),
-    );
-  },
+      yield* writeState(journalPath(cwd), { ...entry, lastCompletedStep: completedStep });
+    }),
+  clear: (cwd) =>
+    Effect.tryPromise({
+      try: () => rm(journalPath(cwd), { force: true }),
+      catch: (cause) =>
+        new FileSystemError({
+          message: `Failed to clear ${journalPath(cwd)}`,
+          cause,
+        }),
+    }),
 });
-
-export const JournalServiceLayer = Effect.succeed(JournalService);

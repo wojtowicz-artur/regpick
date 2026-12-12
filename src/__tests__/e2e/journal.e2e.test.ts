@@ -1,78 +1,159 @@
-import type { JournalEntry } from "@/domain/models/index.js";
 import { execa } from "execa";
-import fs from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { computeHash } from "@/core/hash.js";
+import { JOURNAL_NAME, LOCKFILE_NAME, type JournalEntry } from "@/domain/models/state.js";
 
-describe("regpick e2e (journal rollback)", () => {
-  const entryPath = path.resolve("dist/index.mjs");
-
-  it("should detect incomplete operations on boot and rollback planned files", async () => {
-    const testDir = path.join(tmpdir(), `regpick-journal-e2e-${Date.now()}`);
-    await fs.mkdir(testDir, { recursive: true });
-
-    try {
-      // 1. Initialize a basic environment
-      await fs.writeFile(
-        path.join(testDir, "package.json"),
-        JSON.stringify({ name: "e2e-journal-test", version: "1.0.0" }),
-      );
-      await execa("node", [entryPath, "init", "--yes"], { cwd: testDir });
-
-      // 2. Simulate a crash during an "add" command
-      // We pretend a file was copied, but the command crashed before clearing the journal.
-      const mockComponentPath = path.join(testDir, "mock-component.ts");
-      await fs.writeFile(mockComponentPath, "export const Button = () => {};");
-
-      const journalDir = testDir;
-
-      const mockEntry: JournalEntry = {
-        id: "mock-crash-uuid",
+describe("CLI recovery", () => {
+  const cli = path.resolve("dist/index.mjs");
+  const registry = path.resolve("examples/simple-utils-registry/registry.json");
+  let root: string;
+  let cwd: string;
+  const run = (...args: string[]) => execa("node", [cli, ...args, "--cwd", cwd], { cwd: root });
+  const read = (file: string) => readFile(path.join(cwd, file), "utf8");
+  const write = (file: string, value: string) => writeFile(path.join(cwd, file), value);
+  const missing = (file: string) => expect(read(file)).rejects.toMatchObject({ code: "ENOENT" });
+  const journal = (changes: Partial<JournalEntry> = {}) =>
+    write(
+      JOURNAL_NAME,
+      JSON.stringify({
+        id: "interrupted",
         command: "add",
         status: "pending",
         currentStep: "write_journal",
         lastCompletedStep: "write_journal",
-        lockfilePath: "regpick-lock.json",
-        plannedFiles: [mockComponentPath],
-        lockfileBackup: { lockfileVersion: 2, components: {} }, // Simulate lockfile rollback
-      };
+        lockfilePath: path.join(cwd, LOCKFILE_NAME),
+        plannedFiles: [path.join(cwd, "button.ts")],
+        lockfileBackup: { lockfileVersion: 2, components: {} },
+        ...changes,
+      } satisfies JournalEntry),
+    );
 
-      await fs.writeFile(
-        path.join(journalDir, ".regpick-journal.json"),
-        JSON.stringify(mockEntry, null, 2),
-      );
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "regpick-recovery-"));
+    cwd = path.join(root, "project");
+    await mkdir(cwd);
+    return () => rm(root, { force: true, recursive: true });
+  });
 
-      // Verify the simulated state
-      expect(await fs.stat(mockComponentPath).catch(() => null)).not.toBeNull();
+  it("removes unfinished files on startup and tolerates missing ones", async () => {
+    await write("button.ts", "generated");
+    await journal({ plannedFiles: [path.join(cwd, "button.ts"), "missing.ts"] });
+    const result = await run("update");
+    expect(result.stdout).toContain("Previous incomplete operation detected. Recovering");
+    await missing("button.ts");
+    await missing(JOURNAL_NAME);
+  });
 
-      // 3. Run ANY command to trigger the global app boot process (e.g., update)
-      const listResult = await execa("node", [entryPath, "update"], {
-        cwd: testDir,
-        reject: false,
-      });
+  it("restores only the project's lockfile when interrupted during lockfile commit", async () => {
+    const other = path.join(root, LOCKFILE_NAME);
+    await writeFile(other, "unrelated");
+    await write("button.ts", "generated");
+    await journal({ lastCompletedStep: "commit_files", lockfilePath: other });
+    await run("update");
+    expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual({ lockfileVersion: 2, components: {} });
+    expect(await readFile(other, "utf8")).toBe("unrelated");
+    await missing("button.ts");
+    await missing(JOURNAL_NAME);
+  });
 
-      // 4. Assertions
-      // In Architecture V6, recovery output is printed via symbols. We just match the text.
-      expect(listResult.stdout + listResult.stderr).toContain(
-        "Previous incomplete operation detected. Recovering",
-      );
+  it.each([
+    [LOCKFILE_NAME, ""],
+    [LOCKFILE_NAME, "invalid lockfile"],
+    [LOCKFILE_NAME, '{"lockfileVersion":99,"components":{}}'],
+    [LOCKFILE_NAME, '{"lockfileVersion":2,"components":{"button":{"files":[]}}}'],
+    [JOURNAL_NAME, "invalid journal"],
+    [JOURNAL_NAME, '{"id":"incomplete","status":"pending"}'],
+  ])("stops add and preserves unreadable %s (%s)", async (file, content) => {
+    await write(file, content);
+    await expect(run("add", registry, "format-date", "--yes")).rejects.toThrow(/Cannot read/);
+    expect(await read(file)).toBe(content);
+    await missing("src/formatDate.ts");
+  });
 
-      // The rollback should have DELETED the planned un-committed files
-      const componentFilesExists = await fs
-        .stat(mockComponentPath)
-        .then(() => true)
-        .catch(() => false);
-      expect(componentFilesExists).toBe(false);
+  it("keeps local edits and the journal when rollback fails, then retries safely", async () => {
+    await write("button.ts", "my edits");
+    await journal({
+      plannedFiles: ["button.ts"],
+      plannedHashes: { "button.ts": computeHash("generated") },
+    });
+    const before = await read(JOURNAL_NAME);
+    await expect(run("init", "--yes")).rejects.toThrow(/Recovery failed/);
+    expect(await read("button.ts")).toBe("my edits");
+    expect(await read(JOURNAL_NAME)).toBe(before);
+    await missing("regpick.config.mjs");
+    await write("button.ts", "generated");
+    await run("update");
+    await missing(JOURNAL_NAME);
+    await missing("button.ts");
+  });
 
-      // The journal file itself should be cleaned up
-      const journalCleared = await fs
-        .stat(path.join(journalDir, ".regpick-journal.json"))
-        .then(() => true)
-        .catch(() => false);
-      expect(journalCleared).toBe(false);
-    } finally {
-      await fs.rm(testDir, { recursive: true, force: true });
-    }
-  }, 30000);
+  it.each(["directory", "outside", "symlink", "state"])(
+    "refuses to delete a %s target",
+    async (scenario) => {
+      await write("keep.ts", "local");
+      await writeFile(path.join(root, "keep.ts"), "outside");
+      await write(LOCKFILE_NAME, '{"lockfileVersion":2,"components":{}}');
+      let target: string;
+      if (scenario === "symlink") {
+        await symlink(root, path.join(cwd, "linked"), "junction");
+        target = "linked/keep.ts";
+      } else if (scenario === "directory") {
+        await mkdir(path.join(cwd, "ui"));
+        await write("ui/keep.ts", "local");
+        target = "ui";
+      } else {
+        target = scenario === "outside" ? "../keep.ts" : LOCKFILE_NAME;
+      }
+      await journal({ plannedFiles: [target] });
+      await expect(run("add", registry, "format-date", "--yes")).rejects.toThrow(/Recovery failed/);
+      expect(await read("keep.ts")).toBe("local");
+      expect(await readFile(path.join(root, "keep.ts"), "utf8")).toBe("outside");
+      if (scenario === "directory") expect(await read("ui/keep.ts")).toBe("local");
+      expect(await read(LOCKFILE_NAME)).toContain("lockfileVersion");
+      expect(await read(JOURNAL_NAME)).toContain("interrupted");
+      await missing("src/formatDate.ts");
+    },
+  );
+
+  it("keeps committed files and their lock records after a package manager failure", async () => {
+    await write(
+      "regpick.mjs",
+      `export default {
+      install: { packageManager: "local-test" },
+      plugins: [{
+        name: "local-test", type: "package-manager", lockfiles: [],
+        detect: () => true,
+        buildInstallCommands: () => [{ command: "node", args: ["failure.cjs"] }],
+      }],
+    }`,
+    );
+    await write("failure.cjs", "process.exit(2)");
+    await write(
+      "registry.json",
+      JSON.stringify({
+        items: [
+          {
+            name: "button",
+            dependencies: ["test-dependency"],
+            files: [{ path: "button.ts", target: "button.ts", content: "generated" }],
+          },
+        ],
+      }),
+    );
+    await expect(run("add", "registry.json", "button", "--yes")).rejects.toThrow(/InstallError/);
+    const committed = await read(LOCKFILE_NAME);
+    expect(committed).toContain("button.ts");
+    expect(JSON.parse(await read(JOURNAL_NAME))).toMatchObject({
+      lastCompletedStep: "commit_lockfile",
+      installDependencies: true,
+    });
+    const result = await run("list", "registry.json");
+    expect(result.stdout + result.stderr).toMatch(/Dependency installation may be incomplete/);
+    expect(await read("button.ts")).toBe("generated");
+    expect(await read(LOCKFILE_NAME)).toBe(committed);
+    await missing(JOURNAL_NAME);
+  });
 });

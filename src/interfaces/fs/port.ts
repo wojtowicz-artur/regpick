@@ -5,9 +5,13 @@ export class FileSystemPort extends Context.Tag("FileSystemPort")<
   FileSystemPort,
   {
     existsSync(path: string): boolean;
-    pathExists(path: string): Effect.Effect<boolean, never>;
+    pathExists(path: string): Effect.Effect<boolean, FileSystemError>;
     ensureDir(path: string): Effect.Effect<void, FileSystemError>;
-    remove(path: string): Effect.Effect<void, FileSystemError>;
+    removeProjectFile(
+      cwd: string,
+      file: string,
+      expectedHash?: string,
+    ): Effect.Effect<void, FileSystemError>;
     writeFile(
       path: string,
       content: string | Uint8Array,

@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockPrompt } from "@/__tests__/helpers/integration.js";
+import { computeHash } from "@/core/hash.js";
 import { ConfigTag } from "@/core/context.js";
-import { FileSystemError, UserCancelled } from "@/core/errors.js";
+import { FileSystemError, InstallError, UserCancelled } from "@/core/errors.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import type {
@@ -86,72 +87,86 @@ describe("installation steps", () => {
     expect(prompt.confirmDependencyInstall).not.toHaveBeenCalled();
   });
 
-  it.each(["success", "journal failure", "flush failure"] as const)(
-    "commits in order on %s",
-    async (scenario) => {
-      const calls: string[] = [];
-      const previous: RegpickLockfile = { lockfileVersion: 2, components: {} };
-      const mutations = ["old.ts", "new.ts"].map((file) => ({
-        id: path.join(cwd, file),
-        content: "updated",
-      }));
-      const record = (step: string) =>
-        Effect.sync(() => {
-          calls.push(step);
-        });
-      const fail = Effect.fail(new FileSystemError({ message: "write failed" }));
-      const entries: JournalEntry[] = [];
-      const result = await Effect.runPromise(
-        commitChanges({
-          command: "add",
-          cwd,
-          previous,
-          next: previous,
-          output: { mutations, additionalDeps: [] },
-          installDependencies: record("deps"),
-        }).pipe(
-          Effect.provideService(JournalPort, {
-            read: () => Effect.succeed(null),
-            write: (entry) => {
-              entries.push(entry);
-              return record("journal").pipe(
-                Effect.zipRight(scenario === "journal failure" ? fail : Effect.void),
-              );
-            },
-            updateStep: (_, step) => record(step),
-            clear: () => record("clear"),
-          }),
-          Effect.provideService(VFSPort, {
-            transform: () => Effect.die("unexpected transformation"),
-            flush: () =>
-              record("flush").pipe(
-                Effect.zipRight(scenario === "flush failure" ? fail : Effect.void),
-              ),
-          }),
-          Effect.provideService(LockfilePort, {
-            read: () => Effect.succeed(previous),
-            write: () => record("lockfile"),
-          }),
-          Effect.provide(createNodeFileSystemLive()),
-          Effect.either,
+  it.each([
+    "success",
+    "journal failure",
+    "flush failure",
+    "lockfile failure",
+    "deps failure",
+  ] as const)("commits in order on %s", async (scenario) => {
+    const calls: string[] = [];
+    const previous: RegpickLockfile = { lockfileVersion: 2, components: {} };
+    const mutations = ["old.ts", "new.ts"].map((file) => ({
+      id: path.join(cwd, file),
+      content: "updated",
+    }));
+    const record = (step: string) =>
+      Effect.sync(() => {
+        calls.push(step);
+      });
+    const fail = Effect.fail(new FileSystemError({ message: "write failed" }));
+    const entries: JournalEntry[] = [];
+    const result = await Effect.runPromise(
+      commitChanges({
+        command: "add",
+        cwd,
+        previous,
+        next: previous,
+        output: { mutations, additionalDeps: [] },
+        installDependencies: record("deps").pipe(
+          Effect.zipRight(
+            scenario === "deps failure"
+              ? Effect.fail(new InstallError({ message: "install failed" }))
+              : Effect.void,
+          ),
         ),
-      );
-      expect(entries[0].plannedFiles).toEqual([path.join(cwd, "new.ts")]);
-      if (scenario === "success") {
-        expect(result._tag).toBe("Right");
-        expect(calls).toEqual([
-          "journal",
-          "flush",
-          "commit_files",
-          "lockfile",
-          "commit_lockfile",
-          "deps",
-          "clear",
-        ]);
-      } else {
-        expect(result._tag).toBe("Left");
-        expect(calls).toEqual(scenario === "journal failure" ? ["journal"] : ["journal", "flush"]);
-      }
-    },
-  );
+      }).pipe(
+        Effect.provideService(JournalPort, {
+          read: () => Effect.succeed(null),
+          write: (entry) => {
+            entries.push(entry);
+            return record("journal").pipe(
+              Effect.zipRight(scenario === "journal failure" ? fail : Effect.void),
+            );
+          },
+          updateStep: (_, step) => record(step),
+          clear: () => record("clear"),
+        }),
+        Effect.provideService(VFSPort, {
+          transform: () => Effect.die("unexpected transformation"),
+          flush: () =>
+            record("flush").pipe(
+              Effect.zipRight(scenario === "flush failure" ? fail : Effect.void),
+            ),
+        }),
+        Effect.provideService(LockfilePort, {
+          read: () => Effect.succeed(previous),
+          write: () =>
+            record("lockfile").pipe(
+              Effect.zipRight(scenario === "lockfile failure" ? fail : Effect.void),
+            ),
+        }),
+        Effect.provide(createNodeFileSystemLive()),
+        Effect.either,
+      ),
+    );
+    expect(entries[0].plannedFiles).toEqual([path.join(cwd, "new.ts")]);
+    expect(entries[0].plannedHashes).toEqual({
+      [path.join(cwd, "new.ts")]: computeHash("updated"),
+    });
+    expect(entries[0].installDependencies).toBe(true);
+    const steps = [
+      "journal",
+      "flush",
+      "commit_files",
+      "lockfile",
+      "commit_lockfile",
+      "deps",
+      "reconcile_deps",
+      "clear",
+    ];
+    const lastStep = scenario === "success" ? "clear" : scenario.split(" ")[0];
+    expect(result._tag).toBe(scenario === "success" ? "Right" : "Left");
+    expect(calls).toEqual(steps.slice(0, steps.indexOf(lastStep) + 1));
+  });
 });

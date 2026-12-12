@@ -5,7 +5,7 @@ import { Context, Effect } from "effect";
 export class LockfilePort extends Context.Tag("LockfilePort")<
   LockfilePort,
   {
-    read(cwd: string): Effect.Effect<RegpickLockfile, never>;
+    read(cwd: string): Effect.Effect<RegpickLockfile, FileSystemError>;
     write(cwd: string, lockfile: RegpickLockfile): Effect.Effect<void, FileSystemError>;
   }
 >() {}

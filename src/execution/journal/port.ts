@@ -11,7 +11,7 @@ export class JournalPort extends Context.Tag("JournalPort")<
       completedStep: WorkflowStep,
       cwd: string,
     ): Effect.Effect<void, FileSystemError>;
-    clear(cwd: string): Effect.Effect<void, never>;
-    read(cwd: string): Effect.Effect<JournalEntry | null, never>;
+    clear(cwd: string): Effect.Effect<void, FileSystemError>;
+    read(cwd: string): Effect.Effect<JournalEntry | null, FileSystemError>;
   }
 >() {}

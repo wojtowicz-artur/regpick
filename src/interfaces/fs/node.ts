@@ -1,24 +1,62 @@
 import { FileSystemError, JsonError } from "@/core/errors.js";
+import { computeHash } from "@/core/hash.js";
+import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import { isProjectFile } from "@/domain/pathPolicy.js";
+import path from "node:path";
 import { Effect, Layer } from "effect";
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import { FileSystemPort } from "./port.js";
 
+const isMissing = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ENOENT";
+
+async function removeProjectFile(cwd: string, file: string, expectedHash?: string) {
+  const target = path.resolve(cwd, file);
+  const relative = path.relative(cwd, target);
+  if (!isProjectFile(cwd, target) || relative === LOCKFILE_NAME || relative === JOURNAL_NAME) {
+    throw new Error(`Refusing to remove a protected path: ${file}`);
+  }
+  try {
+    const stat = await fsPromises.lstat(target);
+    if (!stat.isFile()) throw new Error(`Expected a regular file: ${file}`);
+    const root = await fsPromises.realpath(cwd);
+    const resolved = await fsPromises.realpath(target);
+    if (
+      !isProjectFile(root, resolved) ||
+      [LOCKFILE_NAME, JOURNAL_NAME].includes(path.relative(root, resolved))
+    ) {
+      throw new Error(`Refusing to remove a protected path: ${file}`);
+    }
+    if (expectedHash && computeHash(await fsPromises.readFile(target, "utf8")) !== expectedHash) {
+      throw new Error(`File has changed since installation: ${file}`);
+    }
+    await fsPromises.unlink(target);
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+  }
+}
+
 export const createNodeFileSystemLive = () =>
   Layer.succeed(FileSystemPort, {
     existsSync: (path) => fs.existsSync(path),
-    pathExists: (path) =>
+    pathExists: (file) =>
       Effect.tryPromise({
-        try: () => fsPromises.access(path),
-        catch: () => false,
-      }).pipe(
-        Effect.map(() => true),
-        Effect.catchAll(() => Effect.succeed(false)),
-      ),
-    remove: (path) =>
+        try: async () => {
+          try {
+            await fsPromises.lstat(file);
+            return true;
+          } catch (error) {
+            if (isMissing(error)) return false;
+            throw error;
+          }
+        },
+        catch: (cause) => new FileSystemError({ message: `Failed to check ${file}`, cause }),
+      }),
+    removeProjectFile: (cwd, file, expectedHash) =>
       Effect.tryPromise({
-        try: () => fsPromises.rm(path, { recursive: true, force: true }),
-        catch: (cause) => new FileSystemError({ message: `Failed to remove ${path}`, cause }),
+        try: () => removeProjectFile(cwd, file, expectedHash),
+        catch: (cause) => new FileSystemError({ message: `Failed to remove ${file}`, cause }),
       }),
     ensureDir: (path) =>
       Effect.tryPromise({

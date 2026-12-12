@@ -9,25 +9,14 @@ function normalizeSlashes(relativePath: string): string {
   return relativePath.replace(/\\/g, "/");
 }
 
-function assertInsideProject(
-  projectRoot: string,
-  outputPath: string,
-  allowOutsideProject: boolean,
-): Effect.Effect<void, AppError> {
-  const projectRootWithSep = `${path.resolve(projectRoot)}${path.sep}`;
-  const resolvedOutput = path.resolve(outputPath);
-  if (allowOutsideProject) {
-    return Effect.succeed(undefined);
-  }
-  if (
-    resolvedOutput !== path.resolve(projectRoot) &&
-    !resolvedOutput.startsWith(projectRootWithSep)
-  ) {
-    return Effect.fail(
-      appError("ValidationError", `Refusing to write outside project: ${resolvedOutput}`),
-    );
-  }
-  return Effect.succeed(undefined);
+export function isProjectFile(projectRoot: string, file: string): boolean {
+  const relative = path.relative(projectRoot, file);
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
 }
 
 export const resolveOutputPathFromPolicy = (
@@ -64,7 +53,12 @@ export const resolveOutputPathFromPolicy = (
     }
 
     const absoluteTarget = path.resolve(cwd, relativeTarget);
-    yield* assertInsideProject(cwd, absoluteTarget, config.install.allowOutsideProject);
+    if (!config.install.allowOutsideProject && !isProjectFile(cwd, absoluteTarget)) {
+      return yield* appError(
+        "ValidationError",
+        `Refusing to write outside project: ${absoluteTarget}`,
+      );
+    }
 
     return yield* Effect.succeed({
       absoluteTarget,

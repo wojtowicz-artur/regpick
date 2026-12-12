@@ -32,9 +32,15 @@ all remaining conflicts.
 After confirmation, the CLI reads the files, rewrites import aliases, and runs transform
 plugins. It records the pending operation in `.regpick-journal.json`, writes the files,
 updates `regpick.lock.json`, and installs dependencies if you approved them.
-A dependency installation failure can occur after component files have been written.
-The next CLI command checks for an unfinished operation. Keep your local edits in
-version control because the journal does not contain copies of overwritten files.
+If dependency installation fails after the files and lockfile are saved, the next CLI
+command keeps both and warns you to check the dependencies with your package manager.
+
+If writing the files was interrupted, the next CLI command attempts to remove newly
+created files. Regpick checks their hashes first and stops if you have edited them.
+Recovery also stops for directories, links outside the project, and unreadable state
+files. The journal remains available so you can inspect it, back up your edits,
+correct the problem, and retry. Keep existing files in version control because the
+journal does not contain copies of overwritten files.
 
 For unattended installs, specify both a selection and `--yes`.
 

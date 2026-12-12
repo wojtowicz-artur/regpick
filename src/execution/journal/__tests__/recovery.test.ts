@@ -1,80 +1,77 @@
-import { JournalEntry } from "@/domain/models/index.js";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { determineRecoveryAction, executeRecovery, RecoveryPorts } from "../recovery.js";
+import type { JournalEntry } from "@/domain/models/state.js";
+import { determineRecoveryAction, executeRecovery, type RecoveryPorts } from "../recovery.js";
 
-describe("Recovery Executor", () => {
-  const createMockEntry = (overrides: Partial<JournalEntry>): JournalEntry => ({
-    id: "test-recovery-1",
-    command: "add",
-    status: "pending",
-    currentStep: "write_journal",
-    lastCompletedStep: "write_journal",
-    plannedFiles: ["/test/file1.ts", "/test/file2.ts"],
-    lockfilePath: "/test/regpick.lock.json",
-    lockfileBackup: { lockfileVersion: 2, components: {} },
-    ...overrides,
+const entry: JournalEntry = {
+  id: "test-recovery-1",
+  command: "add",
+  status: "pending",
+  currentStep: "write_journal",
+  lastCompletedStep: "write_journal",
+  plannedFiles: ["/test/file1.ts", "/test/file2.ts"],
+  lockfilePath: "/test/regpick.lock.json",
+  lockfileBackup: { lockfileVersion: 2, components: {} },
+};
+
+const createPorts = () => ({
+  removeFile: vi.fn<RecoveryPorts["removeFile"]>(() => Effect.void),
+  restoreLockfile: vi.fn<RecoveryPorts["restoreLockfile"]>(() => Effect.void),
+  deleteJournalEntry: vi.fn<RecoveryPorts["deleteJournalEntry"]>(() => Effect.void),
+  warn: vi.fn<RecoveryPorts["warn"]>(() => Effect.void),
+});
+
+describe("journal recovery", () => {
+  it.each([
+    { status: "completed" },
+    { lastCompletedStep: "collect_intent" },
+    { lastCompletedStep: "commit_lockfile", command: "update" },
+    { lastCompletedStep: "commit_lockfile", installDependencies: false },
+    { lastCompletedStep: "reconcile_deps" },
+    { lastCompletedStep: "finalize" },
+  ] as const)("only clears the journal for %j", (change) => {
+    expect(determineRecoveryAction({ ...entry, ...change })).toBe("cleanup_journal");
   });
 
-  describe("determineRecoveryAction", () => {
-    it("1. should return cleanup_journal if status is not pending", () => {
-      const entry = { ...createMockEntry({}), status: "completed" };
-      expect(determineRecoveryAction(entry)).toBe("cleanup_journal");
-    });
+  it.each(["write_journal", "transform_files", "commit_files"] as const)(
+    "rolls back after %s and restores the lockfile only when necessary",
+    async (lastCompletedStep) => {
+      const ports = createPorts();
+      const interrupted = { ...entry, lastCompletedStep };
+      await Effect.runPromise(executeRecovery(interrupted, ports));
+      expect(ports.removeFile.mock.calls).toEqual(entry.plannedFiles.map((file) => [file]));
+      if (lastCompletedStep === "commit_files") {
+        expect(ports.restoreLockfile).toHaveBeenCalledWith(entry.lockfileBackup);
+      } else {
+        expect(ports.restoreLockfile).not.toHaveBeenCalled();
+      }
+      expect(ports.deleteJournalEntry).toHaveBeenCalledOnce();
+    },
+  );
 
-    it("2. should return rollback_files if crashed at write_journal", () => {
-      const entry = createMockEntry({ lastCompletedStep: "write_journal" });
-      expect(determineRecoveryAction(entry)).toBe("rollback_files");
-    });
-
-    it("3. should return rollback_full if crashed at commit_files", () => {
-      const entry = createMockEntry({ lastCompletedStep: "commit_files" });
-      expect(determineRecoveryAction(entry)).toBe("rollback_full");
-    });
-
-    it("4. should return cleanup_journal for safe steps", () => {
-      const entry = createMockEntry({
-        lastCompletedStep: "collect_intent",
-      });
-      expect(determineRecoveryAction(entry)).toBe("cleanup_journal");
-    });
+  it("warns about a possible dependency failure on legacy add journals", async () => {
+    const ports = createPorts();
+    await Effect.runPromise(
+      executeRecovery({ ...entry, lastCompletedStep: "commit_lockfile" }, ports),
+    );
+    expect(ports.warn).toHaveBeenCalledOnce();
+    expect(ports.removeFile).not.toHaveBeenCalled();
+    expect(ports.restoreLockfile).not.toHaveBeenCalled();
+    expect(ports.deleteJournalEntry).toHaveBeenCalledOnce();
   });
 
-  describe("executeRecovery", () => {
-    it("should rollback files and keep lockfile if action is rollback_files", async () => {
-      const ports: RecoveryPorts = {
-        removeFile: vi.fn(() => Effect.succeed(undefined)),
-        restoreLockfile: vi.fn(() => Effect.succeed(undefined)),
-        deleteJournalEntry: vi.fn(() => Effect.succeed(undefined)),
-      };
-
-      const entry = createMockEntry({ lastCompletedStep: "write_journal" });
-
-      await Effect.runPromise(executeRecovery(entry, ports));
-
-      expect(ports.removeFile).toHaveBeenCalledWith("/test/file1.ts");
-      expect(ports.removeFile).toHaveBeenCalledWith("/test/file2.ts");
-      expect(ports.restoreLockfile).not.toHaveBeenCalled();
-      expect(ports.deleteJournalEntry).toHaveBeenCalledWith("test-recovery-1");
-    });
-
-    it("should rollback files and restore lockfile if action is rollback_full", async () => {
-      const ports: RecoveryPorts = {
-        removeFile: vi.fn(() => Effect.succeed(undefined)),
-        restoreLockfile: vi.fn(() => Effect.succeed(undefined)),
-        deleteJournalEntry: vi.fn(() => Effect.succeed(undefined)),
-      };
-
-      const entry = createMockEntry({ lastCompletedStep: "commit_files" });
-
-      await Effect.runPromise(executeRecovery(entry, ports));
-
-      expect(ports.removeFile).toHaveBeenCalledWith("/test/file1.ts");
-      expect(ports.restoreLockfile).toHaveBeenCalledWith(
-        "/test/regpick.lock.json",
-        entry.lockfileBackup,
+  it.each(["removeFile", "restoreLockfile", "deleteJournalEntry"] as const)(
+    "propagates %s failures and stops recovery",
+    async (operation) => {
+      const ports = createPorts();
+      ports[operation].mockReturnValueOnce(Effect.fail(new Error("disk error")));
+      const result = await Effect.runPromise(
+        executeRecovery({ ...entry, lastCompletedStep: "commit_files" }, ports).pipe(Effect.either),
       );
-      expect(ports.deleteJournalEntry).toHaveBeenCalledWith("test-recovery-1");
-    });
-  });
+      expect(result).toMatchObject({ _tag: "Left", left: { message: "disk error" } });
+      if (operation === "removeFile") expect(ports.restoreLockfile).not.toHaveBeenCalled();
+      if (operation !== "deleteJournalEntry")
+        expect(ports.deleteJournalEntry).not.toHaveBeenCalled();
+    },
+  );
 });

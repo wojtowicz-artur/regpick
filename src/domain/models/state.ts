@@ -1,40 +1,69 @@
-export type ComponentLockItem = {
-  version?: string;
-  installedAt: string;
-  source?: string;
-  dependencies?: string[];
-  files: Array<{
-    path: string;
-    hash?: string;
-  }>;
-};
+import { Schema as S } from "effect";
 
-export type RegpickLockfile = {
-  lockfileVersion: 2;
-  components: Record<string, ComponentLockItem>;
-};
+export const LOCKFILE_NAME = "regpick.lock.json";
+export const JOURNAL_NAME = ".regpick-journal.json";
 
-export type WorkflowStep =
-  | "collect_intent"
-  | "load_registry"
-  | "select_scope"
-  | "build_plan"
-  | "resolve_conflicts"
-  | "hydrate_files"
-  | "transform_files"
-  | "write_journal"
-  | "commit_files"
-  | "commit_lockfile"
-  | "reconcile_deps"
-  | "finalize";
+const component = S.Struct({
+  version: S.optional(S.String),
+  installedAt: S.String,
+  source: S.optional(S.String),
+  dependencies: S.optional(S.mutable(S.Array(S.String))),
+  files: S.mutable(
+    S.Array(
+      S.Struct({
+        path: S.NonEmptyString,
+        hash: S.optional(S.String),
+      }),
+    ),
+  ),
+});
 
-export type JournalEntry = {
-  id: string;
-  command: "add" | "update";
-  status: "pending";
-  currentStep: Extract<WorkflowStep, "write_journal">;
-  lastCompletedStep: WorkflowStep;
-  plannedFiles: string[];
-  lockfileBackup?: RegpickLockfile;
-  lockfilePath: string;
-};
+export type ComponentLockItem = typeof component.Type;
+
+export const LockfileSchema = S.Struct({
+  // Accept older files only when their component records are compatible.
+  lockfileVersion: S.Union(S.Literal(2), S.transformLiteral(1, 2)),
+  components: S.mutable(S.Record({ key: S.String, value: component })),
+});
+
+export type RegpickLockfile = typeof LockfileSchema.Type;
+
+const workflowStep = S.Literal(
+  "collect_intent",
+  "load_registry",
+  "select_scope",
+  "build_plan",
+  "resolve_conflicts",
+  "hydrate_files",
+  "transform_files",
+  "write_journal",
+  "commit_files",
+  "commit_lockfile",
+  "reconcile_deps",
+  "finalize",
+);
+
+export type WorkflowStep = typeof workflowStep.Type;
+
+export const JournalSchema = S.Struct({
+  id: S.NonEmptyString,
+  command: S.Literal("add", "update"),
+  status: S.Literal("pending"),
+  currentStep: S.Literal("write_journal"),
+  lastCompletedStep: workflowStep,
+  plannedFiles: S.Array(S.NonEmptyString),
+  plannedHashes: S.optional(
+    S.Record({ key: S.String, value: S.String.pipe(S.pattern(/^[a-f0-9]{64}$/)) }),
+  ),
+  lockfileBackup: S.optional(LockfileSchema),
+  lockfilePath: S.NonEmptyString,
+  installDependencies: S.optional(S.Boolean),
+}).pipe(
+  S.filter(
+    ({ plannedFiles, plannedHashes }) =>
+      !plannedHashes || plannedFiles.every((file) => Object.hasOwn(plannedHashes, file)),
+    { message: () => "Expected a hash for every planned file" },
+  ),
+);
+
+export type JournalEntry = typeof JournalSchema.Type;

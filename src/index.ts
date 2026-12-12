@@ -4,20 +4,13 @@ import { styleText } from "node:util";
 
 import { CommandContextTag } from "@/core/context.js";
 import { type AppError, toAppError } from "@/core/errors.js";
-import { JournalPort } from "@/execution/journal/port.js";
-import {
-  determineRecoveryAction,
-  executeRecovery,
-  type RecoveryPorts,
-} from "@/execution/journal/recovery.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
+import { recoverPending } from "@/workflows/recover.js";
 import { container } from "@/interfaces/bootstrap/container.js";
 import { buildAddIntent } from "@/interfaces/cli/commands/addCli.js";
 import { buildInitIntent } from "@/interfaces/cli/commands/initCli.js";
 import { buildListIntent } from "@/interfaces/cli/commands/listCli.js";
 import { buildPackIntent } from "@/interfaces/cli/commands/packCli.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
-import { FileSystemPort } from "@/interfaces/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { addWorkflow } from "@/workflows/add/workflow.js";
 import { initWorkflow } from "@/workflows/init/workflow.js";
@@ -82,37 +75,8 @@ function run() {
     console.log(styleText("cyan", "regpick"));
 
     const executeCommand = Effect.gen(function* () {
-      const journal = yield* JournalPort;
-      const fs = yield* FileSystemPort;
-      const lockfileOpts = yield* LockfilePort;
       const prompt = yield* PromptPort;
-
-      const pendingEntry = yield* journal.read(context.cwd);
-      if (pendingEntry) {
-        const action = determineRecoveryAction(pendingEntry);
-        if (action !== "none" && action !== "cleanup_journal") {
-          yield* prompt.warn(
-            styleText(
-              "yellow",
-              `Previous incomplete operation detected. Recovering (${action})...`,
-            ),
-          );
-
-          const ports: RecoveryPorts = {
-            removeFile: (p: string) => fs.remove(p),
-            restoreLockfile: (file, backup) => lockfileOpts.write(path.dirname(file), backup),
-            deleteJournalEntry: (_id: string) => journal.clear(context.cwd),
-            warn: (msg: string) => prompt.warn(styleText("yellow", msg)),
-          };
-
-          const result = yield* Effect.either(executeRecovery(pendingEntry, ports));
-          if (result._tag === "Left") {
-            yield* prompt.error(styleText("red", `Recovery failed: ${result.left.message}`));
-          } else {
-            yield* prompt.outro(styleText("green", "Recovery completed."));
-          }
-        }
-      }
+      yield* recoverPending(context.cwd);
 
       switch (command) {
         case "add":
