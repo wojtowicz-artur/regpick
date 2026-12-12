@@ -211,6 +211,41 @@ it("keeps projects independent when requests overlap", async () => {
   expect(missing).toMatchObject({ status: "error", error: { code: "ValidationError" } });
 });
 
+it("captures the selection, flags and exclusions before the first await", async () => {
+  const request = { registry: "ui", components: ["button"], diff: false };
+  const first = client.plan(request);
+  request.components[0] = "toolbar";
+  request.diff = true;
+  const second = client.plan(request);
+  request.registry = "unknown";
+  const [button, toolbar] = await Promise.all([first, second]);
+  expect(button).toMatchObject({ command: "add", components: [{ name: "button" }] });
+  expect(JSON.stringify(button)).not.toContain("diff");
+  expect(toolbar).toMatchObject({
+    command: "add",
+    components: [{ name: "button" }, { name: "toolbar" }],
+  });
+  expect(JSON.stringify(toolbar)).toContain("+bar");
+
+  await execa(process.execPath, [bin, "add", "ui", "toolbar", "--yes"], { cwd });
+  await manifest("changed upstream");
+  const components = ["toolbar"];
+  const exclude = ["button"];
+  const update = client.planUpdate({ components, exclude });
+  const removal = client.planRemoval({ components });
+  components[0] = "button";
+  exclude.length = 0;
+  expect(await update).toMatchObject({ status: "up_to_date" });
+  expect(await removal).toMatchObject({ command: "remove", components: [{ name: "toolbar" }] });
+});
+
+it("keeps invalid options invalid if they are deleted immediately after a call", async () => {
+  const input = { registry: "ui", components: ["button"], dryRun: false };
+  const pending = client.plan(input);
+  Reflect.deleteProperty(input, "dryRun");
+  expect(await pending).toMatchObject({ status: "error", error: { code: "ValidationError" } });
+});
+
 it("cancels a pending registry read without affecting other clients or falling back to HTTP offline", async () => {
   const controller = new AbortController();
   const active = createRegpick({ cwd, signal: controller.signal });
