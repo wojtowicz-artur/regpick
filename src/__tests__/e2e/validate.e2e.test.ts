@@ -60,7 +60,7 @@ it("checks aliases, references and packages without using project state, transfo
     schemaVersion: 1,
     command: "validate",
     status: "ok",
-    source: path.join("catalog", "registry.json"),
+    source: "catalog/registry.json",
     componentCount: 2,
     fileCount: 2,
     issues: [],
@@ -71,6 +71,16 @@ it("checks aliases, references and packages without using project state, transfo
   expect(await readdir(cwd, { recursive: true })).toEqual(before);
   expect(await readFile(path.join(cwd, JOURNAL_NAME), "utf8")).toBe("untouched journal");
   expect(await readFile(path.join(cwd, LOCKFILE_NAME), "utf8")).toBe("untouched state");
+});
+
+it("detects colliding basenames in mixed Windows and POSIX registry paths", async () => {
+  await json("registry.json", [
+    { name: "one", files: [{ path: "one\\button.ts", content: "a" }] },
+    { name: "two", files: [{ path: "two/button.ts", content: "b" }] },
+  ]);
+  expect(await validate(1)).toMatchObject({
+    issues: [{ code: "invalid_target", message: expect.stringContaining("same path") }],
+  });
 });
 
 it("keeps terminal controls out of messages while preserving structured values", async () => {

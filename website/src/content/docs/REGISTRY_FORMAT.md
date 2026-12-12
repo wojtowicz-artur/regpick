@@ -46,7 +46,12 @@ dependency and a custom output path.
 - `registryDependencies` lists other component names from the same registry.
   Both `add` and `update` check for empty references, missing names and cycles.
 - `files`: The source files for the component.
-  - `path`: The path relative to the registry root (or the file itself if local).
+  - `path` is relative to the manifest containing the file. Use forward slashes
+    for portability. The built-in local adapters also accept Windows separators
+    in relative paths, including references to other manifests. When a file
+    type maps to a directory, only the filename goes into that directory.
+    For example, `icons/check.ts` and `icons\\check.ts` in JSON both map to
+    `check.ts`. Set distinct targets for files that share a name.
   - `target` (optional): If `registry.preferManifestTarget` is enabled in your config, `regpick` will use this path instead of the one inferred from `resolve.targets`.
   - `url` (optional) points to raw file content for HTTP registries. Remote
     manifests resolve references and files relative to the containing URL.

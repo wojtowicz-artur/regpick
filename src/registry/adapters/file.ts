@@ -1,10 +1,11 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { relativeRegistryPath } from "@/domain/registrySource.js";
 import type { AdapterContext, RawRegistryData, RegistryAdapter } from "@/sdk/RegistryAdapter.js";
 import { parseManifest } from "./manifest.js";
 
 export function localPath(source: string) {
-  return source.startsWith("file://") ? fileURLToPath(source) : source;
+  return source.startsWith("file://") ? fileURLToPath(source) : relativeRegistryPath(source);
 }
 
 export function isLocalSource(source: string) {
@@ -32,7 +33,7 @@ export class FileRegistryAdapter implements RegistryAdapter {
   ): Promise<string> {
     if (!file.path) throw new Error("File path is missing");
     const manifest = localPath(item.sourceMeta.originalSource ?? "");
-    const fullPath = path.resolve(ctx.cwd, path.dirname(manifest), file.path);
+    const fullPath = path.resolve(ctx.cwd, path.dirname(manifest), relativeRegistryPath(file.path));
     const content = await ctx.fs.readFile(fullPath, "utf-8");
     return typeof content === "string" ? content : new TextDecoder().decode(content);
   }

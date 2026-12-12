@@ -222,6 +222,38 @@ async function testManager(manager) {
   );
 }
 
+// Check the same separator-sensitive paths in the Linux, macOS and Windows jobs.
+async function testPortableRegistry() {
+  const cwd = path.join(temp, "portable");
+  const cli = (...args) => execa(bin, args, { cwd, timeout: 30000 });
+  await mkdir(path.join(cwd, "catalog/items/files"), { recursive: true });
+  await writeJson(path.join(cwd, "regpick.json"), {
+    resolve: { targets: { "registry:file": "src/ui" } },
+  });
+  await writeJson(path.join(cwd, "catalog/registry.json"), [
+    { name: "button", path: "items\\button.json" },
+  ]);
+  await writeJson(path.join(cwd, "catalog/items/button.json"), {
+    name: "button",
+    files: [{ path: "files\\button.ts" }, { path: "..\\..\\label.ts", content: "label" }],
+  });
+  const source = path.join(cwd, "catalog/items/files/button.ts");
+  await writeFile(source, "first");
+  await cli("validate", "catalog");
+  await cli("add", "catalog\\registry.json", "button", "--yes");
+  const lock = path.join(cwd, "regpick.lock.json");
+  const state = await readJson(lock);
+  assert.equal(state.components.button.source, "catalog/registry.json");
+  assert.equal(await readFile(path.join(cwd, "src/ui/label.ts"), "utf8"), "label");
+  assert.equal(await readFile(path.join(cwd, "src/ui/button.ts"), "utf8"), "first");
+  state.components.button.source = "catalog\\registry.json";
+  await writeJson(lock, state);
+  await writeFile(source, "second");
+  await cli("update", "--registry", "catalog", "--yes");
+  assert.equal(await readFile(path.join(cwd, "src/ui/button.ts"), "utf8"), "second");
+  assert.deepEqual(Object.keys((await readJson(lock)).components), ["button"]);
+}
+
 // Optional network check. Compile an installation in a separate consumer
 // so dependencies in this repository cannot mask a missing package.
 async function testExamples() {
@@ -270,6 +302,7 @@ async function testExamples() {
 
 try {
   await installPackage();
+  await testPortableRegistry();
   for (const manager of managers) await testManager(manager);
   if (args.includes("--examples")) await testExamples();
 } finally {

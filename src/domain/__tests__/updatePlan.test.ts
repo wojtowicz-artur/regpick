@@ -49,6 +49,8 @@ describe("update plan core", () => {
 
   it.each([
     ["./catalog", "catalog/registry.json"],
+    ["./catalog", "catalog\\registry.json"],
+    [".\\catalog\\registry.json", "catalog/registry.json"],
     [pathToFileURL(path.resolve("catalog/registry.json")).href, "catalog/registry.json"],
     ["shadcn://button.json", "https://ui.shadcn.com/r/button.json"],
     [

@@ -2,6 +2,7 @@ import { RegistryError } from "../core/errors.js";
 import type { RegistryFile, RegistryItem } from "../domain/models/registry.js";
 import path from "node:path";
 import { itemReference, normalizeItem } from "../domain/registryModel.js";
+import { relativeRegistryPath } from "../domain/registrySource.js";
 import type { RegistryAdapter, AdapterContext } from "../sdk/RegistryAdapter.js";
 import { Effect } from "effect";
 import { isLocalSource, localPath } from "./adapters/file.js";
@@ -116,5 +117,5 @@ function resolveReference(entry: unknown, source: string) {
   if (!isLocalSource(ref)) throw new Error("Unsupported registry reference");
   return ref.startsWith("file://") || path.isAbsolute(ref)
     ? ref
-    : path.join(path.dirname(localPath(source)), ref);
+    : path.join(path.dirname(localPath(source)), relativeRegistryPath(ref));
 }

@@ -31,19 +31,23 @@ export const resolveOutputPathFromPolicy = (
 ): Effect.Effect<{ absoluteTarget: string; relativeTarget: string }, AppError> =>
   Effect.gen(function* () {
     const typeKey = file.type || item.type || "registry:file";
-    const mappedBase = config.resolve.targets[typeKey];
+    const targets = config.resolve.targets;
+    const mappedBase = Object.hasOwn(targets, typeKey) ? targets[typeKey] : undefined;
     const preferManifestTarget = config.registry.preferManifestTarget;
-    const fallbackFileName = path.basename(file.path || `${item.name}.txt`);
 
     let relativeTarget: string;
-    if (preferManifestTarget && file.target) {
-      relativeTarget = file.target;
-    } else if (mappedBase) {
-      relativeTarget = path.join(mappedBase, fallbackFileName);
-    } else if (file.target) {
+    if (file.target && (preferManifestTarget || !mappedBase)) {
       relativeTarget = file.target;
     } else {
-      relativeTarget = path.join("src", fallbackFileName);
+      // win32.basename handles both separators. Never let a source directory
+      // become part of the destination when mapping a type to a directory.
+      const name = path.win32.basename(file.path || `${item.name}.txt`);
+      if (!name || name === "." || name === "..")
+        return yield* appError(
+          "ValidationError",
+          `Missing output filename for ${item.name}. Provide a file target.`,
+        );
+      relativeTarget = path.join(mappedBase || "src", name);
     }
 
     // Allow custom path resolvers to override the fallback logic

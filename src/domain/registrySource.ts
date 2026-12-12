@@ -7,8 +7,14 @@ export function resolveRegistrySource(input: string, sources: Record<string, str
 
 const remote = /^[a-z][\w+.-]*:\/\//i;
 
+// Relative registry paths travel with a checkout. A directory adapter or
+// registry author may have written them using the other platform's separator.
+export function relativeRegistryPath(source: string) {
+  return path.win32.isAbsolute(source) ? source : source.replaceAll("\\", "/");
+}
+
 export function registryId(source: string, cwd: string) {
-  return remote.test(source) ? source : path.resolve(cwd, source);
+  return remote.test(source) ? source : path.resolve(cwd, relativeRegistryPath(source));
 }
 
 export function shadcnUrl(source: string) {

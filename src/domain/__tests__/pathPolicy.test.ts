@@ -77,6 +77,39 @@ describe("path policy core", () => {
     ).toThrowError(/Refusing to write outside project/);
   });
 
+  it.each(["icons\\check.tsx", "..\\..\\..\\check.tsx", "icons/nested\\check.tsx"])(
+    "uses only the filename of %s under the mapped directory on every platform",
+    (source) => {
+      const target = Effect.runSync(
+        resolveOutputPathFromPolicy(item, { path: source }, "/tmp/project", baseConfig),
+      );
+      expect(target.relativeTarget).toBe("src/components/ui/icons/check.tsx");
+    },
+  );
+
+  it.each([".", "..", "icons/..", "icons\\."])(
+    "refuses a directory as a filename: %s",
+    (source) => {
+      expect(() =>
+        Effect.runSync(
+          resolveOutputPathFromPolicy(item, { path: source }, "/tmp/project", baseConfig),
+        ),
+      ).toThrow(/Missing output filename/);
+    },
+  );
+
+  it("only uses explicitly configured target types", () => {
+    const target = Effect.runSync(
+      resolveOutputPathFromPolicy(
+        item,
+        { type: "toString", path: "icons/check.tsx" },
+        "/tmp/project",
+        baseConfig,
+      ),
+    );
+    expect(target.relativeTarget).toBe("src/check.tsx");
+  });
+
   it("applies path resolvers over built-in targets", () => {
     const configWithResolvers: ResolvedRegpickConfig = {
       ...baseConfig,

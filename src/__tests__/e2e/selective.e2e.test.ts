@@ -189,7 +189,7 @@ it("diagnoses previously recorded cycles without blocking unrelated updates or r
     issues: [
       {
         code: "dependency_cycle",
-        source: path.join("catalog", "registry.json"),
+        source: "catalog/registry.json",
         cycle: ["text", "label", "text"],
       },
     ],
