@@ -49,8 +49,6 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
     const { skipped } = flags.dryRun
       ? { skipped: policy === "skip" ? conflicts : [] }
       : yield* prompt.resolveConflicts(conflicts, policy);
-    if (flags.dryRun)
-      for (const file of skipped) yield* prompt.log(`skip     ${file.relativeTarget}`);
     const approved = excludeSkippedWrites(plan, skipped);
     if (!flags.dryRun && !flags.yes && approved.plannedWrites.length)
       yield* prompt.confirmInstall(approved);

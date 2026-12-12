@@ -23,7 +23,9 @@ export const createRegistryService = (
         return { raw, meta: { type: adapter.name, originalSource: raw.source } };
       },
       catch: (cause) =>
-        new RegistryError({ message: `Cannot load registry ${source}: ${String(cause)}` }),
+        new RegistryError({
+          message: `Cannot load registry ${source}: ${cause instanceof Error ? cause.message : String(cause)}`,
+        }),
     });
 
   return RegistryPort.of({
@@ -94,7 +96,7 @@ export const createRegistryService = (
           try: () => adapter.loadFileContent(file, item, adapterCtx),
           catch: (e) =>
             new RegistryError({
-              message: `[${adapter.name}] loadFileContent failed: ${String(e)}`,
+              message: `[${adapter.name}] loadFileContent failed: ${e instanceof Error ? e.message : String(e)}`,
             }),
         });
       }),

@@ -123,7 +123,10 @@ async function testManager(manager) {
   await manifest("second");
   await cli("update", "--yes");
   assert.equal(await readFile(file, "utf8"), "second");
-  await cli("update", "--check");
+  const check = JSON.parse((await cli("update", "--check", "--json")).stdout);
+  assert.equal(check.schemaVersion, 1);
+  assert.equal(check.status, "up_to_date");
+  assert.deepEqual(check.components, []);
   assert.match((await cli("status")).stdout, /clean +src\/button.ts/);
   assert.deepEqual(
     (await readdir(cwd)).filter((name) => name.startsWith(".regpick-")),

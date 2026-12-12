@@ -13,6 +13,7 @@ second CLI process.
 | Concern | Source | Test the change with |
 | --- | --- | --- |
 | Arguments, aliases for flags, command selection | `src/interfaces/cli/parser.ts` | `src/interfaces/cli/__tests__` |
+| Command results and terminal or JSON output | `src/domain/models/results.ts`, `src/interfaces/cli/output.ts` | `src/__tests__/e2e/json.e2e.test.ts` |
 | Configuration defaults and validation | `src/domain/configModel.ts`, `src/interfaces/config` | `npm run schema:generate` and the configuration tests |
 | Plugin contracts | `src/sdk` | `npm run typecheck` and the plugin tests |
 | Dependency ordering, output policy, selection and tracking | `src/domain` | `src/domain/__tests__` |
@@ -24,6 +25,12 @@ The parser converts arguments to a typed command and resolves the project direct
 once. The composition root in `src/bootstrap.ts` connects Effect services.
 A workflow requests services through their ports. Tests can supply controlled
 implementations to reproduce failures without running a real package manager.
+
+The list, inspection and preview workflows return a typed `CommandResult`.
+The CLI renders the same result for a terminal or serializes it as JSON. It
+chooses the exit code separately so a failed project check or a pending update
+retains its detailed result. Only explicit diff requests add patch text to the
+preview. The JSON renderer never serializes a raw installation plan.
 
 Plugin authors can import `PluginConfig`, `TransformContext` and `RegpickPlugin`
 as types from `regpick`. The SDK defines the settings available to a plugin.

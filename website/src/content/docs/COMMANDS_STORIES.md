@@ -123,6 +123,68 @@ configuration to verify `install.allowOutsideProject`. This can execute a
 JavaScript or TypeScript configuration file. Regpick skips loading the plugin
 modules listed in `plugins` during these checks.
 
+## Read JSON in scripts
+
+```bash
+npx regpick list ui --json
+npx regpick status --json
+npx regpick doctor --json
+npx regpick update --check --json
+npx regpick add ui button --dry-run --json
+```
+
+Each command writes one JSON object with `schemaVersion: 1` and a `status` to
+standard output. Read that object even when the exit code is 1. Keep standard
+error separate from standard output. JSON mode skips prompts, so specify a
+registry for `list` unless one is configured, and provide names or `--all` for
+`add`. For `add` and `update`, JSON requires a preview flag.
+
+| Command | Status | Exit code |
+| --- | --- | --- |
+| `list` | `ok` | 0 |
+| `status` | `ok` or `issues_found` | 0 |
+| `doctor` | `ok` or `issues_found` | 0 or 1 respectively |
+| `add --dry-run` | `preview` | 0 |
+| `update --dry-run` | `up_to_date` or `updates_available` | 0 |
+| `update --check` | `up_to_date` or `updates_available` | 0 or 1 respectively |
+| Any failed command | `error` | 1 |
+
+Use `components` for the items returned by a command. Local inspections include
+each file's path and status, an `issues` array with diagnostic codes and a
+`warnings` array for unverifiable declarations. A preview includes
+`currentVersion`, `availableVersion`, counts under `files`, the action for each
+path in `files.details`, and the proposed `packages`. Only `--diff` requests patch
+text. A `null` patch means the comparison exceeded its time limit.
+
+For example, a check can return the following object with exit code 1.
+
+```json
+{
+  "schemaVersion": 1,
+  "command": "update",
+  "status": "updates_available",
+  "components": [{
+    "name": "button",
+    "source": "registry.json",
+    "currentVersion": "1.0.0",
+    "availableVersion": "1.1.0",
+    "files": {
+      "created": 0,
+      "modified": 0,
+      "conflicts": 1,
+      "details": [{ "action": "conflict", "path": "button.ts" }]
+    }
+  }],
+  "skipped": [],
+  "packages": { "dependencies": [], "devDependencies": [] },
+  "warnings": []
+}
+```
+
+On failure, read `error.code` and `error.message`. A package conflict during
+planning also includes `error.details.conflicts` with the project declaration
+and each component's requirement.
+
 ## Pack a directory
 
 ```bash

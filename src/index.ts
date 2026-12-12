@@ -1,12 +1,20 @@
 import { Cause, Effect } from "effect";
+import { Console } from "node:console";
 import { styleText } from "node:util";
 
 import { runCommand } from "@/bootstrap.js";
 import { type AppError, toAppError } from "@/core/errors.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
+import { writeJson, writeJsonError } from "@/interfaces/cli/output.js";
 
-function printHelp(): void {
-  console.log(`
+const args = process.argv.slice(2);
+const separator = args.indexOf("--");
+// Recognize JSON even when argument validation fails. Keep ordinary config and
+// plugin console messages off the machine-readable output stream.
+const json = args.slice(0, separator < 0 ? args.length : separator).includes("--json");
+if (json) globalThis.console = new Console(process.stderr);
+
+const usage = `
 Usage:
   regpick init
   regpick list [registry-name-or-url]
@@ -25,10 +33,10 @@ Options:
   --dry-run              Preview add or update without writing files or running installs
   --diff                 Preview changes with a unified diff (implies --dry-run)
   --check                Preview updates and exit nonzero if changes are pending
+  --json                 JSON for list, status, doctor and add/update previews
   --yes                  Skip confirmation prompts where safe
   --help                 Show this help
-`);
-}
+`;
 
 function run() {
   return Effect.gen(function* () {
@@ -51,13 +59,14 @@ function run() {
       handleTerminate(reason instanceof Error ? reason : new Error(String(reason))),
     );
 
-    const intent = parseCliArgs(process.argv.slice(2));
+    const intent = parseCliArgs(args);
     if (!intent) {
-      printHelp();
+      if (json) writeJson({ status: "help", usage });
+      else console.log(usage);
       return;
     }
-    console.log(styleText("cyan", "regpick"));
-    yield* runCommand(intent, abortController.signal, styleText("green", "Done."));
+    if (!json) console.log(styleText("cyan", "regpick"));
+    process.exitCode = yield* runCommand(intent, abortController.signal);
   });
 }
 
@@ -90,7 +99,9 @@ Effect.runPromise(
   run().pipe(
     Effect.catchAllCause((cause) =>
       Effect.sync(() => {
-        handleAppError(toAppError(Cause.squash(cause)), console.error);
+        const error = toAppError(Cause.squash(cause));
+        if (json) writeJsonError(error);
+        else handleAppError(error, console.error);
         process.exitCode = 1;
       }),
     ),

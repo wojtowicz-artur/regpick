@@ -1,4 +1,5 @@
 export type PlanFlags = {
+  json?: boolean;
   dryRun?: boolean;
   diff?: boolean;
   check?: boolean;
@@ -27,7 +28,7 @@ export type InitIntent = {
 
 export type ListIntent = {
   source?: string;
-  flags: { cwd: string };
+  flags: { cwd: string; json?: boolean };
 };
 
 export type PackIntent = {
@@ -37,7 +38,7 @@ export type PackIntent = {
 };
 
 export type CommandIntent =
-  | { command: "status" | "doctor"; flags: { cwd: string } }
+  | { command: "status" | "doctor"; flags: { cwd: string; json?: boolean } }
   | ({ command: "add" } & AddIntent)
   | ({ command: "init" } & InitIntent)
   | ({ command: "list" } & ListIntent)

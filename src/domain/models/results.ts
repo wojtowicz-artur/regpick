@@ -1,0 +1,56 @@
+import type { FileChange } from "../changeSet.js";
+import type { DependencyIssue } from "../dependencies.js";
+import type { DependencyPlan } from "./plan.js";
+
+export type ListResult = {
+  command: "list";
+  status: "ok";
+  source: string;
+  components: Array<{ name: string; type: string; version: string | null }>;
+};
+
+type ComponentId = { name: string; source: string | null };
+type FileStatus = "clean" | "modified" | "missing" | "unknown" | "skipped";
+export type ProjectIssue =
+  | { code: "pending_operation"; path: string }
+  | { code: "missing_source"; component: ComponentId }
+  | { code: "missing_registry_dependency"; component: ComponentId; dependency: string }
+  | { code: "missing_file" | "unknown_hash"; component: ComponentId; path: string }
+  | { code: "missing_package"; spec: string }
+  | ({ code: "dependency_conflict" } & DependencyIssue);
+
+export type InspectionResult = {
+  command: "status" | "doctor";
+  status: "ok" | "issues_found";
+  components: Array<
+    ComponentId & {
+      version: string | null;
+      files: Array<{ path: string; status: FileStatus }>;
+    }
+  >;
+  issues: ProjectIssue[];
+  warnings: DependencyIssue[];
+};
+
+export type PreviewFile = {
+  path: string;
+  action: FileChange["action"] | "untrack";
+  diff?: string | null;
+};
+export type PreviewResult = {
+  command: "add" | "update";
+  status: "preview" | "up_to_date" | "updates_available";
+  reason?: "no_components" | "no_updates" | "no_selection";
+  components: Array<{
+    name: string;
+    source: string;
+    currentVersion: string | null;
+    availableVersion: string | null;
+    files: { created: number; modified: number; conflicts: number; details: PreviewFile[] };
+  }>;
+  skipped: string[];
+  packages: DependencyPlan;
+  warnings: DependencyIssue[];
+};
+
+export type CommandResult = ListResult | InspectionResult | PreviewResult;

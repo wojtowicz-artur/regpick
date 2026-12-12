@@ -3,7 +3,7 @@ import { ConfigTag } from "@/interfaces/config/port.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import type { AddIntent } from "@/domain/models/intent.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { planInstallation, prepareChanges } from "../changes.js";
+import { noChanges, planInstallation, prepareChanges } from "../changes.js";
 import { approveInstallation, loadSelection } from "./steps.js";
 
 export const planAdd = (intent: AddIntent) =>
@@ -15,7 +15,8 @@ export const planAdd = (intent: AddIntent) =>
     const lockfile = yield* LockfilePort;
     const previous = yield* lockfile.read(flags.cwd);
     const approved = yield* approveInstallation(plan, flags);
-    if (!approved.selectedItems.length) return;
+    const skipped = approved.skipped.map((file) => file.relativeTarget);
+    if (!approved.selectedItems.length) return noChanges("no_selection", skipped);
     const changes = yield* prepareChanges(
       "add",
       flags,
@@ -25,5 +26,5 @@ export const planAdd = (intent: AddIntent) =>
       approved.skipped,
       approved.snapshots,
     );
-    return yield* planInstallation(flags.cwd, previous, changes);
+    return yield* planInstallation(flags.cwd, previous, changes, skipped);
   });

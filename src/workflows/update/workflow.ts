@@ -8,7 +8,7 @@ import { groupBySource } from "@/domain/updatePlan.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { planInstallation, prepareChanges } from "../changes.js";
+import { noChanges, planInstallation, prepareChanges } from "../changes.js";
 
 const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) =>
   Effect.gen(function* () {
@@ -71,11 +71,11 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
     const lockfile = yield* LockfilePort;
     const previous = yield* lockfile.read(flags.cwd);
     if (!Object.keys(previous.components).length) {
-      return yield* prompt.info("No components installed. Nothing to update.");
+      return noChanges("no_components");
     }
 
     const updates = yield* detectUpdates(previous, flags);
-    if (!updates.length) return yield* prompt.info("No updates found.");
+    if (!updates.length) return noChanges("no_updates");
 
     let approved = updates;
     if (!flags.dryRun && !flags.all && !flags.yes) {
@@ -88,6 +88,6 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
       });
       approved = includeDependencies(updates, selected);
     }
-    if (!approved.length) return yield* prompt.info("No updates approved.");
+    if (!approved.length) return noChanges("no_selection");
     return yield* planInstallation(flags.cwd, previous, approved);
   });

@@ -1,6 +1,7 @@
 import { Effect, Layer } from "effect";
 import type { AppError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
+import type { CommandResult } from "@/domain/models/results.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import { ExecService } from "@/execution/exec/service.js";
 import { FileWriter, createFileWriter } from "@/execution/fileWriter.js";
@@ -13,6 +14,7 @@ import { JournalService } from "@/execution/journal/service.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { LockfileService } from "@/execution/lockfile/service.js";
 import { withProjectLock } from "@/execution/projectLock.js";
+import { presentCommand, showNoChanges } from "@/interfaces/cli/output.js";
 import { InitConfigLive } from "@/interfaces/config/init.js";
 import { readConfig } from "@/interfaces/config/loader.js";
 import { loadPlugins } from "@/interfaces/config/plugins.js";
@@ -29,7 +31,8 @@ import {
 import { RegistryPort } from "@/registry/port.js";
 import { createRegistryService } from "@/registry/service.js";
 import { planAdd } from "@/workflows/add/workflow.js";
-import { applyInstallation, previewInstallation } from "@/workflows/changes.js";
+import { applyInstallation } from "@/workflows/changes.js";
+import { previewInstallation } from "@/workflows/preview.js";
 import { initWorkflow } from "@/workflows/init/workflow.js";
 import { inspectProject } from "@/workflows/inspect.js";
 import { listWorkflow } from "@/workflows/list/workflow.js";
@@ -80,7 +83,7 @@ function withWriteServices<R>(cwd: string, operation: Effect.Effect<void, AppErr
 export function commandProgram(
   intent: CommandIntent,
   signal?: AbortSignal,
-): Effect.Effect<void, AppError, FileSystemPort | PromptPort> {
+): Effect.Effect<CommandResult | void, AppError, FileSystemPort | PromptPort> {
   const { cwd } = intent.flags;
   switch (intent.command) {
     case "status":
@@ -109,16 +112,14 @@ export function commandProgram(
       const planning = intent.command === "add" ? planAdd(intent) : planUpdate(intent);
       if (intent.flags.dryRun) {
         return planning.pipe(
-          Effect.flatMap((pending) =>
-            pending ? previewInstallation(intent.flags, pending) : Effect.void,
-          ),
+          Effect.flatMap((pending) => previewInstallation(intent.command, intent.flags, pending)),
           Effect.provide(registry),
           Effect.provideService(LockfilePort, LockfileService),
         );
       }
       const install = planning.pipe(
         Effect.flatMap((pending) => {
-          if (!pending) return Effect.void;
+          if ("reason" in pending) return showNoChanges(pending.reason);
           return applyInstallation(intent.command, intent.flags, pending).pipe(
             Effect.provideService(ExecPort, ExecService),
             Effect.provideServiceEffect(FileWriter, Effect.map(FileSystemPort, createFileWriter)),
@@ -133,9 +134,9 @@ export function commandProgram(
   }
 }
 
-export function runCommand(intent: CommandIntent, signal: AbortSignal, done: string) {
+export function runCommand(intent: CommandIntent, signal: AbortSignal) {
   return commandProgram(intent, signal).pipe(
-    Effect.tap(() => Effect.flatMap(PromptPort, (prompt) => prompt.outro(done))),
+    Effect.flatMap((result) => presentCommand(intent, result)),
     Effect.provide(Layer.merge(createNodeFileSystemLive(), createClackPromptLive())),
   );
 }

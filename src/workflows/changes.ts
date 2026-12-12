@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
-import { planDependencies } from "@/domain/dependencies.js";
+import { planDependencies, type DependencyIssue } from "@/domain/dependencies.js";
+import type { PreviewResult } from "@/domain/models/results.js";
 import {
   buildChangeSet,
   findComponent,
@@ -18,7 +19,6 @@ import type {
 } from "@/domain/models/index.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { showPreview } from "./preview.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
 import {
@@ -74,12 +74,22 @@ export const prepareChanges = (
     );
   });
 
-type Installation = { plan: ChangeSet; packages: DependencyPlan };
+export type Installation = {
+  plan: ChangeSet;
+  packages: DependencyPlan;
+  warnings: DependencyIssue[];
+  skipped: string[];
+};
+
+export function noChanges(reason: NonNullable<PreviewResult["reason"]>, skipped: string[] = []) {
+  return { reason, skipped };
+}
 
 export const planInstallation = (
   cwd: string,
   previous: RegpickLockfile,
   changes: ComponentChange[],
+  skipped: string[] = [],
 ) =>
   Effect.gen(function* () {
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
@@ -94,27 +104,17 @@ export const planInstallation = (
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,
         details: { conflicts },
       });
-    const prompt = yield* PromptPort;
-    for (const issue of unverified) yield* prompt.warn(describeDependency(issue));
-    return { plan, packages };
-  });
-
-export const previewInstallation = (flags: AddFlags, { plan, packages }: Installation) =>
-  Effect.gen(function* () {
-    yield* showPreview(plan, packages, Boolean(flags.diff));
-    if (flags.check)
-      return yield* new ValidationError({
-        message: `Updates available for ${plan.changes.length} component(s).`,
-      });
+    return { plan, packages, warnings: unverified, skipped };
   });
 
 export const applyInstallation = (
   command: "add" | "update",
   flags: AddFlags,
-  { plan, packages }: Installation,
+  { plan, packages, warnings }: Installation,
 ) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
+    for (const issue of warnings) yield* prompt.warn(describeDependency(issue));
     const { changes, cwd } = plan;
     const conflicts = changes.flatMap((change) =>
       change.files.filter((file) => file.action === "conflict").map((file) => file.path),

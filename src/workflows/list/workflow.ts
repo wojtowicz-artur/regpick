@@ -1,40 +1,34 @@
-import { ConfigTag } from "@/interfaces/config/port.js";
-import { type AppError } from "@/core/errors.js";
+import { Effect } from "effect";
+import { ValidationError } from "@/core/errors.js";
 import { resolveListSourceDecision } from "@/domain/listCore.js";
-import { type ListIntent } from "@/domain/models/intent.js";
+import type { ListIntent } from "@/domain/models/intent.js";
+import type { ListResult } from "@/domain/models/results.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { Effect } from "effect";
 
-export const listWorkflow = (
-  intent: ListIntent,
-): Effect.Effect<void, AppError, RegistryPort | PromptPort | ConfigTag> =>
+export const listWorkflow = (intent: ListIntent) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
-    const prompt = yield* PromptPort;
     const config = yield* ConfigTag;
-
-    const sources = config.registry.sources;
-
-    const { source, requiresPrompt } = resolveListSourceDecision(intent.source, sources);
-
-    let finalSource = source;
-
-    if (requiresPrompt || !finalSource) {
-      finalSource = yield* prompt.text({
-        message: "Enter registry URL to list components from:",
+    let { source } = resolveListSourceDecision(intent.source, config.registry.sources);
+    if (!source && !intent.flags.json) {
+      const prompt = yield* PromptPort;
+      source = yield* prompt.text({ message: "Enter registry URL to list components from:" });
+    }
+    if (!source)
+      return yield* new ValidationError({
+        message: "Specify a registry for list or configure a registry source.",
       });
-    }
-
-    if (!finalSource) {
-      return;
-    }
-
-    yield* prompt.info(`Translating registry from ${finalSource}...`);
-    const manifest = yield* registry.loadManifest(finalSource);
-
-    yield* prompt.success(`Registry loaded (${manifest.items.length} items)`);
-    for (const item of manifest.items) {
-      yield* prompt.info(`- ${item.name} [${item.type}]`);
-    }
+    const manifest = yield* registry.loadManifest(source);
+    return {
+      command: "list",
+      status: "ok",
+      source: manifest.source,
+      components: manifest.items.map(({ name, type, version }) => ({
+        name,
+        type,
+        version: version ?? null,
+      })),
+    } satisfies ListResult;
   });

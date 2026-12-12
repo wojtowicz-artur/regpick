@@ -5,6 +5,7 @@ import type { CommandIntent } from "@/domain/models/intent.js";
 import { parseSelectedNames } from "@/domain/selection.js";
 
 const options = {
+  json: { type: "boolean" },
   "dry-run": { type: "boolean" },
   diff: { type: "boolean" },
   check: { type: "boolean" },
@@ -19,13 +20,13 @@ const options = {
 } as const;
 
 const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof options)[]> = {
-  doctor: [],
-  status: [],
-  add: ["dry-run", "diff", "yes", "all", "overwrite", "select", "components"],
+  doctor: ["json"],
+  status: ["json"],
+  add: ["dry-run", "diff", "yes", "all", "overwrite", "select", "components", "json"],
   init: ["yes", "force"],
-  list: [],
+  list: ["json"],
   pack: ["force"],
-  update: ["dry-run", "diff", "check", "yes", "all", "overwrite"],
+  update: ["dry-run", "diff", "check", "yes", "all", "overwrite", "json"],
 };
 
 function parseOptions(args: string[]) {
@@ -57,18 +58,23 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
       throw new ValidationError({ message: `Expected a value for --${option}.` });
   }
   const cwd = path.resolve(values.cwd ?? ".");
-  const { yes, all, force, overwrite } = values;
+  const { yes, all, force, overwrite, json } = values;
   const preview = {
+    json,
     dryRun: values["dry-run"] || values.diff || values.check,
     diff: values.diff,
     check: values.check,
   };
+  if (json && (command === "add" || command === "update") && !preview.dryRun)
+    throw new ValidationError({
+      message: `Use ${command} --dry-run with --json to preview changes.`,
+    });
   switch (command) {
     case "status":
     case "doctor":
       if (source !== undefined)
         throw new ValidationError({ message: `Run ${command} without arguments.` });
-      return { command, flags: { cwd } };
+      return { command, flags: { cwd, json } };
     case "init":
       if (source !== undefined)
         throw new ValidationError({ message: "Use init --cwd to select a project directory." });
@@ -76,7 +82,7 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
     case "list":
       if (rest.length)
         throw new ValidationError({ message: "Expected at most one registry for list." });
-      return { command, source, flags: { cwd } };
+      return { command, source, flags: { cwd, json } };
     case "add": {
       if (!source) throw new ValidationError({ message: "Missing registry source for 'add'." });
       const components = [
@@ -88,6 +94,8 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
         throw new ValidationError({ message: "Choose either --all or specific components." });
       if (!components.length && (values.select || values.components))
         throw new ValidationError({ message: "Expected a non-empty list of component names." });
+      if (json && !all && !components.length)
+        throw new ValidationError({ message: "Select component names or --all for add --json." });
       return { command, source, flags: { cwd, yes, all, overwrite, components, ...preview } };
     }
     case "pack":

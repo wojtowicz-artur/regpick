@@ -1,13 +1,13 @@
 import { Effect } from "effect";
 import path from "node:path";
-import { type AppError, ValidationError } from "@/core/errors.js";
-import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
-import { FileSystemPort } from "@/execution/fs/port.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
-import { componentPackages, describeDependency, readDeclaredPackages } from "./dependencies.js";
-import { planDependencies } from "@/domain/dependencies.js";
+import type { AppError } from "@/core/errors.js";
 import { findComponent } from "@/domain/changeSet.js";
+import { planDependencies } from "@/domain/dependencies.js";
+import type { InspectionResult } from "@/domain/models/results.js";
+import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
+import { LockfilePort } from "@/execution/lockfile/port.js";
+import { componentPackages, readDeclaredPackages } from "./dependencies.js";
 import { checkOwnership, inspectTargets } from "./targets.js";
 
 export const inspectProject = (
@@ -19,32 +19,28 @@ export const inspectProject = (
     // A project-local inspection needs no executable configuration or plugin modules.
     const allowOutside = yield* Effect.cached(readExternalAccess);
     const fs = yield* FileSystemPort;
-    const prompt = yield* PromptPort;
     const lockfile = yield* LockfilePort;
     const state = yield* lockfile.read(cwd);
-    let problems = 0;
+    const result: InspectionResult = {
+      command,
+      status: "ok",
+      components: [],
+      issues: [],
+      warnings: [],
+    };
+    const { issues } = result;
     for (const file of [PROJECT_LOCK, JOURNAL_NAME]) {
-      if (yield* fs.pathExists(path.join(cwd, file))) {
-        problems++;
-        yield* prompt.warn(
-          `${file} present. A write may be active or interrupted. Check again after it completes.`,
-        );
-      }
+      if (yield* fs.pathExists(path.join(cwd, file)))
+        issues.push({ code: "pending_operation", path: file });
     }
     yield* checkOwnership(cwd, state, state);
-    const entries = Object.entries(state.components);
-    if (!entries.length) yield* prompt.info("No components installed.");
-    for (const [key, record] of entries) {
-      yield* prompt.log(
-        `${record.name ?? key} @ ${record.version ?? "unknown"} (${record.source ?? "missing registry source"})`,
-      );
-      if (!record.source) problems++;
+    for (const [key, record] of Object.entries(state.components)) {
+      const component = { name: record.name ?? key, source: record.source ?? null };
+      if (!record.source) issues.push({ code: "missing_source", component });
       else if (command === "doctor") {
         for (const name of record.registryDependencies ?? []) {
-          if (!findComponent(state, cwd, record.source, name)) {
-            yield* prompt.warn(`Missing registry dependency: ${name}`);
-            problems++;
-          }
+          if (!findComponent(state, cwd, record.source, name))
+            issues.push({ code: "missing_registry_dependency", component, dependency: name });
         }
       }
       const { snapshots } = yield* inspectTargets(
@@ -52,6 +48,7 @@ export const inspectProject = (
         record.files.map((file) => file.path),
         allowOutside,
       );
+      const files: InspectionResult["components"][number]["files"] = [];
       for (const file of record.files) {
         const current = snapshots.get(file.path)!.hash;
         const status =
@@ -62,29 +59,27 @@ export const inspectProject = (
               : current === file.hash
                 ? "clean"
                 : "modified";
-        if (status === "missing" || status === "unknown") problems++;
-        if (command === "status" || status !== "clean")
-          yield* prompt.log(`  ${status.padEnd(10)} ${file.path}`);
+        if (status === "missing" || status === "unknown")
+          issues.push({
+            code: status === "missing" ? "missing_file" : "unknown_hash",
+            component,
+            path: file.path,
+          });
+        files.push({ path: file.path, status });
       }
-      for (const file of record.skippedPaths ?? []) yield* prompt.log(`  skipped    ${file}`);
+      for (const file of record.skippedPaths ?? []) files.push({ path: file, status: "skipped" });
+      result.components.push({ ...component, version: record.version ?? null, files });
     }
     if (command === "doctor") {
-      const {
-        packages: missing,
-        conflicts,
-        unverified,
-      } = planDependencies(componentPackages(state), yield* readDeclaredPackages(cwd));
-      for (const issue of [...conflicts, ...unverified])
-        yield* prompt.warn(describeDependency(issue));
-      problems += conflicts.length;
-      for (const spec of [...missing.dependencies, ...missing.devDependencies]) {
-        yield* prompt.warn(`Undeclared package in package.json: ${spec}`);
-        problems++;
-      }
-      if (problems)
-        return yield* new ValidationError({
-          message: `Found ${problems} project issue(s). Review the entries above.`,
-        });
-      yield* prompt.success("Project checks passed.");
+      const { packages, conflicts, unverified } = planDependencies(
+        componentPackages(state),
+        yield* readDeclaredPackages(cwd),
+      );
+      for (const issue of conflicts) issues.push({ code: "dependency_conflict", ...issue });
+      result.warnings.push(...unverified);
+      for (const spec of [...packages.dependencies, ...packages.devDependencies])
+        issues.push({ code: "missing_package", spec });
     }
+    if (issues.length) result.status = "issues_found";
+    return result;
   });

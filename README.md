@@ -25,11 +25,14 @@ npx regpick status
 npx regpick doctor
 npx regpick update --diff
 npx regpick update --check
+npx regpick update --check --json
 ```
 
 These commands leave project files, dependencies and pending journals untouched.
 Use `update --check` in CI to fail when updates are available or a registry cannot
-be checked. Run `update` to select changes. Conflicting edits require an explicit
+be checked. Add `--json` to distinguish `updates_available` from `error` in scripts.
+JSON output also works with `list`, `status`, `doctor` and installation previews.
+Run `update` to select changes. Conflicting edits require an explicit
 `--overwrite`. See the [command guide](website/src/content/docs/COMMANDS_STORIES.md).
 
 ## Development
