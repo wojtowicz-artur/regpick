@@ -64,7 +64,7 @@ function plannedPackages(selected: RegistryItem[]) {
   const requests = selected.map(
     (item) => planComponent("registry.json", item, undefined, [], [], "add", false).packages,
   );
-  return planDependencies(selected, new Map(), requests).packages;
+  return planDependencies(selected, new Map(), { check: selected, install: requests }).packages;
 }
 
 describe("add plan core", () => {

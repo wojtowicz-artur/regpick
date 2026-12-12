@@ -42,8 +42,23 @@ it("distinguishes missing and incompatible versions and reports all contributing
 it("checks new requests against retained components without installing unrelated packages", () => {
   const installed = { name: "button", dependencies: ["react@18", "old"] };
   const incoming = { name: "dialog", dependencies: ["react@19"], devDependencies: [] };
-  const result = planDependencies([installed, incoming], new Map(), [incoming]);
+  const result = planDependencies([installed, incoming], new Map(), {
+    check: [incoming],
+    install: [incoming],
+  });
   expect(result.conflicts).toMatchObject([{ package: "react", reason: "incompatible" }]);
+  expect(result.packages.dependencies).toEqual([]);
+});
+
+it("rechecks affected requirements without reinstalling old packages or blocking unrelated work", () => {
+  const button = { name: "button", dependencies: ["react@18", "not-requested"] };
+  const legacy = { name: "legacy", dependencies: ["other@1"] };
+  const declarations = new Map([
+    ["react", "19"],
+    ["other", "2"],
+  ]);
+  const result = planDependencies([button, legacy], declarations, { check: [button], install: [] });
+  expect(result.conflicts.map(({ package: name }) => name)).toEqual(["react"]);
   expect(result.packages.dependencies).toEqual([]);
 });
 

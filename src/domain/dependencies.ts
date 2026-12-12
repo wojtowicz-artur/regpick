@@ -42,26 +42,33 @@ function resolveVersion(requirements: Requirement[], declared?: string) {
   return { version: opaque[0] ?? common };
 }
 
-// On update, only newly requested packages are install candidates. Constraints
-// on those names also come from retained components in the next lockfile.
+function packageNames(plans: Iterable<Partial<DependencyPlan>>) {
+  const names = new Set<string>();
+  for (const plan of plans) {
+    for (const spec of plan.dependencies ?? []) names.add(parseSpec(spec).name);
+    for (const spec of plan.devDependencies ?? []) names.add(parseSpec(spec).name);
+  }
+  return names;
+}
+
+// Check every affected package against the whole proposed lockfile. Only
+// newly requested packages may trigger an install during an update.
 export function planDependencies(
   components: readonly ComponentPackages[],
   declared: ReadonlyMap<string, string>,
-  requests?: readonly DependencyPlan[],
+  selection?: {
+    check: Iterable<Partial<DependencyPlan>>;
+    install: readonly DependencyPlan[];
+  },
 ) {
-  const requested =
-    requests &&
-    new Set(
-      requests
-        .flatMap((r) => [...r.dependencies, ...r.devDependencies])
-        .map((spec) => parseSpec(spec).name),
-    );
+  const checked = selection && packageNames(selection.check);
+  const requested = selection && packageNames(selection.install);
   const groups = new Map<string, { kind: keyof DependencyPlan; requirements: Requirement[] }>();
   for (const kind of ["dependencies", "devDependencies"] as const) {
     for (const component of components) {
       for (const spec of new Set(component[kind])) {
         const { name, version } = parseSpec(spec);
-        if (requested && !requested.has(name)) continue;
+        if (checked && !checked.has(name)) continue;
         const group = groups.get(name) ?? { kind, requirements: [] };
         group.requirements.push({ component: component.name, source: component.source, version });
         groups.set(name, group);
@@ -78,7 +85,7 @@ export function planDependencies(
     if (reason) {
       const issues = reason === "unverified" ? unverified : conflicts;
       issues.push({ package: name, declared: current, requirements, reason });
-    } else if (current === undefined) {
+    } else if (current === undefined && (!requested || requested.has(name))) {
       packages[kind].push(version ? name + "@" + version : name);
     }
   }

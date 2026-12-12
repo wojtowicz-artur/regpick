@@ -65,6 +65,12 @@ and installation both stop. Review the project declaration and each component
 listed in the diagnostic. Choose compatible components or adjust the project
 declaration first. Neither `--yes` nor `--overwrite` bypasses this check.
 
+An update rechecks package requirements even when only a source file changes.
+This includes requirements of unchanged registry dependencies. A conflict in
+an unrelated component does not block a selective update. Regpick offers to
+install only newly requested packages. Use `doctor` to find missing packages
+that you skipped earlier.
+
 Regpick passes package manager specifications such as `ui@workspace:*`, Git URLs
 and local paths through unchanged. It warns when it cannot compare an existing
 declaration with a request and keeps the project's declaration. If a missing

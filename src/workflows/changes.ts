@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
-import { planDependencies } from "@/domain/dependencies.js";
+import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
 import type { DependencyIssue, PreviewResult } from "@/domain/models/results.js";
 import {
   buildChangeSet,
@@ -100,11 +100,17 @@ export const planInstallation = (
   Effect.gen(function* () {
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
+    for (const record of plan.required)
+      for (const spec of [...(record.dependencies ?? []), ...(record.devDependencies ?? [])])
+        if (!isPackageSpec(spec))
+          return yield* new ValidationError({
+            message: `Invalid dependency specification in registry for ${record.name}: ${JSON.stringify(spec)}`,
+          });
     const declarations = yield* readDeclaredPackages(cwd);
     const { packages, conflicts, unverified } = planDependencies(
       componentPackages(plan.next),
       declarations,
-      changes.map((change) => change.packages),
+      { check: plan.required, install: changes.map((change) => change.packages) },
     );
     if (conflicts.length)
       return yield* new ValidationError({

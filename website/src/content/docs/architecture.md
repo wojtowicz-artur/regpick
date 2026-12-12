@@ -83,9 +83,10 @@ file in a component can remove it from the selection. A component that only
 declares packages stays in the selection.
 
 After selection, `planComponent` in `src/domain/changeSet.ts` determines what
-each component requests. An update requests only packages added since the last
-recorded version. For each requested package name the planner collects all
-constraints from the proposed lockfile, including other installed components.
+each component requests. An update requests installation only for packages
+added since the last recorded version. Validation covers all packages required
+by the changed components and their transitive registry dependencies. For each
+of these names the planner collects constraints from the entire proposed lockfile.
 It compares them with the declarations in `package.json`. Runtime requirements
 take priority over development ones. The `doctor` command uses the same planner
 for every package in the current lockfile.
