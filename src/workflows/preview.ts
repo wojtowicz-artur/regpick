@@ -10,24 +10,9 @@ export const previewInstallation = (
   pending: Installation | ReturnType<typeof noChanges>,
 ) =>
   Effect.gen(function* () {
-    const result: PreviewResult = {
-      command,
-      status: command === "add" ? "preview" : "up_to_date",
-      components: [],
-      skipped: pending.skipped,
-      packages: { dependencies: [], devDependencies: [] },
-      warnings: [],
-    };
-    if ("reason" in pending) {
-      result.reason = pending.reason;
-      return result;
-    }
-
-    const { plan, packages, warnings } = pending;
-    if (command === "update") result.status = "updates_available";
-    result.packages = packages;
-    result.warnings = warnings;
-    for (const change of plan.changes) {
+    const components: PreviewResult["components"] = [];
+    const changes = "plan" in pending ? pending.plan.changes : [];
+    for (const change of changes) {
       const { source, item } = change;
       const details: PreviewFile[] = [];
       const files = { created: 0, modified: 0, conflicts: 0, details };
@@ -42,7 +27,7 @@ export const previewInstallation = (
           entry.diff = yield* fileDiff(file);
       }
       for (const path of change.detached) details.push({ action: "untrack", path });
-      result.components.push({
+      components.push({
         name: item.name,
         source,
         currentVersion: change.previous?.version ?? null,
@@ -50,5 +35,19 @@ export const previewInstallation = (
         files,
       });
     }
-    return result;
+    const summary =
+      "reason" in pending
+        ? {
+            reason: pending.reason,
+            packages: { dependencies: [], devDependencies: [] },
+            warnings: [],
+          }
+        : { packages: pending.packages, warnings: pending.warnings };
+    const data = { components, skipped: pending.skipped, ...summary };
+    if (command === "add") return { command, status: "preview", ...data } satisfies PreviewResult;
+    return {
+      command,
+      status: changes.length ? "updates_available" : "up_to_date",
+      ...data,
+    } satisfies PreviewResult;
   });

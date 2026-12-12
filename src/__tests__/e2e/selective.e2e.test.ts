@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { readResult } from "../helpers/jsonResult.js";
 import { JOURNAL_NAME, LOCKFILE_NAME, type RegpickLockfile } from "@/domain/models/state.js";
 
 const bin = path.resolve("bin/regpick.js");
@@ -55,7 +56,7 @@ it("previews and applies explicit names and transitive dependencies through unch
     { cwd, reject: false },
   );
   expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout)).toMatchObject({
+  expect(readResult(result.stdout)).toMatchObject({
     status: "updates_available",
     components: [
       { name: "text", currentVersion: "1", availableVersion: "2" },

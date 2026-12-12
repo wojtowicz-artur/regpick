@@ -38,6 +38,13 @@ chooses the exit code separately so a failed project check or a pending update
 retains its detailed result. Only explicit diff requests add patch text to the
 preview. The JSON renderer never serializes a raw installation plan.
 
+`npm run schema:generate` emits the configuration and CLI result schemas.
+The result models in `src/domain/models/results.ts` provide the TypeScript
+types. `src/interfaces/cli/resultSchema.ts` adds the version field, help
+response and application error codes. End-to-end tests check real stdout
+against the published `regpick.result.schema.json` with Ajv. The CLI uses
+type-only imports for these models and loads no result validator at runtime.
+
 Plugin authors can import `PluginConfig`, `TransformContext` and `RegpickPlugin`
 as types from `regpick`. The SDK defines the settings available to a plugin.
 Type tests compare `RegpickConfigInput` and `RegpickConfig` with the schema's
@@ -62,7 +69,7 @@ Every command uses filesystem and prompt services. After parsing the intent,
 | `validate` | Resolve registry dependencies and output paths, check package requirements and read all source files without installing components. |
 | `remove` | Read the lockfile and inspect ownership and file hashes. Resolve configured aliases only with `--registry`. The write path also uses the project lock and journal. |
 | `init`, `pack` | Lock the project and check for pending recovery. Only `init` needs the configuration writer. |
-| `add`, `update` with a preview flag | Load the registry and lockfile, then show the proposed changes. Only `--diff` loads the diff library. |
+| `add`, `update` with a preview flag | Load the registry and lockfile, then show the proposed changes. Patches and eligible three-way merges load the diff library on demand. |
 | `add`, `update` with writes | Hold the project lock, check for recovery, plan changes and provide the file writer for a pending installation. The process runner loads Execa when it has a command to run. |
 
 The tests in `src/__tests__/bootstrap.test.ts` exercise these branches.

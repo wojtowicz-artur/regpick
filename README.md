@@ -32,6 +32,7 @@ These commands leave project files, dependencies and pending journals untouched.
 Use `update --check` in CI to fail when updates are available or a registry cannot
 be checked. Add `--json` to distinguish `updates_available` from `error` in scripts.
 JSON output also works with `list`, `validate`, `status`, `doctor` and installation previews.
+Validate the output with the [v1 result schema](regpick.result.schema.json).
 Run `update` in a terminal to compare conflicting files and choose which edits
 to keep. Unattended updates stop on conflicts unless you pass `--overwrite`.
 See the [command guide](website/src/content/docs/COMMANDS_STORIES.md).
@@ -116,8 +117,10 @@ Use `npm run test:package -- npm pnpm yarn bun` with those tools on your PATH
 to exercise automatic detection and installation of local fixture packages.
 CI tests the packed CLI on Linux, Windows and macOS, including a separate
 Linux check on the minimum supported runtime, Node.js 20.12.0.
-Run `npm run schema:generate` after changing the [configuration model](src/domain/configModel.ts).
-Tests compare the published JSON schema with the model and validate representative configurations.
+
+Run `npm run schema:generate` after changing the [configuration](src/domain/configModel.ts)
+or [result](src/domain/models/results.ts) models. Tests check both published
+schemas against the models, sample configurations and actual CLI responses.
 
 The documentation site uses Astro 7 and has a separate lockfile. Use Node.js 24 for this workflow.
 Run `npm ci --prefix website` and `npm run docs:dev` from the repository root.

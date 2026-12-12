@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { readResult } from "../helpers/jsonResult.js";
 import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 
@@ -15,7 +16,7 @@ let cwd: string;
 let cache: string;
 const run = (...args: string[]) =>
   execa(process.execPath, [bin, ...args], { cwd, env: { REGPICK_CACHE_DIR: cache } });
-const json = async (...args: string[]) => JSON.parse((await run(...args, "--json")).stdout);
+const json = async (...args: string[]) => readResult((await run(...args, "--json")).stdout);
 const preview = async (...args: string[]) =>
   (await json("update", "card", "--merge", "--dry-run", ...args)).components[0].files;
 const add = (...args: string[]) => run("add", "registry.json", "card", "--yes", ...args);

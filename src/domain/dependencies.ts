@@ -1,22 +1,16 @@
 import { Range } from "semver";
 import type { DependencyPlan } from "./models/plan.js";
+import type { DependencyIssue } from "./models/results.js";
 import { intersectRanges } from "./versionRanges.js";
 
 type ComponentPackages = Partial<DependencyPlan> & { name: string; source?: string };
-type Requirement = { component: string; source?: string; version?: string };
+type Requirement = DependencyIssue["requirements"][number];
 
 // A manifest may supply package specs, never package manager flags.
 export function isPackageSpec(spec: string) {
   const value = spec.trim();
   return value.length > 0 && !value.startsWith("-") && !spec.includes("\0") && !/[\r\n]/.test(spec);
 }
-
-export type DependencyIssue = {
-  package: string;
-  declared?: string;
-  requirements: Requirement[];
-  reason: "incompatible" | "ambiguous" | "unverified";
-};
 
 function parseSpec(spec: string) {
   // A named spec can contain more @ signs, slashes or spaces after the name.

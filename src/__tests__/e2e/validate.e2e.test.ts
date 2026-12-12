@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { readResult } from "../helpers/jsonResult.js";
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 
 const bin = path.resolve("bin/regpick.js");
@@ -20,10 +21,7 @@ const run = (source: string, ...args: string[]) =>
 async function validate(code: number, source = "registry.json") {
   const { stdout, stderr, exitCode } = await run(source, "--json");
   expect(exitCode, stderr || stdout).toBe(code);
-  expect(stdout.split("\n")).toHaveLength(1);
-  const output = JSON.parse(stdout);
-  expect(output.schemaVersion).toBe(1);
-  return output;
+  return readResult(stdout);
 }
 
 beforeEach(async () => {

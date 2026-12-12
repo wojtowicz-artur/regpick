@@ -90,7 +90,7 @@ export function appError(kind: AppErrorKind, message: string, cause?: unknown): 
   }
 }
 
-const appErrorTags = new Set<AppErrorKind>([
+export const appErrorKinds = [
   "ConfigError",
   "RegistryError",
   "InstallError",
@@ -101,7 +101,8 @@ const appErrorTags = new Set<AppErrorKind>([
   "JsonError",
   "NetworkError",
   "PluginError",
-]);
+] as const satisfies readonly AppErrorKind[];
+const appErrorTags = new Set<AppErrorKind>(appErrorKinds);
 
 export function toAppError(error: unknown, fallbackKind: AppErrorKind = "RuntimeError"): AppError {
   if (

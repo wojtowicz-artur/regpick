@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { stripVTControlCharacters, styleText } from "node:util";
-import { type AppError, ValidationError } from "@/core/errors.js";
+import { type AppError, type AppErrorKind, ValidationError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
 import type {
   CommandResult,
@@ -16,7 +16,7 @@ import { describeFile } from "@/workflows/merge.js";
 export function writeJson(
   result:
     | CommandResult
-    | { status: "error"; error: { code: string; message: string; details?: unknown } }
+    | { status: "error"; error: { code: AppErrorKind; message: string; details?: unknown } }
     | { status: "help"; usage: string },
 ) {
   process.stdout.write(JSON.stringify({ schemaVersion: 1, ...result }) + "\n");

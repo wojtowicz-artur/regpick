@@ -1,104 +1,171 @@
-import type { FileChange } from "../changeSet.js";
-import type { DependencyIssue } from "../dependencies.js";
-import type { DependencyPlan } from "./plan.js";
+import { Schema as S } from "effect";
 
-export type ListResult = {
-  command: "list";
-  status: "ok";
-  source: string;
-  components: Array<{ name: string; type: string; version: string | null }>;
+// The workflows use these types without loading the schema at runtime.
+// npm run schema:generate derives the wire contract from the same shapes.
+const text = S.String;
+const nullable = S.NullOr(text);
+const count = S.Int.check(S.isGreaterThanOrEqualTo(0));
+const component = { name: text, source: nullable };
+const componentId = S.Struct(component).annotate({ identifier: "ComponentId" });
+const findings = S.Literals(["ok", "issues_found"]);
+const requirement = S.Struct({
+  component: text,
+  source: S.optionalKey(text),
+  version: S.optionalKey(text),
+});
+const dependency = {
+  package: text,
+  declared: S.optionalKey(text),
+  requirements: S.mutable(S.Array(requirement)),
+  reason: S.Literals(["incompatible", "ambiguous", "unverified"]),
 };
+export const dependencyIssue = S.Struct(dependency).annotate({ identifier: "DependencyIssue" });
+const conflict = S.Struct({ code: S.Literal("dependency_conflict"), ...dependency }).annotate({
+  identifier: "DependencyConflict",
+});
+export type DependencyIssue = typeof dependencyIssue.Type;
 
-type ComponentId = { name: string; source: string | null };
-type FileStatus = "clean" | "modified" | "missing" | "unknown" | "skipped";
-export type ProjectIssue =
-  | { code: "pending_operation"; path: string }
-  | { code: "missing_source"; component: ComponentId }
-  | { code: "missing_registry_dependency"; component: ComponentId; dependency: string }
-  | { code: "missing_file" | "unknown_hash"; component: ComponentId; path: string }
-  | { code: "missing_package"; spec: string }
-  | ({ code: "dependency_conflict" } & DependencyIssue);
+export const list = S.Struct({
+  command: S.Literal("list"),
+  status: S.Literal("ok"),
+  source: text,
+  components: S.Array(S.Struct({ name: text, type: text, version: nullable })),
+});
+export type ListResult = typeof list.Type;
 
-export type InspectionResult = {
-  command: "status" | "doctor";
-  status: "ok" | "issues_found";
-  components: Array<
-    ComponentId & {
-      version: string | null;
-      files: Array<{ path: string; status: FileStatus }>;
-    }
-  >;
-  issues: ProjectIssue[];
-  warnings: DependencyIssue[];
+const projectIssue = S.Union([
+  S.Struct({ code: S.Literal("pending_operation"), path: text }),
+  S.Struct({ code: S.Literal("missing_source"), component: componentId }),
+  S.Struct({
+    code: S.Literal("missing_registry_dependency"),
+    component: componentId,
+    dependency: text,
+  }),
+  S.Struct({
+    code: S.Literals(["missing_file", "unknown_hash"]),
+    component: componentId,
+    path: text,
+  }),
+  S.Struct({ code: S.Literal("missing_package"), spec: text }),
+  conflict,
+]).annotate({ identifier: "ProjectIssue" });
+const inspectedFile = S.Struct({
+  path: text,
+  status: S.Literals(["clean", "modified", "missing", "unknown", "skipped"]),
+});
+export const inspection = S.Struct({
+  command: S.Literals(["status", "doctor"]),
+  status: S.mutableKey(findings),
+  components: S.mutable(
+    S.Array(
+      S.Struct({
+        ...component,
+        version: nullable,
+        files: S.mutable(S.Array(inspectedFile)),
+      }),
+    ),
+  ),
+  issues: S.mutable(S.Array(projectIssue)),
+  warnings: S.mutable(S.Array(dependencyIssue)),
+});
+export type InspectionResult = typeof inspection.Type;
+
+const previewFile = S.Struct({
+  path: text,
+  action: S.Literals(["create", "replace", "merge", "preserve", "sync", "conflict", "untrack"]),
+  mergeIssue: S.mutableKey(
+    S.optionalKey(
+      S.Literals(["untracked", "deleted", "missing_base", "unsupported", "too_large", "overlap"]),
+    ),
+  ),
+  diff: S.mutableKey(S.optionalKey(nullable)),
+}).annotate({ identifier: "PreviewFile" });
+export type PreviewFile = typeof previewFile.Type;
+const plannedComponent = S.Struct({
+  name: text,
+  source: text,
+  currentVersion: nullable,
+  availableVersion: nullable,
+  files: S.Struct({
+    created: count,
+    modified: count,
+    conflicts: count,
+    details: S.Array(previewFile),
+  }),
+}).annotate({ identifier: "PlannedComponent" });
+const preview = {
+  components: S.mutable(S.Array(plannedComponent)),
+  skipped: S.Array(text),
+  packages: S.Struct({ dependencies: S.Array(text), devDependencies: S.Array(text) }),
+  warnings: S.Array(dependencyIssue),
+  reason: S.optionalKey(S.Literals(["no_components", "no_updates", "no_selection"])),
 };
+export const add = S.Struct({
+  command: S.Literal("add"),
+  status: S.Literal("preview"),
+  ...preview,
+});
+export const update = S.Struct({
+  command: S.Literal("update"),
+  status: S.Literals(["up_to_date", "updates_available"]),
+  ...preview,
+});
+export type PreviewResult = typeof add.Type | typeof update.Type;
 
-export type PreviewFile = {
-  path: string;
-  action: FileChange["action"] | "untrack";
-  mergeIssue?: FileChange["mergeIssue"];
-  diff?: string | null;
-};
-export type PreviewResult = {
-  command: "add" | "update";
-  status: "preview" | "up_to_date" | "updates_available";
-  reason?: "no_components" | "no_updates" | "no_selection";
-  components: Array<{
-    name: string;
-    source: string;
-    currentVersion: string | null;
-    availableVersion: string | null;
-    files: { created: number; modified: number; conflicts: number; details: PreviewFile[] };
-  }>;
-  skipped: string[];
-  packages: DependencyPlan;
-  warnings: DependencyIssue[];
-};
+const registryIssue = S.Union([
+  S.Struct({ code: S.Literal("missing_registry_dependency"), component: text, dependency: text }),
+  S.Struct({ code: S.Literals(["dependency_cycle", "invalid_target"]), message: text }),
+  S.Struct({ code: S.Literal("invalid_name"), index: count }),
+  S.Struct({ code: S.Literal("invalid_package"), component: text, spec: text }),
+  S.Struct({ code: S.Literal("unreadable_file"), component: text, file: text, message: text }),
+  conflict,
+]).annotate({ identifier: "RegistryIssue" });
+export type RegistryIssue = typeof registryIssue.Type;
+export const validation = S.Struct({
+  command: S.Literal("validate"),
+  status: findings,
+  source: text,
+  componentCount: count,
+  fileCount: count,
+  issues: S.Array(registryIssue),
+});
+export type ValidationResult = typeof validation.Type;
 
-export type RegistryIssue =
-  | { code: "missing_registry_dependency"; component: string; dependency: string }
-  | { code: "dependency_cycle" | "invalid_target"; message: string }
-  | { code: "invalid_name"; index: number }
-  | { code: "invalid_package"; component: string; spec: string }
-  | { code: "unreadable_file"; component: string; file: string; message: string }
-  | ({ code: "dependency_conflict" } & DependencyIssue);
+const removalFile = S.Struct({
+  path: text,
+  action: S.Literals([
+    "delete",
+    "missing",
+    "keep_modified",
+    "keep_unknown",
+    "keep_skipped",
+    "keep_external",
+    "keep_unsafe",
+  ]),
+});
+export type RemovalFile = typeof removalFile.Type;
+export const removal = S.Struct({
+  command: S.Literal("remove"),
+  status: S.Literal("preview"),
+  components: S.mutable(
+    S.Array(
+      S.Struct({
+        ...component,
+        version: nullable,
+        files: S.Array(removalFile),
+      }),
+    ),
+  ),
+});
+export type RemovalResult = typeof removal.Type;
 
-export type ValidationResult = {
-  command: "validate";
-  status: "ok" | "issues_found";
-  source: string;
-  componentCount: number;
-  fileCount: number;
-  issues: RegistryIssue[];
-};
+export const cache = S.Struct({
+  command: S.Literal("cache"),
+  operation: S.Literal("list"),
+  status: S.Literal("ok"),
+  entries: S.Array(S.Struct({ name: text, bytes: count, modifiedAt: text })),
+});
+export type CacheResult = typeof cache.Type;
 
-export type RemovalFile = {
-  path: string;
-  action:
-    | "delete"
-    | "missing"
-    | "keep_modified"
-    | "keep_unknown"
-    | "keep_skipped"
-    | "keep_external"
-    | "keep_unsafe";
-};
-export type RemovalResult = {
-  command: "remove";
-  status: "preview";
-  components: Array<ComponentId & { version: string | null; files: RemovalFile[] }>;
-};
-
-export type CacheResult = {
-  command: "cache";
-  operation: "list";
-  status: "ok";
-  entries: Array<{ name: string; bytes: number; modifiedAt: string }>;
-};
-
-export type CommandResult =
-  | CacheResult
-  | ListResult
-  | InspectionResult
-  | PreviewResult
-  | ValidationResult
-  | RemovalResult;
+export const commandResults = [list, inspection, add, update, validation, removal, cache] as const;
+export type CommandResult = (typeof commandResults)[number]["Type"];

@@ -2,7 +2,7 @@ import { Effect, Schema as S } from "effect";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { ValidationError } from "@/core/errors.js";
-import type { DependencyIssue } from "@/domain/dependencies.js";
+import type { DependencyIssue } from "@/domain/models/results.js";
 import type { RegpickLockfile } from "@/domain/models/state.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import type { AddFlags, DependencyPlan, InstallCommand } from "@/domain/models/index.js";

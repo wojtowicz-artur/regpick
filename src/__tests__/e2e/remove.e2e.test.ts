@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { readResult } from "../helpers/jsonResult.js";
 import { computeHash } from "@/core/hash.js";
 import {
   JOURNAL_NAME,
@@ -42,7 +43,7 @@ const component = (file: string, overrides: Partial<ComponentLockItem> = {}) => 
 const save = (components: Record<string, ComponentLockItem>) =>
   write(LOCKFILE_NAME, JSON.stringify({ lockfileVersion: 3, extension: "keep", components }));
 const preview = async (...names: string[]) =>
-  JSON.parse((await run("remove", ...names, "--dry-run", "--json")).stdout);
+  readResult((await run("remove", ...names, "--dry-run", "--json")).stdout);
 
 beforeEach(async () => {
   const root = await mkdtemp(path.join(tmpdir(), "regpick-remove-"));
@@ -131,7 +132,7 @@ it("requires every dependent in the removal and never cascades to other componen
     reject: false,
   });
   expect(failure.exitCode).toBe(1);
-  expect(JSON.parse(failure.stdout)).toMatchObject({
+  expect(readResult(failure.stdout)).toMatchObject({
     status: "error",
     error: {
       code: "ValidationError",

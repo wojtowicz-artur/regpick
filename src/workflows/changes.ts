@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
-import { planDependencies, type DependencyIssue } from "@/domain/dependencies.js";
-import type { PreviewResult } from "@/domain/models/results.js";
+import { planDependencies } from "@/domain/dependencies.js";
+import type { DependencyIssue, PreviewResult } from "@/domain/models/results.js";
 import {
   buildChangeSet,
   type InstalledComponents,

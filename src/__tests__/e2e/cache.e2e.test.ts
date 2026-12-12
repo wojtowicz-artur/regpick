@@ -5,6 +5,7 @@ import { createServer, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { readResult } from "../helpers/jsonResult.js";
 
 const bin = path.resolve("bin/regpick.js");
 let cwd: string;
@@ -19,7 +20,7 @@ const run = (...args: string[]) =>
     env: { REGPICK_CACHE_DIR: cache },
     timeout: 8000,
   });
-const list = async () => JSON.parse((await run("cache", "list", "--json")).stdout);
+const list = async () => readResult((await run("cache", "list", "--json")).stdout);
 const cacheFolder = async () => {
   const parent = path.join(cache, "regpick");
   const [name] = await readdir(parent);
@@ -93,7 +94,7 @@ it("warms all referenced files, skips package commands offline and keeps output 
   const result = await run("add", url, "card", "--offline", "--yes");
   expect(result.stdout + result.stderr).toMatch(/Offline mode skipped package installation/);
   expect(await readFile(path.join(cwd, "card.ts"), "utf8")).toBe("private source 1");
-  expect(JSON.parse((await run("update", "--offline", "--check", "--json")).stdout).status).toBe(
+  expect(readResult((await run("update", "--offline", "--check", "--json")).stdout).status).toBe(
     "up_to_date",
   );
   expect(requests).toHaveLength(6);
@@ -101,7 +102,7 @@ it("warms all referenced files, skips package commands offline and keeps output 
 }, 15000);
 
 it("conditionally revalidates stale copies, reuses fresh responses and replaces changed content", async () => {
-  const fetchList = async () => JSON.parse((await run("list", url, "--cache", "--json")).stdout);
+  const fetchList = async () => readResult((await run("list", url, "--cache", "--json")).stdout);
   expect((await fetchList()).components[0].version).toBe("1");
   expect((await fetchList()).components[0].version).toBe("1");
   expect(requests).toHaveLength(4);
@@ -115,7 +116,7 @@ it("conditionally revalidates stale copies, reuses fresh responses and replaces 
   expect((await fetchList()).components[0].version).toBe("2");
   expect(requests).toHaveLength(6);
   version = 3;
-  expect(JSON.parse((await run("list", url, "--json")).stdout).components[0].version).toBe("3");
+  expect(readResult((await run("list", url, "--json")).stdout).components[0].version).toBe("3");
   expect(requests).toHaveLength(8);
 });
 

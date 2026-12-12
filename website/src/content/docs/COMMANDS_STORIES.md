@@ -314,6 +314,20 @@ error separate from standard output. JSON mode skips prompts, so specify a
 registry for `list` unless one is configured, and provide names or `--all` for
 `add`. For `add`, `update` and `remove`, JSON requires a preview flag.
 
+The npm package includes a JSON Schema (draft 2020-12) for version 1. Use
+the schema from the same package version as the CLI. This example uses Ajv 8
+in a Node.js script that reads one command's standard output from a pipe.
+
+```js
+const { readFileSync } = require("node:fs");
+const { Ajv2020 } = require("ajv/dist/2020");
+const schema = require("regpick/regpick.result.schema.json");
+const validate = new Ajv2020().compile(schema);
+const result = JSON.parse(readFileSync(0, "utf8"));
+if (!validate(result)) throw new Error(JSON.stringify(validate.errors));
+if (result.status === "error") console.error(result.error.code, result.error.message);
+```
+
 | Command | Status | Exit code |
 | --- | --- | --- |
 | `list` | `ok` | 0 |
@@ -362,7 +376,9 @@ For example, a check can return the following object with exit code 1.
 
 On failure, read `error.code` and `error.message`. A package conflict during
 planning also includes `error.details.conflicts` with the project declaration
-and each component's requirement.
+and each component's requirement. A blocked removal lists the remaining users
+of each component in `error.details.dependents`. Use the codes and structured
+fields when branching in a script. Human-readable messages can change.
 
 ## Pack a directory
 

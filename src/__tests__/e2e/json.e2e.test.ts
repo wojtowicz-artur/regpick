@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { readResult } from "../helpers/jsonResult.js";
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 
 const bin = path.resolve("bin/regpick.js");
@@ -35,16 +36,20 @@ const json = async (args: string[], expectedCode = 0) => {
     timeout: 8000,
   });
   expect(exitCode, stderr || stdout).toBe(expectedCode);
-  expect(stdout.split("\n")).toHaveLength(1);
-  const output = JSON.parse(stdout);
-  expect(output.schemaVersion).toBe(1);
-  return output;
+  return readResult(stdout);
 };
 
 beforeEach(async () => {
   cwd = await mkdtemp(path.join(tmpdir(), "regpick-json-"));
   await manifest("1.0.0");
   return () => rm(cwd, { recursive: true, force: true });
+});
+
+it("returns machine-readable help without opening a registry", async () => {
+  expect(await json(["--help"])).toMatchObject({
+    status: "help",
+    usage: expect.stringContaining("--json"),
+  });
 });
 
 it("lists an alias without exposing source code or mixing console messages into JSON", async () => {

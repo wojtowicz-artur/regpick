@@ -52,6 +52,7 @@ async function installPackage() {
     import {defineConfig} from "regpick";
     const require = createRequire(import.meta.url);
     assert.equal(require("regpick/regpick.config.schema.json").title, "regpick config");
+    assert.equal(require("regpick/regpick.result.schema.json").title, "regpick CLI result v1");
     assert.equal(defineConfig({install:{overwritePolicy:"skip"}}).install.overwritePolicy, "skip");
   `,
   );

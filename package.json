@@ -29,7 +29,8 @@
   "files": [
     "dist",
     "bin",
-    "regpick.config.schema.json"
+    "regpick.config.schema.json",
+    "regpick.result.schema.json"
   ],
   "type": "module",
   "types": "./dist/config.d.mts",
@@ -39,10 +40,11 @@
       "default": "./dist/config.mjs"
     },
     "./regpick.config.schema.json": "./regpick.config.schema.json",
+    "./regpick.result.schema.json": "./regpick.result.schema.json",
     "./package.json": "./package.json"
   },
   "scripts": {
-    "schema:generate": "tsx scripts/generate-config-schema.ts",
+    "schema:generate": "tsx scripts/generate-schemas.ts",
     "docs:dev": "npm run dev --prefix website",
     "docs:build": "npm run build --prefix website",
     "build": "npm run typecheck && npm run lint && tsdown",
