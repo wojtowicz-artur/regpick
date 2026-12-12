@@ -35,4 +35,4 @@ Run `npm run schema:generate` after changing the [configuration model](src/domai
 Tests compare the published JSON schema with the model and validate representative configurations.
 
 For the documentation site, run `npm ci --prefix website` and `npm run docs:dev` from the repository root.
-Use `npm run docs:build` to verify static output.
+Use `npm run docs:build` to build the static site and check local links and section anchors.

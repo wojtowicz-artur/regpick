@@ -1,0 +1,48 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { parse } from "parse5";
+
+const dist = new URL("../dist/", import.meta.url);
+const origin = "https://regpick.vercel.app";
+const files = new Set(
+  (await readdir(dist, { recursive: true })).map((file) => file.split(path.sep).join("/")),
+);
+const pages = new Map();
+
+function collect(node, ids, links) {
+  for (const { name, value } of node.attrs ?? []) {
+    if (name === "id") ids.add(value);
+    if (node.tagName === "a" && name === "href") links.add(value);
+  }
+  for (const child of node.childNodes ?? []) collect(child, ids, links);
+}
+
+for (const file of files) {
+  if (!file.endsWith(".html")) continue;
+  const ids = new Set();
+  const links = new Set();
+  collect(parse(await readFile(new URL(file, dist), "utf8")), ids, links);
+  pages.set(file, { ids, links });
+}
+
+if (!pages.has("index.html")) throw new Error("Missing documentation homepage");
+let checked = 0;
+const broken = [];
+for (const [file, { links }] of pages) {
+  for (const href of links) {
+    const url = new URL(href, new URL(file, origin));
+    if (url.origin !== origin) continue;
+    checked++;
+    const pathname = decodeURIComponent(url.pathname.slice(1));
+    const target = path.posix.extname(pathname)
+      ? pathname
+      : path.posix.join(pathname, "index.html");
+    const id = decodeURIComponent(url.hash.slice(1));
+    if (!files.has(target) || (id && pages.has(target) && !pages.get(target).ids.has(id))) {
+      broken.push(`${file} → ${href}`);
+    }
+  }
+}
+
+if (broken.length) throw new Error(`Broken documentation links\n${broken.join("\n")}`);
+console.log(`Checked ${checked} local links on ${pages.size} documentation pages.`);
