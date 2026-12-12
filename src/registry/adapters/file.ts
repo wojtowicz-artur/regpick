@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { decodeUtf8 } from "@/core/text.js";
 import { relativeRegistryPath } from "@/domain/registrySource.js";
 import type { AdapterContext, RawRegistryData, RegistryAdapter } from "@/sdk/RegistryAdapter.js";
 import { parseManifest } from "./manifest.js";
@@ -22,7 +23,7 @@ export class FileRegistryAdapter implements RegistryAdapter {
 
   async load(source: string, ctx: AdapterContext): Promise<RawRegistryData> {
     const file = localPath(source);
-    const content = await ctx.fs.readFile(path.resolve(ctx.cwd, file), "utf-8");
+    const content = await ctx.fs.readFile(path.resolve(ctx.cwd, file));
     return parseManifest(content, file);
   }
 
@@ -34,7 +35,6 @@ export class FileRegistryAdapter implements RegistryAdapter {
     if (!file.path) throw new Error("File path is missing");
     const manifest = localPath(item.sourceMeta.originalSource ?? "");
     const fullPath = path.resolve(ctx.cwd, path.dirname(manifest), relativeRegistryPath(file.path));
-    const content = await ctx.fs.readFile(fullPath, "utf-8");
-    return typeof content === "string" ? content : new TextDecoder().decode(content);
+    return decodeUtf8(await ctx.fs.readFile(fullPath));
   }
 }

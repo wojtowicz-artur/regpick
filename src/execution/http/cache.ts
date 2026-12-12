@@ -1,4 +1,5 @@
 import { Option, Schema } from "effect";
+import { readRegistryBody } from "./body.js";
 import type { ProjectCache } from "../cache.js";
 
 const cachedResponse = Schema.Struct({
@@ -88,25 +89,14 @@ export async function readCached<A>(
   }
   const policy = response.headers.get("cache-control") ?? previous?.policy ?? "";
   const control = directives(policy);
-  if ((!response.ok && !previous) || response.status === 206) {
-    if ([401, 403, 404, 410].includes(response.status) || control.has("no-store"))
-      await cache.forget("http", url);
-    throw new Error("HTTP " + response.status);
-  }
-  const text = previous?.text ?? (await response.text());
-  signal.throwIfAborted();
   const vary = response.headers.get("vary")?.trim().toLowerCase();
-  // Only persist complete responses with a stable representation.
-  if (
-    control.has("no-store") ||
-    (vary && vary !== "accept-encoding") ||
-    response.redirected ||
-    (!previous && response.status !== 200)
-  ) {
-    await cache.forget("http", url);
-    return previous ? previous.value : decodeBody(text);
-  }
+  const reusable =
+    !control.has("no-store") && (!vary || vary === "accept-encoding") && !response.redirected;
+  if (!reusable || [401, 403, 404, 410].includes(response.status)) await cache.forget("http", url);
+  const text = previous?.text ?? (await readRegistryBody(response));
+  signal.throwIfAborted();
   const value = previous ? previous.value : decodeBody(text);
+  if (!reusable) return value;
   const next: typeof cachedResponse.Type = {
     text,
     policy,

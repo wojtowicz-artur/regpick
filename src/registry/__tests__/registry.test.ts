@@ -106,10 +106,7 @@ describe("RegistryService (Infra Adapters)", () => {
     const manifest = await Effect.runPromise(
       RegistryService.loadManifest("file:///my%20registry/catalog.json"),
     );
-    expect(mockFs.readFile).toHaveBeenCalledWith(
-      path.resolve("/my registry/catalog.json"),
-      "utf-8",
-    );
+    expect(mockFs.readFile).toHaveBeenCalledWith(path.resolve("/my registry/catalog.json"));
     expect(manifest.items[0].name).toBe("próba");
   });
 
@@ -155,7 +152,7 @@ describe("RegistryService (Infra Adapters)", () => {
     if (Result.isSuccess(result)) {
       expect(result.success).toBe("local-content");
       // Check if it got resolved
-      expect(mockFs.readFile).toHaveBeenCalledWith(path.resolve("/abs/path", "utils.ts"), "utf-8");
+      expect(mockFs.readFile).toHaveBeenCalledWith(path.resolve("/abs/path", "utils.ts"));
     }
   });
 });

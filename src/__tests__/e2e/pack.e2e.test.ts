@@ -63,6 +63,31 @@ describe("portable registry manifests", () => {
     15000,
   );
 
+  it("rejects malformed UTF-8 before packing or installing and preserves the source BOM", async () => {
+    const file = path.join(publisher, source, "button.tsx");
+    const manifest = path.join(publisher, source, "registry.json");
+    const invalid = Buffer.from([0xc3, 0x28]);
+    await writeFile(file, invalid);
+    await expect(run(publisher, "pack", source)).rejects.toThrow(/UTF-8.*button.tsx/);
+    await expect(readFile(manifest)).rejects.toMatchObject({ code: "ENOENT" });
+    await writeFile(manifest, '\uFEFF[{"name":"button","files":[{"path":"button.tsx"}]}]');
+    await expect(run(consumer, "validate", manifest)).rejects.toThrow(/UTF-8/);
+    await expect(run(consumer, "add", manifest, "button", "--yes")).rejects.toThrow(/UTF-8/);
+    await expect(readFile(path.join(consumer, "regpick.lock.json"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    await writeFile(file, "\uFEFF" + button);
+    await run(consumer, "add", manifest, "button", "--yes");
+    expect(await readFile(path.join(consumer, "src/components/ui/button.tsx"), "utf8")).toBe(
+      "\uFEFF" + button,
+    );
+    await writeFile(
+      manifest,
+      Buffer.concat([Buffer.from('[{"name":"'), invalid, Buffer.from('"}]')]),
+    );
+    await expect(run(consumer, "list", manifest)).rejects.toThrow(/UTF-8/);
+  }, 15000);
+
   it("protects a manually edited manifest unless --force is explicit", async () => {
     const file = path.join(publisher, source, "registry.json");
     await writeFile(file, "custom registry");

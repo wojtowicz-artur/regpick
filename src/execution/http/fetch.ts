@@ -1,5 +1,7 @@
 import { Effect, Layer } from "effect";
 import { NetworkError } from "@/core/errors.js";
+import { parseJsonText } from "@/core/text.js";
+import { readRegistryBody } from "./body.js";
 import type { ProjectCache } from "@/execution/cache.js";
 import { readCached } from "./cache.js";
 import { HttpPort } from "./port.js";
@@ -24,8 +26,7 @@ export function createFetchHttpLive(options?: Options) {
         if (options?.cache)
           return readCached(options.cache, url, signal, !!options.offline, decode);
         const response = await fetch(url, { signal });
-        if (!response.ok || response.status === 206) throw new Error(`HTTP ${response.status}`);
-        return decode(await response.text());
+        return decode(await readRegistryBody(response));
       },
       catch: (cause) =>
         new NetworkError({
@@ -37,7 +38,7 @@ export function createFetchHttpLive(options?: Options) {
 
   return Layer.succeed(HttpPort, {
     getJson: <T>(url: string, timeoutMs = 15000) =>
-      request(url, timeoutMs, "JSON", (body) => JSON.parse(body) as T),
+      request(url, timeoutMs, "JSON", (body) => parseJsonText(body) as T),
     getText: (url, timeoutMs = 15000) => request(url, timeoutMs, "text", (body) => body),
   });
 }

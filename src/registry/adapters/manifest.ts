@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { decodeUtf8, parseJsonText } from "@/core/text.js";
 import {
   ArrayManifestSchema,
   ObjectWithItemsManifestSchema,
@@ -11,8 +12,7 @@ const isManifest = S.is(ObjectWithItemsManifestSchema);
 const isSingleItem = S.is(SingleItemManifestSchema);
 
 export function parseManifest(content: string | Uint8Array, source: string): RawRegistryData {
-  const text = typeof content === "string" ? content : new TextDecoder().decode(content);
-  return readManifest(JSON.parse(text), source);
+  return readManifest(parseJsonText(decodeUtf8(content)), source);
 }
 
 export function readManifest(data: unknown, source: string): RawRegistryData {

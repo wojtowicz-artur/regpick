@@ -13,7 +13,8 @@ let cache: string;
 let url: string;
 let policy: string;
 let malformed: boolean;
-let partial: boolean;
+let fileStatus: number;
+let fileBody: string | Buffer | undefined;
 let version: number;
 let requests: Array<{ url: string; headers: IncomingHttpHeaders }>;
 const run = (...args: string[]) =>
@@ -36,7 +37,8 @@ beforeEach(async () => {
   requests = [];
   version = 1;
   malformed = false;
-  partial = false;
+  fileStatus = 200;
+  fileBody = undefined;
   policy = "max-age=0";
   const server = createServer((request, response) => {
     requests.push({ url: request.url!, headers: request.headers });
@@ -60,12 +62,12 @@ beforeEach(async () => {
         }),
       );
     if (request.url === "/items/card.ts") {
-      if (partial) {
-        response.statusCode = 206;
+      response.statusCode = fileStatus;
+      if (fileStatus === 206) {
         response.setHeader("content-range", "bytes 0-3/16");
         return response.end("priv");
       }
-      return response.end("private source " + version);
+      return response.end(fileBody ?? "private source " + version);
     }
     response.statusCode = 404;
     response.end();
@@ -127,18 +129,49 @@ it("retries an invalid JSON manifest even when the response advertised a long li
   expect(requests[1].headers["if-none-match"]).toBeUndefined();
 }, 15000);
 
-it("refuses partial HTTP responses for files both with and without a cache", async () => {
-  partial = true;
-  for (const flags of [[], ["--cache"]])
-    await expect(run("add", url, "card", "--yes", ...flags)).rejects.toThrow(/HTTP 206/);
+it.each([202, 204, 205, 206])(
+  "refuses HTTP %i for files with and without a cache",
+  async (status) => {
+    fileStatus = status;
+    for (const flags of [[], ["--cache"]])
+      await expect(run("add", url, "card", "--yes", ...flags)).rejects.toThrow("HTTP " + status);
+    expect((await list()).entries).toHaveLength(2);
+    await expect(run("add", url, "card", "--yes", "--offline")).rejects.toThrow(/offline copy/);
+    expect(await readdir(cwd)).toEqual([]);
+    expect(requests).toHaveLength(6);
+    fileStatus = 200;
+    await run("validate", url, "--cache");
+    expect((await list()).entries).toHaveLength(3);
+  },
+  15000,
+);
+
+it("keeps installed files and state intact on invalid UTF-8 or 204, and accepts an empty 200", async () => {
+  await writeFile(
+    path.join(cwd, "package.json"),
+    JSON.stringify({ dependencies: { "demo-package": "1" } }),
+  );
+  const installed = path.join(cwd, "card.ts");
+  const lock = path.join(cwd, "regpick.lock.json");
+  fileBody = "\uFEFFżółty\n";
+  await run("add", url, "card", "--yes");
+  const original = await readFile(lock, "utf8");
+  version++;
+  fileBody = Buffer.from([0xc3, 0x28]);
+  for (const args of [[], ["--cache"]])
+    await expect(run("update", "--yes", ...args)).rejects.toThrow(/UTF-8/);
   expect((await list()).entries).toHaveLength(2);
-  await expect(run("add", url, "card", "--yes", "--offline")).rejects.toThrow(/offline copy/);
-  expect(await readdir(cwd)).toEqual([]);
-  expect(requests).toHaveLength(6);
-  partial = false;
-  await run("validate", url, "--cache");
+  fileStatus = 204;
+  await expect(run("update", "--yes", "--cache")).rejects.toThrow(/HTTP 204/);
+  expect(await readFile(installed, "utf8")).toBe("\uFEFFżółty\n");
+  expect(await readFile(lock, "utf8")).toBe(original);
+  fileStatus = 200;
+  fileBody = "";
+  await run("update", "--yes", "--cache");
+  expect(await readFile(installed, "utf8")).toBe("");
   expect((await list()).entries).toHaveLength(3);
-}, 15000);
+  await run("update", "--offline", "--check");
+}, 20000);
 
 it("conditionally revalidates stale copies, reuses fresh responses and replaces changed content", async () => {
   const fetchList = async () => readResult((await run("list", url, "--cache", "--json")).stdout);

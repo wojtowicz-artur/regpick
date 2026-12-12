@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
+import { decodeUtf8 } from "@/core/text.js";
 import type { PackIntent } from "@/domain/models/intent.js";
 import { isStatePath } from "@/domain/models/state.js";
 import { buildRegistryItemFromFile } from "@/domain/packCore.js";
@@ -40,9 +41,11 @@ export const packWorkflow = ({ flags, source, output }: PackIntent) =>
     for (const file of files) {
       const fullPath = path.join(sourcePath, file);
       if (!(yield* fs.stat(fullPath)).isFile()) continue;
-      const rawContent = yield* fs.readFile(fullPath, "utf8");
-      const content =
-        typeof rawContent === "string" ? rawContent : new TextDecoder().decode(rawContent);
+      const rawContent = yield* fs.readFile(fullPath);
+      const content = yield* Effect.try({
+        try: () => decodeUtf8(rawContent),
+        catch: () => new ValidationError({ message: `Expected valid UTF-8 text in ${fullPath}.` }),
+      });
       const item = buildRegistryItemFromFile({ path: fullPath, content, manifestDir });
       if (names.has(item.name)) {
         return yield* new ValidationError({

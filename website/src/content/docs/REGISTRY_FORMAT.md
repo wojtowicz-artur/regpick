@@ -55,11 +55,17 @@ dependency and a custom output path.
   - `target` (optional): If `registry.preferManifestTarget` is enabled in your config, `regpick` will use this path instead of the one inferred from `resolve.targets`.
   - `url` (optional) points to raw file content for HTTP registries. Remote
     manifests resolve references and files relative to the containing URL.
-    Resolved URLs must use HTTP or HTTPS and serve the full response.
+    Resolved URLs must use HTTP or HTTPS. Serve the full file with status
+    `200`, even when the file is intentionally empty. Regpick rejects a
+    `204` or a partial response. A matching `304` can revalidate a cached copy.
   - `content` (optional): You can embed the file contents directly as a string to avoid additional network/file reads.
 
 An entry can also reference a separate component JSON using `path`, `href` or
 `url`. See [how to split a registry into component manifests](/how_to/#split-a-registry-into-component-manifests).
+
+Use UTF-8 for manifests and source files. The built-in adapters reject invalid
+byte sequences before installing or caching the content. They accept an
+optional byte order mark in JSON and preserve it in source files.
 
 ## Check a manifest in your editor
 
