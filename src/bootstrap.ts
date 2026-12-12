@@ -39,6 +39,7 @@ import { listWorkflow } from "@/workflows/list/workflow.js";
 import { packWorkflow } from "@/workflows/pack/workflow.js";
 import { recoverPending } from "@/workflows/recover.js";
 import { planUpdate } from "@/workflows/update/workflow.js";
+import { validateRegistry } from "@/workflows/validate.js";
 
 function registryLayer(cwd: string, signal?: AbortSignal) {
   const settings = Layer.effect(
@@ -106,6 +107,8 @@ export function commandProgram(
       return withWriteServices(cwd, Effect.andThen(recoverPending(cwd), packWorkflow(intent)));
     case "list":
       return listWorkflow(intent).pipe(Effect.provide(registryLayer(cwd, signal)));
+    case "validate":
+      return validateRegistry(intent).pipe(Effect.provide(registryLayer(cwd, signal)));
     case "add":
     case "update": {
       const registry = registryLayer(cwd, signal);

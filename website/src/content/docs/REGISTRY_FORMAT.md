@@ -52,6 +52,34 @@ dependency and a custom output path.
 An entry can also reference a separate component JSON using `path`, `href` or
 `url`. See [how to split a registry into component manifests](/how_to/#split-a-registry-into-component-manifests).
 
+## Validate before publishing
+
+```bash
+npx regpick validate ./catalog
+npx regpick validate ./catalog/registry.json --json
+npx regpick validate https://example.com/registry.json
+```
+
+Pass one registry alias, directory, local manifest or remote URL. Regpick
+loads referenced manifests, checks for duplicate names, resolves component
+dependencies and reads each source file. It checks that all items can be
+installed together under the current target settings. This catches cycles,
+missing dependencies, colliding output paths and incompatible package ranges.
+
+Validation uses the project's configuration, registry adapters and path
+resolvers. It skips transforms, package installation and recovery. It ignores
+the current lockfile and package declarations, so a dependency already
+installed in the author's project cannot hide a conflict in the registry.
+Package compatibility is based on the declared specifications. Regpick does
+not query npm for published versions.
+
+In CI, use `--json` and check the exit code. A successful check returns 0
+and includes `componentCount` and `fileCount`. When the registry loads but
+checks fail, Regpick returns 1 with `status: "issues_found"` and an `issues`
+array. Review the first cycle or target error, fix it, and rerun the check.
+An unreadable manifest, invalid structure or duplicate name stops loading
+and returns 1 with `status: "error"`.
+
 ## The `pack` command
 
 ```bash

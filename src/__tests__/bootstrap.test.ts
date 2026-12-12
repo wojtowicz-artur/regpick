@@ -33,6 +33,7 @@ it.each([
   { args: ["init"], registry: false, recovery: true, writes: false },
   { args: ["pack", ".", "packed.json"], registry: false, recovery: true, writes: false },
   { args: ["list", "registry.json"], registry: true, recovery: false, writes: false },
+  { args: ["validate", "registry.json"], registry: true, recovery: false, writes: false },
   {
     args: ["add", "registry.json", "demo", "--dry-run"],
     registry: true,

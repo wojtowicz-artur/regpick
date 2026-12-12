@@ -31,6 +31,11 @@ export type ListIntent = {
   flags: { cwd: string; json?: boolean };
 };
 
+export type ValidateIntent = {
+  source: string;
+  flags: { cwd: string; json?: boolean };
+};
+
 export type PackIntent = {
   source: string;
   output: string;
@@ -42,5 +47,6 @@ export type CommandIntent =
   | ({ command: "add" } & AddIntent)
   | ({ command: "init" } & InitIntent)
   | ({ command: "list" } & ListIntent)
+  | ({ command: "validate" } & ValidateIntent)
   | ({ command: "pack" } & PackIntent)
   | ({ command: "update" } & UpdateIntent);

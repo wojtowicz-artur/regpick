@@ -177,6 +177,7 @@ modules listed in `plugins` during these checks.
 
 ```bash
 npx regpick list ui --json
+npx regpick validate ui --json
 npx regpick status --json
 npx regpick doctor --json
 npx regpick update --check --json
@@ -192,6 +193,7 @@ registry for `list` unless one is configured, and provide names or `--all` for
 | Command | Status | Exit code |
 | --- | --- | --- |
 | `list` | `ok` | 0 |
+| [`validate`](/registry_format/#validate-before-publishing) | `ok` or `issues_found` | 0 or 1 respectively |
 | `status` | `ok` or `issues_found` | 0 |
 | `doctor` | `ok` or `issues_found` | 0 or 1 respectively |
 | `add --dry-run` | `preview` | 0 |

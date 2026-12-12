@@ -2,7 +2,12 @@ import { Effect } from "effect";
 import { stripVTControlCharacters, styleText } from "node:util";
 import { type AppError, ValidationError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
-import type { CommandResult, InspectionResult, PreviewResult } from "@/domain/models/results.js";
+import type {
+  CommandResult,
+  InspectionResult,
+  PreviewResult,
+  RegistryIssue,
+} from "@/domain/models/results.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { describeDependency } from "@/workflows/dependencies.js";
 
@@ -27,6 +32,8 @@ export function writeJsonError(error: AppError) {
 }
 
 function failureMessage(result: CommandResult, check: boolean) {
+  if (result.command === "validate" && result.issues.length)
+    return `Found ${result.issues.length} registry issue(s). Review the entries above.`;
   if (result.command === "doctor" && result.issues.length)
     return `Found ${result.issues.length} project issue(s). Review the entries above.`;
   if (check && result.status === "updates_available")
@@ -113,9 +120,39 @@ const showPreview = (result: PreviewResult) =>
     for (const name of result.packages.devDependencies) yield* print(`  dev        ${name}`);
   });
 
+function describeRegistryIssue(issue: RegistryIssue) {
+  switch (issue.code) {
+    case "invalid_name":
+      return `Missing component name or title at items[${issue.index}].`;
+    case "missing_registry_dependency":
+      return `Missing registry dependency: ${issue.dependency} (required by ${issue.component})`;
+    case "invalid_package":
+      return `Invalid dependency specification in ${issue.component}: ${JSON.stringify(issue.spec)}`;
+    case "invalid_target":
+    case "dependency_cycle":
+      return issue.message;
+    case "dependency_conflict":
+      return describeDependency(issue);
+    case "unreadable_file":
+      return `Cannot read ${issue.file} for ${issue.component}: ${issue.message}`;
+  }
+}
+
 const showResult = (result: CommandResult) =>
   Effect.gen(function* () {
     switch (result.command) {
+      case "validate": {
+        const prompt = yield* PromptPort;
+        yield* prompt.info(
+          stripVTControlCharacters(
+            `Checked ${result.source} (${result.componentCount} components, ${result.fileCount} files)`,
+          ),
+        );
+        for (const issue of result.issues)
+          yield* prompt.warn(stripVTControlCharacters(describeRegistryIssue(issue)));
+        if (!result.issues.length) yield* prompt.success("Registry checks passed.");
+        return;
+      }
       case "list": {
         const prompt = yield* PromptPort;
         yield* prompt.success(`Registry loaded (${result.components.length} items)`);

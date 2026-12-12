@@ -10,7 +10,7 @@ export const RegistryFileSchema = S.Struct({
 });
 
 export const RegistryItemSchema = S.Struct({
-  name: S.NonEmptyString.pipe(S.withDecodingDefaultKey(Effect.succeed("unnamed-item"))),
+  name: S.optionalKey(S.NonEmptyString),
   version: S.optionalKey(S.String),
   title: S.optionalKey(S.String),
   description: S.String.pipe(S.withDecodingDefaultKey(Effect.succeed(""))),
@@ -30,12 +30,14 @@ export const RegistryItemSchema = S.Struct({
 export const RegistrySourceMetaSchema = S.Struct({
   type: S.String,
   originalSource: S.optionalKey(S.String),
+  missingName: S.optionalKey(S.Boolean),
   pluginState: S.optionalKey(S.Record(S.String, S.Unknown)),
 });
 
 export type RegistryFile = typeof RegistryFileSchema.Type;
 export type RegistrySourceMeta = typeof RegistrySourceMetaSchema.Type;
 export type RegistryItem = typeof RegistryItemSchema.Type & {
+  name: string;
   sourceMeta: RegistrySourceMeta;
 };
 
@@ -50,7 +52,7 @@ export function normalizeItem(
       ),
     );
 
-    const name = parsed.name === "unnamed-item" && parsed.title ? parsed.title : parsed.name;
+    const name = parsed.name ?? (parsed.title || "unnamed-item");
     const title = parsed.title ?? name;
     const files = parsed.files.map((file) => ({
       ...file,
@@ -63,7 +65,7 @@ export function normalizeItem(
       name,
       title,
       files,
-      sourceMeta,
+      sourceMeta: !parsed.name && !parsed.title ? { ...sourceMeta, missingName: true } : sourceMeta,
     };
   });
 }

@@ -53,4 +53,21 @@ export type PreviewResult = {
   warnings: DependencyIssue[];
 };
 
-export type CommandResult = ListResult | InspectionResult | PreviewResult;
+export type RegistryIssue =
+  | { code: "missing_registry_dependency"; component: string; dependency: string }
+  | { code: "dependency_cycle" | "invalid_target"; message: string }
+  | { code: "invalid_name"; index: number }
+  | { code: "invalid_package"; component: string; spec: string }
+  | { code: "unreadable_file"; component: string; file: string; message: string }
+  | ({ code: "dependency_conflict" } & DependencyIssue);
+
+export type ValidationResult = {
+  command: "validate";
+  status: "ok" | "issues_found";
+  source: string;
+  componentCount: number;
+  fileCount: number;
+  issues: RegistryIssue[];
+};
+
+export type CommandResult = ListResult | InspectionResult | PreviewResult | ValidationResult;

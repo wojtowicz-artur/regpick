@@ -117,6 +117,10 @@ async function testManager(manager) {
   await manifest("first");
   await cli("init", "--yes");
   assert.match((await cli("list", "registry.json")).stdout, /button/);
+  const validation = JSON.parse((await cli("validate", "registry.json", "--json")).stdout);
+  assert.equal(validation.status, "ok");
+  assert.equal(validation.fileCount, 1);
+  assert.deepEqual(validation.issues, []);
   await cli("add", "registry.json", "button", "--yes");
   const project = await readJson(path.join(cwd, "package.json"));
   assert.ok(project.dependencies["test-runtime"]);

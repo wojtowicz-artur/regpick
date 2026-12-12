@@ -18,6 +18,7 @@ const usage = `
 Usage:
   regpick init
   regpick list [registry-name-or-url]
+  regpick validate <registry-name-or-url>
   regpick add <registry-name-or-url> [components...]
   regpick update [components...] [--registry <source>] [--exclude <names>] [--diff | --check]
   regpick status
@@ -35,7 +36,7 @@ Options:
   --dry-run              Preview add or update without writing files or running installs
   --diff                 Preview changes with a unified diff (implies --dry-run)
   --check                Preview updates and exit nonzero if changes are pending
-  --json                 JSON for list, status, doctor and add/update previews
+  --json                 JSON for list, validate, status, doctor and add/update previews
   --yes                  Skip confirmation prompts where safe
   --help                 Show this help
 `;

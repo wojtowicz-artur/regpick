@@ -58,6 +58,7 @@ Every command uses filesystem and prompt services. After parsing the intent,
 | --- | --- |
 | `status`, `doctor` | Read the lockfile. Resolve the external path policy only if a target lies outside the project. |
 | `list` | Load registry settings, plugins, HTTP and registry adapters. |
+| `validate` | Resolve registry dependencies and output paths, check package requirements and read all source files without installing components. |
 | `init`, `pack` | Lock the project and check for pending recovery. Only `init` needs the configuration writer. |
 | `add`, `update` with a preview flag | Load the registry and lockfile, then show the proposed changes. Only `--diff` loads the diff library. |
 | `add`, `update` with writes | Hold the project lock, check for recovery, plan changes and provide the file writer for a pending installation. The process runner loads Execa when it has a command to run. |

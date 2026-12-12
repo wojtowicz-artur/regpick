@@ -22,22 +22,18 @@ export const inspectInstallTargets = (
     writes,
   );
 
-export const inspectTargets = <R>(
+// Registry authors can check the same output policy without reading the
+// contents of any existing installation or project files.
+export const resolveTargets = <R>(
   cwd: string,
   targets: string[],
   allowOutside: Effect.Effect<boolean, AppError, R>,
-  writes: readonly Write[] = [],
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const { resolved: root } = yield* fs.inspectPath(cwd);
-    const backups: FileBackup[] = [];
-    const plannedHashes: Record<string, string> = {};
-    const checked: Write[] = [];
-    const byId = new Map(writes.map((file) => [file.id, file]));
     const paths = new Set<string>();
-    const snapshots = new Map<string, Snapshot>();
-    let hasExternalFiles = false;
+    const destinations = [];
     for (const id of targets) {
       const absolute = path.resolve(cwd, id);
       const { resolved, exists, regular } = yield* fs.inspectPath(absolute);
@@ -57,11 +53,41 @@ export const inspectTargets = <R>(
       }
       if (paths.has(resolved)) {
         return yield* new ValidationError({
-          message:
-            "Multiple registry files target the same path. Check resolve.targets and file targets.",
+          message: `Multiple registry files target the same path: ${absolute}. Check resolve.targets and file targets.`,
         });
       }
       paths.add(resolved);
+      destinations.push({ id, resolved, exists, inside, absolute });
+    }
+    for (const file of paths) {
+      let parent = path.dirname(file);
+      while (parent !== path.dirname(parent)) {
+        if (paths.has(parent))
+          return yield* new ValidationError({
+            message: `A file is also required as a directory: ${parent}`,
+          });
+        parent = path.dirname(parent);
+      }
+    }
+    return { root, destinations };
+  });
+
+export const inspectTargets = <R>(
+  cwd: string,
+  targets: string[],
+  allowOutside: Effect.Effect<boolean, AppError, R>,
+  writes: readonly Write[] = [],
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystemPort;
+    const backups: FileBackup[] = [];
+    const plannedHashes: Record<string, string> = {};
+    const checked: Write[] = [];
+    const byId = new Map(writes.map((file) => [file.id, file]));
+    const snapshots = new Map<string, Snapshot>();
+    let hasExternalFiles = false;
+    const { root, destinations } = yield* resolveTargets(cwd, targets, allowOutside);
+    for (const { id, resolved, exists, inside, absolute } of destinations) {
       const hash = exists ? computeHash(yield* fs.readFile(resolved)) : null;
       snapshots.set(id, { resolved, hash });
       const write = byId.get(id);
@@ -76,16 +102,6 @@ export const inspectTargets = <R>(
           before: hash,
           after: computeHash(write.content),
         });
-    }
-    for (const file of paths) {
-      let parent = path.dirname(file);
-      while (parent !== path.dirname(parent)) {
-        if (paths.has(parent))
-          return yield* new ValidationError({
-            message: `A file is also required as a directory: ${parent}`,
-          });
-        parent = path.dirname(parent);
-      }
     }
     return { backups, snapshots, checked, plannedHashes, hasExternalFiles };
   });

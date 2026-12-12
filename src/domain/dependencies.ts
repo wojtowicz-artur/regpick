@@ -4,6 +4,13 @@ import { intersectRanges } from "./versionRanges.js";
 
 type ComponentPackages = Partial<DependencyPlan> & { name: string; source?: string };
 type Requirement = { component: string; source?: string; version?: string };
+
+// A manifest may supply package specs, never package manager flags.
+export function isPackageSpec(spec: string) {
+  const value = spec.trim();
+  return value.length > 0 && !value.startsWith("-") && !spec.includes("\0") && !/[\r\n]/.test(spec);
+}
+
 export type DependencyIssue = {
   package: string;
   declared?: string;

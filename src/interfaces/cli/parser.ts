@@ -27,6 +27,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   add: ["dry-run", "diff", "yes", "all", "overwrite", "select", "components", "json"],
   init: ["yes", "force"],
   list: ["json"],
+  validate: ["json"],
   pack: ["force"],
   update: ["dry-run", "diff", "check", "yes", "all", "overwrite", "json", "registry", "exclude"],
 };
@@ -84,6 +85,10 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
     case "list":
       if (rest.length)
         throw new ValidationError({ message: "Expected at most one registry for list." });
+      return { command, source, flags: { cwd, json } };
+    case "validate":
+      if (!source?.trim() || rest.length)
+        throw new ValidationError({ message: "Expected validate <registry-name-or-url>." });
       return { command, source, flags: { cwd, json } };
     case "add": {
       if (!source) throw new ValidationError({ message: "Missing registry source for 'add'." });
