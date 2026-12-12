@@ -3,6 +3,7 @@ import { styleText } from "node:util";
 
 import { CommandContextTag } from "@/core/context.js";
 import { type AppError, toAppError } from "@/core/errors.js";
+import { withProjectLock } from "@/execution/projectLock.js";
 import { recoverPending } from "@/workflows/recover.js";
 import { container } from "@/interfaces/bootstrap/container.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
@@ -65,7 +66,7 @@ function run() {
 
     const executeCommand = Effect.gen(function* () {
       const prompt = yield* PromptPort;
-      yield* recoverPending(context.cwd);
+      if (intent.command !== "list") yield* recoverPending(context.cwd);
 
       switch (intent.command) {
         case "add":
@@ -88,10 +89,11 @@ function run() {
       yield* prompt.outro(styleText("green", "Done."));
     });
 
-    yield* executeCommand.pipe(
+    const program = executeCommand.pipe(
       Effect.provide(container),
       Effect.provideService(CommandContextTag, context),
     );
+    yield* intent.command === "list" ? program : withProjectLock(context.cwd, program);
   });
 }
 

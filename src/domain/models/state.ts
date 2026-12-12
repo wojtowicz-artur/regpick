@@ -3,6 +3,13 @@ import { Schema as S } from "effect";
 export const LOCKFILE_NAME = "regpick.lock.json";
 export const JOURNAL_NAME = ".regpick-journal.json";
 
+export const PROJECT_LOCK = ".regpick-lock";
+
+export function isStatePath(relative: string) {
+  const [first] = relative.split(/[\\/]/);
+  return [JOURNAL_NAME, LOCKFILE_NAME, PROJECT_LOCK].includes(first.toLowerCase());
+}
+
 const component = S.Struct({
   version: S.optional(S.String),
   installedAt: S.String,

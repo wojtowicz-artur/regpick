@@ -3,7 +3,7 @@ import path from "node:path";
 import { ConfigTag } from "@/core/context.js";
 import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
-import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import { isStatePath } from "@/domain/models/state.js";
 import { isProjectFile } from "@/domain/pathPolicy.js";
 import type { VFSFile, VFSOutput } from "@/execution/vfs/port.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
@@ -27,8 +27,7 @@ export const inspectTargets = (cwd: string, output: VFSOutput) =>
           message: `Refusing to write outside project: ${absolute}`,
         });
       }
-      const [first] = path.relative(root, resolved).split(path.sep);
-      if (first === LOCKFILE_NAME || first === JOURNAL_NAME) {
+      if (isStatePath(path.relative(root, resolved))) {
         return yield* new ValidationError({
           message: "Cannot install files over regpick state files.",
         });

@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
 import type { PackIntent } from "@/domain/models/intent.js";
-import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import { isStatePath } from "@/domain/models/state.js";
 import { buildRegistryItemFromFile } from "@/domain/packCore.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -16,7 +16,8 @@ export const packWorkflow = ({ flags, source, output }: PackIntent) =>
     const manifestDir = path.dirname(outputPath);
     if (
       !outputPath.endsWith(".json") ||
-      [LOCKFILE_NAME, JOURNAL_NAME].includes(path.basename(outputPath))
+      isStatePath(path.basename(outputPath)) ||
+      isStatePath(path.relative(flags.cwd, outputPath))
     ) {
       return yield* new ValidationError({
         message: "Choose a .json registry manifest as the output.",

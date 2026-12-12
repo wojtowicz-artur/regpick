@@ -150,7 +150,9 @@ describe("CLI recovery", () => {
       lastCompletedStep: "commit_lockfile",
       installDependencies: true,
     });
-    const result = await run("list", "registry.json");
+    await run("list", "registry.json");
+    expect(await read(JOURNAL_NAME)).toContain("commit_lockfile");
+    const result = await run("update", "--yes");
     expect(result.stdout + result.stderr).toMatch(/Dependency installation may be incomplete/);
     expect(await read("button.ts")).toBe("generated");
     expect(await read(LOCKFILE_NAME)).toBe(committed);

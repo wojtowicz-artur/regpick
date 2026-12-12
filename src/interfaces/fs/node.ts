@@ -1,6 +1,6 @@
 import { FileSystemError, JsonError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
-import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import { isStatePath } from "@/domain/models/state.js";
 import { isProjectFile } from "@/domain/pathPolicy.js";
 import path from "node:path";
 import { Effect, Layer } from "effect";
@@ -12,7 +12,7 @@ import { FileSystemPort } from "./port.js";
 async function removeProjectFile(cwd: string, file: string, expectedHash?: string) {
   const target = path.resolve(cwd, file);
   const relative = path.relative(cwd, target);
-  if (!isProjectFile(cwd, target) || relative === LOCKFILE_NAME || relative === JOURNAL_NAME) {
+  if (!isProjectFile(cwd, target) || isStatePath(relative)) {
     throw new Error(`Refusing to remove a protected path: ${file}`);
   }
   try {
@@ -20,10 +20,7 @@ async function removeProjectFile(cwd: string, file: string, expectedHash?: strin
     if (!stat.isFile()) throw new Error(`Expected a regular file: ${file}`);
     const root = await fsPromises.realpath(cwd);
     const resolved = await fsPromises.realpath(target);
-    if (
-      !isProjectFile(root, resolved) ||
-      [LOCKFILE_NAME, JOURNAL_NAME].includes(path.relative(root, resolved))
-    ) {
+    if (!isProjectFile(root, resolved) || isStatePath(path.relative(root, resolved))) {
       throw new Error(`Refusing to remove a protected path: ${file}`);
     }
     if (expectedHash && computeHash(await fsPromises.readFile(target, "utf8")) !== expectedHash) {

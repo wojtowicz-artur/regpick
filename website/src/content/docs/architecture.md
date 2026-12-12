@@ -10,14 +10,14 @@ second CLI process.
 
 ## Where a change belongs
 
-| Concern | Source | Test the change with |
-| --- | --- | --- |
-| Arguments, aliases for flags, command selection | `src/interfaces/cli/parser.ts` | `src/interfaces/cli/__tests__` |
-| Configuration defaults and validation | `src/domain/configModel.ts`, `src/shell/config` | `npm run schema:generate` and the configuration tests |
-| Dependency ordering, output policy, selection and tracking | `src/domain` | `src/domain/__tests__` |
-| Local files, HTTP and registry formats | `src/registry` | `src/registry/__tests__` |
-| Orchestration and user decisions | `src/workflows` | `src/workflows/__tests__` |
-| File writes, lockfile, recovery and package manager processes | `src/interfaces/fs`, `src/execution` | `src/execution` tests and `npm run test:integration` |
+| Concern                                                       | Source                                          | Test the change with                                  |
+| ------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| Arguments, aliases for flags, command selection               | `src/interfaces/cli/parser.ts`                  | `src/interfaces/cli/__tests__`                        |
+| Configuration defaults and validation                         | `src/domain/configModel.ts`, `src/shell/config` | `npm run schema:generate` and the configuration tests |
+| Dependency ordering, output policy, selection and tracking    | `src/domain`                                    | `src/domain/__tests__`                                |
+| Local files, HTTP and registry formats                        | `src/registry`                                  | `src/registry/__tests__`                              |
+| Orchestration and user decisions                              | `src/workflows`                                 | `src/workflows/__tests__`                             |
+| File writes, lockfile, recovery and package manager processes | `src/interfaces/fs`, `src/execution`            | `src/execution` tests and `npm run test:integration`  |
 
 The parser converts arguments to a typed command and resolves the project directory
 once. The composition root in `src/interfaces/bootstrap/container.ts` connects Effect
@@ -44,15 +44,17 @@ implementations to reproduce failures without running a real package manager.
 ## Recovery limits
 
 Each file replacement is atomic. The whole operation spans several files and can
-stop between steps. At the next valid command, `src/workflows/recover.ts` checks
+stop between steps. Only one writer per project can run at a time. A concurrent writer fails before reading state. Retry it after the first command finishes. The project lock uses a unique process marker in `.regpick-lock`. A later writer can reclaim it if the local owner is no longer running. A lock from another host requires manual verification. Read-only commands such as `list` leave the journal alone.
+
+At the next write command, `src/workflows/recover.ts` checks
 `.regpick-journal.json` before starting new work.
 
-| Last completed step | Next command |
-| --- | --- |
-| Prepared files | Remove newly created project files that match the expected hashes. |
-| Committed files | Also restore the saved lockfile when available. |
-| Committed lockfile | Preserve the files and lock records. Warn if dependency installation may be incomplete. |
-| Installed dependencies | Clear the remaining journal. |
+| Last completed step    | Next command                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| Prepared files         | Remove newly created project files that match the expected hashes.                      |
+| Committed files        | Also restore the saved lockfile when available.                                         |
+| Committed lockfile     | Preserve the files and lock records. Warn if dependency installation may be incomplete. |
+| Installed dependencies | Clear the remaining journal.                                                            |
 
 A failed rollback leaves the journal in place and stops the command. Regpick cannot
 restore previous contents of overwritten files or automatically remove external files.
