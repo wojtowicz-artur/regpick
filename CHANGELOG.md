@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.34.0](https://github.com/wojtowicz-artur/regpick/compare/v0.22.0...v0.34.0) (2026-12-12)
+
+Regpick 0.34.0 brings the changes since 0.22.0 together in one release. You can now review file changes before installation, keep local edits during updates and check for updates in CI.
+
+### Working with components
+
+- Preview an install with `add --dry-run` and inspect upstream edits with `update --diff`. Select updates by component name, registry or exclusion.
+- Save the original source with `--save-base` to opt into three-way merges with `update --merge`.
+- Check installed files with `status`, diagnose project issues with `doctor` and preview deletions with `remove --dry-run`.
+- Validate manifests with `validate` and use cached registries offline. Regpick rejects incomplete downloads and verifies files during recovery.
+
+### Automation and the Node.js API
+
+- Use `update --check --json` in CI. The package includes JSON schemas for command results, configuration and registries.
+- Import `createRegpick` to plan installations and inspect projects from Node.js without writing files.
+
+### Upgrading from 0.22.0
+
+- Use Node.js 20.12 or newer. Check the installed version with `npm ls regpick --depth=0`. Version 0.22.0 can ignore preview flags and write files.
+- Review scripts for unknown options and specify component names or `--all` for unattended selections.
+- Commit local changes and run `npx regpick update --diff` with 0.34.0. The next successful lockfile write upgrades compatible v1 and v2 files to v3. It distinguishes components by registry and name. An update may record missing dependency information even if source files are unchanged.
+
+[Getting started](https://regpick.vercel.app/getting-started/) · [Migration guide](https://regpick.vercel.app/changelog/#upgrading-from-0220) · [Road to 1.0](https://regpick.vercel.app/roadmap/)
+
 ## [0.22.0](https://github.com/wojtowicz-artur/regpick/compare/v0.21.0...v0.22.0) (2026-03-07)
 
 ### Features

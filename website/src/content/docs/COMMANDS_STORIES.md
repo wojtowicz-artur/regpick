@@ -3,7 +3,7 @@ title: Command Stories
 ---
 
 :::caution[Check your CLI version]
-These commands describe `main`. Regpick 0.22.0 can ignore `--dry-run` and `--diff` and still write files. Use the [development build](/changelog/#development-build) for previews or follow the [0.22.0 walkthrough](/getting-started/).
+[Install Regpick 0.34.0](/getting-started/) in the project where you run these examples. Regpick 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
 ## Initialize a project

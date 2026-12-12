@@ -3,7 +3,7 @@ title: How-to Guides
 ---
 
 :::caution[Before running these examples]
-These guides use the [development build](/changelog/#development-build). Regpick 0.22.0 can ignore preview flags and write files. For the npm package, start with the [0.22.0 walkthrough](/getting-started/).
+[Install Regpick 0.34.0](/getting-started/) in the project where you run these examples. Regpick 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
 ## Try a local update

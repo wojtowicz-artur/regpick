@@ -1,48 +1,57 @@
 ---
 title: Getting started
-description: Install a TypeScript utility from a sample registry using Regpick 0.22.0 from npm.
+description: Preview and install a TypeScript utility from a sample registry with Regpick 0.34.0.
 ---
 
-Regpick copies source files into your project so you can edit them. This walkthrough uses **Regpick 0.22.0** from npm and Node.js 20.12 or newer. Start in an empty project directory so you can inspect every file the CLI creates.
+Regpick copies source files into your project so you can edit them. This walkthrough uses Node.js 20.12 or newer. Start in a project directory with a `package.json`. In an empty directory, run `npm init -y` first.
 
-## Set up your project
+## Install Regpick 0.34.0
 
-Run the following command if you want to configure output folders or import aliases. You can skip this step to use the defaults.
+Install the [release package](/releases/regpick-0.34.0.tgz) from this site and check the local version. You can verify the download with its [SHA-256 checksum](/releases/regpick-0.34.0.tgz.sha256).
 
 ```bash frame=none wrap
-npx regpick@0.22.0 init
+npm install --save-dev https://regpick.vercel.app/releases/regpick-0.34.0.tgz
+npm ls regpick --depth=0
 ```
+
+:::caution[Check for regpick@0.34.0 before continuing]
+Regpick 0.22.0 can ignore `--dry-run` and `--diff` and still write files. If you already use Regpick, read the [upgrade notes](/changelog/#upgrading-from-0220).
+:::
+
+Run `npx regpick init` if you want to configure output folders or import aliases. This example uses the defaults.
 
 ## Browse a registry
 
-Download <a href="/registry.json" download>the sample registry</a> and save it as `registry.json` in your project directory. List the available items before choosing one.
+Download <a href="/registry.json" download>the sample registry</a> and save it as `registry.json` in your project directory.
 
 ```bash frame=none wrap
-npx regpick@0.22.0 list ./registry.json
+npx regpick list ./registry.json
 ```
 
 You should see `format-date` and `use-debounce`. The first is a standalone TypeScript utility. The second is a React hook.
 
-## Install a component
+## Preview and install
 
-Choose the utility by name and confirm the installation when prompted. To select items interactively, omit `format-date`.
+Check where Regpick would put the utility. In a new project the preview shows `create src/formatDate.ts` and leaves your files untouched.
 
 ```bash frame=none wrap
-npx regpick@0.22.0 add ./registry.json format-date
+npx regpick add ./registry.json format-date --dry-run
+```
+
+Install the utility and keep the original source for [three-way merges](/commands_stories/#merge-local-edits).
+
+```bash frame=none wrap
+npx regpick add ./registry.json format-date --save-base
 ```
 
 Open `src/formatDate.ts` to see the source. Regpick also creates `regpick.lock.json`, which records the source, path and file hash.
 
 ## Review updates
 
-Keep the registry at the same path. Commit or back up your edits before running the update command. If the registry has changed, choose which components to update.
+Keep the registry at the same path and check for changes.
 
 ```bash frame=none wrap
-npx regpick@0.22.0 update
+npx regpick update --diff
 ```
 
-With the unchanged sample, the CLI reports that all components are up to date.
-
-:::caution[Preview flags in 0.22.0]
-Regpick 0.22.0 can ignore unsupported flags. Adding `--dry-run` or `--diff` to a command in this version can still result in writes. For read-only previews and three-way merges, follow the [development build instructions](/changelog/#development-build).
-:::
+With the unchanged sample, the CLI reports `No updates found.` Next, [try a local update](/how_to/#try-a-local-update) to see how Regpick handles your edits when the registry changes.

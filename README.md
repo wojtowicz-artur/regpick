@@ -12,17 +12,23 @@ configuration file.
 Full documentation, guides, and configuration references are available at:  
 **👉 [https://regpick.vercel.app/](https://regpick.vercel.app/)**
 
-[Published CLI walkthrough](https://regpick.vercel.app/getting-started/) · [Changelog](https://regpick.vercel.app/changelog/)
+[Getting started](https://regpick.vercel.app/getting-started/) · [Changelog](https://regpick.vercel.app/changelog/)
 
 ## Quick Start
 
-This README follows `main`. **Regpick 0.22.0 can ignore unsupported flags**, including
-`--dry-run` and `--diff`. Follow the [published CLI walkthrough](https://regpick.vercel.app/getting-started/)
-for that version. To try the examples below, build the checkout with `npm ci` and
-`npm run build` on Node.js 24. From your project, replace `npx regpick` with
-`node /path/to/regpick/bin/regpick.js`.
+Use Node.js 20.12.0 or newer. Install [Regpick 0.34.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.34.0)
+in your project and check the local version before using the examples.
 
-Use Node.js 20.12.0 or newer. Point Regpick at a local catalog or a registry URL.
+```bash
+npm install --save-dev https://regpick.vercel.app/releases/regpick-0.34.0.tgz
+npm ls regpick --depth=0
+```
+
+**Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
+Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
+before updating an existing project.
+
+Point Regpick at a local catalog or a registry URL.
 
 ```bash
 npx regpick list ./catalog
