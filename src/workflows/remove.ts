@@ -6,7 +6,7 @@ import { computeHash } from "@/core/hash.js";
 import type { RemoveIntent } from "@/domain/models/intent.js";
 import type { RemovalFile, RemovalResult } from "@/domain/models/results.js";
 import { isStatePath, type ComponentLockItem, type FileBackup } from "@/domain/models/state.js";
-import { isProjectFile } from "@/domain/pathPolicy.js";
+import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import { selectRemoval } from "@/domain/removePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
@@ -41,7 +41,8 @@ const inspectRemoval = (cwd: string, selected: Selected) =>
         let action: RemovalFile["action"];
         if (!isProjectFile(root, target.resolved)) action = "keep_external";
         else if (
-          relative.split(path.sep)[0].toLowerCase() === ".git" ||
+          isGitMetadata(relative) ||
+          isGitMetadata(path.relative(root, target.resolved)) ||
           target.resolved !== path.resolve(root, relative) ||
           (target.exists && !target.regular)
         )

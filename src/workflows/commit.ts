@@ -68,6 +68,10 @@ export const commitProjectChange = ({
       cwd,
     );
     yield* mutateFiles;
+    if (!isDeepStrictEqual(previous, yield* lockfile.read(cwd)))
+      return yield* new ValidationError({
+        message: "Project lockfile changed while writing. Review the change before retrying.",
+      });
     yield* journal.updateStep(id, "commit_files", cwd);
     yield* lockfile.write(cwd, next);
     yield* journal.updateStep(id, "commit_lockfile", cwd);

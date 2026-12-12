@@ -1,5 +1,16 @@
 import { execa } from "execa";
-import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  link,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -80,11 +91,28 @@ describe("installation targets", () => {
   it("replaces a hard-linked file without changing the other copy", async () => {
     const original = path.join(other, "original.ts");
     await writeFile(original, "original");
+    await chmod(original, 0o775);
+    const mode = (await stat(original)).mode & 0o777;
     await link(original, path.join(cwd, "button.ts"));
     await install("button.ts");
     expect(await readFile(original, "utf8")).toBe("original");
+    expect((await stat(path.join(cwd, "button.ts"))).mode & 0o777).toBe(mode);
     expect(await readFile(path.join(cwd, "button.ts"), "utf8")).toBe("generated");
   });
+
+  it("protects repository metadata even through a linked directory", async () => {
+    const metadata = path.join(cwd, ".git");
+    await mkdir(metadata);
+    await writeFile(path.join(metadata, "keep"), "local");
+    await symlink(metadata, path.join(cwd, "linked"), "junction");
+    for (const file of [".git/keep", "linked/keep", "nested/.GIT/new"]) {
+      await expect(install("first.ts", file)).rejects.toThrow(/Protected Git metadata/);
+      await unchanged();
+    }
+    expect(await readFile(path.join(metadata, "keep"), "utf8")).toBe("local");
+    await install(".github/example.ts");
+    expect(await readFile(path.join(cwd, ".github/example.ts"), "utf8")).toBe("generated");
+  }, 15000);
 
   it.each(["regpick.lock.json", ".regpick-journal.json", ".regpick-journal.json/child"])(
     "protects %s from registry writes",

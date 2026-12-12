@@ -169,18 +169,26 @@ it("keeps paths outside the project, symlinked directories and non-regular targe
   await write("../outside.ts", "original");
   await mkdir(path.join(cwd, "dir"));
   await write("dir/nested.ts", "original");
+  await mkdir(path.join(cwd, "dir/.git"));
+  await write("dir/.git/keep", "original");
   await symlink(path.join(cwd, "dir"), path.join(cwd, "link"), "junction");
   await save({
     button: component("button.ts", {
-      files: [tracked("../outside.ts"), tracked("link/nested.ts"), tracked("dir")],
+      files: [
+        tracked("../outside.ts"),
+        tracked("link/nested.ts"),
+        tracked("dir"),
+        tracked("dir/.git/keep"),
+      ],
     }),
   });
   expect(
     (await preview("button")).components[0].files.map((file: { action: string }) => file.action),
-  ).toEqual(["keep_external", "keep_unsafe", "keep_unsafe"]);
+  ).toEqual(["keep_external", "keep_unsafe", "keep_unsafe", "keep_unsafe"]);
   await run("remove", "button", "--yes");
   expect(await read("../outside.ts")).toBe("original");
   expect(await read("dir/nested.ts")).toBe("original");
+  expect(await read("dir/.git/keep")).toBe("original");
   await clean();
 });
 

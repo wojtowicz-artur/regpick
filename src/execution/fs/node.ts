@@ -1,7 +1,7 @@
 import { FileSystemError, JsonError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { isStatePath } from "@/domain/models/state.js";
-import { isProjectFile } from "@/domain/pathPolicy.js";
+import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import path from "node:path";
 import { Effect, Layer } from "effect";
 import fs from "node:fs";
@@ -17,7 +17,7 @@ async function removeProjectFile(
 ) {
   const target = path.resolve(cwd, file);
   const relative = path.relative(cwd, target);
-  if (!isProjectFile(cwd, target) || isStatePath(relative)) {
+  if (!isProjectFile(cwd, target) || isStatePath(relative) || isGitMetadata(relative)) {
     throw new Error(`Refusing to remove a protected path: ${file}`);
   }
   try {
@@ -26,8 +26,9 @@ async function removeProjectFile(
     const root = await fsPromises.realpath(cwd);
     const resolved = await fsPromises.realpath(target);
     if (
-      (expectedPath && expectedPath !== resolved) ||
+      (expectedPath ?? path.resolve(root, relative)) !== resolved ||
       !isProjectFile(root, resolved) ||
+      isGitMetadata(path.relative(root, resolved)) ||
       isStatePath(path.relative(root, resolved))
     ) {
       throw new Error(`Refusing to remove a protected path: ${file}`);
@@ -76,7 +77,10 @@ export const createNodeFileSystemLive = () =>
       }),
     writeFile: (path, content, options) =>
       Effect.tryPromise({
-        try: () => writeContent(path, content, options?.exclusive),
+        try: () =>
+          options?.expectedHash === undefined
+            ? writeContent(path, content, options?.exclusive)
+            : writeAtomic(path, content, { expectedHash: options.expectedHash }),
         catch: (cause) =>
           new FileSystemError({
             message: `Failed to write file: ${path}`,

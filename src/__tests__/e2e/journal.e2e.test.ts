@@ -191,6 +191,20 @@ describe("CLI recovery", () => {
     await missing(JOURNAL_NAME);
   });
 
+  it("leaves files alone when the recovery path points at Git or a redirected directory", async () => {
+    await mkdir(path.join(cwd, ".git"));
+    await write(".git/keep", "mine");
+    await mkdir(path.join(cwd, "local"));
+    await write("local/keep", "mine");
+    await symlink(path.join(cwd, "local"), path.join(cwd, "redirected"), "junction");
+    for (const file of [".git/keep", "redirected/keep"]) {
+      await journal({ plannedFiles: [file], plannedHashes: { [file]: computeHash("mine") } });
+      await expect(run("init", "--yes")).rejects.toThrow(/Recovery failed/);
+      expect(await read(file)).toBe("mine");
+      expect(await read(JOURNAL_NAME)).toContain("interrupted");
+    }
+  });
+
   it("stops before rolling back files when the lockfile was edited after interruption", async () => {
     const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
     const edited = JSON.stringify({ lockfileVersion: 3, components: {}, extension: "manual" });

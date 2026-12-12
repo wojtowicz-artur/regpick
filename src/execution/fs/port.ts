@@ -25,7 +25,7 @@ export class FileSystemPort extends Context.Service<
     writeFile(
       path: string,
       content: string | Uint8Array,
-      options?: { exclusive?: boolean },
+      options?: { exclusive?: boolean; expectedHash?: string | null },
     ): Effect.Effect<void, FileSystemError>;
     readFile(
       path: string,

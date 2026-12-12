@@ -106,7 +106,8 @@ reported separately.
    before planning destinations. Retain the full lockfile when checking
    ownership and package compatibility for a partial update.
 2. **Read the project.** `src/workflows/targets.ts` checks destinations, including
-   linked directories, and snapshots file hashes. For `add`, the user can skip
+   linked directories, and snapshots file hashes. Regpick protects its state
+   files and Git metadata at both the requested and resolved paths. For `add`, the user can skip
    existing files. Unmanaged paths skipped during installation stay excluded.
 3. **Prepare files.** `src/workflows/files.ts` loads content with bounded
    concurrency, rewrites import aliases, runs transform plugins in order and
@@ -117,14 +118,21 @@ reported separately.
    with the project's declarations before asking for approval.
 5. **Commit.** After dependency approval, Regpick rechecks package declarations.
    `src/workflows/commit.ts` rechecks the project snapshot, writes
-   the journal and backs up existing project files. The file writer saves
-   approved changes and the workflow replaces the lockfile, runs approved
+   the journal and backs up existing project files. The file writer checks
+   the destination and current hash immediately before replacement. The
+   workflow checks the lockfile again, replaces it, runs approved
    package commands and clears the journal.
 
 ## Recovery limits
 
 Each file replacement is atomic. The whole operation spans several files and can
 stop between steps. Only one writer per project can run at a time. A concurrent writer fails before reading state. Retry it after the first command finishes. The project lock uses a unique process marker in `.regpick-lock`. A later writer can reclaim it if the local owner is no longer running. A lock from another host requires manual verification. Read-only commands such as `list` leave the journal alone.
+
+New component files are published with an exclusive hard link from a complete
+temporary file in the same directory. This requires hard-link support and
+prevents replacing a file another process just created. Existing files retain
+their permission bits. Regpick cannot lock out editors between the last hash
+check and a rename. Avoid editing files during an installation.
 
 At the next write command, `src/workflows/recover.ts` checks
 `.regpick-journal.json` before starting new work.

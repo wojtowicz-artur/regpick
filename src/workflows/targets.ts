@@ -5,8 +5,8 @@ import { type AppError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { Snapshot } from "@/domain/changeSet.js";
 import { isStatePath, type RegpickLockfile, type FileBackup } from "@/domain/models/state.js";
-import { isProjectFile } from "@/domain/pathPolicy.js";
-import type { Write } from "@/execution/fileWriter.js";
+import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
+import type { CheckedWrite, Write } from "@/execution/fileWriter.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 
 // Validate the entire batch before opening the journal or creating directories.
@@ -43,7 +43,11 @@ export const resolveTargets = <R>(
           message: `Refusing to access a path outside project: ${absolute}`,
         });
       }
-      if (isStatePath(path.relative(root, resolved))) {
+      const relative = path.relative(cwd, absolute);
+      const physical = path.relative(root, resolved);
+      if (isGitMetadata(relative) || isGitMetadata(physical))
+        return yield* new ValidationError({ message: `Protected Git metadata path: ${absolute}` });
+      if (isStatePath(relative) || isStatePath(physical)) {
         return yield* new ValidationError({
           message: "Cannot install files over regpick state files.",
         });
@@ -57,7 +61,7 @@ export const resolveTargets = <R>(
         });
       }
       paths.add(resolved);
-      destinations.push({ id, resolved, exists, inside, absolute });
+      destinations.push({ id, resolved, exists, inside });
     }
     for (const file of paths) {
       let parent = path.dirname(file);
@@ -82,20 +86,23 @@ export const inspectTargets = <R>(
     const fs = yield* FileSystemPort;
     const backups: FileBackup[] = [];
     const plannedHashes: Record<string, string> = {};
-    const checked: Write[] = [];
+    const checked: CheckedWrite[] = [];
     const byId = new Map(writes.map((file) => [file.id, file]));
     const snapshots = new Map<string, Snapshot>();
     let hasExternalFiles = false;
     const { root, destinations } = yield* resolveTargets(cwd, targets, allowOutside);
-    for (const { id, resolved, exists, inside, absolute } of destinations) {
+    for (const { id, resolved, exists, inside } of destinations) {
       const hash = exists ? computeHash(yield* fs.readFile(resolved)) : null;
       snapshots.set(id, { resolved, hash });
       const write = byId.get(id);
       if (!write) continue;
-      checked.push({ id: resolved, content: write.content });
+      checked.push({ id: resolved, content: write.content, expectedHash: hash });
       // Only new files inside the project are eligible for automatic removal.
       if (!inside) hasExternalFiles = true;
-      else if (hash === null) plannedHashes[absolute] = computeHash(write.content);
+      else if (hash === null)
+        plannedHashes[path.resolve(cwd, path.relative(root, resolved))] = computeHash(
+          write.content,
+        );
       else
         backups.push({
           path: path.relative(root, resolved),

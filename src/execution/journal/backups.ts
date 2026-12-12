@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { computeHash } from "@/core/hash.js";
 import { isStatePath, type JournalEntry, type FileBackup } from "@/domain/models/state.js";
-import { isProjectFile } from "@/domain/pathPolicy.js";
+import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import { inspectPath, writeAtomic } from "@/execution/fs/files.js";
 
 // Never store project source in the journal. Only derive temporary paths from
@@ -20,6 +20,7 @@ async function current(root: string, file: FileBackup) {
     (exists ? !regular : file.after !== null) ||
     resolved !== target ||
     !isProjectFile(root, target) ||
+    isGitMetadata(path.relative(root, target)) ||
     isStatePath(path.relative(root, target))
   )
     throw new Error(`Invalid recovery target: ${file.path}`);
@@ -60,7 +61,7 @@ export async function restoreBackups(cwd: string, entry: JournalEntry) {
       throw new Error(`Backup checksum mismatch: ${file.path}`);
     if (file.after === null)
       await writeAtomic(target, data, { mode: file.mode ?? 0o600, exclusive: true });
-    else await writeAtomic(target, data);
+    else await writeAtomic(target, data, { expectedHash: file.after });
   }
 }
 

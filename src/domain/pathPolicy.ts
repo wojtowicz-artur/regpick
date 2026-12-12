@@ -9,6 +9,10 @@ function normalizeSlashes(relativePath: string): string {
   return relativePath.replace(/\\/g, "/");
 }
 
+export function isGitMetadata(relative: string): boolean {
+  return /(?:^|[\\/])\.git(?:[\\/]|$)/i.test(relative);
+}
+
 export function isProjectFile(projectRoot: string, file: string): boolean {
   const relative = path.relative(projectRoot, file);
   return (

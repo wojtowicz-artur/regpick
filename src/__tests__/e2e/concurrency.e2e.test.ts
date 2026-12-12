@@ -1,5 +1,5 @@
 import { execa } from "execa";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
@@ -72,3 +72,78 @@ it("reclaims a dead writer's lock before the next write", async () => {
   expect(await read("beta.ts")).toBe("beta");
   await expect(read(PROJECT_LOCK)).rejects.toMatchObject({ code: "ENOENT" });
 }, 10000);
+
+it.each(["create", "replace", "lockfile"])(
+  "preserves a concurrent %s during the file commit and allows recovery",
+  async (scenario) => {
+    const target = "generated/card.ts";
+    await write(
+      "registry.json",
+      JSON.stringify({
+        items: [{ name: "card", files: [{ path: "card.ts", target, content: "generated" }] }],
+      }),
+    );
+    if (scenario === "replace") {
+      await mkdir(path.join(cwd, "generated"));
+      await write(target, "original");
+    }
+    const outsideLock = JSON.stringify({ lockfileVersion: 3, components: {}, extension: "manual" });
+    // Inject an editor save after fsync but before rename, race exclusive
+    // creation at link time, or edit the lockfile after publishing the file.
+    await write(
+      "editor.mjs",
+      `
+      import fs from "node:fs/promises";
+      import path from "node:path";
+      import { syncBuiltinESMExports } from "node:module";
+      const scenario = ${JSON.stringify(scenario)};
+      const target = path.resolve("${target}");
+      const { open, link } = fs;
+      fs.open = async (file,...args) => {
+        const handle = await open(file,...args);
+        if (scenario === "replace" && path.dirname(file) === path.dirname(target) && file.endsWith(".tmp")) {
+          const sync = handle.sync.bind(handle);
+          handle.sync = async () => {
+            await sync();
+            await fs.writeFile(target,"manual");
+          };
+        }
+        return handle;
+      };
+      fs.link = async (from,to) => {
+        if (to === target && scenario === "create") await fs.writeFile(target,"manual");
+        await link(from,to);
+        if (to === target && scenario === "lockfile")
+          await fs.writeFile("${LOCKFILE_NAME}", ${JSON.stringify(outsideLock)});
+      };
+      syncBuiltinESMExports();
+    `,
+    );
+    const child = await execa(
+      process.execPath,
+      ["--import", "./editor.mjs", entry, "add", "registry.json", "card", "--yes"],
+      { cwd, reject: false },
+    );
+    expect(child.exitCode, child.stderr).toBe(1);
+    expect(await read(JOURNAL_NAME)).toContain("transform_files");
+    expect(await readdir(path.join(cwd, "generated"))).toEqual(["card.ts"]);
+    if (scenario === "lockfile") {
+      expect(child.stderr).toContain("lockfile changed while writing");
+      expect(await read(LOCKFILE_NAME)).toBe(outsideLock);
+      expect(await read(target)).toBe("generated");
+    } else {
+      expect(await read(target)).toBe("manual");
+      await expect(run("init", "--yes")).rejects.toThrow(/Recovery failed/);
+      expect(await read(target)).toBe("manual");
+      await rename(path.join(cwd, target), path.join(cwd, "preserved.ts"));
+      if (scenario === "replace") await write(target, "original");
+    }
+    await run("init", "--yes");
+    if (scenario === "lockfile") expect(await read(LOCKFILE_NAME)).toBe(outsideLock);
+    else expect(await read("preserved.ts")).toBe("manual");
+    if (scenario === "replace") expect(await read(target)).toBe("original");
+    else await expect(read(target)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(read(JOURNAL_NAME)).rejects.toMatchObject({ code: "ENOENT" });
+  },
+  15000,
+);
