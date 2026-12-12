@@ -121,4 +121,6 @@ not apply to the selected command.
   Use `--all` on its own to select the entire registry.
 - `add --yes` approves installation and dependencies. It treats `"prompt"` as
   `"overwrite"` and respects `"skip"`. Use `--overwrite` to override `"skip"`.
-- `update --yes` applies updates and approves new package installations. Conflicts require an explicit `--overwrite`.
+- `update --yes` applies updates and approves new package installations. Unresolved conflicts block the update.
+- `add --save-base` and `update --save-base` save transformed registry content in the user cache.
+- `update --merge` combines independent edits and implies `--save-base`. It cannot be combined with `--overwrite`.

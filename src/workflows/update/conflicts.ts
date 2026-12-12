@@ -9,13 +9,14 @@ import {
 } from "@/domain/updateChanges.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { fileDiff } from "../diff.js";
+import { describeFile } from "../merge.js";
 
 const chooseFile = (file: FileChange, component: string) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     while (true) {
       const choice = yield* prompt.select({
-        message: stripVTControlCharacters(`Conflict in ${file.path} (${component})`),
+        message: stripVTControlCharacters(`Conflict in ${describeFile(file)} (${component})`),
         options: [
           { value: "diff", label: "Show diff" },
           { value: "local", label: "Keep local changes", hint: "Leave this path untouched" },

@@ -107,6 +107,50 @@ With redirected input or output, name the components or use `--all` or `--yes`.
 These runs stop on conflicts unless you explicitly add `--overwrite`. Previews
 always show the plan without asking for decisions.
 
+### Merge local edits
+
+Save a baseline when installing code you plan to customize.
+
+```bash
+npx regpick add ui button --save-base
+```
+
+For an existing install, run `npx regpick update button --check` first. If it
+is up to date, `npx regpick update button --save-base` records the current
+registry content, even if you have edited your copy. If updates are already
+available, this command performs a normal update. Regpick cannot reconstruct a
+missing baseline from a newer release or your local changes.
+
+When the next version arrives, review the proposed edits before applying them.
+
+```bash
+npx regpick update button --merge --diff
+npx regpick update button --merge
+```
+
+Regpick compares the saved baseline, your file and the incoming version
+after aliases and plugins. Independent line edits can be combined. Shared
+edits appear once. Review the result and run your tests, since a line-based
+merge cannot check the behavior of your code. `status` still reports your
+customizations as modified. `--merge` also saves the new registry baseline
+for next time. Use it again on subsequent updates.
+
+Overlapping edits, missing or corrupt baselines, deleted or untracked files,
+binary data and changes beyond the merge limits stay in conflict. Regpick
+never writes conflict markers. Resolve these paths interactively or stop and
+edit them yourself. An unresolved conflict blocks the whole unattended update.
+The CLI rejects combining `--merge` and `--overwrite`.
+
+In a JSON preview, a file with `action: "merge"` counts as modified. A conflict
+can include `mergeIssue` with `overlap`, `missing_base`, `deleted`, `untracked`,
+`unsupported` or `too_large`. Only `--diff` includes the patch. A preview never
+saves merge bases.
+
+Baselines contain the registry source after transforms, which may be private.
+They live in the project's user cache, separately from HTTP responses, until
+you clear the cache. Local edits and merged copies stay out of these entries.
+The lockfile contains only hashes for file contents.
+
 ### Select a subset
 
 ```bash
@@ -248,6 +292,7 @@ The default location is under the user's cache directory. Set
 `REGPICK_CACHE_DIR` to an absolute directory to choose a different parent.
 Both commands use the project selected with `--cwd`. Run `cache clean` to
 review and confirm cleanup, or `cache clean --yes` for unattended cleanup.
+Cleanup removes HTTP entries and saved merge bases for this project.
 Other projects and unrelated files are left alone.
 
 ## Read JSON in scripts

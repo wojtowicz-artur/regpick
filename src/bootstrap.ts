@@ -38,6 +38,7 @@ import { previewInstallation } from "@/workflows/preview.js";
 import { initWorkflow } from "@/workflows/init/workflow.js";
 import { inspectProject } from "@/workflows/inspect.js";
 import { listWorkflow } from "@/workflows/list/workflow.js";
+import { saveBases } from "@/workflows/merge.js";
 import { packWorkflow } from "@/workflows/pack/workflow.js";
 import { recoverPending } from "@/workflows/recover.js";
 import { applyRemoval, planRemoval } from "@/workflows/remove.js";
@@ -152,7 +153,15 @@ export function commandProgram(
       }
       const install = planning.pipe(
         Effect.flatMap((pending) => {
-          if ("reason" in pending) return showNoChanges(pending.reason);
+          if ("reason" in pending) {
+            const summary = showNoChanges(pending.reason);
+            if (!intent.flags.saveBase || !pending.bases.length) return summary;
+            return Effect.gen(function* () {
+              const count = yield* saveBases(cwd, pending.bases);
+              yield* (yield* PromptPort).info(`Saved merge bases: ${count}`);
+              yield* summary;
+            });
+          }
           return applyInstallation(intent.command, intent.flags, pending).pipe(
             Effect.provideService(ExecPort, ExecService),
             Effect.provideServiceEffect(FileWriter, Effect.map(FileSystemPort, createFileWriter)),

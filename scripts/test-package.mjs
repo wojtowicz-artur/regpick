@@ -90,7 +90,8 @@ async function testManager(manager) {
   assert(Object.hasOwn(lockfiles, manager), `Unknown package manager: ${manager}`);
   const cwd = path.join(temp, manager);
   await mkdir(cwd);
-  const cli = (...args) => execa(bin, args, { cwd, timeout: 60000 });
+  const cli = (...args) =>
+    execa(bin, args, { cwd, timeout: 60000, env: { REGPICK_CACHE_DIR: path.join(temp, "cache") } });
   const json = (file, value) => writeJson(path.join(cwd, file), value);
   const pkg = { name: "fixture", version: "1.0.0", private: true };
   await json("package.json", { ...pkg, dependencies: { "test-seed": "file:./seed" } });
@@ -132,14 +133,25 @@ async function testManager(manager) {
   const file = path.join(cwd, "src/button.ts");
   assert.equal(await readFile(file, "utf8"), "first");
   await cli("doctor");
-  await manifest("second");
-  await cli("update", "--yes");
-  assert.equal(await readFile(file, "utf8"), "second");
+  await manifest("second\nbody\nend\n");
+  await cli("update", "--yes", "--save-base");
+  assert.equal(await readFile(file, "utf8"), "second\nbody\nend\n");
   const check = JSON.parse((await cli("update", "--check", "--json")).stdout);
   assert.equal(check.schemaVersion, 1);
   assert.equal(check.status, "up_to_date");
   assert.deepEqual(check.components, []);
   assert.match((await cli("status")).stdout, /clean +src\/button.ts/);
+  await writeFile(file, "custom\nbody\nend\n");
+  const upstream = "second\nbody\nchanged\n";
+  await manifest(upstream);
+  const plan = JSON.parse((await cli("update", "button", "--merge", "--diff", "--json")).stdout);
+  assert.equal(plan.components[0].files.details[0].action, "merge");
+  await cli("update", "--yes", "--merge");
+  assert.equal(await readFile(file, "utf8"), "custom\nbody\nchanged\n");
+  assert.match((await cli("status")).stdout, /modified +src\/button.ts/);
+  await cli("cache", "clean", "--yes");
+  assert.deepEqual(JSON.parse((await cli("cache", "list", "--json")).stdout).entries, []);
+  await writeFile(file, upstream);
   const removal = JSON.parse((await cli("remove", "button", "--dry-run", "--json")).stdout);
   assert.equal(removal.components[0].files[0].action, "delete");
   await cli("remove", "button", "--yes");

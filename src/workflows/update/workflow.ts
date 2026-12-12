@@ -10,6 +10,7 @@ import { LockfilePort } from "@/execution/lockfile/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { noChanges, planInstallation, prepareChanges } from "../changes.js";
+import { mergeUpdates } from "../merge.js";
 import { reviewUpdateConflicts } from "./conflicts.js";
 
 const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) =>
@@ -52,7 +53,8 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
           message: `Missing registry dependencies in ${source}: ${missingDependencies.join(", ")}`,
         });
       const plan = yield* buildInstallPlan(resolvedItems, flags.cwd, config);
-      const changes = yield* prepareChanges("update", flags, installed, source, plan);
+      const prepared = yield* prepareChanges("update", flags, installed, source, plan);
+      const changes = flags.merge ? yield* mergeUpdates(flags.cwd, prepared) : prepared;
       candidates.push(...changes);
       const names = new Set(roots.map((root) => root.name));
       selectedRoots.push(...changes.filter((change) => names.has(change.item.name)));
@@ -71,7 +73,7 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
 
     const { candidates, selectedRoots } = yield* detectUpdates(previous, flags);
     const updates = candidates.filter((change) => change.changed);
-    if (!updates.length) return noChanges("no_updates");
+    if (!updates.length) return noChanges("no_updates", [], candidates);
 
     const prompt = yield* PromptPort;
     const review = !flags.dryRun && !flags.all && !flags.yes;

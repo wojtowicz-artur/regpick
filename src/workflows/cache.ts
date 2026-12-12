@@ -5,7 +5,7 @@ import type { CacheResult } from "@/domain/models/results.js";
 import type { ProjectCache } from "@/execution/cache.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 
-const useCache = <A>(operation: () => Promise<A>) =>
+export const useCache = <A>(operation: () => Promise<A>) =>
   Effect.tryPromise({
     try: operation,
     catch: (cause) => new FileSystemError({ message: "Cannot access the Regpick cache.", cause }),

@@ -16,6 +16,8 @@ const options = {
   all: { type: "boolean", short: "a" },
   force: { type: "boolean", short: "f" },
   overwrite: { type: "boolean" },
+  "save-base": { type: "boolean" },
+  merge: { type: "boolean" },
   registry: { type: "string" },
   exclude: { type: "string", multiple: true },
   select: { type: "string" },
@@ -28,6 +30,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   doctor: ["json"],
   status: ["json"],
   add: [
+    "save-base",
     "cache",
     "offline",
     "dry-run",
@@ -45,6 +48,8 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   remove: ["registry", "yes", "dry-run", "json"],
   pack: ["force"],
   update: [
+    "save-base",
+    "merge",
     "cache",
     "offline",
     "dry-run",
@@ -96,6 +101,7 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
   const network = { cache: values.cache, offline: values.offline };
   const preview = {
     ...network,
+    saveBase: values["save-base"] || values.merge,
     json,
     dryRun: values["dry-run"] || values.diff || values.check,
     diff: values.diff,
@@ -167,6 +173,8 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
       };
     }
     case "update": {
+      if (values.merge && overwrite)
+        throw new ValidationError({ message: "Choose either --merge or --overwrite." });
       const components = [...new Set(positionals.slice(1))];
       if (components.some((name) => !name.trim()))
         throw new ValidationError({ message: "Expected a non-empty component name." });
@@ -187,6 +195,7 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
           yes,
           all,
           overwrite,
+          merge: values.merge,
           components,
           registry: values.registry,
           exclude,

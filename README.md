@@ -47,6 +47,20 @@ npx regpick update --registry ui --exclude legacy-button --check --json
 An explicit selection skips the interactive component picker. Regpick also
 checks required registry dependencies. Use `--yes` to approve package installs.
 
+## Merge local edits
+
+```bash
+npx regpick add ui button --save-base
+npx regpick update button --merge --diff
+npx regpick update button --merge
+```
+
+`--save-base` keeps a private copy of the transformed registry file for
+future updates. `--merge` applies independent line edits and refreshes the
+base. Unresolved conflicts still require review. Read the
+[merge guide](website/src/content/docs/COMMANDS_STORIES.md#merge-local-edits)
+for existing installs and cleanup.
+
 ## Remove components
 
 ```bash

@@ -4,8 +4,8 @@ import path from "node:path";
 import { computeHash } from "@/core/hash.js";
 import { isMissing, statIfPresent, writeAtomic } from "./fs/files.js";
 
-type Kind = "http";
-const managedName = /^http-[a-f0-9]{64}\.cache$/;
+type Kind = "http" | "base";
+const managedName = /^(?:http|base)-[a-f0-9]{64}\.cache$/;
 
 function cacheHome() {
   const custom = process.env.REGPICK_CACHE_DIR;

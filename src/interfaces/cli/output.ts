@@ -11,6 +11,7 @@ import type {
 } from "@/domain/models/results.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { describeDependency } from "@/workflows/dependencies.js";
+import { describeFile } from "@/workflows/merge.js";
 
 export function writeJson(
   result:
@@ -111,7 +112,7 @@ const showPreview = (result: PreviewResult) =>
       );
       for (const file of component.files.details) {
         yield* print(
-          `  ${file.action.padEnd(10)} ${file.path}${file.action === "untrack" ? " (keep on disk)" : ""}`,
+          `  ${file.action.padEnd(10)} ${describeFile(file)}${file.action === "untrack" ? " (keep on disk)" : ""}`,
         );
         if (file.diff !== undefined)
           yield* print(file.diff ?? "Diff too large. Review this file separately.");

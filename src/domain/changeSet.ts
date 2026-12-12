@@ -1,5 +1,6 @@
 import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
+import type { MergeIssue } from "./merge.js";
 import type {
   ComponentLockItem,
   DependencyPlan,
@@ -15,9 +16,17 @@ export type PreparedFile = {
   hash: string;
   before: Snapshot;
 };
-export type FileChange = PreparedFile & {
-  action: "create" | "replace" | "preserve" | "sync" | "conflict";
-};
+type FileAction = "create" | "replace" | "preserve" | "sync" | "conflict";
+export type FileChange = PreparedFile & { mergeIssue?: MergeIssue } & (
+    | { action: FileAction }
+    | { action: "merge"; mergedContent: string }
+  );
+
+// Keep the incoming hash and content separate from the customized bytes
+// written to disk. The next update must compare against the registry.
+export function plannedContent(file: FileChange) {
+  return file.action === "merge" ? file.mergedContent : file.content;
+}
 export type ComponentChange = {
   source: string;
   item: RegistryItem;
@@ -60,7 +69,7 @@ export function classifyFile(
   local: string | null,
   incoming: string,
   overwrite: boolean,
-): FileChange["action"] {
+): FileAction {
   if (base?.hash === incoming) return "preserve";
   if (local === incoming && base) return "sync";
   if (!overwrite && (base ? !base.hash || base.hash !== local : local !== null)) return "conflict";
@@ -153,7 +162,7 @@ export function buildChangeSet(
     lockfileVersion: 3,
     components: { ...previous.components },
   };
-  const mutations: FileChange[] = [];
+  const mutations: Pick<PreparedFile, "id" | "content">[] = [];
   const bySource = indexComponents(previous, cwd);
   for (const change of changes) {
     const name = change.item.name;
@@ -171,9 +180,9 @@ export function buildChangeSet(
       configurable: true,
       writable: true,
     });
-    mutations.push(
-      ...change.files.filter((file) => file.action === "create" || file.action === "replace"),
-    );
+    for (const file of change.files)
+      if (file.action === "create" || file.action === "replace" || file.action === "merge")
+        mutations.push({ id: file.id, content: plannedContent(file) });
   }
   return { cwd, previous, next, changes, mutations };
 }

@@ -22,6 +22,7 @@ import { ExecPort } from "@/execution/exec/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
+import { describeFile, saveBases } from "./merge.js";
 import {
   approveDependencies,
   componentPackages,
@@ -82,8 +83,12 @@ export type Installation = {
   skipped: string[];
 };
 
-export function noChanges(reason: NonNullable<PreviewResult["reason"]>, skipped: string[] = []) {
-  return { reason, skipped };
+export function noChanges(
+  reason: NonNullable<PreviewResult["reason"]>,
+  skipped: string[] = [],
+  bases: ComponentChange[] = [],
+) {
+  return { reason, skipped, bases };
 }
 
 export const planInstallation = (
@@ -119,7 +124,7 @@ export const applyInstallation = (
     for (const issue of warnings) yield* prompt.warn(describeDependency(issue));
     const { changes, cwd } = plan;
     const conflicts = changes.flatMap((change) =>
-      change.files.filter((file) => file.action === "conflict").map((file) => file.path),
+      change.files.filter((file) => file.action === "conflict").map(describeFile),
     );
     if (conflicts.length)
       return yield* new ValidationError({
@@ -130,6 +135,7 @@ export const applyInstallation = (
         yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
     }
     const commands = yield* approveDependencies(packages, flags);
+    if (flags.saveBase) yield* saveBases(cwd, changes);
     if (!isDeepStrictEqual(declarations, yield* readDeclaredPackages(cwd)))
       return yield* new ValidationError({
         message: "Project package declarations changed while planning. Retry the command.",
@@ -142,8 +148,12 @@ export const applyInstallation = (
       plan,
       installDependencies,
     });
-    if (command === "update")
+    if (command === "update") {
+      for (const change of changes)
+        for (const file of change.files)
+          if (file.action === "merge") yield* prompt.success(`Merged ${file.path}`);
       yield* prompt.success(
         `Updated ${changes.length} component${changes.length === 1 ? "" : "s"}.`,
       );
+    }
   });

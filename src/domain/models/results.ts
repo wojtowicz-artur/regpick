@@ -35,6 +35,7 @@ export type InspectionResult = {
 export type PreviewFile = {
   path: string;
   action: FileChange["action"] | "untrack";
+  mergeIssue?: FileChange["mergeIssue"];
   diff?: string | null;
 };
 export type PreviewResult = {

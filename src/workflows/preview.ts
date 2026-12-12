@@ -33,9 +33,10 @@ export const previewInstallation = (
       const files = { created: 0, modified: 0, conflicts: 0, details };
       for (const file of change.files) {
         const entry: PreviewFile = { action: file.action, path: file.path };
+        if (file.mergeIssue) entry.mergeIssue = file.mergeIssue;
         details.push(entry);
         if (file.action === "create") files.created++;
-        if (file.action === "replace") files.modified++;
+        if (file.action === "replace" || file.action === "merge") files.modified++;
         if (file.action === "conflict") files.conflicts++;
         if (flags.diff && file.action !== "preserve" && file.action !== "sync")
           entry.diff = yield* fileDiff(file);

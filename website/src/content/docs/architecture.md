@@ -149,6 +149,24 @@ recalculates the selection through unchanged dependencies before checking
 ownership and package requirements. A batch update stops on conflicts unless
 the user explicitly passes `--overwrite`.
 
+## Three-way merge
+
+With `--save-base` or `update --merge`, Regpick stores transformed registry
+content by SHA-256 in the project cache. The merge planner checks both the
+entry checksum and the previous lockfile hash. It rechecks local bytes
+against the planning snapshot. A missing baseline leaves a conflict.
+
+`src/domain/merge.ts` expresses both diffs as edits in the original line
+coordinates. It retains line endings, rejects overlapping changes and requires
+an unchanged line between edits that shift line positions. Each input must
+be UTF-8 text up to 1 MiB and 20,000 lines. Each diff has a 2,048-edit limit
+and a 500 ms time budget. Regpick loads this code only for eligible conflicts.
+
+The planned write and recovery journal use the merged bytes. The new
+lockfile and saved baseline use the incoming registry content. This keeps
+future local edits visible and lets recovery restore the customized version
+after an interruption. If a commit fails, unused cache entries may remain.
+
 ## HTTP cache
 
 `src/execution/cache.ts` scopes files to a digest of the absolute project

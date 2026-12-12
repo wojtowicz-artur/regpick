@@ -16,6 +16,7 @@ export type AddFlags = PlanFlags &
   RegistryFlags & {
     yes?: boolean;
     overwrite?: boolean;
+    saveBase?: boolean;
     all?: boolean;
     components?: string[];
   };
@@ -26,7 +27,7 @@ export type AddIntent = {
 };
 
 export type UpdateIntent = {
-  flags: AddFlags & { registry?: string; exclude?: string[] };
+  flags: AddFlags & { registry?: string; exclude?: string[]; merge?: boolean };
 };
 
 export type RemoveIntent = {
