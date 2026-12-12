@@ -2,18 +2,13 @@
 title: MVP Decisions
 ---
 
-This file closes the open items from the implementation plan for prototype scope.
+These notes record the original prototype decisions. See the [configuration reference](/configuration_reference/) for current options and migration instructions.
 
-## 1) `regpick.json` contract
+## 1) Configuration
 
-- Formalized via `regpick.config.schema.json`.
-- Supported fields:
-  - `registries` (alias -> URL/path),
-  - `targetsByType`,
-  - `overwritePolicy` (`prompt` | `overwrite` | `skip`),
-  - `packageManager` (`auto` | `npm` | `yarn` | `pnpm`),
-  - `preferManifestTarget`,
-  - `allowOutsideProject`.
+The CLI derives the JSON schema from the same model it uses to validate configuration.
+Registry settings live under `registry`, paths and aliases under `resolve`, and installation
+settings under `install`. The top-level `plugins` array configures extensions.
 
 ## 2) `registry.json` support scope (MVP)
 
@@ -29,17 +24,17 @@ This file closes the open items from the implementation plan for prototype scope
 
 Order used by installer:
 
-1. `file.target` from manifest if `preferManifestTarget = true`,
-2. `targetsByType[itemType] + basename(file.path)` if mapped,
+1. `file.target` from manifest if `registry.preferManifestTarget = true`,
+2. `resolve.targets[itemType] + basename(file.path)` if mapped,
 3. `file.target` if present and not already used,
 4. fallback `src/<basename>`.
 
 ## 4) Overwrite behavior
 
-- `overwritePolicy = prompt`: per-file interactive choice (`overwrite` / `skip` / `abort`).
-- `overwritePolicy = overwrite`: overwrite silently.
-- `overwritePolicy = skip`: skip existing files.
-- `--yes` bypasses overwrite prompt with overwrite behavior.
+- `install.overwritePolicy = prompt`: per-file interactive choice (`overwrite` / `skip` / `abort`).
+- `install.overwritePolicy = overwrite`: overwrite silently.
+- `install.overwritePolicy = skip`: skip existing files.
+- `--yes` approves overwriting under the default policy and respects an explicit skip policy.
 
 ## 5) Dependency installation rules
 
@@ -60,7 +55,7 @@ Order used by installer:
 ## 7) Path security
 
 - Writes outside the project root are blocked by default.
-- Can be relaxed with `allowOutsideProject: true` for advanced use.
+- Can be relaxed with `install.allowOutsideProject: true` for advanced use.
 - Relative traversal (`../`) is effectively blocked by absolute path boundary check.
 
 ## 8) Versioning policy for MVP
@@ -70,11 +65,8 @@ Order used by installer:
 
 ## 9) Runtime adapters and error model
 
-- Runtime side effects are routed through adapter ports in `src/shell/runtime/ports.ts`:
-  - `FileSystemPort`,
-  - `HttpPort`,
-  - `PromptPort`,
-  - `ProcessPort`.
-- Commands receive adapters through `CommandContext.runtime` instead of importing IO libraries directly.
-- The app uses Effect-TS built-in monads (`Either`) for shared typed result modeling, completely migrating away from custom generic union models.
-- Domain and shell errors are mapped to `AppError` in `src/core/errors.ts` and surfaced consistently in CLI output.
+The CLI uses Effect services for the filesystem, HTTP, prompts, registry access,
+package installation, and persistence. The composition root in
+`src/interfaces/bootstrap/container.ts` provides the implementations.
+The `add` and `update` workflows share file preparation and journaled writes.
+Errors are mapped to `AppError` in `src/core/errors.ts`.

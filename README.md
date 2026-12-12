@@ -16,3 +16,20 @@ Full documentation, guides, and configuration references are available at:
 npx regpick init
 npx regpick add <registry-url>
 ```
+
+## Development
+
+Use Node.js 24 and npm. The pull request checks also exercise the CLI on Node.js 20.19 or newer in the 20.x series.
+
+```bash
+npm ci
+npm test
+npm run list -- ./examples/simple-utils-registry/registry.json
+```
+
+The test setup runs type checking, linting and the build before the unit and end-to-end tests.
+Run `npm run schema:generate` after changing the [configuration model](src/domain/configModel.ts).
+Tests compare the published JSON schema with the model and validate representative configurations.
+
+For the documentation site, run `npm ci --prefix website` and `npm run docs:dev` from the repository root.
+Use `npm run docs:build` to verify static output.
