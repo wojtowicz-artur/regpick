@@ -1,6 +1,22 @@
 import { expect, expectTypeOf, it } from "vitest";
-import { defineConfig, type PluginConfig, type RegpickPlugin } from "@/config.js";
-import { DEFAULT_CONFIG, type ResolvedRegpickConfig } from "@/domain/configModel.js";
+import {
+  defineConfig,
+  type PluginConfig,
+  type RegpickPlugin,
+  type RegpickConfig,
+  type RegpickConfigInput,
+} from "@/config.js";
+import {
+  DEFAULT_CONFIG,
+  type ResolvedRegpickConfig,
+  type RegpickConfigSchema,
+} from "@/domain/configModel.js";
+
+it("matches the public config types to the runtime decoder", () => {
+  type FullConfig = { [K in keyof RegpickConfig]: RegpickConfig[K] };
+  expectTypeOf<FullConfig>().toEqualTypeOf<typeof RegpickConfigSchema.Type>();
+  expectTypeOf<RegpickConfigInput>().toEqualTypeOf<typeof RegpickConfigSchema.Encoded>();
+});
 
 it("keeps the public plugin settings compatible with the resolved configuration", () => {
   type Resolved = { [K in keyof ResolvedRegpickConfig]: ResolvedRegpickConfig[K] };

@@ -99,7 +99,7 @@ function handleAppError(error: AppError, write: (message: string) => void): void
 
 Effect.runPromise(
   run().pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         const error = toAppError(Cause.squash(cause));
         if (json) writeJsonError(error);

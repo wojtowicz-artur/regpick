@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import { statIfPresent, writeAtomic } from "@/execution/fs/files.js";
 import { FileSystemError } from "@/core/errors.js";
 
-export function readState<A, I>(file: string, schema: S.Schema<A, I>) {
-  const decode = S.decodeUnknownSync(S.parseJson(schema), { onExcessProperty: "preserve" });
+export function readState<A, I>(file: string, schema: S.Codec<A, I>) {
+  const decode = S.decodeUnknownSync(S.fromJsonString(schema));
   return Effect.tryPromise({
     try: async () => {
       const stat = await statIfPresent(file);

@@ -34,6 +34,14 @@ async function installPackage() {
     ["install", "--no-audit", "--no-fund", "--ignore-scripts", path.join(temp, archives[0])],
     { cwd: consumer },
   );
+  const installed = path.join(consumer, "node_modules", "regpick");
+  const pkg = await readJson(path.join(installed, "package.json"));
+  assert.equal(pkg.dependencies.effect, undefined);
+  for (const notice of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) {
+    assert.ok(
+      (await readFile(path.join(installed, "dist/licenses/effect", notice), "utf8")).length,
+    );
+  }
   const run = (...args) => execa(process.execPath, args, { cwd: consumer });
   await run(
     "--input-type=module",

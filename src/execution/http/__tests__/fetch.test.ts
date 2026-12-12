@@ -24,11 +24,11 @@ it.each(["getJson", "getText"] as const)(
       Effect.gen(function* () {
         const http = yield* HttpPort;
         return yield* http[method]("https://registry.test/item.json", 50);
-      }).pipe(Effect.provide(createFetchHttpLive({ signal: cli.signal })), Effect.either),
+      }).pipe(Effect.provide(createFetchHttpLive({ signal: cli.signal })), Effect.result),
     );
     expect(result).toMatchObject({
-      _tag: "Left",
-      left: { _tag: "NetworkError", cause: { name: "TimeoutError" } },
+      _tag: "Failure",
+      failure: { _tag: "NetworkError", cause: { name: "TimeoutError" } },
     });
     expect(createTimeout).toHaveBeenCalledWith(50);
     expect(cli.signal.aborted).toBe(false);
@@ -45,11 +45,11 @@ it("forwards CLI cancellation before the request timeout", async () => {
   const result = await Effect.runPromise(
     Effect.flatMap(HttpPort, (http) => http.getText("https://registry.test/")).pipe(
       Effect.provide(createFetchHttpLive({ signal: cli.signal })),
-      Effect.either,
+      Effect.result,
     ),
   );
   expect(result).toMatchObject({
-    _tag: "Left",
-    left: { _tag: "NetworkError", cause: { name: "AbortError" } },
+    _tag: "Failure",
+    failure: { _tag: "NetworkError", cause: { name: "AbortError" } },
   });
 });

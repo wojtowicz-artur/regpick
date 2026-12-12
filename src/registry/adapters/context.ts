@@ -1,11 +1,11 @@
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { HttpPort } from "@/execution/http/port.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
-import { Context, Effect } from "effect";
+import { Effect } from "effect";
 
 export const createAdapterContext = (
-  http: Context.Tag.Service<HttpPort>,
-  fs: Context.Tag.Service<FileSystemPort>,
+  http: typeof HttpPort.Service,
+  fs: typeof FileSystemPort.Service,
   cwd: string,
 ): AdapterContext => {
   return {

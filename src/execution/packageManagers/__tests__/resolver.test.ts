@@ -52,11 +52,11 @@ describe("resolvePackageManager", () => {
             buildInstallCommands: () => [],
           },
         ],
-      }).pipe(Effect.either),
+      }).pipe(Effect.result),
     );
     expect(result).toMatchObject({
-      _tag: "Left",
-      left: { _tag: "PluginError", message: expect.stringContaining("broken") },
+      _tag: "Failure",
+      failure: { _tag: "PluginError", message: expect.stringContaining("broken") },
     });
   });
 

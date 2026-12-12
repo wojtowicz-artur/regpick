@@ -20,7 +20,7 @@ export const initWorkflow = ({ flags }: InitIntent) =>
             message: `File ${fileName} already exists. Overwrite?`,
             initialValue: false,
           })
-          .pipe(Effect.catchAll(() => Effect.succeed(false)))));
+          .pipe(Effect.catch(() => Effect.succeed(false)))));
 
     if (!approved) return yield* prompt.info(`Skipped overwriting ${fileName}`);
     yield* target.write;

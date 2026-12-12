@@ -1,7 +1,7 @@
 import type { FileSystemError, JsonError } from "@/core/errors.js";
 import { Context, Effect } from "effect";
 
-export class FileSystemPort extends Context.Tag("FileSystemPort")<
+export class FileSystemPort extends Context.Service<
   FileSystemPort,
   {
     existsSync(path: string): boolean;
@@ -40,4 +40,4 @@ export class FileSystemPort extends Context.Tag("FileSystemPort")<
     ): Effect.Effect<{ isDirectory(): boolean; isFile(): boolean }, FileSystemError>;
     readdir(path: string): Effect.Effect<string[], FileSystemError>;
   }
->() {}
+>()("FileSystemPort") {}

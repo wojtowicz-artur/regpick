@@ -1,4 +1,4 @@
-import { Effect, Either } from "effect";
+import { Effect, Result } from "effect";
 import type { RegistryFile, RegistryItem } from "@/domain/models/registry.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
 import path from "path";
@@ -53,16 +53,16 @@ describe("RegistryService (Infra Adapters)", () => {
   );
 
   const loadManifest = (src: string) =>
-    Effect.runPromise(Effect.either(RegistryService.loadManifest(src)));
+    Effect.runPromise(Effect.result(RegistryService.loadManifest(src)));
   const loadFileContent = (file: RegistryFile, item: RegistryItem) =>
-    Effect.runPromise(Effect.either(RegistryService.loadFileContent(file, item)));
+    Effect.runPromise(Effect.result(RegistryService.loadFileContent(file, item)));
 
   it("should fetch HTTP registry using HttpRegistryAdapter", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ items: [{ name: "btn" }] }));
     const result = await loadManifest("https://ui.shadcn.test/registry.json");
-    expect(Either.isRight(result)).toBe(true);
-    if (Either.isRight(result)) {
-      expect(result.right.items[0].name).toBe("btn");
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      expect(result.success.items[0].name).toBe("btn");
     }
   });
 
@@ -74,9 +74,9 @@ describe("RegistryService (Infra Adapters)", () => {
     );
 
     const result = await loadManifest("file:///abs/path/local.json");
-    expect(Either.isRight(result)).toBe(true);
-    if (Either.isRight(result)) {
-      expect(result.right.items[0].name).toBe("local-btn");
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      expect(result.success.items[0].name).toBe("local-btn");
     }
   });
 
@@ -117,8 +117,8 @@ describe("RegistryService (Infra Adapters)", () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ items: "invalid" }));
     const result = await loadManifest("https://registry.test/index.json");
     expect(result).toMatchObject({
-      _tag: "Left",
-      left: { _tag: "RegistryError", message: expect.stringContaining("Unsupported manifest") },
+      _tag: "Failure",
+      failure: { _tag: "RegistryError", message: expect.stringContaining("Unsupported manifest") },
     });
   });
 
@@ -133,9 +133,9 @@ describe("RegistryService (Infra Adapters)", () => {
     const file = { url: "https://test.com/utils.ts", path: "utils.ts" };
 
     const result = await loadFileContent(file, item);
-    expect(Either.isRight(result)).toBe(true);
-    if (Either.isRight(result)) {
-      expect(result.right).toBe("remote-content");
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      expect(result.success).toBe("remote-content");
     }
   });
 
@@ -151,9 +151,9 @@ describe("RegistryService (Infra Adapters)", () => {
     const file = { path: "utils.ts" };
 
     const result = await loadFileContent(file, item);
-    expect(Either.isRight(result)).toBe(true);
-    if (Either.isRight(result)) {
-      expect(result.right).toBe("local-content");
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      expect(result.success).toBe("local-content");
       // Check if it got resolved
       expect(mockFs.readFile).toHaveBeenCalledWith(path.resolve("/abs/path", "utils.ts"), "utf-8");
     }

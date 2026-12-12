@@ -81,7 +81,11 @@ export function planComponent(
         : classifyFile(base, file.before.hash, file.hash, overwrite);
     return { ...file, action };
   });
-  const tracked: ComponentLockItem["files"] = files.map(({ path, hash }) => ({ path, hash }));
+  const tracked: ComponentLockItem["files"] = files.map(({ path, hash }) => ({
+    ...previous.get(path),
+    path,
+    hash,
+  }));
   for (const file of stored?.files ?? []) if (skipped.includes(file.path)) tracked.push(file);
   const detached = (stored?.files ?? [])
     .filter((old) => !tracked.some((f) => f.path === old.path))
@@ -131,7 +135,11 @@ export function buildChangeSet(
   changes: ComponentChange[],
   installedAt: string,
 ) {
-  const next: RegpickLockfile = { lockfileVersion: 3, components: { ...previous.components } };
+  const next: RegpickLockfile = {
+    ...previous,
+    lockfileVersion: 3,
+    components: { ...previous.components },
+  };
   const mutations: FileChange[] = [];
   for (const change of changes) {
     const name = change.item.name;

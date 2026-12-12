@@ -1,5 +1,10 @@
 import { appError, ConfigError, type AppError } from "@/core/errors.js";
-import { DEFAULT_CONFIG, RegpickConfigSchema, type RegpickConfig } from "@/domain/configModel.js";
+import {
+  DEFAULT_CONFIG,
+  RegpickConfigSchema,
+  configOptions,
+  type RegpickConfig,
+} from "@/domain/configModel.js";
 import { configSources } from "./sources.js";
 import { Effect, Schema as S } from "effect";
 import fs from "node:fs/promises";
@@ -7,9 +12,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 // Validate each partial file before merging. unconfig otherwise drops invalid null fields.
-const decodeInput = S.decodeUnknownSync(S.encodedSchema(RegpickConfigSchema), {
-  onExcessProperty: "error",
-});
+const decodeInput = S.decodeUnknownSync(S.toEncoded(RegpickConfigSchema), configOptions);
 
 function validateSource(input: unknown, file: string) {
   try {
@@ -68,7 +71,10 @@ export function readConfig(
         e instanceof ConfigError ? e : appError("ConfigError", "Failed to load config", e),
     });
 
-    const validConfig = yield* S.decodeUnknown(RegpickConfigSchema)(loadedConfig).pipe(
+    const validConfig = yield* S.decodeUnknownEffect(
+      RegpickConfigSchema,
+      configOptions,
+    )(loadedConfig).pipe(
       Effect.mapError((e) => appError("ConfigError", `Config validation failed: ${e.message}`)),
     );
 

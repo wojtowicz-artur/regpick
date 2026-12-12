@@ -1,8 +1,8 @@
 import type { PromptPort } from "@/interfaces/prompt/port.js";
-import { Context, Effect } from "effect";
+import { Effect } from "effect";
 import { vi } from "vitest";
 
-type Prompt = Context.Tag.Service<PromptPort>;
+type Prompt = typeof PromptPort.Service;
 
 export const createMockPrompt = () =>
   ({

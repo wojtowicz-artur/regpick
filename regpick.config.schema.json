@@ -1,27 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$defs": {
-    "NonEmptyString": {
-      "type": "string",
-      "description": "a non empty string",
-      "title": "nonEmptyString",
-      "minLength": 1
-    }
-  },
+  "$defs": {},
   "type": "object",
-  "required": [],
   "properties": {
     "$schema": {
       "type": "string"
     },
     "resolve": {
       "type": "object",
-      "required": [],
       "properties": {
         "targets": {
           "type": "object",
-          "required": [],
-          "properties": {},
           "additionalProperties": {
             "type": "string"
           },
@@ -34,8 +23,6 @@
         },
         "aliases": {
           "type": "object",
-          "required": [],
-          "properties": {},
           "additionalProperties": {
             "type": "string"
           },
@@ -47,12 +34,9 @@
     },
     "registry": {
       "type": "object",
-      "required": [],
       "properties": {
         "sources": {
           "type": "object",
-          "required": [],
-          "properties": {},
           "additionalProperties": {
             "type": "string"
           },
@@ -69,14 +53,10 @@
     },
     "install": {
       "type": "object",
-      "required": [],
       "properties": {
         "packageManager": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/NonEmptyString"
-            }
-          ],
+          "type": "string",
+          "minLength": 1,
           "description": "Use auto, npm, pnpm, yarn, bun or a package manager plugin name.",
           "default": "auto"
         },

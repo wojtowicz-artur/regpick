@@ -2,57 +2,40 @@ import { appError, type AppError } from "@/core/errors.js";
 import { Effect, Schema as S } from "effect";
 
 export const RegistryFileSchema = S.Struct({
-  path: S.optionalWith(S.String, { exact: true }),
-  target: S.optionalWith(S.String, { exact: true }),
-  type: S.optionalWith(S.String, {
-    exact: true,
-    default: () => "registry:file",
-  }),
-  content: S.optionalWith(S.String, { exact: true }),
-  url: S.optionalWith(S.String, { exact: true }),
+  path: S.optionalKey(S.String),
+  target: S.optionalKey(S.String),
+  type: S.String.pipe(S.withDecodingDefaultKey(Effect.succeed("registry:file"))),
+  content: S.optionalKey(S.String),
+  url: S.optionalKey(S.String),
 });
 
 export const RegistryItemSchema = S.Struct({
-  name: S.optionalWith(S.NonEmptyString, {
-    exact: true,
-    default: () => "unnamed-item",
-  }),
-  version: S.optionalWith(S.String, { exact: true }),
-  title: S.optionalWith(S.String, { exact: true }),
-  description: S.optionalWith(S.String, { exact: true, default: () => "" }),
-  type: S.optionalWith(S.String, {
-    exact: true,
-    default: () => "registry:file",
-  }),
-  dependencies: S.optionalWith(S.mutable(S.Array(S.String)), {
-    exact: true,
-    default: () => [],
-  }),
-  devDependencies: S.optionalWith(S.mutable(S.Array(S.String)), {
-    exact: true,
-    default: () => [],
-  }),
-  registryDependencies: S.optionalWith(S.mutable(S.Array(S.String)), {
-    exact: true,
-    default: () => [],
-  }),
-  files: S.optionalWith(S.mutable(S.Array(RegistryFileSchema)), {
-    exact: true,
-    default: () => [],
-  }),
+  name: S.NonEmptyString.pipe(S.withDecodingDefaultKey(Effect.succeed("unnamed-item"))),
+  version: S.optionalKey(S.String),
+  title: S.optionalKey(S.String),
+  description: S.String.pipe(S.withDecodingDefaultKey(Effect.succeed(""))),
+  type: S.String.pipe(S.withDecodingDefaultKey(Effect.succeed("registry:file"))),
+  dependencies: S.mutable(S.Array(S.String)).pipe(S.withDecodingDefaultKey(Effect.sync(() => []))),
+  devDependencies: S.mutable(S.Array(S.String)).pipe(
+    S.withDecodingDefaultKey(Effect.sync(() => [])),
+  ),
+  registryDependencies: S.mutable(S.Array(S.String)).pipe(
+    S.withDecodingDefaultKey(Effect.sync(() => [])),
+  ),
+  files: S.mutable(S.Array(RegistryFileSchema)).pipe(
+    S.withDecodingDefaultKey(Effect.sync(() => [])),
+  ),
 });
 
 export const RegistrySourceMetaSchema = S.Struct({
   type: S.String,
-  originalSource: S.optionalWith(S.String, { exact: true }),
-  pluginState: S.optionalWith(S.Record({ key: S.String, value: S.Unknown }), {
-    exact: true,
-  }),
+  originalSource: S.optionalKey(S.String),
+  pluginState: S.optionalKey(S.Record(S.String, S.Unknown)),
 });
 
-export type RegistryFile = S.Schema.Type<typeof RegistryFileSchema>;
-export type RegistrySourceMeta = S.Schema.Type<typeof RegistrySourceMetaSchema>;
-export type RegistryItem = S.Schema.Type<typeof RegistryItemSchema> & {
+export type RegistryFile = typeof RegistryFileSchema.Type;
+export type RegistrySourceMeta = typeof RegistrySourceMetaSchema.Type;
+export type RegistryItem = typeof RegistryItemSchema.Type & {
   sourceMeta: RegistrySourceMeta;
 };
 
@@ -61,7 +44,7 @@ export function normalizeItem(
   sourceMeta: RegistrySourceMeta,
 ): Effect.Effect<RegistryItem, AppError> {
   return Effect.gen(function* () {
-    const parsed = yield* S.decodeUnknown(RegistryItemSchema)(rawItem).pipe(
+    const parsed = yield* S.decodeUnknownEffect(RegistryItemSchema)(rawItem).pipe(
       Effect.mapError((e) =>
         appError("ValidationError", `Manifest validation failed: ${e.message}`),
       ),
@@ -107,6 +90,6 @@ export const ObjectWithItemsManifestSchema = S.Struct({
 });
 
 export const SingleItemManifestSchema = S.Struct({
-  name: S.optionalWith(S.NonEmptyString, { exact: true }),
+  name: S.optionalKey(S.NonEmptyString),
   files: S.Array(S.Unknown),
 });

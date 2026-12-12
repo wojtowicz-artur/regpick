@@ -98,12 +98,12 @@ export function commandProgram(
     case "init":
       return withWriteServices(
         cwd,
-        Effect.zipRight(recoverPending(cwd), initWorkflow(intent)).pipe(
+        Effect.andThen(recoverPending(cwd), initWorkflow(intent)).pipe(
           Effect.provide(InitConfigLive),
         ),
       );
     case "pack":
-      return withWriteServices(cwd, Effect.zipRight(recoverPending(cwd), packWorkflow(intent)));
+      return withWriteServices(cwd, Effect.andThen(recoverPending(cwd), packWorkflow(intent)));
     case "list":
       return listWorkflow(intent).pipe(Effect.provide(registryLayer(cwd, signal)));
     case "add":
@@ -128,7 +128,7 @@ export function commandProgram(
       );
       return withWriteServices(
         cwd,
-        Effect.zipRight(recoverPending(cwd), install).pipe(Effect.provide(registry)),
+        Effect.andThen(recoverPending(cwd), install).pipe(Effect.provide(registry)),
       );
     }
   }

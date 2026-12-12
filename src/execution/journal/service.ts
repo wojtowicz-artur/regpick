@@ -14,7 +14,7 @@ export const JournalService = JournalPort.of({
   read,
   write: (entry, cwd) =>
     writeState(journalPath(cwd), entry).pipe(
-      Effect.zipRight(
+      Effect.andThen(
         Effect.tryPromise({
           try: () => saveBackups(cwd, entry),
           catch: (cause) =>

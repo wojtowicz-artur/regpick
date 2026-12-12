@@ -9,7 +9,7 @@ export type ResolvedConflicts = {
   skipped: PlannedWrite[];
 };
 
-export class PromptPort extends Context.Tag("PromptPort")<
+export class PromptPort extends Context.Service<
   PromptPort,
   {
     // SEMANTYCZNE
@@ -62,4 +62,4 @@ export class PromptPort extends Context.Tag("PromptPort")<
       required?: boolean;
     }): Effect.Effect<string[], UserCancelled>;
   }
->() {}
+>()("PromptPort") {}

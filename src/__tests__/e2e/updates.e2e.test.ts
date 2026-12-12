@@ -105,13 +105,14 @@ it.each([1, 2])(
       LOCKFILE_NAME,
       JSON.stringify({
         lockfileVersion,
+        extension: { revision: 1 },
         components: {
           card: {
             installedAt: "before",
             custom: "retained",
             source: "a.json",
             version: "1",
-            files: [{ path: "card.ts", hash: computeHash("one") }],
+            files: [{ path: "card.ts", hash: computeHash("one"), customFile: true }],
           },
         },
       }),
@@ -132,7 +133,9 @@ it.each([1, 2])(
     await update();
     const state = await lock();
     expect(state.lockfileVersion).toBe(3);
+    expect(state).toHaveProperty("extension", { revision: 1 });
     expect(state.components.card).toHaveProperty("custom", "retained");
+    expect(state.components.card.files[0]).toHaveProperty("customFile", true);
     expect(state.components.card.version).toBe("2");
     expect(state.components.label.files[0].path).toBe("label.ts");
     expect(await read("label.ts")).toBe("required");

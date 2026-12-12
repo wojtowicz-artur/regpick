@@ -2,7 +2,7 @@ import type { FileSystemError } from "@/core/errors.js";
 import type { JournalEntry, WorkflowStep } from "@/domain/models/state.js";
 import { Context, Effect } from "effect";
 
-export class JournalPort extends Context.Tag("JournalPort")<
+export class JournalPort extends Context.Service<
   JournalPort,
   {
     write(entry: JournalEntry, cwd: string): Effect.Effect<void, FileSystemError>;
@@ -15,4 +15,4 @@ export class JournalPort extends Context.Tag("JournalPort")<
     clear(cwd: string): Effect.Effect<void, FileSystemError>;
     read(cwd: string): Effect.Effect<JournalEntry | null, FileSystemError>;
   }
->() {}
+>()("JournalPort") {}

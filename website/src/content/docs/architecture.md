@@ -6,7 +6,13 @@ description: Follow a Regpick command from argument parsing to file writes and r
 Regpick has two entry points. The executable starts at `bin/regpick.js` and runs
 the CLI in `src/index.ts`. Importing `defineConfig` from `regpick` loads
 `src/config.ts`, so a configuration file can use the public API without launching a
-second CLI process.
+second CLI process. This entry point exports an identity function and SDK
+types. It also works in older CommonJS templates loaded by Regpick.
+
+The CLI uses Effect 4. The build bundles the parts it uses and copies the
+upstream license and notices into `dist/licenses/effect`. Consumers do not
+need Effect to run Regpick or to type-check their configuration. The packed
+package test checks both use cases outside the development checkout.
 
 ## Where a change belongs
 
@@ -34,8 +40,9 @@ preview. The JSON renderer never serializes a raw installation plan.
 
 Plugin authors can import `PluginConfig`, `TransformContext` and `RegpickPlugin`
 as types from `regpick`. The SDK defines the settings available to a plugin.
-A type test checks this contract against the configuration after decoding and
-module resolution. The CLI owns validation and defaults.
+Type tests compare `RegpickConfigInput` and `RegpickConfig` with the schema's
+input and output types, and `PluginConfig` with the resolved configuration
+after module resolution. The CLI owns validation and defaults.
 
 The `init` workflow asks `InitConfigPort` for the local destination and a deferred
 write. Discovery skips parent configurations and does not execute the existing

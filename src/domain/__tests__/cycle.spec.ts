@@ -16,16 +16,15 @@ test("cycle loop fails", async () => {
   const itemA = { ...baseItem, name: "A", registryDependencies: ["B"] };
   const itemB = { ...baseItem, name: "B", registryDependencies: ["A"] };
 
-  const result = await Effect.runPromiseExit(resolveRegistryDependencies([itemA], [itemA, itemB]));
+  const result = await Effect.runPromise(
+    Effect.result(resolveRegistryDependencies([itemA], [itemA, itemB])),
+  );
 
-  expect(result._tag).toBe("Failure");
-  if (result._tag === "Failure") {
-    expect(result.cause._tag).toBe("Fail");
-    if (result.cause._tag === "Fail") {
-      expect(result.cause.error._tag).toBe("RegistryError");
-      expect(result.cause.error.message).toMatch(
-        /Cyclic registry dependency detected: A -> B -> A/,
-      );
-    }
-  }
+  expect(result).toMatchObject({
+    _tag: "Failure",
+    failure: {
+      _tag: "RegistryError",
+      message: "Cyclic registry dependency detected: A -> B -> A",
+    },
+  });
 });

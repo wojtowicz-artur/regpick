@@ -1,4 +1,4 @@
-import { Schema as S } from "effect";
+import { Effect, Schema as S } from "effect";
 import type {
   PackageManagerPlugin,
   PathResolverPlugin,
@@ -7,29 +7,28 @@ import type {
   TransformPlugin,
 } from "@/sdk/index.js";
 
-const stringMap = S.Record({ key: S.String, value: S.String });
+const stringMap = S.Record(S.String, S.String);
 const defaultTargets = {
   "registry:icon": "src/components/ui/icons",
   "registry:component": "src/components/ui",
   "registry:file": "src/components/ui",
 };
 
-export const OverwritePolicySchema = S.Literal("prompt", "overwrite", "skip");
+export const OverwritePolicySchema = S.Literals(["prompt", "overwrite", "skip"]);
 
-function setting<A, I>(schema: S.Schema<A, I>, fallback: () => NoInfer<A>, description: string) {
-  return S.optionalWith(schema, { exact: true, default: fallback }).annotations({
-    default: fallback(),
-    description,
-  });
+function setting<A>(schema: S.Codec<A>, fallback: () => NoInfer<A>, description: string) {
+  return schema
+    .annotate({ default: fallback(), description })
+    .pipe(S.withDecodingDefaultKey(Effect.sync(fallback)));
 }
 
-function section<A, I>(schema: S.Schema<A, I>) {
+function section<A, I>(schema: S.Codec<A, I>) {
   const decode = S.decodeUnknownSync(schema);
-  return S.optionalWith(schema, { exact: true, default: () => decode({}) });
+  return schema.pipe(S.withDecodingDefaultTypeKey(Effect.sync(() => decode({}))));
 }
 
 const configFields = {
-  $schema: S.optionalWith(S.String, { exact: true }),
+  $schema: S.optionalKey(S.String),
   resolve: section(
     S.Struct({
       targets: setting(
@@ -82,7 +81,7 @@ function method<F extends (...args: never[]) => unknown>() {
   });
 }
 
-export const RegpickPluginSchema: S.Schema<RegpickPlugin> = S.Union(
+export const RegpickPluginSchema: S.Codec<RegpickPlugin> = S.Union([
   S.Struct({
     type: S.Literal("registry-adapter"),
     name: S.String,
@@ -107,40 +106,37 @@ export const RegpickPluginSchema: S.Schema<RegpickPlugin> = S.Union(
     name: S.String,
     resolve: method<PathResolverPlugin["resolve"]>(),
   }),
-);
+]);
 
-// Only module references can be represented in a JSON document.
-const plugin = S.Union(S.NonEmptyString, RegpickPluginSchema).annotations({
-  jsonSchema: { type: "string", minLength: 1 },
-});
-
-export const externalTarget = /^(?:\.\.(?:[\\/]|$)|[\\/]|[a-zA-Z]:[\\/])/;
-
-export const RegpickConfigSchema = S.Struct({
-  ...configFields,
-  plugins: setting(
+function plugins<A>(plugin: S.Codec<A>) {
+  return setting(
     S.mutable(S.Array(plugin)),
     () => [],
     "Plugin module names or paths. JS and TS also accept inline plugins.",
-  ),
-}).pipe(
-  S.filter(
+  );
+}
+
+export const externalTarget = /^(?:\.\.(?:[\\/]|$)|[\\/]|[a-zA-Z]:[\\/])/;
+
+// JSON configuration can only refer to modules, while JS and TS allow inline plugins.
+export const JsonConfigSchema = S.Struct({ ...configFields, plugins: plugins(S.NonEmptyString) });
+export const configOptions = { onExcessProperty: "error" } as const;
+export const RegpickConfigSchema = S.Struct({
+  ...configFields,
+  plugins: plugins(S.Union([S.NonEmptyString, RegpickPluginSchema])),
+}).check(
+  S.makeFilter(
     ({ install, resolve }) =>
       install.allowOutsideProject ||
       !Object.values(resolve.targets).some((target) => externalTarget.test(target)),
     {
-      message: () =>
+      message:
         "Target paths outside project are disallowed when install.allowOutsideProject is false",
     },
   ),
-  S.annotations({ title: "regpick config", parseOptions: { onExcessProperty: "error" } }),
 );
 
-export type RegpickConfigInput = S.Schema.Encoded<typeof RegpickConfigSchema>;
-export type RegpickConfig = S.Schema.Type<typeof RegpickConfigSchema>;
+export type RegpickConfigInput = typeof RegpickConfigSchema.Encoded;
+export type RegpickConfig = typeof RegpickConfigSchema.Type;
 export type ResolvedRegpickConfig = Omit<RegpickConfig, "plugins"> & { plugins: RegpickPlugin[] };
 export const DEFAULT_CONFIG = S.decodeUnknownSync(RegpickConfigSchema)({});
-
-export function defineConfig<T extends RegpickConfigInput>(config: T): T {
-  return config;
-}

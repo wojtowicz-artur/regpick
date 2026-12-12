@@ -145,10 +145,10 @@ describe("config discovery and initialization", () => {
     async (input) => {
       const file = path.join(cwd, "regpick.config.json");
       await fs.writeFile(file, JSON.stringify(input));
-      const result = await Effect.runPromise(Effect.either(readConfig(cwd)));
+      const result = await Effect.runPromise(Effect.result(readConfig(cwd)));
       expect(result).toMatchObject({
-        _tag: "Left",
-        left: { _tag: "ConfigError", message: expect.stringContaining(file) },
+        _tag: "Failure",
+        failure: { _tag: "ConfigError", message: expect.stringContaining(file) },
       });
     },
   );

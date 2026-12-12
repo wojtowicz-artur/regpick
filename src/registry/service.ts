@@ -3,14 +3,14 @@ import type { RegistryFile, RegistryItem } from "../domain/models/registry.js";
 import path from "node:path";
 import { itemReference, normalizeItem } from "../domain/registryModel.js";
 import type { RegistryAdapter, AdapterContext } from "../sdk/RegistryAdapter.js";
-import { Context, Effect } from "effect";
+import { Effect } from "effect";
 import { isLocalSource, localPath } from "./adapters/file.js";
 import { RegistryPort } from "./port.js";
 
 export const createRegistryService = (
   adapters: RegistryAdapter[],
   adapterCtx: AdapterContext,
-): Context.Tag.Service<RegistryPort> => {
+): typeof RegistryPort.Service => {
   const findAdapter = (source: string): RegistryAdapter | undefined =>
     adapters.find((a) => a.canHandle(source));
 
@@ -62,7 +62,7 @@ export const createRegistryService = (
           Effect.mapError(
             (error) =>
               new RegistryError({
-                message: `Invalid item in ${source}: ${error._tag === "UnknownException" ? String(error.error) : error.message}`,
+                message: `Invalid item in ${source}: ${error._tag === "UnknownError" ? String(error.cause) : error.message}`,
               }),
           ),
         );

@@ -5,12 +5,12 @@ import type { FileSystemPort } from "@/execution/fs/port.js";
 
 export type Write = { id: string; content: string };
 
-export class FileWriter extends Context.Tag("FileWriter")<
+export class FileWriter extends Context.Service<
   FileWriter,
   { write(files: readonly Write[]): Effect.Effect<void, FileSystemError> }
->() {}
+>()("FileWriter") {}
 
-export const createFileWriter = (fs: Context.Tag.Service<FileSystemPort>) =>
+export const createFileWriter = (fs: typeof FileSystemPort.Service) =>
   FileWriter.of({
     write(files) {
       return Effect.forEach(

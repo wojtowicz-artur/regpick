@@ -67,9 +67,9 @@ describe("journal recovery", () => {
       const ports = createPorts();
       ports[operation].mockReturnValueOnce(Effect.fail(new Error("disk error")));
       const result = await Effect.runPromise(
-        executeRecovery({ ...entry, lastCompletedStep: "commit_files" }, ports).pipe(Effect.either),
+        executeRecovery({ ...entry, lastCompletedStep: "commit_files" }, ports).pipe(Effect.result),
       );
-      expect(result).toMatchObject({ _tag: "Left", left: { message: "disk error" } });
+      expect(result).toMatchObject({ _tag: "Failure", failure: { message: "disk error" } });
       if (operation === "removeFile") expect(ports.restoreLockfile).not.toHaveBeenCalled();
       if (operation !== "deleteJournalEntry")
         expect(ports.deleteJournalEntry).not.toHaveBeenCalled();

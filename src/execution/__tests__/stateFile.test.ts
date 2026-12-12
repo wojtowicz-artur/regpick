@@ -41,6 +41,23 @@ describe("installation state files", () => {
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
   });
 
+  it("checks known fields even when a lockfile has extensions", async () => {
+    const file = path.join(cwd, LOCKFILE_NAME);
+    const invalid = JSON.stringify({
+      lockfileVersion: 3,
+      custom: "retained",
+      components: {
+        button: {
+          installedAt: "2025-01-02",
+          files: [{ path: "button.ts", hash: 123, extension: true }],
+        },
+      },
+    });
+    await writeFile(file, invalid);
+    await expect(Effect.runPromise(LockfileService.read(cwd))).rejects.toThrow(/Cannot read/);
+    expect(await readFile(file, "utf8")).toBe(invalid);
+  });
+
   it("keeps the existing journal if updating a different operation", async () => {
     const entry: JournalEntry = {
       id: "original",

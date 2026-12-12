@@ -1,4 +1,4 @@
-import { Effect, Layer, type Context } from "effect";
+import { Effect, Layer } from "effect";
 import path from "node:path";
 import { ConfigError } from "@/core/errors.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
@@ -7,14 +7,14 @@ import { generateConfigCode, type ConfigFormat } from "./generator.js";
 import { InitConfigPort } from "./port.js";
 import { configSources } from "./sources.js";
 
-type FileSystem = Context.Tag.Service<FileSystemPort>;
+type FileSystem = typeof FileSystemPort.Service;
 
 function defaultFormat(fs: FileSystem, cwd: string) {
   return Effect.gen(function* () {
     if (yield* fs.pathExists(path.join(cwd, "tsconfig.json"))) return "ts";
     const pkg = yield* fs
       .readJsonSync(path.join(cwd, "package.json"))
-      .pipe(Effect.catchAll(() => Effect.succeed(null)));
+      .pipe(Effect.catch(() => Effect.succeed(null)));
     return pkg && typeof pkg === "object" && "type" in pkg && pkg.type === "commonjs"
       ? "cjs"
       : "mjs";

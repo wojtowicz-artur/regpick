@@ -2,12 +2,13 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { Schema as S } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG, RegpickConfigSchema, defineConfig } from "@/domain/configModel.js";
+import { DEFAULT_CONFIG, RegpickConfigSchema, configOptions } from "@/domain/configModel.js";
+import { defineConfig } from "@/config.js";
 import { createConfigJsonSchema } from "@/interfaces/config/jsonSchema.js";
 
 const schema = createConfigJsonSchema();
 const validateJson = new Ajv2020({ strict: true }).compile(schema);
-const decode = S.decodeUnknownEither(RegpickConfigSchema);
+const decode = S.decodeUnknownResult(RegpickConfigSchema, configOptions);
 
 describe("published configuration schema", () => {
   it("is generated from the current domain model (npm run schema:generate)", () => {
@@ -51,7 +52,7 @@ describe("published configuration schema", () => {
     { input: { targetsByType: {} }, valid: false },
   ])("agrees with the runtime on $input", ({ input, valid }) => {
     expect(validateJson(input)).toBe(valid);
-    expect(decode(input)._tag).toBe(valid ? "Right" : "Left");
+    expect(decode(input)._tag).toBe(valid ? "Success" : "Failure");
   });
 
   it("types partial JS configurations and validates inline plugin methods", () => {
@@ -59,9 +60,9 @@ describe("published configuration schema", () => {
       install: { overwritePolicy: "skip" },
       plugins: [{ type: "transform", name: "test", transform: (code) => code.toUpperCase() }],
     });
-    expect(decode(input)._tag).toBe("Right");
+    expect(decode(input)._tag).toBe("Success");
     expect(decode({ plugins: [{ type: "transform", name: "bad", transform: true }] })._tag).toBe(
-      "Left",
+      "Failure",
     );
     expect(validateJson(input)).toBe(false);
   });

@@ -11,7 +11,7 @@ import { PromptPort } from "@/interfaces/prompt/port.js";
 import { planInstallCommands } from "@/execution/packageManagers/strategy.js";
 import { resolvePackageManager } from "@/execution/packageManagers/resolver.js";
 
-const declarations = S.optional(S.Record({ key: S.String, value: S.String }));
+const declarations = S.optional(S.Record(S.String, S.String));
 const packages = S.Struct({
   dependencies: declarations,
   devDependencies: declarations,
@@ -44,7 +44,7 @@ export const readDeclaredPackages = (cwd: string) =>
     const file = path.join(cwd, "package.json");
     const declared = new Map<string, string>();
     if (yield* fs.pathExists(file)) {
-      const data = yield* S.decodeUnknown(packages)(yield* fs.readJsonSync(file)).pipe(
+      const data = yield* S.decodeUnknownEffect(packages)(yield* fs.readJsonSync(file)).pipe(
         Effect.mapError(
           () => new ValidationError({ message: `Invalid package declarations in ${file}` }),
         ),

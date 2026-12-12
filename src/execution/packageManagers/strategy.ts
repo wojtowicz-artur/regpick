@@ -38,12 +38,12 @@ export function getPackageManagerPlugin(name: string, config?: RegpickConfig) {
   return getAllPackageManagerPlugins(config).find((plugin) => plugin.name === name);
 }
 
-const argument = S.String.pipe(S.filter((value) => !value.includes("\0")));
+const argument = S.String.check(S.makeFilter((value) => !value.includes("\0")));
 const decodeCommands = S.decodeUnknownSync(
   S.mutable(
     S.Array(
       S.Struct({
-        command: argument.pipe(S.nonEmptyString(), S.trimmed()),
+        command: argument.check(S.isNonEmpty(), S.isTrimmed()),
         args: S.mutable(S.Array(argument)),
       }),
     ),

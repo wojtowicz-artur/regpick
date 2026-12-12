@@ -1,3 +1,18 @@
-// The package entry point has no CLI side effects when imported by a config file.
-export { defineConfig, type RegpickConfig, type RegpickConfigInput } from "./domain/configModel.js";
+import type { PluginConfig, RegpickPlugin } from "./sdk/index.js";
 export type { RegpickPlugin, PluginConfig, TransformContext } from "./sdk/index.js";
+
+export type RegpickConfig = Omit<PluginConfig, "plugins"> & {
+  readonly plugins: (string | RegpickPlugin)[];
+};
+
+export type RegpickConfigInput = {
+  readonly [K in keyof RegpickConfig]?: K extends "resolve" | "registry" | "install"
+    ? Partial<RegpickConfig[K]>
+    : RegpickConfig[K];
+};
+
+// Config files (including legacy CommonJS templates) need only this identity function.
+// Keep the runtime schema and its ESM dependencies out of the public entry point.
+export function defineConfig<T extends RegpickConfigInput>(config: T): T {
+  return config;
+}

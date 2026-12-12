@@ -49,11 +49,11 @@ describe("selection core", () => {
 
   it("rejects partial matches so a typo cannot install a subset", () => {
     const result = Effect.runSync(
-      Effect.either(selectItemsFromFlags(items, { components: ["check", "missing"] })),
+      Effect.result(selectItemsFromFlags(items, { components: ["check", "missing"] })),
     );
     expect(result).toMatchObject({
-      _tag: "Left",
-      left: { message: "Unknown components: missing" },
+      _tag: "Failure",
+      failure: { message: "Unknown components: missing" },
     });
   });
 

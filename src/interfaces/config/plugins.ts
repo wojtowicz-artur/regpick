@@ -4,7 +4,7 @@ import { appError } from "@/core/errors.js";
 import { RegpickPluginSchema } from "@/domain/configModel.js";
 import type { RegpickPlugin } from "@/sdk/index.js";
 
-const decodePlugin = S.decodeUnknown(RegpickPluginSchema);
+const decodePlugin = S.decodeUnknownEffect(RegpickPluginSchema);
 
 export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd: string) {
   return Effect.forEach(

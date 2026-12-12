@@ -2,7 +2,7 @@ import { Context, Effect } from "effect";
 import type { InstallError } from "@/core/errors.js";
 import type { InstallCommand } from "@/domain/models/plan.js";
 
-export class ExecPort extends Context.Tag("ExecPort")<
+export class ExecPort extends Context.Service<
   ExecPort,
   {
     installPackages(
@@ -10,4 +10,4 @@ export class ExecPort extends Context.Tag("ExecPort")<
       commands: readonly InstallCommand[],
     ): Effect.Effect<void, InstallError>;
   }
->() {}
+>()("ExecPort") {}

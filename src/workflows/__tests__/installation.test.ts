@@ -108,10 +108,10 @@ describe("installation steps", () => {
         Effect.provideService(ConfigTag, cwdConfig),
         Effect.provideService(PromptPort, prompt),
         Effect.provide(createNodeFileSystemLive()),
-        Effect.either,
+        Effect.result,
       ),
     );
-    expect(result).toMatchObject({ _tag: "Left", left: { _tag: "UserCancelled" } });
+    expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: "UserCancelled" } });
     expect(prompt.confirmDependencyInstall).not.toHaveBeenCalled();
   });
 
@@ -150,7 +150,7 @@ describe("installation steps", () => {
           "now",
         ),
         installDependencies: record("deps").pipe(
-          Effect.zipRight(
+          Effect.andThen(
             scenario === "deps failure"
               ? Effect.fail(new InstallError({ message: "install failed" }))
               : Effect.void,
@@ -163,7 +163,7 @@ describe("installation steps", () => {
           write: (entry) => {
             entries.push(entry);
             return record("journal").pipe(
-              Effect.zipRight(scenario === "journal failure" ? fail : Effect.void),
+              Effect.andThen(scenario === "journal failure" ? fail : Effect.void),
             );
           },
           restore: () => Effect.void,
@@ -172,19 +172,17 @@ describe("installation steps", () => {
         }),
         Effect.provideService(FileWriter, {
           write: () =>
-            record("flush").pipe(
-              Effect.zipRight(scenario === "flush failure" ? fail : Effect.void),
-            ),
+            record("flush").pipe(Effect.andThen(scenario === "flush failure" ? fail : Effect.void)),
         }),
         Effect.provideService(LockfilePort, {
           read: () => Effect.succeed(previous),
           write: () =>
             record("lockfile").pipe(
-              Effect.zipRight(scenario === "lockfile failure" ? fail : Effect.void),
+              Effect.andThen(scenario === "lockfile failure" ? fail : Effect.void),
             ),
         }),
         Effect.provide(createNodeFileSystemLive()),
-        Effect.either,
+        Effect.result,
       ),
     );
     expect(entries[0].plannedFiles).toEqual([path.join(cwd, "new.ts")]);
@@ -206,7 +204,7 @@ describe("installation steps", () => {
       "clear",
     ];
     const lastStep = scenario === "success" ? "clear" : scenario.split(" ")[0];
-    expect(result._tag).toBe(scenario === "success" ? "Right" : "Left");
+    expect(result._tag).toBe(scenario === "success" ? "Success" : "Failure");
     expect(calls).toEqual(steps.slice(0, steps.indexOf(lastStep) + 1));
   });
 });
