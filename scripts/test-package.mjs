@@ -38,6 +38,9 @@ async function installPackage() {
   );
   const installed = path.join(consumer, "node_modules", "regpick");
   const pkg = await readJson(path.join(installed, "package.json"));
+  const expected = await readJson("package.json");
+  assert.equal(pkg.name, expected.name);
+  assert.equal(pkg.version, expected.version);
   assert.equal(pkg.dependencies.effect, undefined);
   assert.equal(pkg.dependencies["@babel/parser"], undefined);
   assert.match(
@@ -140,6 +143,7 @@ async function installPackage() {
     "config.ts",
   );
   assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick add/);
+  console.log(`Verified installed package ${pkg.name}@${pkg.version} and public TypeScript API.`);
 }
 
 async function testManager(manager) {

@@ -162,6 +162,9 @@ This additional check downloads the examples' dependencies with lifecycle
 scripts disabled.
 CI tests the packed CLI on Linux, Windows and macOS, including a separate
 Linux check on the minimum supported runtime, Node.js 20.12.0.
+The release command also runs `npm run test:package` with npm after setting
+the new version and before publishing. A failed installation, type check
+or CLI test stops the release.
 
 Run `npm run schema:generate` after changing the [configuration](src/domain/configModel.ts),
 [registry](src/domain/registryModel.ts) or [result](src/domain/models/results.ts)
