@@ -1,8 +1,9 @@
 import { Effect } from "effect";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, LOCKFILE_NAME, type JournalEntry } from "@/domain/models/state.js";
 import { JournalService } from "../journal/service.js";
 import { LockfileService } from "../lockfile/service.js";
@@ -17,10 +18,10 @@ describe("installation state files", () => {
   it("only starts empty when no state exists", async () => {
     expect(await Effect.runPromise(JournalService.read(cwd))).toBeNull();
     expect(await Effect.runPromise(LockfileService.read(cwd))).toEqual({
-      lockfileVersion: 2,
-      components: {},
+      value: { lockfileVersion: 2, components: {} },
+      hash: null,
     });
-    await Effect.runPromise(JournalService.clear(cwd));
+    await Effect.runPromise(JournalService.clear(cwd, "unused"));
     expect(await readdir(cwd)).toEqual([]);
   });
 
@@ -33,12 +34,33 @@ describe("installation state files", () => {
         custom: "retained",
       },
     };
-    await writeFile(file, JSON.stringify({ lockfileVersion: 1, components }));
-    const current = await Effect.runPromise(LockfileService.read(cwd));
+    const raw = JSON.stringify({ lockfileVersion: 1, components });
+    await writeFile(file, raw);
+    const { value: current, hash } = await Effect.runPromise(LockfileService.read(cwd));
+    expect(hash).toEqual(computeHash(raw));
     expect(current).toEqual({ lockfileVersion: 2, components });
-    await Effect.runPromise(LockfileService.write(cwd, current));
+    await Effect.runPromise(LockfileService.write(cwd, current, hash));
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual(current);
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
+  });
+
+  it("updates a project reached via a directory link without following a state file link", async () => {
+    const root = path.join(cwd, "project");
+    const alias = path.join(cwd, "link");
+    await mkdir(root);
+    await symlink(root, alias, "junction");
+    const state = { lockfileVersion: 3, components: {} } as const;
+    await Effect.runPromise(LockfileService.write(alias, state, null));
+    const { hash } = await Effect.runPromise(LockfileService.read(alias));
+    await Effect.runPromise(LockfileService.write(alias, { ...state, edit: "saved" }, hash));
+    const file = path.join(root, LOCKFILE_NAME);
+    const saved = await readFile(file, "utf8");
+    expect(JSON.parse(saved).edit).toBe("saved");
+    await symlink(file, path.join(cwd, LOCKFILE_NAME));
+    await expect(
+      Effect.runPromise(LockfileService.write(cwd, state, computeHash(saved))),
+    ).rejects.toThrow(/Failed to write/);
+    expect(await readFile(file, "utf8")).toBe(saved);
   });
 
   it("checks known fields even when a lockfile has extensions", async () => {
@@ -70,6 +92,12 @@ describe("installation state files", () => {
     };
     await Effect.runPromise(JournalService.write(entry, cwd));
     await expect(
+      Effect.runPromise(JournalService.write({ ...entry, id: "other" }, cwd)),
+    ).rejects.toThrow(/Failed to write/);
+    await expect(Effect.runPromise(JournalService.clear(cwd, "other"))).rejects.toThrow(
+      /Failed to clear/,
+    );
+    await expect(
       Effect.runPromise(JournalService.updateStep("other", "commit_files", cwd)),
     ).rejects.toThrow(/Journal ID mismatch/);
     expect(await Effect.runPromise(JournalService.read(cwd))).toEqual(entry);
@@ -78,11 +106,13 @@ describe("installation state files", () => {
   it("cleans up failed replacements and reports failed journal removal", async () => {
     await mkdir(path.join(cwd, LOCKFILE_NAME));
     await expect(
-      Effect.runPromise(LockfileService.write(cwd, { lockfileVersion: 2, components: {} })),
+      Effect.runPromise(LockfileService.write(cwd, { lockfileVersion: 2, components: {} }, null)),
     ).rejects.toThrow(/Failed to write/);
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
     await mkdir(path.join(cwd, JOURNAL_NAME));
-    await expect(Effect.runPromise(JournalService.clear(cwd))).rejects.toThrow(/Failed to clear/);
+    await expect(Effect.runPromise(JournalService.clear(cwd, "unused"))).rejects.toThrow(
+      /Failed to clear/,
+    );
     await expect(Effect.runPromise(JournalService.read(cwd))).rejects.toThrow(/Cannot read/);
   });
 });

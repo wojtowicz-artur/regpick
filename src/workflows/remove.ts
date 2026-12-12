@@ -78,7 +78,7 @@ const inspectRemoval = (cwd: string, selected: Selected) =>
 export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, string>) =>
   Effect.gen(function* () {
     const lockfile = yield* LockfilePort;
-    const previous = yield* lockfile.read(flags.cwd);
+    const { value: previous } = yield* lockfile.read(flags.cwd);
     const { selected, next } = yield* selectRemoval(previous, flags, sources);
     yield* checkOwnership(flags.cwd, previous, next);
     const inspection = yield* inspectRemoval(flags.cwd, selected);

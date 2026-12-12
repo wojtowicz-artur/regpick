@@ -14,7 +14,7 @@ export const planAdd = (intent: AddIntent) =>
     const { items, source } = yield* loadSelection(intent);
     const plan = yield* buildInstallPlan(items, flags.cwd, config);
     const lockfile = yield* LockfilePort;
-    const previous = yield* lockfile.read(flags.cwd);
+    const { value: previous } = yield* lockfile.read(flags.cwd);
     const approved = yield* approveInstallation(plan, flags);
     const skipped = approved.skipped.map((file) => file.relativeTarget);
     if (!approved.selectedItems.length) return noChanges("no_selection", skipped);

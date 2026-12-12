@@ -175,7 +175,7 @@ describe("installation steps", () => {
             record("flush").pipe(Effect.andThen(scenario === "flush failure" ? fail : Effect.void)),
         }),
         Effect.provideService(LockfilePort, {
-          read: () => Effect.succeed(previous),
+          read: () => Effect.succeed({ value: previous, hash: null }),
           write: () =>
             record("lockfile").pipe(
               Effect.andThen(scenario === "lockfile failure" ? fail : Effect.void),

@@ -139,11 +139,14 @@ reported separately.
 Each file replacement is atomic. The whole operation spans several files and can
 stop between steps. Only one writer per project can run at a time. A concurrent writer fails before reading state. Retry it after the first command finishes. The project lock uses a unique process marker in `.regpick-lock`. A later writer can reclaim it if the local owner is no longer running. A lock from another host requires manual verification. Read-only commands such as `list` leave the journal alone.
 
-New component files are published with an exclusive hard link from a complete
-temporary file in the same directory. This requires hard-link support and
-prevents replacing a file another process just created. Existing files retain
-their permission bits. Regpick cannot lock out editors between the last hash
-check and a rename. Avoid editing files during an installation.
+Regpick publishes new component files, lockfiles and journals with an exclusive
+hard link from a complete temporary file in the same directory. This requires
+hard-link support and prevents replacing a file another process just created.
+Existing files retain their permission bits. Before replacing a state file,
+Regpick compares its current bytes with the hash from the last read. A
+lockfile migration or a formatting change can produce different bytes even
+when the decoded values agree. Regpick cannot lock out editors between the
+last hash check and a rename. Avoid editing files during an installation.
 
 At the next write command, `src/workflows/recover.ts` checks
 `.regpick-journal.json` before starting new work.
@@ -160,7 +163,8 @@ backups of overwritten project files live in the system temporary directory
 until the journal is cleared. Recovery checks both the saved bytes and the
 current file before restoring. New journals also record the expected lockfile
 hash. If the lockfile matches neither the previous state nor the planned
-replacement, full rollback stops before touching any files. Missing backups,
+replacement, full rollback stops before touching any files. If the original
+lockfile is still in place, recovery skips the rewrite. Missing backups,
 new edits, external files and package manager operations require manual review.
 
 Removal records the original file hash and permissions, with `after: null`

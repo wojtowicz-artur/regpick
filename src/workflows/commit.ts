@@ -43,7 +43,8 @@ export const commitProjectChange = ({
   Effect.gen(function* () {
     const journal = yield* JournalPort;
     const lockfile = yield* LockfilePort;
-    if (!isDeepStrictEqual(previous, yield* lockfile.read(cwd)))
+    const before = yield* lockfile.read(cwd);
+    if (!isDeepStrictEqual(previous, before.value))
       return yield* new ValidationError({
         message: "Project lockfile changed while planning. Retry the command.",
       });
@@ -68,18 +69,18 @@ export const commitProjectChange = ({
       cwd,
     );
     yield* mutateFiles;
-    if (!isDeepStrictEqual(previous, yield* lockfile.read(cwd)))
+    if (before.hash !== (yield* lockfile.read(cwd)).hash)
       return yield* new ValidationError({
         message: "Project lockfile changed while writing. Review the change before retrying.",
       });
     yield* journal.updateStep(id, "commit_files", cwd);
-    yield* lockfile.write(cwd, next);
+    yield* lockfile.write(cwd, next, before.hash);
     yield* journal.updateStep(id, "commit_lockfile", cwd);
     if (installDependencies) {
       yield* installDependencies;
       yield* journal.updateStep(id, "reconcile_deps", cwd);
     }
-    yield* journal.clear(cwd);
+    yield* journal.clear(cwd, id);
   });
 
 export const commitChanges = ({

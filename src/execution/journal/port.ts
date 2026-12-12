@@ -12,7 +12,7 @@ export class JournalPort extends Context.Service<
       completedStep: WorkflowStep,
       cwd: string,
     ): Effect.Effect<void, FileSystemError>;
-    clear(cwd: string): Effect.Effect<void, FileSystemError>;
+    clear(cwd: string, journalId: string): Effect.Effect<void, FileSystemError>;
     read(cwd: string): Effect.Effect<JournalEntry | null, FileSystemError>;
   }
 >()("JournalPort") {}

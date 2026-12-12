@@ -5,7 +5,13 @@ import { Context, Effect } from "effect";
 export class LockfilePort extends Context.Service<
   LockfilePort,
   {
-    read(cwd: string): Effect.Effect<RegpickLockfile, FileSystemError>;
-    write(cwd: string, lockfile: RegpickLockfile): Effect.Effect<void, FileSystemError>;
+    read(
+      cwd: string,
+    ): Effect.Effect<{ value: RegpickLockfile; hash: string | null }, FileSystemError>;
+    write(
+      cwd: string,
+      lockfile: RegpickLockfile,
+      expectedHash: string | null,
+    ): Effect.Effect<void, FileSystemError>;
   }
 >()("LockfilePort") {}

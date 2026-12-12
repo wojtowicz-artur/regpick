@@ -1,19 +1,21 @@
 import { Effect } from "effect";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { FileSystemError } from "@/core/errors.js";
+import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, JournalSchema } from "@/domain/models/state.js";
 import { readState, writeState } from "../stateFile.js";
 import { saveBackups, discardBackups, restoreBackups } from "./backups.js";
 import { JournalPort } from "./port.js";
 
 const journalPath = (cwd: string) => path.join(cwd, JOURNAL_NAME);
-const read = (cwd: string) => readState(journalPath(cwd), JournalSchema);
+const snapshot = (cwd: string) => readState(journalPath(cwd), JournalSchema);
+const read = (cwd: string) => Effect.map(snapshot(cwd), ({ value }) => value);
 
 export const JournalService = JournalPort.of({
   read,
   write: (entry, cwd) =>
-    writeState(journalPath(cwd), entry).pipe(
+    writeState(journalPath(cwd), entry, null).pipe(
       Effect.andThen(
         Effect.tryPromise({
           try: () => saveBackups(cwd, entry),
@@ -30,20 +32,27 @@ export const JournalService = JournalPort.of({
     }),
   updateStep: (journalId, completedStep, cwd) =>
     Effect.gen(function* () {
-      const entry = yield* read(cwd);
+      const { value: entry, hash } = yield* snapshot(cwd);
       if (entry?.id !== journalId) {
         return yield* new FileSystemError({
           message: `Journal ID mismatch in ${journalPath(cwd)}`,
         });
       }
-      yield* writeState(journalPath(cwd), { ...entry, lastCompletedStep: completedStep });
+      yield* writeState(journalPath(cwd), { ...entry, lastCompletedStep: completedStep }, hash);
     }),
-  clear: (cwd) =>
+  clear: (cwd, journalId) =>
     Effect.gen(function* () {
-      const entry = yield* read(cwd);
+      const { value: entry, hash } = yield* snapshot(cwd);
+      if (!entry) return;
+      if (entry.id !== journalId)
+        return yield* new FileSystemError({
+          message: `Journal ID mismatch in ${journalPath(cwd)}`,
+        });
       yield* Effect.tryPromise({
         try: async () => {
-          if (entry) await discardBackups(cwd, entry);
+          await discardBackups(cwd, entry);
+          if (computeHash(await readFile(journalPath(cwd))) !== hash)
+            throw new Error("Journal changed during cleanup.");
           await rm(journalPath(cwd), { force: true });
         },
         catch: (cause) => new FileSystemError({ message: String(cause), cause }),

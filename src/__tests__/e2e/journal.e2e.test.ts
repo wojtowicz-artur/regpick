@@ -1,3 +1,4 @@
+import { interruptAfter } from "../helpers/interrupt.js";
 import { Effect } from "effect";
 import { JournalService } from "@/execution/journal/service.js";
 import { execa } from "execa";
@@ -55,26 +56,7 @@ describe("CLI recovery", () => {
   ] as const)(
     "recovers after the process exits immediately after writing %s",
     async (stopAfter, committed) => {
-      // Interrupt the child after an actual atomic replacement without adding
-      // test hooks to production or relying on timing between writes.
-      await write(
-        "interrupt.mjs",
-        `
-      import fs from "node:fs/promises";
-      import path from "node:path";
-      import { syncBuiltinESMExports } from "node:module";
-      const rename = fs.rename;
-      fs.rename = async (from, to) => {
-        await rename(from, to);
-        const file = path.basename(to);
-        const step = file === "${JOURNAL_NAME}"
-          ? JSON.parse(await fs.readFile(to, "utf8")).lastCompletedStep
-          : file;
-        if (step === ${JSON.stringify(stopAfter)}) process.exit(86);
-      };
-      syncBuiltinESMExports();
-    `,
-      );
+      await write("interrupt.mjs", interruptAfter(stopAfter));
       await write(
         "regpick.mjs",
         `export default {plugins: [{

@@ -20,7 +20,7 @@ export const inspectProject = (
     const allowOutside = yield* Effect.cached(readExternalAccess);
     const fs = yield* FileSystemPort;
     const lockfile = yield* LockfilePort;
-    const state = yield* lockfile.read(cwd);
+    const { value: state } = yield* lockfile.read(cwd);
     const result: InspectionResult = {
       command,
       status: "ok",

@@ -65,7 +65,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
 export const planUpdate = ({ flags }: UpdateIntent) =>
   Effect.gen(function* () {
     const lockfile = yield* LockfilePort;
-    const previous = yield* lockfile.read(flags.cwd);
+    const { value: previous } = yield* lockfile.read(flags.cwd);
     const filtered = flags.components?.length || flags.registry || flags.exclude?.length;
     if (!filtered && !Object.keys(previous.components).length) {
       return noChanges("no_components");

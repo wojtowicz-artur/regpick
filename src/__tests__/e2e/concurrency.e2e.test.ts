@@ -147,3 +147,76 @@ it.each(["create", "replace", "lockfile"])(
   },
   15000,
 );
+
+it.each(["create", "replace", "recover"])(
+  "keeps a lockfile saved while Regpick is preparing to %s it",
+  async (operation) => {
+    const manual = JSON.stringify({ lockfileVersion: 3, components: {}, edit: "manual" });
+    const original = JSON.stringify({ lockfileVersion: 1, components: {}, edit: "original" });
+    if (operation !== "create") await write(LOCKFILE_NAME, original);
+    await write(
+      "late.mjs",
+      `
+      import fs from "node:fs/promises";
+      import { syncBuiltinESMExports } from "node:module";
+      const open = fs.open;
+      fs.open = async (file,...args) => {
+        const handle = await open(file,...args);
+        if (!file.endsWith(".tmp")) return handle;
+        const sync = handle.sync.bind(handle);
+        handle.sync = async () => {
+          await sync();
+          const contents = await fs.readFile(file, "utf8");
+          if (!contents.startsWith("{") || !JSON.parse(contents).lockfileVersion) return;
+          if (process.env.STOP_BEFORE_JOURNAL_UPDATE) return;
+          await fs.writeFile("${LOCKFILE_NAME}", ${JSON.stringify(manual)});
+        };
+        return handle;
+      };
+      const rename = fs.rename;
+      fs.rename = async (from,to) => {
+        await rename(from,to);
+        if (to.endsWith("${LOCKFILE_NAME}") && process.env.STOP_BEFORE_JOURNAL_UPDATE) process.exit(86);
+      };
+      syncBuiltinESMExports();
+    `,
+    );
+    const args = ["--import", "./late.mjs", entry];
+    const add = ["add", "registry.json", "beta", "--yes"];
+    let restore = original;
+    if (operation === "recover") {
+      const crashed = await execa(process.execPath, [...args, ...add], {
+        cwd,
+        reject: false,
+        env: { STOP_BEFORE_JOURNAL_UPDATE: "1" },
+      });
+      expect(crashed.exitCode, crashed.stderr).toBe(86);
+      restore = await read(LOCKFILE_NAME);
+    }
+    const result = await execa(
+      process.execPath,
+      [...args, ...(operation === "recover" ? ["init", "--yes"] : add)],
+      { cwd, reject: false },
+    );
+    expect(await read(LOCKFILE_NAME)).toBe(manual);
+    expect(result.exitCode, result.stderr).toBe(1);
+    expect(await read(JOURNAL_NAME)).toContain("commit_files");
+    await expect(run("init", "--yes")).rejects.toThrow(/lockfile changed/);
+    expect(await read(LOCKFILE_NAME)).toBe(manual);
+    if (operation === "create")
+      await rename(path.join(cwd, LOCKFILE_NAME), path.join(cwd, "saved.json"));
+    else await write(LOCKFILE_NAME, restore);
+    await run("init", "--yes");
+    if (operation === "create")
+      await expect(read(LOCKFILE_NAME)).rejects.toMatchObject({ code: "ENOENT" });
+    else if (operation === "replace") expect(await read(LOCKFILE_NAME)).toBe(original);
+    else
+      expect(JSON.parse(await read(LOCKFILE_NAME))).toMatchObject({
+        edit: "original",
+        components: {},
+      });
+    await expect(read("beta.ts")).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(read(JOURNAL_NAME)).rejects.toMatchObject({ code: "ENOENT" });
+  },
+  15000,
+);

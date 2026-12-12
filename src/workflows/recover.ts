@@ -1,8 +1,5 @@
 import { Effect } from "effect";
-import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { computeHash } from "@/core/hash.js";
-import { LOCKFILE_NAME } from "@/domain/models/state.js";
 import { FileSystemError } from "@/core/errors.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { determineRecoveryAction, executeRecovery } from "@/execution/journal/recovery.js";
@@ -23,22 +20,25 @@ export const recoverPending = (cwd: string) =>
     yield* prompt.warn(`Previous incomplete operation detected. Recovering (${action})...`);
     // A crash can happen on either side of the atomic lockfile replacement.
     // Refuse to roll back a third version written while the command was down.
-    if (action === "rollback_full" && entry.lockfileAfterHash) {
+    let restoreLockfile: Effect.Effect<void, FileSystemError> = Effect.void;
+    if (action === "rollback_full" && entry.lockfileBackup) {
       const current = yield* lockfile.read(cwd);
-      if (!isDeepStrictEqual(current, entry.lockfileBackup)) {
-        const content = yield* fs.readFile(path.join(cwd, LOCKFILE_NAME));
-        if (computeHash(content) !== entry.lockfileAfterHash)
-          return yield* new FileSystemError({
-            message:
-              "Recovery stopped because the lockfile changed. Review the journal before retrying.",
-          });
-      }
+      const unchanged =
+        entry.lockfileAfterHash && isDeepStrictEqual(current.value, entry.lockfileBackup);
+      if (!unchanged && entry.lockfileAfterHash && current.hash !== entry.lockfileAfterHash)
+        return yield* new FileSystemError({
+          message:
+            "Recovery stopped because the lockfile changed. Review the journal before retrying.",
+        });
+      // When the replacement never happened, leave the original file (or
+      // its absence) intact. A rollback must also reject late editor saves.
+      if (!unchanged) restoreLockfile = lockfile.write(cwd, entry.lockfileBackup, current.hash);
     }
     yield* executeRecovery(entry, {
       restoreFiles: () => journal.restore(entry, cwd),
       removeFile: (file) => fs.removeProjectFile(cwd, file, entry.plannedHashes?.[file]),
-      restoreLockfile: (backup) => lockfile.write(cwd, backup),
-      deleteJournalEntry: () => journal.clear(cwd),
+      restoreLockfile: () => restoreLockfile,
+      deleteJournalEntry: () => journal.clear(cwd, entry.id),
       warn: prompt.warn,
     }).pipe(
       Effect.mapError(

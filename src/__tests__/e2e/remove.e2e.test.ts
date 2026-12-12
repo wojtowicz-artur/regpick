@@ -1,3 +1,4 @@
+import { interruptAfter } from "../helpers/interrupt.js";
 import { execa } from "execa";
 import {
   chmod,
@@ -228,27 +229,7 @@ it("refuses a removal journal that would delete a file during recovery", async (
 // Stop real CLI children immediately after a journal step, atomic lockfile
 // replacement or deletion. No production failure hooks or timing assumptions.
 async function interrupt(stop: string) {
-  await write(
-    "interrupt.mjs",
-    `
-    import fs from "node:fs/promises";
-    import path from "node:path";
-    import {syncBuiltinESMExports} from "node:module";
-    const rename = fs.rename, unlink = fs.unlink;
-    const stop = ${JSON.stringify(stop)};
-    fs.rename = async (from,to) => {
-      await rename(from,to);
-      const file = path.basename(to);
-      const step = file === "${JOURNAL_NAME}" ? JSON.parse(await fs.readFile(to,"utf8")).lastCompletedStep : file;
-      if(step===stop) process.exit(86);
-    };
-    fs.unlink = async (file) => {
-      await unlink(file);
-      if(path.basename(file)===stop) process.exit(86);
-    };
-    syncBuiltinESMExports();
-  `,
-  );
+  await write("interrupt.mjs", interruptAfter(stop));
   const result = await execa(
     process.execPath,
     ["--import", "./interrupt.mjs", bin, "remove", "button", "other", "--yes"],
