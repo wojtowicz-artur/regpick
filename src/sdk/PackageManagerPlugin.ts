@@ -1,4 +1,7 @@
-import type { InstallCommand } from "../domain/models/plan.js";
+export interface InstallCommand {
+  command: string;
+  args: string[];
+}
 
 export interface PackageManagerPlugin {
   readonly type: "package-manager";

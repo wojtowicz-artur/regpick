@@ -75,11 +75,6 @@ const configFields = {
   ),
 };
 
-const coreConfig = S.Struct(configFields);
-export type ResolvedRegpickConfig = S.Schema.Type<typeof coreConfig> & {
-  plugins: RegpickPlugin[];
-};
-
 // The SDK describes each signature. At the module boundary we can check callability.
 function method<F extends (...args: never[]) => unknown>() {
   return S.declare((input: unknown): input is F => typeof input === "function", {
@@ -143,6 +138,7 @@ export const RegpickConfigSchema = S.Struct({
 
 export type RegpickConfigInput = S.Schema.Encoded<typeof RegpickConfigSchema>;
 export type RegpickConfig = S.Schema.Type<typeof RegpickConfigSchema>;
+export type ResolvedRegpickConfig = Omit<RegpickConfig, "plugins"> & { plugins: RegpickPlugin[] };
 export const DEFAULT_CONFIG = S.decodeUnknownSync(RegpickConfigSchema)({});
 
 export function defineConfig<T extends RegpickConfigInput>(config: T): T {

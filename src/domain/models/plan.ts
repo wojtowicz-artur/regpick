@@ -19,7 +19,4 @@ export type InstallPlan = {
 
 export type OverwritePolicy = "prompt" | "overwrite" | "skip";
 
-export interface InstallCommand {
-  command: string;
-  args: string[];
-}
+export type { InstallCommand } from "@/sdk/PackageManagerPlugin.js";
