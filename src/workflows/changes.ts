@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
+import { planDependencies } from "@/domain/dependencies.js";
 import {
   buildChangeSet,
   findComponent,
@@ -18,7 +19,7 @@ import { PromptPort } from "@/interfaces/prompt/port.js";
 import { showPreview } from "./preview.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
-import { approveDependencies, pendingPackages } from "./dependencies.js";
+import { approveDependencies, readDeclaredPackages } from "./dependencies.js";
 import { checkOwnership, inspectTargets } from "./targets.js";
 
 export const prepareChanges = (
@@ -78,10 +79,11 @@ export const applyChanges = (
     const exec = yield* ExecPort;
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
-    const packages = yield* pendingPackages(cwd, {
-      dependencies: changes.flatMap((change) => change.packages.dependencies),
-      devDependencies: changes.flatMap((change) => change.packages.devDependencies),
-    });
+    const packages = planDependencies(
+      changes.map((change) => change.packages),
+      yield* readDeclaredPackages(cwd),
+      "spec",
+    );
     if (flags.dryRun) {
       yield* showPreview(plan, packages, Boolean(flags.diff));
       if (flags.check)

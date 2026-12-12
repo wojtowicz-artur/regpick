@@ -1,5 +1,6 @@
 import type { RegpickConfigInput } from "@/domain/configModel.js";
-import type { ConfigFormat } from "./loader.js";
+
+export type ConfigFormat = "ts" | "mjs" | "cjs" | "js" | "json";
 
 // Keep init output usable with npx even when the project has no local regpick dependency.
 export function generateConfigCode(config: RegpickConfigInput, format: ConfigFormat): string {

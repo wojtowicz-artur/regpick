@@ -85,9 +85,9 @@ describe("installation steps", () => {
         { type: "package-manager", name: "custom", lockfiles: [], detect, buildInstallCommands },
       ],
     };
-    const plan = Effect.runSync(buildInstallPlan([item], cwd, config));
+    const request = planComponent("registry.json", item, undefined, [], [], "add", false);
     const result = await Effect.runPromise(
-      approveDependencies(plan.dependencyPlan, { cwd }).pipe(
+      approveDependencies(request.packages, { cwd }).pipe(
         Effect.provideService(ConfigTag, config),
         Effect.provideService(PromptPort, prompt),
         Effect.provide(createNodeFileSystemLive()),

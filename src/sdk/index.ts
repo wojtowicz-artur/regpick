@@ -2,7 +2,7 @@ export type { RegistryAdapter, RawRegistryData, AdapterContext } from "./Registr
 export type { TransformPlugin, TransformContext } from "./TransformPlugin.js";
 export type { PackageManagerPlugin } from "./PackageManagerPlugin.js";
 export type { PathResolverPlugin } from "./PathResolverPlugin.js";
-export type { InstallCommand } from "../domain/models/index.js";
+export type { InstallCommand } from "../domain/models/plan.js";
 
 export type RegpickPlugin =
   | import("./RegistryAdapter.js").RegistryAdapter

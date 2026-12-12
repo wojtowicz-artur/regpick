@@ -10,17 +10,6 @@ import type {
 } from "@/domain/models/index.js";
 import { Array, Effect } from "effect";
 
-function buildDependencyPlan(selectedItems: RegistryItem[]): InstallPlan["dependencyPlan"] {
-  return {
-    dependencies: Array.dedupe(
-      selectedItems.flatMap((item) => item.dependencies || []).filter(Boolean),
-    ),
-    devDependencies: Array.dedupe(
-      selectedItems.flatMap((item) => item.devDependencies || []).filter(Boolean),
-    ),
-  };
-}
-
 export const resolveRegistryDependencies = (
   selectedItems: RegistryItem[],
   allItems: RegistryItem[],
@@ -88,7 +77,7 @@ export const buildInstallPlan = (
         plannedWrites.push({ item, sourceFile, ...target });
       }
     }
-    return { selectedItems, plannedWrites, dependencyPlan: buildDependencyPlan(selectedItems) };
+    return { selectedItems, plannedWrites };
   });
 
 export function resolveOverwritePolicy(
@@ -111,5 +100,5 @@ export function excludeSkippedWrites(plan: InstallPlan, skipped: PlannedWrite[])
   const selectedItems = plan.selectedItems.filter(
     (item) => !item.files.length || retained.has(item.name),
   );
-  return { selectedItems, plannedWrites, dependencyPlan: buildDependencyPlan(selectedItems) };
+  return { selectedItems, plannedWrites };
 }

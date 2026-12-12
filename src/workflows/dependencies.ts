@@ -15,7 +15,7 @@ const packages = S.Struct({
   optionalDependencies: declarations,
 });
 
-export const pendingPackages = (cwd: string, requested: DependencyPlan, checkVersions = true) =>
+export const readDeclaredPackages = (cwd: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const file = path.join(cwd, "package.json");
@@ -29,19 +29,7 @@ export const pendingPackages = (cwd: string, requested: DependencyPlan, checkVer
       for (const group of [data.devDependencies, data.optionalDependencies, data.dependencies])
         for (const [name, version] of Object.entries(group ?? {})) declared.set(name, version);
     }
-    function missing(spec: string) {
-      // Keep arbitrary manager-specific specs intact. Only skip matching package declarations.
-      const match = /^(@[^/\s]+\/[^@\s]+|[^@/\s]+)(?:@(.+))?$/.exec(spec);
-      if (!match || !declared.has(match[1])) return true;
-      return Boolean(checkVersions && match[2] && declared.get(match[1]) !== match[2]);
-    }
-    const dependencies = [...new Set(requested.dependencies.filter(missing))];
-    const devDependencies = [
-      ...new Set(
-        requested.devDependencies.filter((spec) => missing(spec) && !dependencies.includes(spec)),
-      ),
-    ];
-    return { dependencies, devDependencies };
+    return declared;
   });
 
 export const approveDependencies = (plan: DependencyPlan, flags: AddFlags) =>

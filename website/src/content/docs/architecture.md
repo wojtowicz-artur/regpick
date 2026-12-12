@@ -25,6 +25,24 @@ services for configuration, plugins, prompts, filesystem access and registry ada
 A workflow requests services through their ports. Tests can supply controlled
 implementations to reproduce failures without running a real package manager.
 
+## Keeping package decisions consistent
+
+The initial install plan lists components and file destinations. Skipping every
+file in a component can remove it from the selection. A component that only
+declares packages stays in the selection.
+
+After selection, `planComponent` in `src/domain/changeSet.ts` determines what
+each component requests. An update requests only packages added since the last
+recorded version. The workflow reads the project's `package.json` and passes
+its declarations and the requests to `src/domain/dependencies.ts`. This pure
+function removes duplicates, gives runtime dependencies priority over identical
+development dependencies, and filters out declarations that already match.
+
+The preview and the installation prompt use the same result. For example, if
+the registry requests `@org/ui@2` and the project declares `@org/ui` at `1`,
+the installation proposes `@org/ui@2`. The `doctor` command checks names only,
+so it treats `@org/ui` as present.
+
 ## Installing and updating components
 
 1. **Select components.** For `add`, resolve the source and item selection. For

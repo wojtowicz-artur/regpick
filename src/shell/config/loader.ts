@@ -1,7 +1,7 @@
 import { appError, ConfigError, type AppError } from "@/core/errors.js";
 import { DEFAULT_CONFIG, RegpickConfigSchema, type RegpickConfig } from "@/domain/configModel.js";
 import { writeAtomic } from "@/interfaces/fs/files.js";
-import { generateConfigCode } from "@/shell/config/generator.js";
+import { generateConfigCode, type ConfigFormat } from "@/shell/config/generator.js";
 import { Effect, Schema as S } from "effect";
 import { createJiti } from "jiti";
 import fs from "node:fs/promises";
@@ -40,8 +40,6 @@ const configFiles = {
   files: ["regpick.config", "regpick", ".regpickrc", "regpickrc"],
   extensions: ["json", "js", "ts", "mjs", "cjs", ""],
 };
-
-export type ConfigFormat = "ts" | "mjs" | "cjs" | "js" | "json";
 
 export function detectConfigFormat(cwd: string): Effect.Effect<ConfigFormat, AppError> {
   return Effect.gen(function* () {

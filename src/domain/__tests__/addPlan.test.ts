@@ -8,6 +8,7 @@ import {
   resolveRegistryDependencies,
 } from "@/domain/addPlan.js";
 import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
+import { planDependencies } from "@/domain/dependencies.js";
 import type {
   RegpickLockfile,
   RegistryItem,
@@ -59,11 +60,19 @@ const items: RegistryItem[] = [
   },
 ];
 
+function plannedPackages(selected: RegistryItem[]) {
+  const requests = selected.map(
+    (item) => planComponent("registry.json", item, undefined, [], [], "add", false).packages,
+  );
+  return planDependencies(requests, new Map(), "spec");
+}
+
 describe("add plan core", () => {
   it("builds deduplicated dependency plan", () => {
-    const planRes = Effect.runSync(buildInstallPlan(items, "/tmp/project", config));
-    expect(planRes.dependencyPlan.dependencies).toEqual(["react", "clsx"]);
-    expect(planRes.dependencyPlan.devDependencies).toEqual(["@types/react"]);
+    expect(plannedPackages(items)).toEqual({
+      dependencies: ["react", "clsx"],
+      devDependencies: ["@types/react"],
+    });
   });
 
   it("omits skipped items and their exclusive dependencies", () => {
@@ -71,7 +80,7 @@ describe("add plan core", () => {
     const approved = excludeSkippedWrites(plan, [plan.plannedWrites[1]]);
     expect(approved.plannedWrites).toEqual([plan.plannedWrites[0]]);
     expect(approved.selectedItems).toEqual([items[0]]);
-    expect(approved.dependencyPlan.dependencies).toEqual(["react"]);
+    expect(plannedPackages(approved.selectedItems).dependencies).toEqual(["react"]);
     expect(plan.selectedItems).toHaveLength(2);
   });
 

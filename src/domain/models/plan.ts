@@ -15,7 +15,6 @@ export type DependencyPlan = {
 export type InstallPlan = {
   selectedItems: RegistryItem[];
   plannedWrites: PlannedWrite[];
-  dependencyPlan: DependencyPlan;
 };
 
 export type OverwritePolicy = "prompt" | "overwrite" | "skip";
