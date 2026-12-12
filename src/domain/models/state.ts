@@ -62,13 +62,19 @@ const workflowStep = S.Literals([
 export type WorkflowStep = typeof workflowStep.Type;
 
 const sha256 = S.String.check(S.isPattern(/^[a-f0-9]{64}$/));
-const backup = stateRecord({ path: S.NonEmptyString, before: sha256, after: sha256 });
+const backup = stateRecord({
+  path: S.NonEmptyString,
+  before: sha256,
+  // A deletion has no post-commit file. Keep the permissions for restoration.
+  after: S.NullOr(sha256),
+  mode: S.optional(S.Int.check(S.makeFilter((value) => value >= 0 && value <= 0o777))),
+});
 export type FileBackup = typeof backup.Type;
 
 export const JournalSchema = stateRecord({
   backups: S.optional(S.Array(backup)),
   id: S.NonEmptyString,
-  command: S.Literals(["add", "update"]),
+  command: S.Literals(["add", "update", "remove"]),
   status: S.Literal("pending"),
   currentStep: S.Literal("write_journal"),
   lastCompletedStep: workflowStep,
@@ -84,6 +90,18 @@ export const JournalSchema = stateRecord({
     ({ plannedFiles, plannedHashes }) =>
       !plannedHashes || plannedFiles.every((file) => Object.hasOwn(plannedHashes, file)),
     { message: "Expected a hash for every planned file" },
+  ),
+  S.makeFilter(
+    (entry) =>
+      entry.command === "remove"
+        ? entry.plannedFiles.length === 0 &&
+          !!entry.lockfileBackup &&
+          !!entry.lockfileAfterHash &&
+          !!entry.backups &&
+          entry.backups.every((file) => file.after === null && file.mode !== undefined) &&
+          ["write_journal", "commit_files", "commit_lockfile"].includes(entry.lastCompletedStep)
+        : !entry.backups?.some((file) => file.after === null),
+    { message: "Invalid removal journal" },
   ),
 );
 

@@ -139,6 +139,45 @@ which identifies components by registry source and name. Two registries can supp
 a component with the same name if they target separate files. The first entry keeps
 its original key and subsequent entries can have a suffix such as `button#2`.
 
+## Remove components
+
+```bash
+npx regpick remove button --dry-run
+npx regpick remove button --registry ui --dry-run --json
+npx regpick remove toolbar button
+```
+
+Start with a preview. Regpick reads the local lockfile and shows what would
+happen to each path. You can remove a component when its registry is offline.
+Pass `--registry` to distinguish copies of the same name. That flag loads the
+project configuration to resolve aliases.
+
+| Action | What happens when you confirm |
+| --- | --- |
+| `delete` | Delete a regular file whose content still matches the recorded hash. |
+| `keep_modified` | Leave your local edits on disk. |
+| `keep_unknown` | Leave a file that has no recorded hash. |
+| `keep_skipped` | Leave a path you excluded during installation or update. |
+| `keep_external` | Leave a path outside the project, even if external installs are enabled. |
+| `keep_unsafe` | Leave a linked path, directory or Git metadata alone. |
+| `missing` | The file is already absent. |
+
+Confirmation removes the selected lock records, including tracking for files
+you keep. Review your edits in version control before removing components.
+The default answer is **No**. In scripts, specify names and pass `--yes` to
+approve the plan. There is no flag to force deletion of modified files.
+
+If `toolbar` still requires `button`, removing `button` alone fails. You can
+name both components in one command. Regpick keeps unselected registry
+dependencies, leaves installed packages alone and never removes directories.
+If two components claim the same file, resolve the ownership problem before
+retrying.
+
+Removal uses the same [journal and recovery process](/architecture/) as
+installation. If interrupted before the lockfile commit is recorded, the next
+write command restores deleted files from private backups. A new file at the
+same path stops restoration for review.
+
 ## Preview changes and inspect the project
 
 ```bash
@@ -182,13 +221,14 @@ npx regpick status --json
 npx regpick doctor --json
 npx regpick update --check --json
 npx regpick add ui button --dry-run --json
+npx regpick remove button --dry-run --json
 ```
 
 Each command writes one JSON object with `schemaVersion: 1` and a `status` to
 standard output. Read that object even when the exit code is 1. Keep standard
 error separate from standard output. JSON mode skips prompts, so specify a
 registry for `list` unless one is configured, and provide names or `--all` for
-`add`. For `add` and `update`, JSON requires a preview flag.
+`add`. For `add`, `update` and `remove`, JSON requires a preview flag.
 
 | Command | Status | Exit code |
 | --- | --- | --- |
@@ -197,13 +237,15 @@ registry for `list` unless one is configured, and provide names or `--all` for
 | `status` | `ok` or `issues_found` | 0 |
 | `doctor` | `ok` or `issues_found` | 0 or 1 respectively |
 | `add --dry-run` | `preview` | 0 |
+| `remove --dry-run` | `preview` | 0 |
 | `update --dry-run` | `up_to_date` or `updates_available` | 0 |
 | `update --check` | `up_to_date` or `updates_available` | 0 or 1 respectively |
 | Any failed command | `error` | 1 |
 
 Use `components` for the items returned by a command. Local inspections include
 each file's path and status, an `issues` array with diagnostic codes and a
-`warnings` array for unverifiable declarations. A preview includes
+`warnings` array for unverifiable declarations. A removal preview lists each
+path and action under `components[].files`. An add or update preview includes
 `currentVersion`, `availableVersion`, counts under `files`, the action for each
 path in `files.details`, and the proposed `packages`. Only `--diff` requests patch
 text. A `null` patch means the comparison exceeded its time limit.

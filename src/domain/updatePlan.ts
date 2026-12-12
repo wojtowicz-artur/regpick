@@ -6,9 +6,9 @@ import { registryFilterIds, registryId, resolveRegistrySource } from "./registry
 
 // Scope the root selection before contacting any registry. Keep the full
 // lockfile for dependency checks, ownership checks and the eventual commit.
-export const selectUpdateRoots = (
+export const selectInstalled = (
   lockfile: RegpickLockfile,
-  flags: UpdateIntent["flags"],
+  flags: Pick<UpdateIntent["flags"], "cwd" | "registry" | "components" | "exclude">,
   sources: Record<string, string>,
 ) =>
   Effect.gen(function* () {
@@ -42,16 +42,25 @@ export const selectUpdateRoots = (
       return yield* new ValidationError({
         message: `Multiple registries provide ${ambiguous.join(", ")}. Choose one with --registry.`,
       });
-    const selected = entries.filter(([key, record]) => {
+    return entries.filter(([key, record]) => {
       const name = record.name ?? key;
       return (!components.length || components.includes(name)) && !exclude.includes(name);
     });
+  });
+
+export const selectUpdateRoots = (
+  lockfile: RegpickLockfile,
+  flags: UpdateIntent["flags"],
+  sources: Record<string, string>,
+) =>
+  Effect.gen(function* () {
+    const selected = yield* selectInstalled(lockfile, flags, sources);
     const missing = selected.filter(([, record]) => !record.source);
     if (missing.length)
       return yield* new RegistryError({
         message: `Missing registry source for ${missing.map(([key]) => key).join(", ")}. Check the lockfile.`,
       });
-    return groupBySource({ ...lockfile, components: Object.fromEntries(selected) }, cwd);
+    return groupBySource({ ...lockfile, components: Object.fromEntries(selected) }, flags.cwd);
   });
 
 export function groupBySource(lockfile: RegpickLockfile, cwd: string): Map<string, string[]> {

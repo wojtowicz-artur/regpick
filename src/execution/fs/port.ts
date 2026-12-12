@@ -11,6 +11,7 @@ export class FileSystemPort extends Context.Service<
         resolved: string;
         exists: boolean;
         regular: boolean;
+        mode: number;
       },
       FileSystemError
     >;
@@ -19,6 +20,7 @@ export class FileSystemPort extends Context.Service<
       cwd: string,
       file: string,
       expectedHash?: string,
+      expectedPath?: string,
     ): Effect.Effect<void, FileSystemError>;
     writeFile(
       path: string,

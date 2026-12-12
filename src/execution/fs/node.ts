@@ -9,7 +9,12 @@ import fsPromises from "node:fs/promises";
 import { inspectPath, isMissing, statIfPresent, writeAtomic } from "./files.js";
 import { FileSystemPort } from "./port.js";
 
-async function removeProjectFile(cwd: string, file: string, expectedHash?: string) {
+async function removeProjectFile(
+  cwd: string,
+  file: string,
+  expectedHash?: string,
+  expectedPath?: string,
+) {
   const target = path.resolve(cwd, file);
   const relative = path.relative(cwd, target);
   if (!isProjectFile(cwd, target) || isStatePath(relative)) {
@@ -20,7 +25,11 @@ async function removeProjectFile(cwd: string, file: string, expectedHash?: strin
     if (!stat.isFile()) throw new Error(`Expected a regular file: ${file}`);
     const root = await fsPromises.realpath(cwd);
     const resolved = await fsPromises.realpath(target);
-    if (!isProjectFile(root, resolved) || isStatePath(path.relative(root, resolved))) {
+    if (
+      (expectedPath && expectedPath !== resolved) ||
+      !isProjectFile(root, resolved) ||
+      isStatePath(path.relative(root, resolved))
+    ) {
       throw new Error(`Refusing to remove a protected path: ${file}`);
     }
     if (expectedHash && computeHash(await fsPromises.readFile(target)) !== expectedHash) {
@@ -51,9 +60,9 @@ export const createNodeFileSystemLive = () =>
         try: () => inspectPath(file),
         catch: (cause) => new FileSystemError({ message: `Failed to resolve ${file}`, cause }),
       }),
-    removeProjectFile: (cwd, file, expectedHash) =>
+    removeProjectFile: (cwd, file, expectedHash, expectedPath) =>
       Effect.tryPromise({
-        try: () => removeProjectFile(cwd, file, expectedHash),
+        try: () => removeProjectFile(cwd, file, expectedHash, expectedPath),
         catch: (cause) => new FileSystemError({ message: `Failed to remove ${file}`, cause }),
       }),
     ensureDir: (path) =>

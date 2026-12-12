@@ -55,7 +55,7 @@ export const commitProjectChange = ({
         command,
         status: "pending",
         currentStep: "write_journal",
-        lastCompletedStep: "transform_files",
+        lastCompletedStep: command === "remove" ? "write_journal" : "transform_files",
         plannedFiles: Object.keys(plannedHashes),
         plannedHashes,
         backups,

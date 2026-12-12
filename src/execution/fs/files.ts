@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, lstat, open, realpath, rename, rm } from "node:fs/promises";
+import { access, link, lstat, open, realpath, rename, rm } from "node:fs/promises";
 import path from "node:path";
 
 export const isMissing = (error: unknown) =>
@@ -28,30 +28,45 @@ export async function inspectPath(file: string) {
   }
   const real = await realpath(ancestor);
   const resolved = path.resolve(real, path.relative(ancestor, absolute));
-  return { resolved, exists: ancestor === absolute, regular: info.isFile() };
+  return {
+    resolved,
+    exists: ancestor === absolute,
+    regular: info.isFile(),
+    mode: info.mode & 0o777,
+  };
 }
 
 export async function writeAtomic(
   file: string,
   content: string | Uint8Array,
-  encoding?: BufferEncoding,
+  options?: { restoreMode: number },
 ) {
   const previous = await statIfPresent(file);
   if (previous) {
+    if (options) throw new Error(`File already exists: ${file}`);
     if (!previous.isFile()) throw new Error(`Expected a regular file: ${file}`);
     await access(file, constants.W_OK);
   }
   // Creating the temporary file in the same directory keeps rename on one filesystem.
   const temp = path.join(path.dirname(file), `.regpick-${randomUUID()}.tmp`);
-  const handle = await open(temp, "wx", previous ? previous.mode & 0o777 : undefined);
+  const handle = await open(
+    temp,
+    "wx",
+    options ? 0o600 : previous ? previous.mode & 0o777 : undefined,
+  );
   try {
     try {
-      await handle.writeFile(content, { encoding });
+      await handle.writeFile(content);
+      if (options) await handle.chmod(options.restoreMode);
       await handle.sync();
     } finally {
       await handle.close();
     }
-    await rename(temp, file);
+    if (options) {
+      // Link publishes the complete restored file only if no one recreated it.
+      await link(temp, file);
+      await rm(temp);
+    } else await rename(temp, file);
   } catch (error) {
     await rm(temp, { force: true });
     throw error;

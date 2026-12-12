@@ -69,6 +69,15 @@ describe("CLI arguments", () => {
     });
   });
 
+  it("only removes explicit component names and permits JSON previews", () => {
+    expect(
+      parseCliArgs(["remove", "card", "icon", "card", "--registry", "ui", "--dry-run", "--json"]),
+    ).toMatchObject({
+      command: "remove",
+      flags: { components: ["card", "icon"], registry: "ui", dryRun: true, json: true },
+    });
+  });
+
   it.each(
     [
       ["init", "--force=false"],
@@ -96,6 +105,13 @@ describe("CLI arguments", () => {
       ["validate", " "],
       ["validate", "ui", "other"],
       ["validate", "ui", "--yes"],
+      ["remove"],
+      ["remove", " "],
+      ["remove", "card", "--all"],
+      ["remove", "card", "--overwrite"],
+      ["remove", "card", "--force"],
+      ["remove", "card", "--json"],
+      ["remove", "card", "--diff"],
       ["pack", "source", "manifest.json", "extra"],
       ["pack"],
       ["add"],

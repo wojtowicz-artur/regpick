@@ -140,6 +140,12 @@ async function testManager(manager) {
   assert.equal(check.status, "up_to_date");
   assert.deepEqual(check.components, []);
   assert.match((await cli("status")).stdout, /clean +src\/button.ts/);
+  const removal = JSON.parse((await cli("remove", "button", "--dry-run", "--json")).stdout);
+  assert.equal(removal.components[0].files[0].action, "delete");
+  await cli("remove", "button", "--yes");
+  await assert.rejects(readFile(file), { code: "ENOENT" });
+  assert.deepEqual((await readJson(path.join(cwd, "regpick.lock.json"))).components, {});
+  assert.deepEqual(await readJson(path.join(cwd, "package.json")), project);
   assert.deepEqual(
     (await readdir(cwd)).filter((name) => name.startsWith(".regpick-")),
     [],

@@ -15,25 +15,26 @@ function location(root: string, id: string, file: FileBackup) {
 
 async function current(root: string, file: FileBackup) {
   const target = path.resolve(root, file.path);
-  const { resolved, exists, regular } = await inspectPath(target);
+  const { resolved, exists, regular, mode } = await inspectPath(target);
   if (
-    !exists ||
-    !regular ||
+    (exists ? !regular : file.after !== null) ||
     resolved !== target ||
     !isProjectFile(root, target) ||
     isStatePath(path.relative(root, target))
   )
     throw new Error(`Invalid recovery target: ${file.path}`);
+  if (!exists) return { target, hash: null, data: null, mode };
   const data = await readFile(target);
-  return { target, data, hash: computeHash(data) };
+  return { target, data, hash: computeHash(data), mode };
 }
 
 export async function saveBackups(cwd: string, entry: JournalEntry) {
   if (!entry.backups?.length) return;
   const root = await realpath(cwd);
   for (const file of entry.backups) {
-    const { data, hash } = await current(root, file);
-    if (hash !== file.before) throw new Error(`Target changed while planning: ${file.path}`);
+    const { data, hash, mode } = await current(root, file);
+    if (!data || hash !== file.before || (file.after === null && file.mode !== mode))
+      throw new Error(`Target changed while planning: ${file.path}`);
     const handle = await open(location(root, entry.id, file), "wx", 0o600);
     try {
       await handle.writeFile(data);
@@ -57,7 +58,8 @@ export async function restoreBackups(cwd: string, entry: JournalEntry) {
     const data = await readFile(backup);
     if (computeHash(data) !== file.before)
       throw new Error(`Backup checksum mismatch: ${file.path}`);
-    await writeAtomic(target, data);
+    if (file.after === null) await writeAtomic(target, data, { restoreMode: file.mode ?? 0o600 });
+    else await writeAtomic(target, data);
   }
 }
 

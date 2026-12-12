@@ -23,7 +23,7 @@ export const createMockPrompt = (interactive = true) =>
     success: vi.fn(() => Effect.void),
     log: vi.fn(() => Effect.void),
     text: vi.fn<Prompt["text"]>(({ defaultValue }) => Effect.succeed(defaultValue ?? "")),
-    confirm: vi.fn(() => Effect.succeed(true)),
+    confirm: vi.fn<Prompt["confirm"]>(() => Effect.succeed(true)),
     select: vi.fn<Prompt["select"]>(({ options }) => Effect.succeed(options[0].value)),
     multiselect: vi.fn<Prompt["multiselect"]>(({ options }) =>
       Effect.succeed(options.map((option) => option.value)),

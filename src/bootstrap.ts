@@ -14,7 +14,7 @@ import { JournalService } from "@/execution/journal/service.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { LockfileService } from "@/execution/lockfile/service.js";
 import { withProjectLock } from "@/execution/projectLock.js";
-import { presentCommand, showNoChanges } from "@/interfaces/cli/output.js";
+import { presentCommand, showNoChanges, showRemovalPlan } from "@/interfaces/cli/output.js";
 import { InitConfigLive } from "@/interfaces/config/init.js";
 import { readConfig } from "@/interfaces/config/loader.js";
 import { loadPlugins } from "@/interfaces/config/plugins.js";
@@ -38,6 +38,7 @@ import { inspectProject } from "@/workflows/inspect.js";
 import { listWorkflow } from "@/workflows/list/workflow.js";
 import { packWorkflow } from "@/workflows/pack/workflow.js";
 import { recoverPending } from "@/workflows/recover.js";
+import { applyRemoval, planRemoval } from "@/workflows/remove.js";
 import { planUpdate } from "@/workflows/update/workflow.js";
 import { validateRegistry } from "@/workflows/validate.js";
 
@@ -109,6 +110,28 @@ export function commandProgram(
       return listWorkflow(intent).pipe(Effect.provide(registryLayer(cwd, signal)));
     case "validate":
       return validateRegistry(intent).pipe(Effect.provide(registryLayer(cwd, signal)));
+    case "remove": {
+      const planning = Effect.gen(function* () {
+        const sources = intent.flags.registry
+          ? (yield* readConfig(cwd)).config.registry.sources
+          : {};
+        return yield* planRemoval(intent, sources);
+      });
+      if (intent.flags.dryRun)
+        return planning.pipe(
+          Effect.map(({ inspection }) => inspection.result),
+          Effect.provideService(LockfilePort, LockfileService),
+        );
+      return withWriteServices(
+        cwd,
+        Effect.gen(function* () {
+          yield* recoverPending(cwd);
+          const pending = yield* planning;
+          yield* showRemovalPlan(pending.inspection.result);
+          yield* applyRemoval(intent, pending);
+        }),
+      );
+    }
     case "add":
     case "update": {
       const registry = registryLayer(cwd, signal);

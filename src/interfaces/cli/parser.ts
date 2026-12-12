@@ -28,6 +28,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   init: ["yes", "force"],
   list: ["json"],
   validate: ["json"],
+  remove: ["registry", "yes", "dry-run", "json"],
   pack: ["force"],
   update: ["dry-run", "diff", "check", "yes", "all", "overwrite", "json", "registry", "exclude"],
 };
@@ -68,7 +69,11 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
     diff: values.diff,
     check: values.check,
   };
-  if (json && (command === "add" || command === "update") && !preview.dryRun)
+  if (
+    json &&
+    (command === "add" || command === "update" || command === "remove") &&
+    !preview.dryRun
+  )
     throw new ValidationError({
       message: `Use ${command} --dry-run with --json to preview changes.`,
     });
@@ -114,6 +119,15 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
         output: rest[0] ?? path.join(source, "registry.json"),
         flags: { cwd, force },
       };
+    case "remove": {
+      const components = [...new Set(positionals.slice(1))];
+      if (!components.length || components.some((name) => !name.trim()))
+        throw new ValidationError({ message: "Expected remove <component> [components...]." });
+      return {
+        command,
+        flags: { cwd, components, registry: values.registry, yes, json, dryRun: preview.dryRun },
+      };
+    }
     case "update": {
       const components = [...new Set(positionals.slice(1))];
       if (components.some((name) => !name.trim()))

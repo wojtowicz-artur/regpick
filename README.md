@@ -47,6 +47,18 @@ npx regpick update --registry ui --exclude legacy-button --check --json
 An explicit selection skips the interactive component picker. Regpick also
 checks required registry dependencies. Use `--yes` to approve package installs.
 
+## Remove components
+
+```bash
+npx regpick remove button --dry-run --json
+npx regpick remove button
+```
+
+Regpick removes the selected lock records and deletes only unchanged tracked
+files inside the project. It keeps local edits, installed packages and unselected
+components. Review the [removal guide](website/src/content/docs/COMMANDS_STORIES.md#remove-components)
+before using `--yes` in a script.
+
 ## Validate a registry
 
 ```bash

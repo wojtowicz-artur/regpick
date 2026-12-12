@@ -7,6 +7,7 @@ import type {
   InspectionResult,
   PreviewResult,
   RegistryIssue,
+  RemovalResult,
 } from "@/domain/models/results.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { describeDependency } from "@/workflows/dependencies.js";
@@ -138,9 +139,29 @@ function describeRegistryIssue(issue: RegistryIssue) {
   }
 }
 
+export const showRemovalPlan = (result: RemovalResult) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    for (const component of result.components) {
+      yield* prompt.log(
+        stripVTControlCharacters(
+          `Remove ${component.name} (${component.source ?? "unknown registry"})`,
+        ),
+      );
+      for (const file of component.files)
+        yield* prompt.log(stripVTControlCharacters(`  ${file.action.padEnd(14)} ${file.path}`));
+    }
+    yield* prompt.info("Packages and unselected components will stay installed.");
+  });
+
 const showResult = (result: CommandResult) =>
   Effect.gen(function* () {
     switch (result.command) {
+      case "remove": {
+        const prompt = yield* PromptPort;
+        yield* prompt.info("Preview only. No project files will be changed.");
+        return yield* showRemovalPlan(result);
+      }
       case "validate": {
         const prompt = yield* PromptPort;
         yield* prompt.info(

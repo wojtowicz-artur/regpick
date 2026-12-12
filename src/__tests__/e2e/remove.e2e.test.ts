@@ -1,0 +1,302 @@
+import { execa } from "execa";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, expect, it } from "vitest";
+import { computeHash } from "@/core/hash.js";
+import {
+  JOURNAL_NAME,
+  LOCKFILE_NAME,
+  PROJECT_LOCK,
+  type ComponentLockItem,
+} from "@/domain/models/state.js";
+
+const bin = path.resolve("bin/regpick.js");
+let cwd: string;
+const write = (file: string, value: string | Buffer) => writeFile(path.join(cwd, file), value);
+const read = (file: string) => readFile(path.join(cwd, file), "utf8");
+const run = (...args: string[]) => execa(process.execPath, [bin, ...args], { cwd, timeout: 8000 });
+const missing = (file: string) => expect(read(file)).rejects.toMatchObject({ code: "ENOENT" });
+const clean = async () => {
+  await missing(JOURNAL_NAME);
+  expect(await readdir(cwd)).not.toContain(PROJECT_LOCK);
+};
+const tracked = (file: string) => ({ path: file, hash: computeHash("original") });
+const component = (file: string, overrides: Partial<ComponentLockItem> = {}) => ({
+  installedAt: "before",
+  source: "registry.json",
+  version: "1",
+  files: [tracked(file)],
+  ...overrides,
+});
+const save = (components: Record<string, ComponentLockItem>) =>
+  write(LOCKFILE_NAME, JSON.stringify({ lockfileVersion: 3, extension: "keep", components }));
+const preview = async (...names: string[]) =>
+  JSON.parse((await run("remove", ...names, "--dry-run", "--json")).stdout);
+
+beforeEach(async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "regpick-remove-"));
+  cwd = path.join(root, "project");
+  await mkdir(cwd);
+  await write("button.ts", "original");
+  await write("other.ts", "original");
+  await save({ button: component("button.ts"), other: component("other.ts") });
+  return () => rm(root, { force: true, recursive: true });
+});
+
+it("previews and removes only clean files, without loading config, contacting registries or uninstalling packages", async () => {
+  const packages = '{"dependencies":{"react":"18"}}';
+  await write("package.json", packages);
+  await write("regpick.mjs", 'throw new Error("must not execute")');
+  await write("edited.ts", "my changes");
+  await write("unknown.ts", "unhashed");
+  await write("skipped.ts", "user file");
+  const shared = component("other.ts", { dependencies: ["react@18"] });
+  await save({
+    button: component("button.ts", {
+      dependencies: ["react@18"],
+      registryDependencies: ["shared"],
+      files: [
+        tracked("button.ts"),
+        tracked("edited.ts"),
+        tracked("gone.ts"),
+        { path: "unknown.ts" },
+      ],
+      skippedPaths: ["skipped.ts"],
+    }),
+    shared,
+  });
+  const before = await read(LOCKFILE_NAME);
+  await write(JOURNAL_NAME, "unchanged");
+  expect(await preview("button")).toEqual({
+    schemaVersion: 1,
+    command: "remove",
+    status: "preview",
+    components: [
+      {
+        name: "button",
+        version: "1",
+        source: "registry.json",
+        files: [
+          { path: "button.ts", action: "delete" },
+          { path: "edited.ts", action: "keep_modified" },
+          { path: "gone.ts", action: "missing" },
+          { path: "unknown.ts", action: "keep_unknown" },
+          { path: "skipped.ts", action: "keep_skipped" },
+        ],
+      },
+    ],
+  });
+  expect(await read(JOURNAL_NAME)).toBe("unchanged");
+  await rm(path.join(cwd, JOURNAL_NAME));
+  await expect(run("remove", "button")).rejects.toThrow(/--yes/);
+  expect(await read("button.ts")).toBe("original");
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+  const result = await run("remove", "button", "--yes");
+  expect(result.stdout).toMatch(/keep_modified +edited.ts/);
+  await missing("button.ts");
+  await missing("gone.ts");
+  expect(await read("edited.ts")).toBe("my changes");
+  expect(await read("other.ts")).toBe("original");
+  expect(await read("unknown.ts")).toBe("unhashed");
+  expect(await read("skipped.ts")).toBe("user file");
+  expect(await read("package.json")).toBe(packages);
+  expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual({
+    lockfileVersion: 3,
+    extension: "keep",
+    components: { shared },
+  });
+  await clean();
+});
+
+it("requires every dependent in the removal and never cascades to other components", async () => {
+  await save({
+    button: component("button.ts"),
+    toolbar: component("other.ts", { source: "./registry.json", registryDependencies: ["button"] }),
+  });
+  const before = await read(LOCKFILE_NAME);
+  await expect(run("remove", "button", "--yes")).rejects.toThrow(/toolbar requires button/);
+  const failure = await execa(process.execPath, [bin, "remove", "button", "--dry-run", "--json"], {
+    cwd,
+    reject: false,
+  });
+  expect(failure.exitCode).toBe(1);
+  expect(JSON.parse(failure.stdout)).toMatchObject({
+    status: "error",
+    error: {
+      code: "ValidationError",
+      details: { dependents: [{ name: "toolbar", dependency: "button" }] },
+    },
+  });
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+  await run("remove", "toolbar", "button", "--yes");
+  await missing("button.ts");
+  await missing("other.ts");
+  expect(JSON.parse(await read(LOCKFILE_NAME)).components).toEqual({});
+  await clean();
+});
+
+it("disambiguates identical names by alias and respects registry-local dependency identity", async () => {
+  await write("regpick.json", JSON.stringify({ registry: { sources: { ui: "./other.json" } } }));
+  await save({
+    button: component("button.ts"),
+    "button#2": component("other.ts", { name: "button", source: "other.json" }),
+    toolbar: component("", { files: [], registryDependencies: ["button"] }),
+  });
+  await expect(run("remove", "button", "--yes")).rejects.toThrow(/--registry/);
+  await expect(run("remove", "missing", "--yes")).rejects.toThrow(/Unknown installed/);
+  await run("remove", "button", "--registry", "ui", "--yes");
+  await missing("other.ts");
+  expect(await read("button.ts")).toBe("original");
+  expect(Object.keys(JSON.parse(await read(LOCKFILE_NAME)).components)).toEqual([
+    "button",
+    "toolbar",
+  ]);
+});
+
+it("keeps paths outside the project, symlinked directories and non-regular targets", async () => {
+  await write("../outside.ts", "original");
+  await mkdir(path.join(cwd, "dir"));
+  await write("dir/nested.ts", "original");
+  await symlink(path.join(cwd, "dir"), path.join(cwd, "link"), "junction");
+  await save({
+    button: component("button.ts", {
+      files: [tracked("../outside.ts"), tracked("link/nested.ts"), tracked("dir")],
+    }),
+  });
+  expect(
+    (await preview("button")).components[0].files.map((file: { action: string }) => file.action),
+  ).toEqual(["keep_external", "keep_unsafe", "keep_unsafe"]);
+  await run("remove", "button", "--yes");
+  expect(await read("../outside.ts")).toBe("original");
+  expect(await read("dir/nested.ts")).toBe("original");
+  await clean();
+});
+
+it("rejects competing owners and protected state paths before any deletion", async () => {
+  await save({ button: component("button.ts"), other: component("./button.ts") });
+  await expect(run("remove", "button", "--yes")).rejects.toThrow(/already owned/);
+  await save({
+    button: component("button.ts", { files: [tracked("button.ts"), tracked(LOCKFILE_NAME)] }),
+  });
+  await expect(run("remove", "button", "--yes")).rejects.toThrow(/Protected removal target/);
+  await save({ button: component("button.ts", { skippedPaths: ["./button.ts"] }) });
+  await expect(run("remove", "button", "--yes")).rejects.toThrow(/Protected removal target/);
+  expect(await read("button.ts")).toBe("original");
+  await clean();
+});
+
+it("refuses a removal journal that would delete a file during recovery", async () => {
+  const journal = JSON.stringify({
+    id: "interrupted",
+    command: "remove",
+    status: "pending",
+    currentStep: "write_journal",
+    lastCompletedStep: "write_journal",
+    backups: [],
+    plannedFiles: ["button.ts"],
+    plannedHashes: { "button.ts": computeHash("original") },
+    lockfilePath: path.join(cwd, LOCKFILE_NAME),
+    lockfileAfterHash: computeHash("next"),
+    lockfileBackup: JSON.parse(await read(LOCKFILE_NAME)),
+  });
+  await write(JOURNAL_NAME, journal);
+  await expect(run("init", "--yes")).rejects.toThrow(/Cannot read/);
+  expect(await read("button.ts")).toBe("original");
+  expect(await read(JOURNAL_NAME)).toBe(journal);
+});
+
+// Stop real CLI children immediately after a journal step, atomic lockfile
+// replacement or deletion. No production failure hooks or timing assumptions.
+async function interrupt(stop: string) {
+  await write(
+    "interrupt.mjs",
+    `
+    import fs from "node:fs/promises";
+    import path from "node:path";
+    import {syncBuiltinESMExports} from "node:module";
+    const rename = fs.rename, unlink = fs.unlink;
+    const stop = ${JSON.stringify(stop)};
+    fs.rename = async (from,to) => {
+      await rename(from,to);
+      const file = path.basename(to);
+      const step = file === "${JOURNAL_NAME}" ? JSON.parse(await fs.readFile(to,"utf8")).lastCompletedStep : file;
+      if(step===stop) process.exit(86);
+    };
+    fs.unlink = async (file) => {
+      await unlink(file);
+      if(path.basename(file)===stop) process.exit(86);
+    };
+    syncBuiltinESMExports();
+  `,
+  );
+  const result = await execa(
+    process.execPath,
+    ["--import", "./interrupt.mjs", bin, "remove", "button", "other", "--yes"],
+    { cwd, reject: false },
+  );
+  expect(result.exitCode, result.stderr).toBe(86);
+}
+
+it.each(["write_journal", "button.ts", "commit_files", LOCKFILE_NAME, "commit_lockfile"])(
+  "recovers a removal interrupted at %s",
+  async (stop) => {
+    const original = Buffer.from([255, 0, 97]);
+    await write("button.ts", original);
+    await chmod(path.join(cwd, "button.ts"), 0o750);
+    const mode = (await stat(path.join(cwd, "button.ts"))).mode & 0o777;
+    await save({
+      button: component("button.ts", {
+        files: [{ path: "button.ts", hash: computeHash(original) }],
+      }),
+      other: component("other.ts"),
+    });
+    const before = JSON.parse(await read(LOCKFILE_NAME));
+    await interrupt(stop);
+    const journal = await read(JOURNAL_NAME);
+    expect(JSON.parse(journal)).toMatchObject({
+      command: "remove",
+      plannedFiles: [],
+      backups: [{ after: null }, { after: null }],
+    });
+    await run("status");
+    expect(await read(JOURNAL_NAME)).toBe(journal);
+    const recovery = await run("init", "--yes");
+    expect(recovery.stdout).toContain("Recovery completed.");
+    if (stop === "commit_lockfile") {
+      await missing("button.ts");
+      await missing("other.ts");
+      expect(JSON.parse(await read(LOCKFILE_NAME)).components).toEqual({});
+    } else {
+      expect(await readFile(path.join(cwd, "button.ts"))).toEqual(original);
+      expect((await stat(path.join(cwd, "button.ts"))).mode & 0o777).toBe(mode);
+      expect(await read("other.ts")).toBe("original");
+      expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual(before);
+    }
+    await clean();
+  },
+  15000,
+);
+
+it("does not overwrite a file recreated between removal and recovery", async () => {
+  await interrupt("button.ts");
+  await write("button.ts", "new local file");
+  const pending = await read(JOURNAL_NAME);
+  await expect(run("init", "--yes")).rejects.toThrow(/File has changed/);
+  expect(await read("button.ts")).toBe("new local file");
+  expect(await read(JOURNAL_NAME)).toBe(pending);
+  await rm(path.join(cwd, "button.ts"));
+  await run("init", "--yes");
+  expect(await read("button.ts")).toBe("original");
+  await clean();
+});

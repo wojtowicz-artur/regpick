@@ -1,9 +1,11 @@
 import { Effect } from "effect";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commandProgram } from "@/bootstrap.js";
+import { computeHash } from "@/core/hash.js";
+import { LOCKFILE_NAME } from "@/domain/models/state.js";
 import * as writer from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import * as http from "@/execution/http/fetch.js";
@@ -26,6 +28,48 @@ beforeEach(async () => {
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+it.each(["decline", "edit", "change lockfile"])(
+  "guards the removal confirmation on %s",
+  async (scenario) => {
+    const prompt = createMockPrompt();
+    const file = path.join(cwd, "demo.ts");
+    const initial = await readFile(file, "utf8");
+    const lock = path.join(cwd, LOCKFILE_NAME);
+    const state = JSON.stringify({
+      lockfileVersion: 3,
+      components: {
+        demo: {
+          installedAt: "before",
+          source: "registry.json",
+          files: [{ path: "demo.ts", hash: computeHash(initial) }],
+        },
+      },
+    });
+    const other = JSON.stringify({ lockfileVersion: 3, components: {} });
+    await writeFile(lock, state);
+    prompt.confirm.mockReturnValueOnce(
+      Effect.promise(async () => {
+        if (scenario === "edit") await writeFile(file, "mine");
+        if (scenario === "change lockfile") await writeFile(lock, other);
+        return scenario !== "decline";
+      }),
+    );
+    const run = Effect.runPromise(
+      commandProgram(parseCliArgs(["remove", "demo", "--cwd", cwd])!).pipe(
+        Effect.provideService(PromptPort, prompt),
+        Effect.provide(createNodeFileSystemLive()),
+      ),
+    );
+    await expect(run).rejects.toThrow(
+      scenario === "decline" ? /Removal cancelled/ : /changed while planning/,
+    );
+    expect(prompt.confirm).toHaveBeenCalledWith(expect.objectContaining({ initialValue: false }));
+    expect(await readFile(file, "utf8")).toBe(scenario === "edit" ? "mine" : initial);
+    expect(await readFile(lock, "utf8")).toBe(scenario === "change lockfile" ? other : state);
+    expect((await readdir(cwd)).filter((name) => name.startsWith(".regpick-"))).toEqual([]);
+  },
+);
 
 it("rechecks package declarations changed during the install prompt before writing", async () => {
   const prompt = createMockPrompt();

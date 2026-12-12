@@ -59,6 +59,7 @@ Every command uses filesystem and prompt services. After parsing the intent,
 | `status`, `doctor` | Read the lockfile. Resolve the external path policy only if a target lies outside the project. |
 | `list` | Load registry settings, plugins, HTTP and registry adapters. |
 | `validate` | Resolve registry dependencies and output paths, check package requirements and read all source files without installing components. |
+| `remove` | Read the lockfile and inspect ownership and file hashes. Resolve configured aliases only with `--registry`. The write path also uses the project lock and journal. |
 | `init`, `pack` | Lock the project and check for pending recovery. Only `init` needs the configuration writer. |
 | `add`, `update` with a preview flag | Load the registry and lockfile, then show the proposed changes. Only `--diff` loads the diff library. |
 | `add`, `update` with writes | Hold the project lock, check for recovery, plan changes and provide the file writer for a pending installation. The process runner loads Execa when it has a command to run. |
@@ -121,7 +122,7 @@ At the next write command, `src/workflows/recover.ts` checks
 
 | Last completed step    | Next command                                                                            |
 | ---------------------- | --------------------------------------------------------------------------------------- |
-| Prepared files         | Restore overwritten files and remove new files if their hashes match.                   |
+| Prepared files         | Restore overwritten or deleted files and remove new files if their hashes match.         |
 | Committed files        | Also restore the saved lockfile when available.                                         |
 | Committed lockfile     | Preserve the files and lock records. Warn if dependency installation may be incomplete. |
 | Installed dependencies | Clear the remaining journal.                                                            |
@@ -133,6 +134,13 @@ current file before restoring. New journals also record the expected lockfile
 hash. If the lockfile matches neither the previous state nor the planned
 replacement, full rollback stops before touching any files. Missing backups,
 new edits, external files and package manager operations require manual review.
+
+Removal records the original file hash and permissions, with `after: null`
+for a planned deletion. Recovery restores a missing file by creating a hard
+link to a complete temporary copy in the same directory. It cannot replace a
+file recreated while recovery was running. If the filesystem lacks hard-link
+support, the journal remains available for manual recovery.
+
 Keep existing work in version control. The update planner compares transformed
 registry content with the last installed hash and the current file. Interactive
 review and `--diff` use the same patch generator. Skipping a component

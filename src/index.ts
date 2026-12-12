@@ -21,6 +21,7 @@ Usage:
   regpick validate <registry-name-or-url>
   regpick add <registry-name-or-url> [components...]
   regpick update [components...] [--registry <source>] [--exclude <names>] [--diff | --check]
+  regpick remove <component> [components...] [--registry <source>] [--dry-run]
   regpick status
   regpick doctor
   regpick pack <directory> [manifest.json]
@@ -30,13 +31,13 @@ Options:
   --force                Replace an existing config (init) or manifest (pack)
   --all                  Select all items in add or update
   --select=a,b,c         Select explicit names for add (alias --components)
-  --registry=<source>    Limit updates to an alias, path or registry URL
+  --registry=<source>    Limit updates or removals to an alias, path or registry URL
   --exclude=a,b,c        Keep installed components at their current versions (repeatable)
   --overwrite            Replace conflicting files even when configured to skip
-  --dry-run              Preview add or update without writing files or running installs
+  --dry-run              Preview add, update or remove without changing the project
   --diff                 Preview changes with a unified diff (implies --dry-run)
   --check                Preview updates and exit nonzero if changes are pending
-  --json                 JSON for list, validate, status, doctor and add/update previews
+  --json                 JSON for list, validate, status, doctor and previews
   --yes                  Skip confirmation prompts where safe
   --help                 Show this help
 `;

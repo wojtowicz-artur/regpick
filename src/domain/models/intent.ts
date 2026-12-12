@@ -22,6 +22,17 @@ export type UpdateIntent = {
   flags: AddFlags & { registry?: string; exclude?: string[] };
 };
 
+export type RemoveIntent = {
+  flags: {
+    cwd: string;
+    components: string[];
+    registry?: string;
+    yes?: boolean;
+    dryRun?: boolean;
+    json?: boolean;
+  };
+};
+
 export type InitIntent = {
   flags: { cwd: string; yes?: boolean; force?: boolean };
 };
@@ -49,4 +60,5 @@ export type CommandIntent =
   | ({ command: "list" } & ListIntent)
   | ({ command: "validate" } & ValidateIntent)
   | ({ command: "pack" } & PackIntent)
+  | ({ command: "remove" } & RemoveIntent)
   | ({ command: "update" } & UpdateIntent);

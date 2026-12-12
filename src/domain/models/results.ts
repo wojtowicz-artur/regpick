@@ -70,4 +70,26 @@ export type ValidationResult = {
   issues: RegistryIssue[];
 };
 
-export type CommandResult = ListResult | InspectionResult | PreviewResult | ValidationResult;
+export type RemovalFile = {
+  path: string;
+  action:
+    | "delete"
+    | "missing"
+    | "keep_modified"
+    | "keep_unknown"
+    | "keep_skipped"
+    | "keep_external"
+    | "keep_unsafe";
+};
+export type RemovalResult = {
+  command: "remove";
+  status: "preview";
+  components: Array<ComponentId & { version: string | null; files: RemovalFile[] }>;
+};
+
+export type CommandResult =
+  | ListResult
+  | InspectionResult
+  | PreviewResult
+  | ValidationResult
+  | RemovalResult;

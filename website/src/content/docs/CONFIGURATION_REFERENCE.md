@@ -113,6 +113,9 @@ not apply to the selected command.
 
 - `--cwd=<path>` selects the project directory for configuration, local registries, and output.
 - `init --yes` keeps an existing config. `init --force` replaces it with defaults.
+- `remove` always needs component names. `--yes` confirms removal of clean
+  tracked files. Local edits and external paths stay on disk regardless of
+  `install.overwritePolicy` or `install.allowOutsideProject`.
 - `add <source> button card` selects components by name. You can also use
   `--select=button,card` or `--components=button,card`. Every selected name must exist.
   Use `--all` on its own to select the entire registry.
