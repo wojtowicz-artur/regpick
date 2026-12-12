@@ -64,5 +64,6 @@ it("shows target files and package specs before asking for approval", async () =
 });
 
 it("preserves readable diffs and strips control characters from terminal output", () => {
+  expect(terminalText("a\u001b]0;title\u0007b\u009d0;title\u009cc")).toBe("abc");
   expect(terminalText("Zażółć\r\n+\t\u001b[31m✓\u001b[0m\u0007\b\r")).toBe("Zażółć\n+\t✓");
 });
