@@ -27,6 +27,18 @@ describe("CLI arguments", () => {
     });
   });
 
+  it("only lets the terminal supply omitted selections and install confirmations", () => {
+    expect(parseCliArgs(["add", "ui"], true)).toMatchObject({ command: "add" });
+    expect(() => parseCliArgs(["add", "ui", "--yes"], false)).toThrow(/--all/);
+    expect(() => parseCliArgs(["add", "ui", "button"], false)).toThrow(/--yes/);
+    expect(parseCliArgs(["add", "ui", "button", "--diff"], false)).toMatchObject({
+      flags: { dryRun: true },
+    });
+    expect(parseCliArgs(["add", "ui", "-ay"], false)).toMatchObject({
+      flags: { all: true, yes: true },
+    });
+  });
+
   it("supports help, short flags and a positional separator", () => {
     expect(parseCliArgs([])).toBeNull();
     expect(parseCliArgs(["add", "--help"])).toBeNull();

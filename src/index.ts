@@ -7,6 +7,7 @@ import { type AppError, toAppError } from "@/core/errors.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { writeJson, writeJsonError } from "@/interfaces/cli/output.js";
 import { schemaVersion } from "@/interfaces/result.js";
+import { hasInteractiveTerminal } from "@/interfaces/prompt/clack.js";
 
 const args = process.argv.slice(2);
 const separator = args.indexOf("--");
@@ -70,7 +71,7 @@ function run() {
       handleTerminate(reason instanceof Error ? reason : new Error(String(reason))),
     );
 
-    const intent = parseCliArgs(args);
+    const intent = parseCliArgs(args, hasInteractiveTerminal());
     if (!intent) {
       if (json) writeJson({ schemaVersion, status: "help", usage });
       else console.log(usage);

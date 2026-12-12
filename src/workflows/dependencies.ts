@@ -69,6 +69,11 @@ export const approveDependencies = (plan: DependencyPlan, flags: AddFlags) =>
         );
         return installCommands;
       }
+      if (!flags.yes && !prompt.interactive)
+        return yield* new ValidationError({
+          message:
+            "New packages require approval. Review the plan with --dry-run, then pass --yes to install them in a non-interactive terminal.",
+        });
       const manager = yield* resolvePackageManager(
         flags.cwd,
         config.install.packageManager,

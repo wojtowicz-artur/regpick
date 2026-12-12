@@ -76,7 +76,7 @@ function isCommand(value: string): value is CommandIntent["command"] {
   return Object.hasOwn(supportedOptions, value);
 }
 
-export function parseCliArgs(args: string[]): CommandIntent | null {
+export function parseCliArgs(args: string[], interactive = true): CommandIntent | null {
   const { values, positionals } = parseOptions(args);
   const [command, source, ...rest] = positionals;
   if (!command || values.help) return null;
@@ -150,8 +150,15 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
         throw new ValidationError({ message: "Choose either --all or specific components." });
       if (!components.length && (values.select || values.components))
         throw new ValidationError({ message: "Expected a non-empty list of component names." });
-      if (json && !all && !components.length)
-        throw new ValidationError({ message: "Select component names or --all for add --json." });
+      if ((!interactive || json) && !all && !components.length)
+        throw new ValidationError({
+          message: "Specify component names or use --all for a non-interactive add.",
+        });
+      if (!interactive && !yes && !preview.dryRun)
+        throw new ValidationError({
+          message:
+            "Review add --dry-run, then use --yes for a non-interactive install. The default policy overwrites existing files.",
+        });
       return { command, source, flags: { cwd, yes, all, overwrite, components, ...preview } };
     }
     case "pack":

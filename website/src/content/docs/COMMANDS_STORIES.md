@@ -43,7 +43,10 @@ correct the problem, and retry. Regpick also restores overwritten project files 
 backups when their contents still match the interrupted write. Keep work in version
 control in case the operating system clears those backups before recovery.
 
-For unattended installs, specify both a selection and `--yes`.
+For unattended installs, specify names or `--all` and pass `--yes`.
+Regpick checks these options before opening a journal. With input or output
+redirected, it cannot ask you to select components or confirm writes. Use
+`--dry-run` with an explicit selection to review the plan first.
 
 ```bash
 npx regpick add ui --select=button,card --yes
@@ -86,7 +89,9 @@ during the original installation stay excluded. Use `add --overwrite` to opt bac
 When a registry drops a path, Regpick stops tracking it and leaves the file on disk.
 
 Use `--all` to select every update. `--yes` also approves installation of newly
-declared packages. Both flags stop on conflicting local edits or a new target that
+declared packages. When a non-interactive update needs package approval,
+Regpick stops before writing unless you provide `--yes`.
+Both flags stop on conflicting local edits or a new target that
 already exists. Review those files before using `update --overwrite` to replace them.
 An unavailable registry or a missing component stops the update before any writes.
 

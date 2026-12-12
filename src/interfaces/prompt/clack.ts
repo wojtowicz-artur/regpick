@@ -20,9 +20,11 @@ const callPrompt = <T>(promise: Promise<T | symbol>) =>
     }),
   );
 
+export const hasInteractiveTerminal = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
+
 export const createClackPromptLive = () =>
   Layer.succeed(PromptPort, {
-    interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+    interactive: hasInteractiveTerminal(),
 
     selectItems: (items, _intent) =>
       Effect.gen(function* () {

@@ -15,6 +15,7 @@ export const initWorkflow = ({ flags }: InitIntent) =>
     const approved =
       decision === "write" ||
       (decision === "ask-overwrite" &&
+        prompt.interactive &&
         (yield* prompt
           .confirm({
             message: `File ${fileName} already exists. Overwrite?`,

@@ -14,7 +14,8 @@ export const listWorkflow = (intent: ListIntent) =>
     let { source } = resolveListSourceDecision(intent.source, config.registry.sources);
     if (!source && !intent.flags.json) {
       const prompt = yield* PromptPort;
-      source = yield* prompt.text({ message: "Enter registry URL to list components from:" });
+      if (prompt.interactive)
+        source = yield* prompt.text({ message: "Enter registry URL to list components from:" });
     }
     if (!source)
       return yield* new ValidationError({
