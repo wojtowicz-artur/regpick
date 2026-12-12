@@ -1,18 +1,17 @@
 ---
-title: How-to Guides
+title: How-to guides
+description: Try a local merge, use a registry folder, change import paths or install components in CI.
 ---
 
-:::caution[Before running these examples]
-[Install Regpick 0.34.0](/getting-started/) in the project where you run these examples. Regpick 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
+:::caution[Use Regpick 0.34.0]
+[Install it in the project](/getting-started/) before running previews. Version 0.22.0 can ignore `--dry-run` and `--diff` and write files.
 :::
 
 ## Try a local update
 
-Start in an empty project directory with Node.js 20.12.0 or newer. This
-example uses a local registry and a single TypeScript file. It needs no
-framework, project configuration or extra component dependencies.
+You’ll edit a file in two places, then merge the changes. Start with a fresh project and [Regpick installed](/getting-started/).
 
-Create a `catalog` directory and save this manifest as `catalog/registry.json`.
+Save this as `catalog/registry.json`.
 
 ```json
 {
@@ -25,7 +24,7 @@ Create a `catalog` directory and save this manifest as `catalog/registry.json`.
 }
 ```
 
-Save the original source as `catalog/label.ts`.
+Save the source as `catalog/label.ts`.
 
 ```ts
 const prefix = "Item";
@@ -35,54 +34,69 @@ export function label(value: string) {
 }
 ```
 
-Check the registry and preview the file. The last command asks you to
-confirm installation and saves a private [merge base](/commands_stories/#merge-local-edits).
+Check the registry and preview the file.
 
-```bash
+```bash frame=none wrap
 npx regpick validate ./catalog
 npx regpick add ./catalog label --diff
+```
+
+Install it with `--save-base` so Regpick keeps the original for comparison.
+
+```bash frame=none wrap
 npx regpick add ./catalog label --save-base
 ```
 
-Change `"Item"` to `"Task"` in your installed copy, `src/label.ts`. Then
-simulate an upstream change in `catalog/label.ts` by replacing the return
-line with `return prefix + " " + value.trim();`. Leave the original prefix
-in the catalog.
+Make two edits.
 
-```bash
+- In `src/label.ts`, change `"Item"` to `"Task"`.
+- In `catalog/label.ts`, change `value` to `value.trim()` on the return line. Leave `"Item"` alone.
+
+```bash frame=none wrap
 npx regpick status
 npx regpick update label --merge --diff
-npx regpick update label --merge
-npx regpick doctor
 ```
 
-The preview adds `.trim()` and keeps your local prefix. After the update,
-`label(" 42 ")` returns `"Task 42"`. The file still appears as `modified` in
-`status` because your prefix differs from the registry. Run
-`npx regpick remove label --dry-run --json` to see the `keep_modified`
-decision without removing the component.
+The preview adds `.trim()` and keeps `"Task"`. Apply the merge.
+
+```bash frame=none wrap
+npx regpick update label --merge
+```
+
+Now `label(" 42 ")` returns `"Task 42"`. The file still shows up as `modified` because your prefix differs from the registry. A [removal preview](/commands_stories/#remove-components) will say `keep_modified`.
+
+## Install a utility without React
+
+Save <a href="/registry.json" download>the sample registry</a> as `registry.json` next to `package.json`.
+
+```bash frame=none wrap
+npx regpick list ./registry.json
+npx regpick add ./registry.json format-date --dry-run
+```
+
+The registry also has a React hook. This command installs just the date formatter in `src/formatDate.ts` and saves the original for [future merges](/commands_stories/#merge-local-edits).
+
+```bash frame=none wrap
+npx regpick add ./registry.json format-date --save-base
+```
 
 ## Install selected components in CI
 
-Choose a source and the components explicitly so the CLI can run without waiting for input.
-For example, if the registry has a `button` and a `card`, run the following command.
+Use <a href="/demo.json" download>demo.json</a> or your own registry. Name the components or pass `--all`. **`--yes` approves package installs and overwrites existing files under the default policy.** Set [`install.overwritePolicy`](/configuration_reference/#installation) to `"skip"` to keep them.
 
-```bash
-npx regpick add ./catalog/registry.json --select=button,card --yes
+```bash frame=none wrap
+npx regpick add ./demo.json button card --yes
 ```
-
-Use `--all` in place of `--select` to install every item. The `--yes` flag approves
-dependency installation and overwrites files when the policy is `"prompt"`.
-Set `install.overwritePolicy` to `"skip"` to keep existing files.
 
 ## Target a package in a monorepo
 
-```bash
-npx regpick add ui --cwd=./apps/frontend
+Save <a href="/demo.json" download>demo.json</a> in `apps/frontend`.
+
+```bash frame=none wrap
+npx regpick add ./demo.json button --cwd=./apps/frontend --dry-run
 ```
 
-Regpick looks for configuration starting in `apps/frontend`. It resolves relative
-registry paths and output files from that directory. Use `init --cwd=./apps/frontend`
+Regpick looks for configuration there and resolves registry paths and output files from that directory. Use `init --cwd=./apps/frontend`
 to create a package-specific config while keeping any parent config in place.
 
 ## Rewrite import paths
@@ -110,36 +124,26 @@ their original contents. For other file formats, use a transform plugin.
 
 ## Use a local registry
 
-A folder with a `registry.json` file works fine. Point Regpick at the folder to see what’s in it.
+Point Regpick at any folder containing `registry.json`.
 
-```bash
+```bash frame=none wrap
 npx regpick list ./packages/ui/registry
 ```
 
-If you use that folder a lot, give it a shorter name in your config.
+To call it `ui`, add this to `regpick.config.json`.
 
 ```json
 {
   "registry": {
-    "sources": { "my-local-registry": "./packages/ui/registry" }
+    "sources": { "ui": "./packages/ui/registry" }
   }
 }
 ```
 
-Run `npx regpick list my-local-registry` to see the available items and
-`npx regpick add my-local-registry` to select components.
+Run `npx regpick list ui` to see the available items and
+`npx regpick add ui` to select components.
 
-Generate a registry for the TypeScript files in a directory and inspect it.
-
-```bash
-npx regpick pack ./src/components/ui
-npx regpick list ./src/components/ui
-```
-
-By default, the manifest is `./src/components/ui/registry.json`. To place it in a separate
-directory, run `npx regpick pack ./src/components/ui ./catalog/registry.json`. Paths in
-the manifest are relative to its location. Add `--force` when you intend to replace an
-existing manifest.
+[Create a registry from a folder of TypeScript files](/registry_format/#the-pack-command).
 
 ## Split a registry into component manifests
 

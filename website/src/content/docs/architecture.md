@@ -267,3 +267,5 @@ source changes under test.
 GitHub Actions runs project checks on pull requests and pushes to `main`.
 Publication has its own workflow and requires npm authentication. A successful
 project check verifies the code and documentation independently of publication.
+
+[Original prototype decisions](/mvp-decisions/)

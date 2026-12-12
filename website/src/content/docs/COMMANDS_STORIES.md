@@ -1,130 +1,105 @@
 ---
-title: Command Stories
+title: Commands
+description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Check your CLI version]
-[Install Regpick 0.34.0](/getting-started/) in the project where you run these examples. Regpick 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
+:::caution[Use Regpick 0.34.0 for previews]
+[Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
-## Initialize a project
-
-Run `npx regpick init` to create a configuration with defaults in the project directory.
-Regpick chooses the file format based on your project. See the [configuration reference](/configuration_reference/)
-to customize output paths, registry aliases, and installation behavior.
-
-When the file already exists, you can confirm replacement interactively.
-Regpick keeps the file when input or output is redirected. Use `--yes` to
-keep it without prompting in a terminal or `--force` to reset it to defaults.
-Initialization only changes the config in the requested directory.
+| Command | What it does |
+| --- | --- |
+| [`list`](#browse-a-registry) | Show what’s in a registry. |
+| [`add`](#install-components) | Copy components into your project. |
+| [`update`](#check-for-updates) | Compare or apply registry changes. |
+| [`remove`](#remove-components) | Untrack components and delete unchanged files. |
+| [`status`](#preview-changes-and-inspect-the-project) | See which files you’ve edited. |
+| [`doctor`](#preview-changes-and-inspect-the-project) | Find missing files and dependency problems. |
+| [`init`](#initialize-a-project) | Create an optional config file. |
+| [`cache`](#work-offline) | List or clear cached data. |
+| [`validate`](/registry_format/#validate-before-publishing) | Check a registry and its files. |
+| [`pack`](#pack-a-directory) | Make a registry from TypeScript files. |
 
 ## Browse a registry
 
-Run `npx regpick list ui` with `ui` defined in `registry.sources`.
-The CLI resolves the alias and lists the number of items, each item's name, and its type.
-You can pass a URL or local path directly. If you omit the argument, the CLI uses the
-first configured source or asks for one in a terminal. In scripts, specify a
-source if the project has no configured registries.
+Save <a href="/demo.json" download>demo.json</a> in your project and run this in the same folder.
 
-If loading the source fails, check the URL, the working directory, and the registry path.
-For a local directory, make sure it contains `registry.json`.
+```bash frame=none wrap
+npx regpick list ./demo.json
+```
+
+You’ll see each component’s name and type. You can also pass a URL, a folder containing `registry.json` or a [configured alias](/configuration_reference/#example) like `ui`. With no source, Regpick uses the first configured registry or asks you to pick one. In scripts, specify the source if none is configured.
 
 ## Install components
 
-You get the source files for the components you pick, plus any components they need. If they need npm packages too, Regpick lists them before you confirm. For a peek at the [demo](/#demo) without writing files, [install Regpick 0.34.0](/getting-started/), download [demo.json](/demo.json) and run `npx regpick add ./demo.json button --dry-run` in the same folder.
+Save <a href="/demo.json" download>demo.json</a> in your project to preview the [demo button](/#demo).
 
-To pick from a registry you’ve named `ui`, run `npx regpick add ui`. The CLI resolves registry dependencies,
-plans output paths, and checks for existing files. When `install.overwritePolicy` is
-`"prompt"`, you can overwrite or skip conflicts individually or apply a decision to
-all remaining conflicts.
-
-After confirmation, the CLI reads the files, rewrites import aliases, and runs transform
-plugins. It records the pending operation in `.regpick-journal.json`, writes the files,
-updates `regpick.lock.json`, and installs dependencies if you approved them.
-If dependency installation fails after the files and lockfile are saved, the next write
-command keeps both and warns you to check the dependencies with your package manager.
-
-If writing the files was interrupted, the next write command attempts to remove newly
-created files. Regpick checks their hashes first and stops if you have edited them.
-If an older journal lacks a checksum, move the affected file to a safe location
-and retry. Compare your saved copy with the result before discarding it.
-Recovery also stops for directories, links outside the project, and unreadable state
-files. The journal remains available so you can inspect it, back up your edits,
-correct the problem, and retry. Regpick also restores overwritten project files from temporary
-backups when their contents still match the interrupted write. Keep work in version
-control in case the operating system clears those backups before recovery.
-
-For unattended installs, specify names or `--all` and pass `--yes`.
-Regpick checks these options before opening a journal. With input or output
-redirected, it cannot ask you to select components or confirm writes. Use
-`--dry-run` with an explicit selection to review the plan first.
-
-```bash
-npx regpick add ui --select=button,card --yes
+```bash frame=none wrap
+npx regpick add ./demo.json button --dry-run
 ```
 
-This approves dependency installation and overwrites files under the default policy.
-Set `install.overwritePolicy` to `"skip"` to preserve existing files.
-A missing registry dependency stops installation before any writes.
+Install the button, or leave out `button` to choose in the terminal.
 
-If you skip every file of a component, Regpick drops the dependencies needed
-only by that component. Shared or explicitly selected dependencies remain.
-If another selection needs the skipped component, Regpick uses its existing
-installation from the same registry. Without one, the command stops before
-writing. Use `add ui button --overwrite --diff` to review the conflicting
-files before deciding whether to replace them.
+```bash frame=none wrap
+npx regpick add ./demo.json button
+```
 
-Regpick compares package requests with the project's `dependencies`,
-`devDependencies` and `optionalDependencies`. If a component needs `react@^18`
-and the project declares `react@~18.3.0`, no install is needed. When multiple
-components request a missing package, Regpick asks the package manager for one
-range that satisfies all of them. A runtime request takes precedence over a
-development request.
+Regpick copies the source and any required components, rewrites imports, runs transforms and records the result in `regpick.lock.json`. It installs npm packages you approve.
 
-If one component requires `react@18` and another needs `react@19`, the preview
-and installation both stop. Review the project declaration and each component
-listed in the diagnostic. Choose compatible components or adjust the project
-declaration first. Neither `--yes` nor `--overwrite` bypasses this check.
+By default, you can skip or replace existing files one at a time or apply a choice to all remaining conflicts. **`add --yes` approves overwrites under the default policy.** See [unattended installs](/how_to/#install-selected-components-in-ci) and [overwrite settings](/configuration_reference/#installation).
 
-An update rechecks package requirements even when only a source file changes.
-This includes requirements of unchanged registry dependencies. A conflict in
-an unrelated component does not block a selective update. Regpick offers to
-install only newly requested packages. Use `doctor` to find missing packages
-that you skipped earlier.
+<details>
+<summary>Skipped files and missing components</summary>
 
-Regpick treats `react@` like `react` and combines it with any explicit version
-request for the same package. It passes specifications such as `ui@workspace:*`,
-Git URLs and local paths through unchanged. When the registry supplies a path
-without a package name, Regpick recognizes a matching source in `package.json`.
-For example, npm can save `file:./ui` as `"@org/ui": "file:ui"`. A repeat
-installation and `doctor` both recognize that declaration. For Git URLs use
-the same URL and revision or provide an explicit package name.
+Skipping every file of a component drops dependencies only that component needs. Shared and explicitly selected dependencies stay. If another selection needs the skipped component, Regpick looks for an existing copy from the same registry. A missing dependency stops the install before any writes.
 
-Regpick warns when it cannot compare an existing
-declaration with a request and keeps the project's declaration. If a missing
-package has competing sources that Regpick cannot combine, choose a source in
-`package.json` before retrying.
+Preview a replacement with `npx regpick add ./demo.json button --overwrite --diff`.
+
+</details>
+
+<details>
+<summary>Package versions and conflicts</summary>
+
+Regpick checks `dependencies`, `devDependencies` and `optionalDependencies` in `package.json`. A declaration of `react@~18.3.0` satisfies a request for `react@^18`. For missing packages it combines compatible requests into one range. A runtime dependency takes priority over a dev dependency.
+
+If components require incompatible versions, such as React 18 and 19, both preview and install stop. Check the declarations named in the error. Neither `--yes` nor `--overwrite` bypasses this check.
+
+Updates recheck the selected components and their dependencies, including unchanged ones, even on code-only updates. Unrelated conflicts don’t block a selective update. Regpick offers only newly requested packages. Run `doctor` to find ones you skipped.
+
+Regpick treats `react@` as `react`. Workspace specs, Git URLs and local paths pass through unchanged. It recognizes equivalent file declarations such as `file:./ui` and `"@org/ui": "file:ui"`. For Git, match the URL and revision or specify a package name. When Regpick can’t compare an existing declaration, it warns and keeps it. For competing sources of a missing package, choose one in `package.json` before retrying.
+
+</details>
+
+<details>
+<summary>Interrupted installs</summary>
+
+Regpick records pending writes in `.regpick-journal.json`. The next write command checks file hashes before removing new files or restoring overwritten ones from temporary backups. Keep your work in version control in case the OS clears those backups.
+
+Recovery stops on local edits, directories, links outside the project or unreadable state. Inspect the journal and back up your edits before retrying. If an old journal lacks a checksum, move the affected file aside and compare copies after recovery.
+
+If package installation failed after the files and lockfile were saved, both stay in place. Check your package manager and run `npx regpick doctor`.
+
+</details>
 
 ## Check for updates
 
-Curious what’s changed since you grabbed that button? With [Regpick 0.34.0](/getting-started/), run `npx regpick update button --diff` to see the changes without applying them. Leave out `button` to check everything.
+See what would change without applying it. Leave out `button` to check everything.
 
-When you’re ready to update, run `npx regpick update`. Regpick groups installed components by their original registry.
-For each file Regpick compares the last installed hash, local content, and transformed
-registry content. Local edits and deletions survive updates to other files. Paths skipped
-during the original installation stay excluded. Use `add --overwrite` to opt back in.
-When a registry drops a path, Regpick stops tracking it and leaves the file on disk.
+```bash frame=none wrap
+npx regpick update button --diff
+```
 
-Use `--all` to select every update. `--yes` also approves installation of newly
-declared packages. When a non-interactive update needs package approval,
-Regpick stops before writing unless you provide `--yes`.
-Both flags stop on conflicting local edits or a new target that
-already exists. Review those files before using `update --overwrite` to replace them.
-An unavailable registry or a missing component stops the update before any writes.
+To apply the update, run this in a terminal.
+
+```bash frame=none wrap
+npx regpick update button
+```
+
+Regpick compares the installed hash, your copy and the incoming file after transforms. Edits and deletions survive updates to other files. Files skipped at install stay excluded until you use `add --overwrite`. If the registry drops a file, Regpick stops tracking it and leaves it on disk.
 
 ### Review conflicting files
 
-Run `npx regpick update button` in a terminal. When both you and the registry
-changed a file, choose what to do for that path.
+When both copies changed, choose what happens before Regpick writes any files or installs packages.
 
 | Choice | Effect |
 | --- | --- |
@@ -134,120 +109,76 @@ changed a file, choose what to do for that path.
 | Skip component | Leave its installed version untouched. Skip updates that require it and drop dependencies no longer needed by the selection. |
 | Abort | Cancel the entire update, including choices already made. |
 
-If a new target already exists, keeping it local leaves it untracked. Use
-`add --overwrite` to bring it under management later. For a tracked file,
-`status` will show your local edits as modified. Regpick asks about that file
-again when its registry content changes.
+A new target you keep stays untracked. Use `add --overwrite` to track it later. Tracked edits still show as modified in `status`. Regpick asks again when the registry file changes.
 
-Regpick finishes the review before writing files or starting package installs.
-With redirected input or output, name the components or use `--all` or `--yes`.
-These runs stop on conflicts unless you explicitly add `--overwrite`. Previews
-always show the plan without asking for decisions.
+In scripts, select names or use `--all` or `--yes`. Use `--yes` to approve new packages. Unresolved conflicts block the update unless you explicitly pass `--overwrite`, which replaces local changes. Missing components and unreachable registries stop the update before writes.
 
 ### Merge local edits
 
-If you’ve already edited the file, start with `npx regpick update button --diff` on [Regpick 0.34.0](/getting-started/). You can see what changed before deciding what to keep.
+Already edited the file? Check `npx regpick update button --diff` first. To merge changes automatically, Regpick needs a copy of the original.
 
-If you’re about to install the button, save a copy of the original. Regpick can use it later to tell your edits apart from changes in the registry.
+- **New install** — use `npx regpick add ./demo.json button --save-base`.
+- **Already installed** — run `npx regpick update button --check`. If it’s up to date, `npx regpick update button --save-base` saves the registry copy even if you edited yours. If updates are available, that command also applies them. Regpick can’t reconstruct the old original from a newer release.
 
-```bash
-npx regpick add ui button --save-base
+Preview the merge.
+
+```bash frame=none wrap
+npx regpick update button --merge --diff
 ```
 
-For an existing install, run `npx regpick update button --check` first. If it
-is up to date, `npx regpick update button --save-base` records the current
-registry content, even if you have edited your copy. If updates are already
-available, this command performs a normal update. It saves the registry
-content for all selected components and their required dependencies, even
-when only some of them changed. Exclusions and skipped components stay out
-of this selection. Regpick cannot reconstruct a
-missing baseline from a newer release or your local changes.
+Apply it and save the new registry copy for next time.
 
-When the next version arrives, review the proposed edits before applying them.
-
-```bash
-npx regpick update button --merge --diff
+```bash frame=none wrap
 npx regpick update button --merge
 ```
 
-Regpick compares the saved baseline, your file and the incoming version
-after aliases and plugins. Independent line edits can be combined. Shared
-edits appear once. Review the result and run your tests, since a line-based
-merge cannot check the behavior of your code. `status` still reports your
-customizations as modified. `--merge` also saves the new registry baseline
-for next time. Use it again on subsequent updates.
+Regpick combines independent line edits and keeps identical changes once. Run your tests. Your edits still appear as modified in `status`. Use `--merge` again on future updates. [Try it locally](/how_to/#try-a-local-update).
 
-Overlapping edits, ambiguous matches among repeated lines, missing or
-corrupt baselines, deleted or untracked files,
-binary data and changes beyond the merge limits stay in conflict. Regpick
-never writes conflict markers. Resolve these paths interactively or stop and
-edit them yourself. An unresolved conflict blocks the whole unattended update.
-The CLI rejects combining `--merge` and `--overwrite`.
+<details>
+<summary>Merge conflicts and saved copies</summary>
 
-In a JSON preview, a file with `action: "merge"` counts as modified. A conflict
-can include `mergeIssue` with `overlap`, `missing_base`, `deleted`, `untracked`,
-`unsupported` or `too_large`. Only `--diff` includes the patch. A preview never
-saves merge bases.
+Overlapping edits, ambiguous repeated lines, missing or corrupt originals, deleted or untracked files, binary data and oversized changes stay in conflict. Regpick writes no conflict markers. Resolve the file interactively or stop and edit it yourself. A conflict blocks unattended updates. `--merge` and `--overwrite` are mutually exclusive.
 
-Baselines contain the registry source after transforms, which may be private.
-They live in the project's user cache, separately from HTTP responses, until
-you clear the cache. Local edits and merged copies stay out of these entries.
-The lockfile contains only hashes for file contents.
+In JSON, `action: "merge"` counts as modified. A conflict can include `mergeIssue` with `overlap`, `missing_base`, `deleted`, `untracked`, `unsupported` or `too_large`. Only `--diff` includes patch text.
+
+Saved originals contain registry code after transforms, which may be private. Regpick stores them separately from HTTP responses in the project’s user cache. It saves selected components and their required dependencies, including unchanged files, excluding skipped items. Previews never save originals. Local edits stay out of the cache. The lockfile records hashes.
+
+</details>
 
 ### Select a subset
 
-```bash
-npx regpick update button
-npx regpick update button dialog --diff
-npx regpick update --registry ui --check --json
-npx regpick update --exclude legacy-button --yes
-```
+| To preview | Run |
+| --- | --- |
+| Two components | `npx regpick update button card --diff` |
+| One registry | `npx regpick update --registry ./demo.json --check` |
+| Everything except one component | `npx regpick update --exclude button --diff` |
 
-Names, `--registry` and `--exclude` skip the interactive component picker.
-Combine these filters with any preview flag to see the same selection without
-writing. Use `--yes` to approve package installation in unattended runs.
-Regpick contacts only the registries needed for that selection. A registry
-filter accepts a configured alias, a local path or the saved source URL.
-When the same name is installed from multiple registries, specify
-`--registry` to select one copy by name.
+Names, `--registry` and `--exclude` skip the picker. Use a registry alias, path or saved URL to distinguish components with the same name. Only selected registries are contacted. Unknown names or sources stop the command. Don’t combine names with `--all` or select and exclude the same name.
 
-Updates include required registry dependencies, even through unchanged
-components. To keep an installed dependency at its current version, pass
-`--exclude name`. Repeat the flag or separate names with commas. Exclusions
-apply to all matching names in scope. An excluded dependency must already
-be installed from the required registry. Regpick checks the dependencies
-of the version you keep. For example, an older `label` might depend on `text`,
-while the new `text` depends on `label`. This combination would create a
-cycle. Regpick stops before writing and shows the chain. Update both
-components together to use the new dependency order.
+Updates include required components, even through unchanged ones. Repeat `--exclude` or separate names with commas to keep installed versions. Exclusions apply to every matching name in scope. To exclude a dependency, you must already have it installed from that registry. If keeping it would create a cycle, Regpick shows the chain and stops. Update the affected components together.
 
-Unknown names and unknown registries stop the command. A name cannot be both
-selected and excluded. Use `--all` without positional component names.
+<details>
+<summary>Older lockfiles and duplicate names</summary>
 
-Regpick reads compatible v1 and v2 lockfiles. The next successful change saves v3,
-which identifies components by registry source and name. Two registries can supply
-a component with the same name if they target separate files. The first entry keeps
-its original key and subsequent entries can have a suffix such as `button#2`.
+The next successful lockfile write [upgrades compatible v1 and v2 files to v3](/changelog/#upgrading-from-0220). Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
 
-Older versions, including Regpick 0.22.0, could leave out registry
-dependencies. After upgrading, review `update --diff`. The first update can
-record these relationships even when the version and files are unchanged.
-For example, `registry dependencies: not recorded -> none` means Regpick
-checked the registry and found no required components. Files marked
-`preserve` keep your local contents.
+The first update may record missing dependency information even when files haven’t changed. `registry dependencies: not recorded -> none` means the registry has no required components. Files marked `preserve` keep your edits.
+
+</details>
 
 ## Remove components
 
-```bash
+Check what would be deleted. Removal works offline with the local lockfile. Use `--registry` to distinguish copies of the same name.
+
+```bash frame=none wrap
 npx regpick remove button --dry-run
-npx regpick remove button --registry ui --dry-run --json
-npx regpick remove toolbar button
 ```
 
-Start with a preview. Regpick reads the local lockfile and shows what would
-happen to each path. You can remove a component when its registry is offline.
-Pass `--registry` to distinguish copies of the same name. That flag loads the
-project configuration to resolve aliases.
+To remove the component, run the command below and confirm. The default answer is **No**.
+
+```bash frame=none wrap
+npx regpick remove button
+```
 
 | Action | What happens when you confirm |
 | --- | --- |
@@ -259,129 +190,96 @@ project configuration to resolve aliases.
 | `keep_unsafe` | Leave a linked path, directory or Git metadata alone. |
 | `missing` | The file is already absent. |
 
-Confirmation removes the selected lock records, including tracking for files
-you keep. Review your edits in version control before removing components.
-The default answer is **No**. In scripts, specify names and pass `--yes` to
-approve the plan. There is no flag to force deletion of modified files.
+Regpick removes the selected lock records, including tracking for files you keep. Packages, directories and unselected components stay. In scripts, name the components and pass `--yes`. Modified files stay on disk even then.
 
-If `toolbar` still requires `button`, removing `button` alone fails. You can
-name both components in one command. Regpick keeps unselected registry
-dependencies, leaves installed packages alone and never removes directories.
-If two components claim the same file, resolve the ownership problem before
-retrying.
+<details>
+<summary>Blocked or interrupted removal</summary>
 
-If a remaining component from the same registry has no recorded dependency
-list, Regpick cannot tell whether it needs the files. It stops before deleting
-anything and names the components to check. Review `update --diff`, then update
-those components and preview removal again. In JSON, the names and sources
-appear under `error.details.unverifiedComponents`. This check also applies
-after a partial lockfile upgrade. Removing the entire group together needs
-no registry access.
+If `toolbar` requires `button`, remove both in one command or keep the button. Resolve shared file ownership first.
 
-Removal uses the same [journal and recovery process](/architecture/) as
-installation. If interrupted before the lockfile commit is recorded, the next
-write command restores deleted files from private backups. A new file at the
-same path stops restoration for review.
+Missing dependency records in the same registry can block removal after an upgrade. Review `update --diff`, update the components named in the error and preview removal again. In JSON, check `error.details.unverifiedComponents`. Removing the entire group together needs no registry access.
+
+If removal stops before the lockfile commit, the next write command restores deleted files from [private backups](/architecture/#recovery-limits). A new file at the same path stops restoration for review.
+
+</details>
 
 ## Preview changes and inspect the project
 
-```bash
-npx regpick add ui button --dry-run
-npx regpick update --diff
-npx regpick update --check
-npx regpick status
-npx regpick doctor
+| Command | What to look for |
+| --- | --- |
+| `npx regpick add ./demo.json button --dry-run` | Planned files and packages. Also works with `update`. |
+| `npx regpick update --diff` | Preview plus patches. These can contain private code. |
+| `npx regpick update --check` | Exit 0 if current, 1 for pending changes or an error. |
+| `npx regpick status` | Local changes since installation. Edited files normally show as modified. |
+| `npx regpick doctor` | Missing files, ownership issues, dependency cycles, missing or incompatible package declarations and interrupted writes. |
+
+Previews run configured registry and transform plugins. They leave conflicts for you to resolve.
+
+`status` and `doctor` work locally without contacting registries or running recovery. For files inside the project, both work even with a broken config. External paths require checking `install.allowOutsideProject`, which may execute a JavaScript or TypeScript config. These checks skip listed plugin modules.
+
+`doctor` checks `package.json` declarations. It skips `node_modules`. Problems return exit code 1. Unverifiable package specs alone only produce warnings. A JSON `dependency_cycle` issue includes the registry and the chain of names.
+
+## Initialize a project
+
+```bash frame=none wrap
+npx regpick init
 ```
 
-Use `--dry-run` with `add` or `update` to see the file plan and new dependency
-requests. Add `--diff` to compare current files with transformed registry content.
-It implies `--dry-run`. A conflict in the preview remains unresolved until you
-review the file. The patch can contain local source code, so review it before
-sharing logs. Previews still run your configured registry and transform plugins.
-
-In CI, `update --check` exits with code 0 when no updates are pending. It exits
-with code 1 for pending changes or an error such as a failed registry request.
-
-Use `status` for a local comparison against installed hashes. A modified file is
-a normal part of customizing a component. Use `doctor` to check project state,
-ownership, tracked files, missing or cyclic registry dependencies, package
-declarations and interrupted operations. In JSON, a `dependency_cycle` issue
-includes the registry source and the chain of component names.
-The package check distinguishes missing declarations
-from incompatible SemVer ranges in `package.json`. It does not inspect installed
-versions in `node_modules`. Problems cause exit code 1. A warning about an
-unverifiable package manager specification alone does not fail the check.
-Neither command contacts the original registries or runs recovery.
-
-For files inside the project, both commands work even when the configuration
-is broken. If a tracked path leads outside the project, Regpick reads the
-configuration to verify `install.allowOutsideProject`. This can execute a
-JavaScript or TypeScript configuration file. Regpick skips loading the plugin
-modules listed in `plugins` during these checks.
+Creates a [config file](/configuration_reference/) in the project directory. If one exists, Regpick asks before replacing it. Redirected input or output keeps the existing file. Use `--yes` to keep it without prompting or `--force` to reset it to defaults.
 
 ## Work offline
 
-```bash
-npx regpick validate ui --cache
+While online, cache the registry and its source files. Use the same URL when you go offline.
+
+```bash frame=none wrap
+npx regpick validate https://regpick.vercel.app/demo.json --cache
 npx regpick cache list --json
-npx regpick add ui button --offline --yes
-npx regpick update --registry ui --offline --check --json
-npx regpick cache clean
 ```
 
-Use `--cache` on `list`, `validate`, `add` or `update` to save HTTP responses
-in a private, project-specific cache. Without a cache flag, Regpick fetches
-the registry directly. To prepare for travel, run `validate --cache` with
-the registry name while online. It requests all referenced files. A cached
-`list` alone may lack the source files needed for installation.
+`--cache` also works with `list`, `add` and `update`. A cached list alone may lack source files. Without a cache flag Regpick fetches directly.
 
-Use `--offline` instead of `--cache` to read cached responses without HTTP
-requests. Local registries still read their files from disk. An unavailable
-or corrupt entry stops installation before any project writes. Regpick skips
-package manager commands even with `--yes`. Run `doctor` to review missing
-packages and install them with your package manager when back online.
-Your configuration and plugins still run. Code using its own network client
-is outside Regpick's HTTP controls.
+```bash frame=none wrap
+npx regpick add https://regpick.vercel.app/demo.json button --offline
+```
 
-Online cache reads respect the server's freshness policy and send `ETag`
-or `Last-Modified` validators when available. Network failures are reported.
-Offline mode can read an older copy unless the server requires revalidation.
-Responses marked `no-store`, redirects and unsupported variants are not cached.
-Regpick rejects partial responses and checks JSON syntax before caching a
-manifest. A failed request never silently switches to an older copy online.
-Use a regular online check before publishing a registry or reporting its latest version.
+`--offline` uses cached responses or local files. Missing or corrupt entries stop the install before writes. Regpick skips package installation even with `--yes`. Run `doctor` when back online to find missing packages. Plugins and config scripts can still make their own network requests.
 
-`cache list` shows hashed entry names, byte counts and modification times.
-The files contain registry data, potentially including private source code.
-The default location is under the user's cache directory. Set
-`REGPICK_CACHE_DIR` to an absolute directory to choose a different parent.
-Both commands use the project selected with `--cwd`. Run `cache clean` to
-review and confirm cleanup, or `cache clean --yes` for unattended cleanup.
-Cleanup removes HTTP entries and saved merge bases for this project.
-Other projects and unrelated files are left alone.
+**`npx regpick cache clean` removes cached responses and saved merge originals for this project.** It asks first unless you pass `--yes`.
+
+<details>
+<summary>Cache location and freshness</summary>
+
+`cache list` shows hashed names, sizes and modification times. Cached data may contain private source. Set `REGPICK_CACHE_DIR` to an absolute path to override the user cache directory. Both cache commands respect `--cwd`.
+
+Online reads respect server freshness and use `ETag` or `Last-Modified` when available. Network failures surface as errors. Offline reads can use stale entries unless the server requires revalidation. Regpick skips redirects, unsupported variants and `no-store` responses, rejects partial responses and checks manifest JSON before caching.
+
+</details>
 
 ## Read JSON in scripts
 
-```bash
-npx regpick list ui --json
-npx regpick validate ui --json
-npx regpick cache list --json
-npx regpick status --json
-npx regpick doctor --json
+```bash frame=none wrap
 npx regpick update --check --json
-npx regpick add ui button --dry-run --json
-npx regpick remove button --dry-run --json
 ```
 
-Each command writes one JSON object with `schemaVersion: 1` and a `status` to
-standard output. Read that object even when the exit code is 1. Keep standard
-error separate from standard output. JSON mode skips prompts, so specify a
-registry for `list` unless one is configured, and provide names or `--all` for
-`add`. For `add`, `update` and `remove`, JSON requires a preview flag.
+Read one JSON object from stdout even on exit code 1. Keep stderr separate. Check `status` and `command`. JSON mode skips prompts. Specify a registry for `list` unless configured. Select names or `--all` for `add`. The write commands `add`, `update` and `remove` require a preview flag in JSON mode.
 
-The npm package includes a JSON Schema (draft 2020-12) for version 1. Use
-the schema from the same package version as the CLI. This example uses Ajv 8
-in a Node.js script that reads one command's standard output from a pipe.
+| Command | Status | Exit code |
+| --- | --- | --- |
+| `list` | `ok` | 0 |
+| `cache list` | `ok` | 0 |
+| [`validate`](/registry_format/#validate-before-publishing) | `ok` or `issues_found` | 0 or 1 respectively |
+| `status` | `ok` or `issues_found` | 0 |
+| `doctor` | `ok` or `issues_found` | 0 or 1 respectively |
+| `add --dry-run` | `preview` | 0 |
+| `remove --dry-run` | `preview` | 0 |
+| `update --dry-run` | `up_to_date` or `updates_available` | 0 |
+| `update --check` | `up_to_date` or `updates_available` | 0 or 1 respectively |
+| Any failed command | `error` | 1 |
+
+<details>
+<summary>Validate the result in JavaScript or TypeScript</summary>
+
+Use the schema bundled with your CLI version. This CommonJS example reads stdin and uses Ajv 8 with JSON Schema draft 2020-12.
 
 ```js
 const { readFileSync } = require("node:fs");
@@ -406,18 +304,10 @@ function pendingComponents(result: RegpickResult) {
 }
 ```
 
-| Command | Status | Exit code |
-| --- | --- | --- |
-| `list` | `ok` | 0 |
-| `cache list` | `ok` | 0 |
-| [`validate`](/registry_format/#validate-before-publishing) | `ok` or `issues_found` | 0 or 1 respectively |
-| `status` | `ok` or `issues_found` | 0 |
-| `doctor` | `ok` or `issues_found` | 0 or 1 respectively |
-| `add --dry-run` | `preview` | 0 |
-| `remove --dry-run` | `preview` | 0 |
-| `update --dry-run` | `up_to_date` or `updates_available` | 0 |
-| `update --check` | `up_to_date` or `updates_available` | 0 or 1 respectively |
-| Any failed command | `error` | 1 |
+</details>
+
+<details>
+<summary>Result fields, errors and an example response</summary>
 
 Use `components` for the items returned by a command. Local inspections include
 each file's path and status, an `issues` array with diagnostic codes and a
@@ -463,17 +353,17 @@ and each component's requirement. A blocked removal lists the remaining users
 of each component in `error.details.dependents`. Use the codes and structured
 fields when branching in a script. Human-readable messages can change.
 
+</details>
+
 ## Plan from Node.js
 
-Install `regpick` as a project dependency. In a Node.js ES module, create a
-client for the directory that holds your project. This example checks whether
-updating a component would conflict with any local files.
+Check whether updating the [demo button](/getting-started/) would conflict with local edits. Run this in a Node.js ES module from the project directory.
 
 ```ts
 import { createRegpick } from "regpick";
 
 const regpick = createRegpick({ cwd: process.cwd() });
-const result = await regpick.planUpdate({ registry: "ui", components: ["button"] });
+const result = await regpick.planUpdate({ components: ["button"] });
 if (result.status === "error") throw new Error(result.error.message);
 for (const component of result.components) {
   for (const file of component.files.details) {
@@ -519,12 +409,8 @@ their own I/O, including network requests.
 
 ## Pack a directory
 
-```bash
+```bash frame=none wrap
 npx regpick pack ./src/components/ui
 ```
 
-This command reads the `.ts` and `.tsx` files directly inside the directory and
-writes `registry.json` alongside them. You can provide an output file as a second
-argument. Regpick creates its parent directory and calculates file references relative
-to it. Use `--force` to replace an existing manifest. Review the dependency list before
-distributing the manifest and its referenced files.
+Creates `registry.json` alongside the folder’s `.ts` and `.tsx` files. [Review the generated manifest](/registry_format/#the-pack-command) before sharing it.

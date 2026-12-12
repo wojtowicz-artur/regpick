@@ -1,73 +1,73 @@
 ---
-title: Configuration Reference
+title: Configuration
+description: Set registry aliases, output folders, import paths and overwrite rules in Regpick.
 ---
 
-You can skip the config file. Give [Regpick 0.34.0](/getting-started/) a local path or a URL and it’ll use the defaults. A config file comes in handy when you’re tired of typing the same URL or you want the files somewhere else.
-
-On an older version? Check the [upgrade notes](/changelog/#upgrading-from-0220) first.
-
-Run `npx regpick init` in your project to create a configuration with the default settings.
-The CLI generates `regpick.config.ts` when it finds a `tsconfig.json`, `regpick.config.cjs`
-for a CommonJS package, and `regpick.config.mjs` otherwise.
-
-You can also write `regpick.config.json` or `regpick.json` by hand. The CLI merges settings
-from the project and its parent directories. The closest configuration file takes
-precedence over inherited files. The `regpick` field in `package.json` supplies fallback settings.
-For predictable results, keep one config file per project.
+Config is optional. Pass a path or URL directly to `regpick list` or `regpick add`.
 
 ## Example
 
-Save this as `regpick.config.json` in a project with a local registry under `catalog/`.
+Save this as `regpick.config.json` next to <a href="/demo.json" download>demo.json</a>. It gives the registry a shorter name and keeps existing files on install.
 
 ```json
 {
+  "$schema": "./node_modules/regpick/regpick.config.schema.json",
   "registry": {
-    "sources": { "local": "./catalog/registry.json" },
-    "preferManifestTarget": false
-  },
-  "resolve": {
-    "targets": { "registry:hook": "src/hooks" },
-    "aliases": { "@/lib/utils": "~/src/helpers/utils" }
+    "sources": { "ui": "./demo.json" }
   },
   "install": {
-    "packageManager": "auto",
-    "overwritePolicy": "skip",
-    "allowOutsideProject": false
-  },
-  "plugins": []
+    "overwritePolicy": "skip"
+  }
 }
 ```
 
-Run `npx regpick list local` to see the registry. Run `npx regpick add local` to select items.
-If regpick is installed locally, add `"$schema": "./node_modules/regpick/regpick.config.schema.json"`
-at the top level for editor completions and validation.
+```bash frame=none wrap
+npx regpick list ui
+```
+
+The `$schema` field enables editor suggestions with a local install.
+
+<details>
+<summary>File names and lookup order</summary>
+
+`npx regpick init` creates `regpick.config.ts` if there’s a `tsconfig.json`, `regpick.config.cjs` for a CommonJS package or `regpick.config.mjs` otherwise. You can also write `regpick.config.json` or `regpick.json` yourself.
+
+Regpick merges settings from parent directories. The closest config wins. The `regpick` field in `package.json` supplies fallback settings.
+
+</details>
 
 ## Registry and paths
 
-The [demo button](/#demo) lands in `src/components/ui/button.tsx`. That’s the default folder for components and generic files. Icons go in `src/components/ui/icons`. If a registry specifies a different target, that path usually wins.
+The [demo button](/#demo) goes in `src/components/ui/button.tsx`. To put components in `src/ui` instead, add this section to your config.
 
-When there’s no matching folder or explicit target, Regpick puts the file in `src/` under its original name. A path resolver plugin can change where it goes.
+```json
+{
+  "resolve": {
+    "targets": { "registry:component": "src/ui" }
+  }
+}
+```
 
-| Setting                         | Default   | Behavior                                                                                                                                                         |
-| ------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registry.sources`              | `{}`      | Maps an alias to a URL, a local JSON file, or a directory containing `registry.json`. With no source argument, `list` uses the first alias or asks for a source. |
-| `registry.preferManifestTarget` | `true`    | Gives a file's explicit `target` priority. Set to `false` to prefer a matching directory in `resolve.targets`.                                                   |
-| `resolve.targets`               | See below | Maps each registry type to an output directory. Custom mappings merge with the built-in ones.                                                                    |
-| `resolve.aliases`               | `{}`      | Rewrites import prefixes in downloaded files before transform plugins run.                                                                                       |
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `registry.sources` | `{}` | Name a URL, JSON file or folder containing `registry.json`. |
+| `registry.preferManifestTarget` | `true` | An explicit file target wins. Set to `false` to prefer a matching output folder. |
+| `resolve.targets` | By type | Override folders for specific file or component types. |
+| `resolve.aliases` | `{}` | [Rewrite import paths](/how_to/#rewrite-import-paths) before plugins run. |
+
+Components and generic files default to `src/components/ui`, icons to `src/components/ui/icons`. Without a mapping or explicit target, Regpick uses `src/` and the original filename. A path resolver plugin can change the destination.
 
 ## Installation
 
-- `install.packageManager` defaults to `"auto"`. The CLI looks for lockfiles and falls back
-  to npm. You can specify `"npm"`, `"pnpm"`, `"yarn"`, `"bun"`, or a package manager plugin name.
-  The CLI validates the selected plugin and prepares its commands before writing files.
-  Each entry in `args` is a separate argument. Pass the executable in `command` and
-  avoid shell syntax. Registry dependencies must be package specifications, without flags.
-- `install.overwritePolicy` controls conflicts during `add`. The default `"prompt"` asks
-  about existing files. Use `"skip"` to keep them or `"overwrite"` to replace them.
-- `install.allowOutsideProject` defaults to `false`. Only enable it if you intend to write
-  files outside the project and trust the registry and plugins. The CLI checks the
-  actual destination of linked directories before writing. It leaves external files
-  in place during recovery. See [recovery limits](/architecture/#recovery-limits).
+| Setting | Default | Options |
+| --- | --- | --- |
+| `install.overwritePolicy` | `"prompt"` | Ask about existing files on `add`, `"skip"` to keep them or `"overwrite"` to replace them. |
+| `install.packageManager` | `"auto"` | Detect from lockfiles, falling back to npm. Choose `"npm"`, `"pnpm"`, `"yarn"`, `"bun"` or a plugin name. |
+| `install.allowOutsideProject` | `false` | Allow writes beyond the project root, including through linked directories. |
+
+**`add --yes` treats `"prompt"` as `"overwrite"`.** It respects `"skip"` unless you also pass `--overwrite`.
+
+Only enable external writes for trusted registries and plugins. [Recovery](/architecture/#recovery-limits) leaves external files in place.
 
 ## Plugins and TypeScript
 
@@ -75,8 +75,9 @@ In JSON, `plugins` is an array of module names or paths such as `["./plugins/ban
 JavaScript and TypeScript configurations can also include inline plugins. Plugins run
 as code on your machine. Only load plugins you trust.
 
-For TypeScript completion, install regpick in your project and use `defineConfig`.
-You can omit sections that use defaults.
+For a package manager plugin, put the executable in `command` and each argument in a separate `args` entry. Avoid shell syntax. Regpick checks the plugin and prepares its commands before writing files.
+
+Use `defineConfig` in `regpick.config.ts` for editor completion.
 
 ```ts
 import { defineConfig } from "regpick";
@@ -95,8 +96,7 @@ export default defineConfig({
 
 ## Migrating older examples
 
-Unknown fields now produce a configuration error. Move settings from older examples
-into these sections before running the CLI.
+Unknown fields cause a config error. Rename older settings as follows.
 
 | Old field              | Current field                                                        |
 | ---------------------- | -------------------------------------------------------------------- |
@@ -111,20 +111,11 @@ into these sections before running the CLI.
 
 ## CLI overrides
 
-Boolean flags such as `--force`, `--overwrite`, and `--yes` do not take a value.
-Omit the flag to leave it off. The CLI rejects unknown options and options that do
-not apply to the selected command.
+Flags like `--force`, `--overwrite` and `--yes` take no value. Omit a flag to leave it off. Regpick rejects unknown and inapplicable options.
 
-- `--cwd=<path>` selects the project directory for configuration, local registries, and output.
+- `--cwd=<path>` selects the project directory for config, local registries and output.
 - `init --yes` keeps an existing config. `init --force` replaces it with defaults.
-- `remove` always needs component names. `--yes` confirms removal of clean
-  tracked files. Local edits and external paths stay on disk regardless of
-  `install.overwritePolicy` or `install.allowOutsideProject`.
-- `add <source> button card` selects components by name. You can also use
-  `--select=button,card` or `--components=button,card`. Every selected name must exist.
-  Use `--all` on its own to select the entire registry.
-- `add --yes` approves installation and dependencies. It treats `"prompt"` as
-  `"overwrite"` and respects `"skip"`. Use `--overwrite` to override `"skip"`.
-- `update --yes` applies updates and approves new package installations. Unresolved conflicts block the update.
-- `add --save-base` and `update --save-base` save transformed registry content in the user cache.
-- `update --merge` combines independent edits and implies `--save-base`. It cannot be combined with `--overwrite`.
+- `add <source> button card` selects components by name. Use `--select=button,card` or `--components=button,card` for the same selection. Use `--all` alone for the full registry.
+- `update --yes` approves updates and new packages. Unresolved conflicts still block the update.
+- [`--save-base` and `--merge`](/commands_stories/#merge-local-edits) help combine local edits with registry updates.
+- [`remove`](/commands_stories/#remove-components) needs names. `--yes` approves removal of clean tracked files. Modified and external files stay on disk.

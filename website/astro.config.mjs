@@ -23,20 +23,26 @@ export default defineConfig({
       ],
       sidebar: [
         {
-          label: "Documentation",
+          label: "Guides",
           items: [
             { label: "Getting started", slug: "getting-started" },
-            { label: "How-to Guides", slug: "how_to" },
-            {
-              label: "Configuration Reference",
-              slug: "configuration_reference",
-            },
-            { label: "Registry Format", slug: "registry_format" },
-            { label: "Command Stories", slug: "commands_stories" },
+            { label: "How-to guides", slug: "how_to" },
+          ],
+        },
+        {
+          label: "Reference",
+          items: [
+            { label: "Commands", slug: "commands_stories" },
+            { label: "Configuration", slug: "configuration_reference" },
+            { label: "Registry format", slug: "registry_format" },
+          ],
+        },
+        {
+          label: "Project",
+          items: [
             { label: "Changelog", slug: "changelog" },
             { label: "Road to 1.0", slug: "roadmap" },
             { label: "Architecture", slug: "architecture" },
-            { label: "MVP Decisions", slug: "mvp-decisions" },
           ],
         },
       ],

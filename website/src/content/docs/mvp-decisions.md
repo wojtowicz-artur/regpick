@@ -1,5 +1,8 @@
 ---
-title: MVP Decisions
+title: Prototype decisions (archive)
+pagefind: false
+prev: false
+next: false
 ---
 
 These notes record the original prototype decisions. See the [architecture guide](/architecture/) for current behavior and the [configuration reference](/configuration_reference/) for options and migration instructions.

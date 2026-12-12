@@ -1,77 +1,53 @@
 ---
 title: Getting started
-description: Try the button from the demo or copy a small TypeScript utility into your project. See which files you’ll get before you install anything.
+description: Preview the demo button, install it, then edit the source in your project.
 ---
 
-Regpick is a command-line tool. Give it a registry (a list of components and their files), pick what you want and it copies the source into your project. From there, it’s just code you can edit.
-
-You’ll need Node.js 20.12 or newer. Open a terminal in a project with a `package.json`. Starting in an empty folder? Run `npm init -y` first.
+Regpick copies source files into your project. Start with [the demo button](/#demo).
 
 ## Install Regpick 0.34.0
 
-This installs the [CLI](/releases/regpick-0.34.0.tgz) as a dev dependency and prints its version. The components come later. Here’s the [SHA-256 checksum](/releases/regpick-0.34.0.tgz.sha256) if you’d like to verify the download.
+Use Node.js 20.12 or newer. In an empty project folder, run `npm init -y` first.
 
 ```bash frame=none wrap
 npm install --save-dev https://regpick.vercel.app/releases/regpick-0.34.0.tgz
 npm ls regpick --depth=0
 ```
 
-:::caution[Check for regpick@0.34.0 before continuing]
-Regpick 0.22.0 can ignore `--dry-run` and `--diff` and still write files. If you already use Regpick, read the [upgrade notes](/changelog/#upgrading-from-0220).
+:::caution[Check for regpick@0.34.0]
+On [0.22.0](/changelog/#upgrading-from-0220), `--dry-run` and `--diff` can still write files.
 :::
 
-You can skip `npx regpick init`. It’s there if you want to [change the defaults](/configuration_reference/).
+## Browse a registry
 
-## Want the button from the demo?
+Save <a id="want-the-button-from-the-demo" href="/demo.json" download>demo.json</a> next to `package.json`. Run `list` to see all four components.
 
-Save <a href="/demo.json" download>demo.json</a> next to your `package.json`. Take a look at what Regpick would add.
+```bash frame=none wrap
+npx regpick list ./demo.json
+```
+
+## Preview and install
 
 ```bash frame=none wrap
 npx regpick add ./demo.json button --dry-run
 ```
 
-In a fresh project you’ll see `src/components/ui/button.tsx` and two packages, `react` and `@types/react`. So far, nothing from the demo has been installed.
+In a fresh project, you’ll see `src/components/ui/button.tsx`, `react` and `@types/react`. The preview leaves your project untouched.
 
-If that looks good, run the command without `--dry-run` and review the prompts.
+To add the button, run this and confirm the changes.
 
 ```bash frame=none wrap
 npx regpick add ./demo.json button
 ```
 
-Open `src/components/ui/button.tsx`. That’s the whole button. Try adding a little padding.
-
-## Browse a registry
-
-Prefer an example without React? Download <a href="/registry.json" download>the sample registry</a> and save it as `registry.json` in your project directory. Here’s how to see what’s in it.
-
-```bash frame=none wrap
-npx regpick list ./registry.json
-```
-
-There are two items. `format-date` is a TypeScript utility and `use-debounce` is a React hook. Let’s grab the utility.
-
-## Preview and install
-
-Check where Regpick would put the utility. In a new project the preview shows `create src/formatDate.ts` and leaves your files untouched.
-
-```bash frame=none wrap
-npx regpick add ./registry.json format-date --dry-run
-```
-
-Ready to add it? `--save-base` keeps a copy of the original so Regpick can [merge your edits with future updates](/commands_stories/#merge-local-edits).
-
-```bash frame=none wrap
-npx regpick add ./registry.json format-date --save-base
-```
-
-Open `src/formatDate.ts` to see the source. Regpick also creates `regpick.lock.json`, which records the source, path and file hash.
+Edit `src/components/ui/button.tsx` like any other file. Keep `regpick.lock.json` in version control so Regpick can track what you installed.
 
 ## Review updates
 
-Keep the registry at the same path and check for changes.
-
 ```bash frame=none wrap
-npx regpick update --diff
+npx regpick update button --diff
 ```
 
-You’ll probably see `No updates found.` That’s expected. You just installed the version that’s on disk. [Try changing the registry](/how_to/#try-a-local-update) to see how an update works when you’ve edited the file too.
+Expect `No updates found.` until `demo.json` changes. [Try a local update](/how_to/#try-a-local-update) to see how Regpick handles your edits.
+
+[Install a TypeScript utility without React](/how_to/#install-a-utility-without-react)
