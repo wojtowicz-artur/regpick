@@ -1,11 +1,15 @@
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 import path from "node:path";
 import { styleText } from "node:util";
 
 import { CommandContextTag } from "@/core/context.js";
-import { toAppError } from "@/core/errors.js";
+import { type AppError, toAppError } from "@/core/errors.js";
 import { JournalPort } from "@/execution/journal/port.js";
-import { determineRecoveryAction, executeRecovery } from "@/execution/journal/recovery.js";
+import {
+  determineRecoveryAction,
+  executeRecovery,
+  type RecoveryPorts,
+} from "@/execution/journal/recovery.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { container } from "@/interfaces/bootstrap/container.js";
 import { buildAddIntent } from "@/interfaces/cli/commands/addCli.js";
@@ -27,7 +31,7 @@ function printHelp(): void {
 Usage:
   regpick init
   regpick list [registry-name-or-url]
-  regpick add [registry-name-or-url]
+  regpick add <registry-name-or-url> [components...]
   regpick update
   regpick pack [directory]
 
@@ -35,6 +39,7 @@ Options:
   --cwd=<path>           Working directory (default: current directory)
   --all                  Select all items in add flow
   --select=a,b,c         Select explicit item names in add flow
+  --overwrite            Replace conflicting files even when configured to skip
   --yes                  Skip confirmation prompts where safe
   --help                 Show this help
 `);
@@ -95,12 +100,11 @@ function run() {
             ),
           );
 
-          const ports = {
+          const ports: RecoveryPorts = {
             removeFile: (p: string) => fs.remove(p),
-            restoreLockfile: (p: string, l: any) => lockfileOpts.write(path.dirname(p), l),
+            restoreLockfile: (file, backup) => lockfileOpts.write(path.dirname(file), backup),
             deleteJournalEntry: (_id: string) => journal.clear(context.cwd),
-            warn: (msg: string) =>
-              prompt.warn(styleText("yellow", msg)) as Effect.Effect<void, Error, never>,
+            warn: (msg: string) => prompt.warn(styleText("yellow", msg)),
           };
 
           const result = yield* Effect.either(executeRecovery(pendingEntry, ports));
@@ -112,68 +116,31 @@ function run() {
         }
       }
 
-      let commandEffect: Effect.Effect<any, any, any>;
-
       switch (command) {
-        case "add": {
-          const intent = buildAddIntent(parsed);
-          commandEffect = addWorkflow(intent);
+        case "add":
+          yield* addWorkflow(buildAddIntent(parsed));
           break;
-        }
-        case "init": {
-          const intent = buildInitIntent(parsed);
-          commandEffect = initWorkflow(intent);
+        case "init":
+          yield* initWorkflow(buildInitIntent(parsed));
           break;
-        }
-        case "list": {
-          const intent = buildListIntent(parsed);
-          commandEffect = listWorkflow(intent);
+        case "list":
+          yield* listWorkflow(buildListIntent(parsed));
           break;
-        }
-        case "pack": {
-          const intent = buildPackIntent(parsed);
-          commandEffect = packWorkflow(intent);
+        case "pack":
+          yield* packWorkflow(buildPackIntent(parsed));
           break;
-        }
-        case "update": {
-          const intent = buildUpdateIntent(parsed);
-          commandEffect = updateWorkflow(intent);
+        case "update":
+          yield* updateWorkflow(buildUpdateIntent(parsed));
           break;
-        }
         default:
           yield* prompt.error(`Unknown command: ${command}`);
           printHelp();
           process.exitCode = 1;
-          return yield* Effect.succeed(undefined as any);
-      }
-
-      const result = yield* commandEffect;
-
-      if (result && result.kind === "noop") {
-        yield* prompt.outro(styleText("yellow", result.message));
-        return;
+          return;
       }
 
       yield* prompt.outro(styleText("green", "Done."));
-    }).pipe(
-      Effect.catchAll((error) =>
-        Effect.gen(function* () {
-          const prompt = yield* PromptPort;
-          handleAppError(error, console.error);
-          prompt.outro(styleText("red", "Failed."));
-          process.exitCode = 1;
-        }),
-      ),
-      Effect.catchAllDefect((defect) =>
-        Effect.gen(function* () {
-          const prompt = yield* PromptPort;
-          const appErr = toAppError(defect);
-          handleAppError(appErr, console.error);
-          prompt.outro(styleText("red", "Failed."));
-          process.exitCode = 1;
-        }),
-      ),
-    );
+    });
 
     yield* executeCommand.pipe(
       Effect.provide(container),
@@ -182,7 +149,7 @@ function run() {
   });
 }
 
-function handleAppError(error: any, write: (message: string) => void): void {
+function handleAppError(error: AppError, write: (message: string) => void): void {
   if (error._tag === "UserCancelled") {
     write(error.message);
     return;
@@ -204,20 +171,16 @@ function handleAppError(error: any, write: (message: string) => void): void {
     }
   }
 
-  console.error(msg);
+  write(msg);
 }
 
 Effect.runPromise(
   run().pipe(
-    Effect.catchAll((err) => {
-      console.error("UNCAUGHT:", err);
-      process.exit(1);
-      return Effect.succeed(undefined);
-    }),
-    Effect.catchAllDefect((d) => {
-      console.error("DEFECT:", d);
-      process.exit(1);
-      return Effect.succeed(undefined);
-    }),
-  ) as any,
+    Effect.catchAllCause((cause) =>
+      Effect.sync(() => {
+        handleAppError(toAppError(Cause.squash(cause)), console.error);
+        process.exitCode = 1;
+      }),
+    ),
+  ),
 );

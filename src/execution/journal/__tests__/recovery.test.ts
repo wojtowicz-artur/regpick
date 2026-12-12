@@ -18,7 +18,7 @@ describe("Recovery Executor", () => {
 
   describe("determineRecoveryAction", () => {
     it("1. should return cleanup_journal if status is not pending", () => {
-      const entry = createMockEntry({ status: "completed" as any });
+      const entry = { ...createMockEntry({}), status: "completed" };
       expect(determineRecoveryAction(entry)).toBe("cleanup_journal");
     });
 
@@ -34,7 +34,7 @@ describe("Recovery Executor", () => {
 
     it("4. should return cleanup_journal for safe steps", () => {
       const entry = createMockEntry({
-        lastCompletedStep: "collect_intent" as any,
+        lastCompletedStep: "collect_intent",
       });
       expect(determineRecoveryAction(entry)).toBe("cleanup_journal");
     });

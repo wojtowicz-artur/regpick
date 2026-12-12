@@ -26,11 +26,11 @@ export function detectConfigFormat(cwd: string): Effect.Effect<ConfigFormat, App
     }).pipe(
       Effect.flatMap((raw) =>
         Effect.try({
-          try: () => JSON.parse(raw as string),
+          try: (): unknown => JSON.parse(raw),
           catch: () => false,
         }),
       ),
-      Effect.map((pkg: any) => (typeof pkg?.type === "string" ? pkg.type : null)),
+      Effect.map((pkg) => (pkg && typeof pkg === "object" && "type" in pkg ? pkg.type : null)),
       Effect.catchAll(() => Effect.succeed(null)),
     );
 

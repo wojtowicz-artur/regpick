@@ -13,8 +13,8 @@ test("cycle loop fails", async () => {
     sourceMeta: { type: "directory" as const },
   };
 
-  const itemA: any = { ...baseItem, name: "A", registryDependencies: ["B"] };
-  const itemB: any = { ...baseItem, name: "B", registryDependencies: ["A"] };
+  const itemA = { ...baseItem, name: "A", registryDependencies: ["B"] };
+  const itemB = { ...baseItem, name: "B", registryDependencies: ["A"] };
 
   const result = await Effect.runPromiseExit(resolveRegistryDependencies([itemA], [itemA, itemB]));
 
@@ -23,7 +23,7 @@ test("cycle loop fails", async () => {
     expect(result.cause._tag).toBe("Fail");
     if (result.cause._tag === "Fail") {
       expect(result.cause.error._tag).toBe("RegistryError");
-      expect((result.cause.error as { message: string }).message).toMatch(
+      expect(result.cause.error.message).toMatch(
         /Cyclic registry dependency detected: A -> B -> A/,
       );
     }

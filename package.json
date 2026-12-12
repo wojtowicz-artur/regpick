@@ -42,7 +42,7 @@
     "docs:build": "npm run build --prefix website",
     "build": "npm run typecheck && npm run lint && tsdown",
     "fmt": "oxfmt",
-    "lint": "oxlint src",
+    "lint": "oxlint --deny typescript/no-explicit-any src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:ui": "vitest --ui",

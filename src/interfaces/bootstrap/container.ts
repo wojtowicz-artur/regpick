@@ -35,7 +35,6 @@ import { loadPlugins } from "../../shell/plugins/loader.js";
 
 import { runVFSEngine } from "../../execution/vfs/engine.js";
 
-// -- Mocks and Wrappers --
 const createVFSLive = () =>
   Layer.effect(
     VFSPort,
@@ -50,15 +49,13 @@ const createVFSLive = () =>
               yield* fs.ensureDir(path.dirname(fullPath));
               yield* fs.writeFile(fullPath, mutation.content, "utf-8");
             }
-          }) as any,
+          }),
       });
     }),
   );
 
 const createLockfileServiceLive = () => Layer.succeed(LockfilePort, LockfileService);
 const createJournalServiceLive = () => Layer.succeed(JournalPort, JournalService);
-
-const loadAndResolvePlugins = (plugins: any[], cwd: string) => loadPlugins(plugins ?? [], cwd);
 
 // interfaces/bootstrap/container.ts
 // INV-01: JEDYNE miejsce Layer.* w całym projekcie
@@ -97,8 +94,8 @@ export const buildRootLayer = (options?: {
     Effect.gen(function* () {
       const ctx = yield* CommandContextTag;
       const { config } = yield* readConfig(ctx.cwd);
-      const resolvedPlugins = yield* loadAndResolvePlugins(config.plugins ?? [], ctx.cwd);
-      return { ...config, plugins: resolvedPlugins } as any;
+      const resolvedPlugins = yield* loadPlugins(config.plugins ?? [], ctx.cwd);
+      return { ...config, plugins: resolvedPlugins };
     }),
   ).pipe(Layer.provideMerge(BaseLive));
 
@@ -118,12 +115,9 @@ export const buildRootLayer = (options?: {
       const http = yield* HttpPort;
       const fs = yield* FileSystemPort;
       const ctx = yield* CommandContextTag;
-      const config = yield* Effect.serviceOption(ConfigTag);
-      const plugins = config._tag === "Some" ? config.value.plugins || [] : [];
-
-      const customAdapters = plugins.filter(
-        (p: any) => typeof p === "object" && p !== null && p.type === "registry-adapter",
-      ) as any[];
+      const config = yield* ConfigTag;
+      const customAdapters =
+        config.plugins?.filter((plugin) => plugin.type === "registry-adapter") ?? [];
 
       const adapterCtx = createAdapterContext(http, fs, ctx.cwd);
 

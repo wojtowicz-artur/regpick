@@ -1,4 +1,4 @@
-import { JournalEntry } from "@/domain/models/index.js";
+import type { JournalEntry, RegpickLockfile, WorkflowStep } from "@/domain/models/index.js";
 import { Effect } from "effect";
 
 export type RecoveryAction =
@@ -12,7 +12,10 @@ export type RecoveryAction =
 /**
  * Pure function to determine what to do with a failed or interrupted journal entry.
  */
-export function determineRecoveryAction(entry: JournalEntry): RecoveryAction {
+export function determineRecoveryAction(entry: {
+  status: string;
+  lastCompletedStep: WorkflowStep;
+}): RecoveryAction {
   if (entry.status !== "pending") {
     return "cleanup_journal";
   }
@@ -40,7 +43,7 @@ export function determineRecoveryAction(entry: JournalEntry): RecoveryAction {
 
 export interface RecoveryPorts {
   removeFile: (path: string) => Effect.Effect<void, Error, never>;
-  restoreLockfile: (path: string, lockfile: any) => Effect.Effect<void, Error, never>;
+  restoreLockfile: (path: string, lockfile: RegpickLockfile) => Effect.Effect<void, Error, never>;
   deleteJournalEntry: (id: string) => Effect.Effect<void, Error, never>;
   warn?: (msg: string) => Effect.Effect<void, Error, never>;
 }

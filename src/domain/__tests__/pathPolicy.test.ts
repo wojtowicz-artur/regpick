@@ -84,8 +84,8 @@ describe("path policy core", () => {
         {
           type: "path-resolver",
           name: "test-resolver",
-          resolve: (file: any, i: any, defaultPath: string) => {
-            if (file.path.endsWith(".test.tsx")) return `tests/${defaultPath}`;
+          resolve: (file, _item, defaultPath) => {
+            if (file.path?.endsWith(".test.tsx")) return `tests/${defaultPath}`;
             return undefined;
           },
         },
@@ -111,8 +111,8 @@ describe("path policy core", () => {
         {
           type: "path-resolver",
           name: "test-resolver-2",
-          resolve: (file: any) => {
-            if (file.path.endsWith(".css")) return "styles/theme.css";
+          resolve: (file) => {
+            if (file.path?.endsWith(".css")) return "styles/theme.css";
             return null;
           },
         },
