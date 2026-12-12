@@ -167,18 +167,3 @@ export const DEFAULT_CONFIG: RegpickConfig = {
   },
   plugins: [],
 };
-
-export function resolveRegistrySource(
-  input: string | undefined,
-  config: RegpickConfig,
-): string | null {
-  if (!input) {
-    return null;
-  }
-
-  if (config.registry.sources[input]) {
-    return String(config.registry.sources[input]);
-  }
-
-  return input;
-}

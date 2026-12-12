@@ -4,11 +4,16 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "registries": {
+    "registry": {
       "type": "object",
-      "description": "Alias map for registry URLs or local paths.",
-      "additionalProperties": {
-        "type": "string"
+      "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "type": "object",
+          "description": "Alias map for registry URLs or local paths.",
+          "additionalProperties": { "type": "string" }
+        },
+        "preferManifestTarget": { "type": "boolean", "default": true }
       }
     },
     "targetsByType": {

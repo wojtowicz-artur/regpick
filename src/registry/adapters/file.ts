@@ -15,7 +15,7 @@ export class FileRegistryAdapter implements RegistryAdapter {
 
   async load(source: string, ctx: AdapterContext): Promise<RawRegistryData> {
     const filePath = source.startsWith("file://") ? source.slice("file://".length) : source;
-    const text = await ctx.fs.readFile(filePath, "utf-8");
+    const text = await ctx.fs.readFile(path.resolve(ctx.cwd, filePath), "utf-8");
     const data = JSON.parse(text.toString());
     const items = Array.isArray(data) ? data : (data.items ?? []);
     return { items, source: filePath };
@@ -31,7 +31,7 @@ export class FileRegistryAdapter implements RegistryAdapter {
     }
     const baseRaw = item.sourceMeta.originalSource ?? "";
     const base = baseRaw.startsWith("file://") ? baseRaw.slice("file://".length) : baseRaw;
-    const fullPath = path.resolve(path.dirname(base), file.path);
+    const fullPath = path.resolve(ctx.cwd, path.dirname(base), file.path);
     const text = await ctx.fs.readFile(fullPath, "utf-8");
     return text.toString();
   }

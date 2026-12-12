@@ -1,3 +1,4 @@
+import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { ConfigTag } from "@/core/context.js";
 import { type AppError } from "@/core/errors.js";
 import * as domain from "@/domain/addPlan.js";
@@ -121,7 +122,8 @@ export const addWorkflow = (
     // Już wykonany – intent pochodzi z addCli.ts
 
     // ── load_registry ─────────────────────────────────────────────────────────
-    const reg = yield* registry.loadManifest(intent.source);
+    const source = resolveRegistrySource(intent.source, config.registry.sources);
+    const reg = yield* registry.loadManifest(source);
 
     // ── select_scope ──────────────────────────────────────────────────────────
     const preSelected = yield* selectItemsFromFlags(reg.items, intent);

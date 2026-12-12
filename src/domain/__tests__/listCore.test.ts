@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveListSourceDecision, resolveRegistrySourceFromAliases } from "@/domain/listCore.js";
+import { resolveListSourceDecision } from "@/domain/listCore.js";
+import { resolveRegistrySource } from "@/domain/registrySource.js";
 
 describe("list core", () => {
+  it("keeps inherited property names as literal sources", () => {
+    expect(resolveRegistrySource("constructor", {})).toBe("constructor");
+  });
+
   it("resolves alias to configured source", () => {
-    expect(resolveRegistrySourceFromAliases("tebra", { tebra: "./registry" })).toBe("./registry");
+    expect(resolveRegistrySource("tebra", { tebra: "./registry" })).toBe("./registry");
   });
 
   it("uses provided input first", () => {

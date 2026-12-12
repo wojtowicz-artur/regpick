@@ -1,32 +1,11 @@
-type Registries = Record<string, string>;
-
-export function resolveRegistrySourceFromAliases(
-  input: string | undefined,
-  registries: Registries,
-): string | null {
-  if (!input) {
-    return null;
-  }
-
-  return registries[input] ? String(registries[input]) : input;
-}
+import { resolveRegistrySource } from "./registrySource.js";
 
 export function resolveListSourceDecision(
   providedInput: string | undefined,
-  registries: Registries,
+  registries: Record<string, string>,
 ): { source: string | null; requiresPrompt: boolean } {
-  const fromInput = resolveRegistrySourceFromAliases(providedInput, registries);
-  if (fromInput) {
-    return { source: fromInput, requiresPrompt: false };
-  }
-
-  const defaultAlias = Object.keys(registries)[0];
-  if (defaultAlias) {
-    return {
-      source: resolveRegistrySourceFromAliases(defaultAlias, registries),
-      requiresPrompt: false,
-    };
-  }
-
-  return { source: null, requiresPrompt: true };
+  const input = providedInput || Object.keys(registries)[0];
+  return input
+    ? { source: resolveRegistrySource(input, registries), requiresPrompt: false }
+    : { source: null, requiresPrompt: true };
 }

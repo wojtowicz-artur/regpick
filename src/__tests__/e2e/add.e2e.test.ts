@@ -86,3 +86,38 @@ describe("regpick e2e (local file network)", () => {
     60000,
   );
 });
+
+it.each(["./catalog/registry.json", "./catalog"])(
+  "resolves the alias for %s relative to --cwd in list and add",
+  async (source) => {
+    const cwd = await fs.mkdtemp(path.join(tmpdir(), "regpick-alias-"));
+    const entry = path.resolve("dist/index.mjs");
+    try {
+      const catalog = path.join(cwd, "catalog");
+      await fs.mkdir(catalog);
+      const item = {
+        name: "format-date",
+        type: "registry:util",
+        files: [{ path: "formatDate.ts" }],
+      };
+      await fs.writeFile(path.join(catalog, "registry.json"), JSON.stringify({ items: [item] }));
+      await fs.writeFile(path.join(catalog, "formatDate.ts"), "export function formatDate() {}");
+      await fs.writeFile(
+        path.join(cwd, "regpick.json"),
+        JSON.stringify({ registry: { sources: { local: source } } }),
+      );
+      const result = await execa("node", [entry, "list", "local", "--cwd", cwd]);
+      expect(result.stdout).toContain("format-date");
+      await execa("node", [entry, "add", "local", "format-date", "--yes", "--cwd", cwd]);
+      expect(await fs.readFile(path.join(cwd, "src/formatDate.ts"), "utf8")).toContain(
+        "function formatDate",
+      );
+      const lock = JSON.parse(await fs.readFile(path.join(cwd, "regpick.lock.json"), "utf8"));
+      expect(path.resolve(cwd, lock.components["format-date"].source)).toBe(
+        path.join(catalog, "registry.json"),
+      );
+    } finally {
+      await fs.rm(cwd, { recursive: true, force: true });
+    }
+  },
+);

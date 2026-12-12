@@ -14,16 +14,15 @@ export const listWorkflow = (
     const prompt = yield* PromptPort;
     const config = yield* ConfigTag;
 
-    const dummyRegistries = config.registry?.sources || {};
+    const sources = config.registry.sources;
 
-    const { source, requiresPrompt } = resolveListSourceDecision(intent.source, dummyRegistries);
+    const { source, requiresPrompt } = resolveListSourceDecision(intent.source, sources);
 
     let finalSource = source;
 
     if (requiresPrompt || !finalSource) {
       finalSource = yield* prompt.text({
         message: "Enter registry URL to list components from:",
-        defaultValue: Object.keys(dummyRegistries)[0] || "",
       });
     }
 
@@ -36,7 +35,6 @@ export const listWorkflow = (
 
     yield* prompt.success(`Registry loaded (${manifest.items.length} items)`);
     for (const item of manifest.items) {
-      // Just log them simply
       yield* prompt.info(`- ${item.name} [${item.type}]`);
     }
   });
