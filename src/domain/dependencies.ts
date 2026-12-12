@@ -1,23 +1,85 @@
+import { Range } from "semver";
 import type { DependencyPlan } from "./models/plan.js";
+import { intersectRanges } from "./versionRanges.js";
 
-// Installation respects explicitly requested versions. Doctor checks declarations by name.
+type ComponentPackages = Partial<DependencyPlan> & { name: string; source?: string };
+type Requirement = { component: string; source?: string; version?: string };
+export type DependencyIssue = {
+  package: string;
+  declared?: string;
+  requirements: Requirement[];
+  reason: "incompatible" | "ambiguous" | "unverified";
+};
+
+function parseSpec(spec: string) {
+  // A named spec can contain more @ signs, slashes or spaces after the name.
+  // Leave standalone paths, URLs and Git shorthands to the package manager.
+  const match = /^((?:@[\w.~-]+\/)?[\w.~-]+)(?:@(.+))?$/.exec(spec);
+  if (!match || /^git@[^:]+:/.test(spec)) return { name: spec, version: undefined };
+  return { name: match[1], version: match[2] };
+}
+
+function resolveVersion(requirements: Requirement[], declared?: string) {
+  const versions = new Set(requirements.map((r) => r.version).filter((v) => v !== undefined));
+  if (!versions.size) return {};
+  if (declared !== undefined) versions.add(declared);
+  const ranges: Range[] = [];
+  const opaque: string[] = [];
+  for (const version of versions) {
+    try {
+      ranges.push(new Range(version));
+    } catch {
+      opaque.push(version);
+    }
+  }
+  const common = ranges.length ? intersectRanges(ranges) : undefined;
+  if (ranges.length && !common) return { reason: "incompatible" as const };
+  if (opaque.length && versions.size > 1) {
+    // Don't silently replace e.g. a project's workspace link with a registry version.
+    return { reason: declared === undefined ? ("ambiguous" as const) : ("unverified" as const) };
+  }
+  return { version: opaque[0] ?? common };
+}
+
+// On update, only newly requested packages are install candidates. Constraints
+// on those names also come from retained components in the next lockfile.
 export function planDependencies(
-  requests: readonly Partial<DependencyPlan>[],
+  components: readonly ComponentPackages[],
   declared: ReadonlyMap<string, string>,
-  matchBy: "spec" | "name",
-): DependencyPlan {
-  function missing(spec: string) {
-    // Keep arbitrary manager-specific specs intact.
-    const match = /^(@[^/\s]+\/[^@\s]+|[^@/\s]+)(?:@(.+))?$/.exec(spec);
-    if (!match || !declared.has(match[1])) return true;
-    return Boolean(matchBy === "spec" && match[2] && declared.get(match[1]) !== match[2]);
+  requests?: readonly DependencyPlan[],
+) {
+  const requested =
+    requests &&
+    new Set(
+      requests
+        .flatMap((r) => [...r.dependencies, ...r.devDependencies])
+        .map((spec) => parseSpec(spec).name),
+    );
+  const groups = new Map<string, { kind: keyof DependencyPlan; requirements: Requirement[] }>();
+  for (const kind of ["dependencies", "devDependencies"] as const) {
+    for (const component of components) {
+      for (const spec of new Set(component[kind])) {
+        const { name, version } = parseSpec(spec);
+        if (requested && !requested.has(name)) continue;
+        const group = groups.get(name) ?? { kind, requirements: [] };
+        group.requirements.push({ component: component.name, source: component.source, version });
+        groups.set(name, group);
+      }
+    }
   }
 
-  const dependencies = new Set(requests.flatMap((r) => r.dependencies ?? []).filter(missing));
-  const devDependencies = new Set(
-    requests
-      .flatMap((r) => r.devDependencies ?? [])
-      .filter((spec) => !dependencies.has(spec) && missing(spec)),
-  );
-  return { dependencies: [...dependencies], devDependencies: [...devDependencies] };
+  const packages: DependencyPlan = { dependencies: [], devDependencies: [] };
+  const conflicts: DependencyIssue[] = [];
+  const unverified: DependencyIssue[] = [];
+  for (const [name, { kind, requirements }] of groups) {
+    const current = declared.get(name);
+    const { version, reason } = resolveVersion(requirements, current);
+    if (reason) {
+      const issues = reason === "unverified" ? unverified : conflicts;
+      issues.push({ package: name, declared: current, requirements, reason });
+    } else if (current === undefined) {
+      packages[kind].push(version ? name + "@" + version : name);
+    }
+  }
+  return { packages, conflicts, unverified };
 }

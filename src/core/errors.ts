@@ -22,6 +22,7 @@ export class UserCancelled extends Data.TaggedError("UserCancelled")<{
 
 export class ValidationError extends Data.TaggedError("ValidationError")<{
   readonly message: string;
+  readonly details?: Record<string, unknown>;
   readonly cause?: unknown;
 }> {}
 

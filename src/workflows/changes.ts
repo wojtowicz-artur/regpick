@@ -21,7 +21,12 @@ import { PromptPort } from "@/interfaces/prompt/port.js";
 import { showPreview } from "./preview.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
-import { approveDependencies, readDeclaredPackages } from "./dependencies.js";
+import {
+  approveDependencies,
+  componentPackages,
+  describeDependency,
+  readDeclaredPackages,
+} from "./dependencies.js";
 import { checkOwnership, inspectInstallTargets } from "./targets.js";
 
 export const prepareChanges = (
@@ -79,11 +84,18 @@ export const planInstallation = (
   Effect.gen(function* () {
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
-    const packages = planDependencies(
-      changes.map((change) => change.packages),
+    const { packages, conflicts, unverified } = planDependencies(
+      componentPackages(plan.next),
       yield* readDeclaredPackages(cwd),
-      "spec",
+      changes.map((change) => change.packages),
     );
+    if (conflicts.length)
+      return yield* new ValidationError({
+        message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,
+        details: { conflicts },
+      });
+    const prompt = yield* PromptPort;
+    for (const issue of unverified) yield* prompt.warn(describeDependency(issue));
     return { plan, packages };
   });
 

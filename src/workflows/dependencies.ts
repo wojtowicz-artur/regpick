@@ -1,6 +1,9 @@
 import { Effect, Schema as S } from "effect";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { ValidationError } from "@/core/errors.js";
+import type { DependencyIssue } from "@/domain/dependencies.js";
+import type { RegpickLockfile } from "@/domain/models/state.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import type { AddFlags, DependencyPlan, InstallCommand } from "@/domain/models/index.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
@@ -14,6 +17,26 @@ const packages = S.Struct({
   devDependencies: declarations,
   optionalDependencies: declarations,
 });
+
+export function componentPackages(state: RegpickLockfile) {
+  return Object.entries(state.components).map(([key, record]) => ({
+    ...record,
+    name: record.name ?? key,
+  }));
+}
+
+export function describeDependency(issue: DependencyIssue) {
+  const reason = {
+    incompatible: "No compatible version found",
+    ambiguous: "Cannot combine package manager specifications",
+    unverified: "Cannot verify package manager specification",
+  }[issue.reason];
+  const lines = [`${reason} for ${issue.package}:`];
+  if (issue.declared !== undefined) lines.push(`  Project: ${issue.declared}`);
+  for (const { component, version, source } of issue.requirements)
+    lines.push(`  ${component}: ${version ?? "*"}${source ? ` (${source})` : ""}`);
+  return stripVTControlCharacters(lines.join("\n"));
+}
 
 export const readDeclaredPackages = (cwd: string) =>
   Effect.gen(function* () {

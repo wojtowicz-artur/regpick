@@ -60,15 +60,18 @@ declares packages stays in the selection.
 
 After selection, `planComponent` in `src/domain/changeSet.ts` determines what
 each component requests. An update requests only packages added since the last
-recorded version. The workflow reads the project's `package.json` and passes
-its declarations and the requests to `src/domain/dependencies.ts`. This pure
-function removes duplicates, gives runtime dependencies priority over identical
-development dependencies, and filters out declarations that already match.
+recorded version. For each requested package name the planner collects all
+constraints from the proposed lockfile, including other installed components.
+It compares them with the declarations in `package.json`. Runtime requirements
+take priority over development ones. The `doctor` command uses the same planner
+for every package in the current lockfile.
 
-The preview and the installation prompt use the same result. For example, if
-the registry requests `@org/ui@2` and the project declares `@org/ui` at `1`,
-the installation proposes `@org/ui@2`. The `doctor` command checks names only,
-so it treats `@org/ui` as present.
+`src/domain/versionRanges.ts` intersects the alternatives in npm SemVer ranges
+and preserves prerelease restrictions. For example, `1 || 2`, `2 || 3` and
+`1 || 3` overlap in pairs but have no common version. An empty intersection
+stops planning before the journal or package commands. A compatible declaration
+needs no installation. Manager-specific sources that cannot be compared are
+reported separately.
 
 ## Installing and updating components
 

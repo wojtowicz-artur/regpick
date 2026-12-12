@@ -53,10 +53,23 @@ This approves dependency installation and overwrites files under the default pol
 Set `install.overwritePolicy` to `"skip"` to preserve existing files.
 A missing registry dependency stops installation before any writes.
 
-Regpick skips unversioned package requests already declared in the project's
-`dependencies`, `devDependencies` or `optionalDependencies`. Versioned requests
-are skipped when the declared version string matches exactly. A different
-version or range is sent to the package manager after approval.
+Regpick compares package requests with the project's `dependencies`,
+`devDependencies` and `optionalDependencies`. If a component needs `react@^18`
+and the project declares `react@~18.3.0`, no install is needed. When multiple
+components request a missing package, Regpick asks the package manager for one
+range that satisfies all of them. A runtime request takes precedence over a
+development request.
+
+If one component requires `react@18` and another needs `react@19`, the preview
+and installation both stop. Review the project declaration and each component
+listed in the diagnostic. Choose compatible components or adjust the project
+declaration first. Neither `--yes` nor `--overwrite` bypasses this check.
+
+Regpick passes package manager specifications such as `ui@workspace:*`, Git URLs
+and local paths through unchanged. It warns when it cannot compare an existing
+declaration with a request and keeps the project's declaration. If a missing
+package has competing sources that Regpick cannot combine, choose a source in
+`package.json` before retrying.
 
 ## Check for updates
 
@@ -98,9 +111,11 @@ with code 1 for pending changes or an error such as a failed registry request.
 Use `status` for a local comparison against installed hashes. A modified file is
 a normal part of customizing a component. Use `doctor` to check project state,
 ownership, tracked files, missing registry dependencies, package declarations
-and interrupted operations. The package check looks for declared names in
-`package.json`. It does not inspect installed versions in `node_modules`. It exits with code 1 on
-problems. Neither command contacts the original registries or runs recovery.
+and interrupted operations. The package check distinguishes missing declarations
+from incompatible SemVer ranges in `package.json`. It does not inspect installed
+versions in `node_modules`. Problems cause exit code 1. A warning about an
+unverifiable package manager specification alone does not fail the check.
+Neither command contacts the original registries or runs recovery.
 
 For files inside the project, both commands work even when the configuration
 is broken. If a tracked path leads outside the project, Regpick reads the

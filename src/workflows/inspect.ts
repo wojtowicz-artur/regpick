@@ -5,7 +5,7 @@ import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { readDeclaredPackages } from "./dependencies.js";
+import { componentPackages, describeDependency, readDeclaredPackages } from "./dependencies.js";
 import { planDependencies } from "@/domain/dependencies.js";
 import { findComponent } from "@/domain/changeSet.js";
 import { checkOwnership, inspectTargets } from "./targets.js";
@@ -69,11 +69,14 @@ export const inspectProject = (
       for (const file of record.skippedPaths ?? []) yield* prompt.log(`  skipped    ${file}`);
     }
     if (command === "doctor") {
-      const missing = planDependencies(
-        Object.values(state.components),
-        yield* readDeclaredPackages(cwd),
-        "name",
-      );
+      const {
+        packages: missing,
+        conflicts,
+        unverified,
+      } = planDependencies(componentPackages(state), yield* readDeclaredPackages(cwd));
+      for (const issue of [...conflicts, ...unverified])
+        yield* prompt.warn(describeDependency(issue));
+      problems += conflicts.length;
       for (const spec of [...missing.dependencies, ...missing.devDependencies]) {
         yield* prompt.warn(`Undeclared package in package.json: ${spec}`);
         problems++;
