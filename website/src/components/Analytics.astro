@@ -1,5 +1,7 @@
 ---
-import VercelAnalytics from '@vercel/analytics/astro'
+import Head from "@astrojs/starlight/components/Head.astro";
+import VercelAnalytics from "@vercel/analytics/astro";
 ---
 
+<Head {...Astro.props} />
 <VercelAnalytics />
