@@ -4,12 +4,11 @@ import {
   type AddSelection,
   excludeSkippedWrites,
   resolveOverwritePolicy,
-  resolveRegistryDependencies,
+  resolveInstallItems,
 } from "@/domain/addPlan.js";
 import type { AddFlags, AddIntent, InstallPlan } from "@/domain/models/index.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
-import { RegistryError } from "@/core/errors.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { inspectInstallTargets } from "../targets.js";
@@ -23,16 +22,8 @@ export const loadSelection = (intent: AddIntent) =>
     const manifest = yield* registry.loadManifest(source);
     const explicit = yield* selectItemsFromFlags(manifest.items, intent.flags);
     const selection = explicit ?? (yield* prompt.selectItems(manifest.items, intent));
-    const { resolvedItems, missingDependencies } = yield* resolveRegistryDependencies(
-      selection,
-      manifest.items,
-    );
-    if (missingDependencies.length) {
-      return yield* new RegistryError({
-        message: `Missing registry dependencies: ${missingDependencies.join(", ")}`,
-      });
-    }
-    return { source: manifest.source, items: resolvedItems, roots: selection };
+    const items = yield* resolveInstallItems(selection, manifest);
+    return { source: manifest.source, items, roots: selection };
   });
 
 export const approveInstallation = (plan: InstallPlan, flags: AddFlags, selection: AddSelection) =>

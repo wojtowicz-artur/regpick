@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryError, ValidationError } from "@/core/errors.js";
-import { buildInstallPlan, resolveRegistryDependencies } from "@/domain/addPlan.js";
+import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
 import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
 import type { RegpickLockfile, UpdateIntent } from "@/domain/models/index.js";
 import { selectUpdateScope } from "@/domain/updateChanges.js";
@@ -38,19 +38,11 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       // from the same registry. Never silently reinstall an excluded name.
       const installed = bySource(source);
       const retained = new Set(flags.exclude?.filter((name) => installed.has(name)));
-      const { resolvedItems, missingDependencies } = yield* resolveRegistryDependencies(
-        roots,
-        manifest.items,
-        retained,
-      );
+      const resolvedItems = yield* resolveInstallItems(roots, manifest, retained);
       const blocked = resolvedItems.find((item) => flags.exclude?.includes(item.name));
       if (blocked)
         return yield* new ValidationError({
           message: `Excluded component ${blocked.name} is required but not installed from ${source}.`,
-        });
-      if (missingDependencies.length)
-        return yield* new RegistryError({
-          message: `Missing registry dependencies in ${source}: ${missingDependencies.join(", ")}`,
         });
       const plan = yield* buildInstallPlan(resolvedItems, flags.cwd, config);
       const prepared = yield* prepareChanges("update", flags, installed, source, plan);

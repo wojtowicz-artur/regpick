@@ -1,5 +1,9 @@
 import { Effect, Result } from "effect";
-import { buildInstallPlan, resolveRegistryDependencies } from "@/domain/addPlan.js";
+import {
+  buildInstallPlan,
+  hasComponentName,
+  resolveRegistryDependencies,
+} from "@/domain/addPlan.js";
 import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
 import type { ValidateIntent } from "@/domain/models/intent.js";
 import type { RegistryIssue, ValidationResult } from "@/domain/models/results.js";
@@ -21,8 +25,7 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
     const issues: RegistryIssue[] = [];
     const names = new Set(items.map((item) => item.name));
     for (const [index, item] of items.entries()) {
-      if (!item.name.trim() || item.sourceMeta.missingName)
-        issues.push({ code: "invalid_name", index });
+      if (!hasComponentName(item)) issues.push({ code: "invalid_name", index });
       for (const dependency of new Set(item.registryDependencies)) {
         if (!names.has(dependency))
           issues.push({ code: "missing_registry_dependency", component: item.name, dependency });

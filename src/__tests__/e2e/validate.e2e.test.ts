@@ -120,6 +120,59 @@ it("reports independent graph, destination, file and package findings in one run
   expect(await readdir(cwd)).toEqual(["registry.json"]);
 });
 
+it("keeps blank dependency references visible and rejects them before add or update", async () => {
+  const component = { name: "button", files: [{ target: "button.ts", content: "original" }] };
+  const install = (...args: string[]) =>
+    execa(process.execPath, [bin, ...args, "--yes"], { cwd, reject: false });
+  const invalid = { ...component, registryDependencies: ["", "", "  "] };
+  await json("registry.json", invalid);
+  expect(await validate(1)).toMatchObject({
+    issues: [
+      { code: "missing_registry_dependency", dependency: "" },
+      { code: "missing_registry_dependency", dependency: "  " },
+    ],
+  });
+  const add = await install("add", "registry.json", "button");
+  expect(add.exitCode).toBe(1);
+  expect(add.stderr).toContain('Missing registry dependencies in registry.json: "", "  "');
+  expect(await readdir(cwd)).toEqual(["registry.json"]);
+
+  await json("registry.json", component);
+  expect((await install("add", "registry.json", "button")).exitCode).toBe(0);
+  const lock = await readFile(path.join(cwd, LOCKFILE_NAME), "utf8");
+  await json("registry.json", { ...invalid, version: "2.0.0" });
+  const update = await install("update", "button");
+  expect(update.exitCode).toBe(1);
+  expect(update.stderr).toContain('Missing registry dependencies in registry.json: "", "  "');
+  expect(await readFile(path.join(cwd, LOCKFILE_NAME), "utf8")).toBe(lock);
+  expect(await readFile(path.join(cwd, "button.ts"), "utf8")).toBe("original");
+});
+
+it("requires a real identity only for the selected installation graph", async () => {
+  await json("registry.json", [
+    { title: "icon", files: [{ target: "icon.ts", content: "icon" }] },
+    { files: [{ target: "other.ts", content: "other" }] },
+    { name: "  ", files: [] },
+    { name: "bad", registryDependencies: ["unnamed-item"] },
+  ]);
+  expect(await validate(1)).toMatchObject({
+    issues: [
+      { code: "invalid_name", index: 1 },
+      { code: "invalid_name", index: 2 },
+    ],
+  });
+  const install = (name: string) =>
+    execa(process.execPath, [bin, "add", "registry.json", name, "--yes"], { cwd, reject: false });
+  for (const name of ["bad", "--all"]) {
+    const result = await install(name);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("Missing component name or title at items[1]");
+  }
+  expect(await readdir(cwd)).toEqual(["registry.json"]);
+  expect((await install("icon")).exitCode).toBe(0);
+  expect(await readFile(path.join(cwd, "icon.ts"), "utf8")).toBe("icon");
+});
+
 it.each([
   { value: { items: "wrong" }, error: /Unsupported manifest/ },
   { value: [{ name: "a" }, { name: "a" }], error: /Duplicate registry item: a/ },

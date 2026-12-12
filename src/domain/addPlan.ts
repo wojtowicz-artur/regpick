@@ -6,10 +6,15 @@ import type {
   InstallPlan,
   OverwritePolicy,
   PlannedWrite,
+  Registry,
   RegistryItem,
   ResolvedRegpickConfig,
 } from "@/domain/models/index.js";
-import { Array, Effect } from "effect";
+import { Effect } from "effect";
+
+export function hasComponentName(item: RegistryItem) {
+  return Boolean(item.name.trim()) && !item.sourceMeta.missingName;
+}
 
 export const resolveRegistryDependencies = (
   selectedItems: RegistryItem[],
@@ -19,7 +24,7 @@ export const resolveRegistryDependencies = (
   Effect.gen(function* () {
     const itemsByName = new Map(allItems.map((item) => [item.name, item]));
     const allResolvedItems = new Map<string, RegistryItem>();
-    const missingDependencies: string[] = [];
+    const missingDependencies = new Set<string>();
     const visiting = new Set<string>();
 
     const resolveItem = (
@@ -46,7 +51,7 @@ export const resolveRegistryDependencies = (
             if (found) {
               yield* resolveItem(found, path);
             } else {
-              missingDependencies.push(depName);
+              missingDependencies.add(depName);
             }
           }
         }
@@ -61,9 +66,38 @@ export const resolveRegistryDependencies = (
     }
 
     return {
-      resolvedItems: Array.fromIterable(allResolvedItems.values()),
-      missingDependencies: Array.dedupe(missingDependencies.filter(Boolean)),
+      resolvedItems: [...allResolvedItems.values()],
+      missingDependencies: [...missingDependencies],
     };
+  });
+
+// Validation can report several independent findings. An installation must
+// reject an incomplete graph before it can record it in the lockfile.
+export const resolveInstallItems = (
+  roots: RegistryItem[],
+  { items, source }: Registry,
+  retained?: ReadonlySet<string>,
+) =>
+  Effect.gen(function* () {
+    const { resolvedItems, missingDependencies } = yield* resolveRegistryDependencies(
+      roots,
+      items,
+      retained,
+    );
+    const invalid = resolvedItems.find((item) => !hasComponentName(item));
+    if (invalid)
+      return yield* new RegistryError({
+        message: `Missing component name or title at items[${items.indexOf(invalid)}] in ${source}.`,
+      });
+    if (missingDependencies.length) {
+      const missing = missingDependencies.map((name) =>
+        name.trim() ? name : JSON.stringify(name),
+      );
+      return yield* new RegistryError({
+        message: `Missing registry dependencies in ${source}: ${missing.join(", ")}`,
+      });
+    }
+    return resolvedItems;
   });
 
 export const buildInstallPlan = (

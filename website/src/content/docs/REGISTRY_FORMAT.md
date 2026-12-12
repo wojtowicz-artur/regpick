@@ -39,10 +39,12 @@ dependency and a custom output path.
 
 ### Key properties
 
-- `name`: The unique identifier for the component.
+- `name` identifies the component within a registry. When omitted, Regpick uses
+  `title`. Each selected component and its dependencies need a nonblank identifier.
 - `type`: Used to determine the target installation folder based on your `resolve.targets` configuration.
 - `dependencies` & `devDependencies`: Packages that `regpick` will automatically prompt to install.
-- `registryDependencies` lists other component names from the same registry. Both `add` and `update` check for missing names and cycles.
+- `registryDependencies` lists other component names from the same registry.
+  Both `add` and `update` check for empty references, missing names and cycles.
 - `files`: The source files for the component.
   - `path`: The path relative to the registry root (or the file itself if local).
   - `target` (optional): If `registry.preferManifestTarget` is enabled in your config, `regpick` will use this path instead of the one inferred from `resolve.targets`.
