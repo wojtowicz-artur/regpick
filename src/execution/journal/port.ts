@@ -6,6 +6,7 @@ export class JournalPort extends Context.Tag("JournalPort")<
   JournalPort,
   {
     write(entry: JournalEntry, cwd: string): Effect.Effect<void, FileSystemError>;
+    restore(entry: JournalEntry, cwd: string): Effect.Effect<void, FileSystemError>;
     updateStep(
       journalId: string,
       completedStep: WorkflowStep,

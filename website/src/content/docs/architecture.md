@@ -36,8 +36,8 @@ implementations to reproduce failures without running a real package manager.
    hashes from the resulting content.
 3. **Check the targets.** `src/workflows/targets.ts` resolves existing directories,
    including symlinks, and checks the whole batch for collisions and reserved paths.
-   New project files get an expected hash for recovery.
-4. **Commit.** `src/workflows/commit.ts` writes the journal, saves component files,
+   New project files get an expected hash for recovery. Existing project files get before and after hashes.
+4. **Commit.** `src/workflows/commit.ts` writes the journal, backs up overwritten project files, saves component files,
    replaces the lockfile, runs approved dependency commands and clears the journal.
    Each file replacement uses a temporary file in its own directory.
 
@@ -51,13 +51,12 @@ At the next write command, `src/workflows/recover.ts` checks
 
 | Last completed step    | Next command                                                                            |
 | ---------------------- | --------------------------------------------------------------------------------------- |
-| Prepared files         | Remove newly created project files that match the expected hashes.                      |
+| Prepared files         | Restore overwritten files and remove new files if their hashes match.                   |
 | Committed files        | Also restore the saved lockfile when available.                                         |
 | Committed lockfile     | Preserve the files and lock records. Warn if dependency installation may be incomplete. |
 | Installed dependencies | Clear the remaining journal.                                                            |
 
-A failed rollback leaves the journal in place and stops the command. Regpick cannot
-restore previous contents of overwritten files or automatically remove external files.
+A failed rollback leaves the journal in place and stops the command. Private backups of overwritten project files live in the system temporary directory until the journal is cleared. Recovery checks both the saved bytes and the current file before restoring. If the backup is unavailable or the file changed again, recovery stops for manual review. External files and package manager operations require manual recovery.
 Keep existing work in version control. The update planner compares transformed registry content with the last installed hash and the current file. A conflict stops the batch unless the user explicitly passes `--overwrite`.
 
 ## Verifying a change

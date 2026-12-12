@@ -15,6 +15,7 @@ const entry: JournalEntry = {
 };
 
 const createPorts = () => ({
+  restoreFiles: vi.fn<RecoveryPorts["restoreFiles"]>(() => Effect.void),
   removeFile: vi.fn<RecoveryPorts["removeFile"]>(() => Effect.void),
   restoreLockfile: vi.fn<RecoveryPorts["restoreLockfile"]>(() => Effect.void),
   deleteJournalEntry: vi.fn<RecoveryPorts["deleteJournalEntry"]>(() => Effect.void),

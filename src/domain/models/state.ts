@@ -56,16 +56,19 @@ const workflowStep = S.Literal(
 
 export type WorkflowStep = typeof workflowStep.Type;
 
+const sha256 = S.String.pipe(S.pattern(/^[a-f0-9]{64}$/));
+const backup = S.Struct({ path: S.NonEmptyString, before: sha256, after: sha256 });
+export type FileBackup = typeof backup.Type;
+
 export const JournalSchema = S.Struct({
+  backups: S.optional(S.Array(backup)),
   id: S.NonEmptyString,
   command: S.Literal("add", "update"),
   status: S.Literal("pending"),
   currentStep: S.Literal("write_journal"),
   lastCompletedStep: workflowStep,
   plannedFiles: S.Array(S.NonEmptyString),
-  plannedHashes: S.optional(
-    S.Record({ key: S.String, value: S.String.pipe(S.pattern(/^[a-f0-9]{64}$/)) }),
-  ),
+  plannedHashes: S.optional(S.Record({ key: S.String, value: sha256 })),
   lockfileBackup: S.optional(LockfileSchema),
   lockfilePath: S.NonEmptyString,
   hasExternalFiles: S.optional(S.Boolean),

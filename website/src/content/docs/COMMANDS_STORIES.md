@@ -39,8 +39,9 @@ If writing the files was interrupted, the next write command attempts to remove 
 created files. Regpick checks their hashes first and stops if you have edited them.
 Recovery also stops for directories, links outside the project, and unreadable state
 files. The journal remains available so you can inspect it, back up your edits,
-correct the problem, and retry. Keep existing files in version control because the
-journal does not contain copies of overwritten files.
+correct the problem, and retry. Regpick also restores overwritten project files from temporary
+backups when their contents still match the interrupted write. Keep work in version
+control in case the operating system clears those backups before recovery.
 
 For unattended installs, specify both a selection and `--yes`.
 

@@ -18,6 +18,7 @@ export const recoverPending = (cwd: string) =>
     const action = determineRecoveryAction(entry);
     yield* prompt.warn(`Previous incomplete operation detected. Recovering (${action})...`);
     yield* executeRecovery(entry, {
+      restoreFiles: () => journal.restore(entry, cwd),
       removeFile: (file) => fs.removeProjectFile(cwd, file, entry.plannedHashes?.[file]),
       restoreLockfile: (backup) => lockfile.write(cwd, backup),
       deleteJournalEntry: () => journal.clear(cwd),

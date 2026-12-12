@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { JournalService } from "@/execution/journal/service.js";
 import { execa } from "execa";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -36,6 +38,52 @@ describe("CLI recovery", () => {
     cwd = path.join(root, "project");
     await mkdir(cwd);
     return () => rm(root, { force: true, recursive: true });
+  });
+
+  it("restores overwritten bytes after a partial commit and protects newer local edits", async () => {
+    const original = Buffer.from([0xff, 0, 0x41]);
+    await writeFile(path.join(cwd, "button.ts"), original);
+    await write("untouched.ts", "already original");
+    const entry: JournalEntry = {
+      id: "partial",
+      command: "update",
+      status: "pending",
+      currentStep: "write_journal",
+      lastCompletedStep: "transform_files",
+      plannedFiles: ["new.ts"],
+      plannedHashes: { "new.ts": computeHash("new") },
+      lockfilePath: path.join(cwd, LOCKFILE_NAME),
+      backups: [
+        { path: "button.ts", before: computeHash(original), after: computeHash("incoming") },
+        {
+          path: "untouched.ts",
+          before: computeHash("already original"),
+          after: computeHash("incoming"),
+        },
+      ],
+    };
+    await Effect.runPromise(JournalService.write(entry, cwd));
+    await write("new.ts", "new");
+    await write("button.ts", "edits after interruption");
+    await expect(run("update")).rejects.toThrow(/File has changed/);
+    expect(await read("button.ts")).toBe("edits after interruption");
+    expect(await read(JOURNAL_NAME)).toContain("partial");
+    await write("button.ts", "incoming");
+    await run("update");
+    expect(await readFile(path.join(cwd, "button.ts"))).toEqual(original);
+    expect(await read("untouched.ts")).toBe("already original");
+    await missing("new.ts");
+    await missing(JOURNAL_NAME);
+  }, 15000);
+
+  it("refuses a backup record outside the project", async () => {
+    await writeFile(path.join(root, "other.ts"), "local");
+    await journal({
+      plannedFiles: [],
+      backups: [{ path: "../other.ts", before: computeHash("old"), after: computeHash("local") }],
+    });
+    await expect(run("update")).rejects.toThrow(/Invalid recovery target/);
+    expect(await readFile(path.join(root, "other.ts"), "utf8")).toBe("local");
   });
 
   it("removes unfinished files on startup and tolerates missing ones", async () => {

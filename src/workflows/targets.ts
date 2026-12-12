@@ -4,7 +4,7 @@ import { ConfigTag } from "@/core/context.js";
 import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { Snapshot } from "@/domain/changeSet.js";
-import { isStatePath, type RegpickLockfile } from "@/domain/models/state.js";
+import { isStatePath, type RegpickLockfile, type FileBackup } from "@/domain/models/state.js";
 import { isProjectFile } from "@/domain/pathPolicy.js";
 import type { Write } from "@/execution/fileWriter.js";
 import { FileSystemPort } from "@/interfaces/fs/port.js";
@@ -15,6 +15,7 @@ export const inspectTargets = (cwd: string, targets: string[], writes: readonly 
     const fs = yield* FileSystemPort;
     const config = yield* ConfigTag;
     const { resolved: root } = yield* fs.inspectPath(cwd);
+    const backups: FileBackup[] = [];
     const plannedHashes: Record<string, string> = {};
     const checked: Write[] = [];
     const byId = new Map(writes.map((file) => [file.id, file]));
@@ -45,16 +46,20 @@ export const inspectTargets = (cwd: string, targets: string[], writes: readonly 
         });
       }
       paths.add(resolved);
-      snapshots.set(id, {
-        resolved,
-        hash: exists ? computeHash(yield* fs.readFile(resolved)) : null,
-      });
+      const hash = exists ? computeHash(yield* fs.readFile(resolved)) : null;
+      snapshots.set(id, { resolved, hash });
       const write = byId.get(id);
       if (!write) continue;
       checked.push({ id: resolved, content: write.content });
       // Only new files inside the project are eligible for automatic removal.
       if (!inside) hasExternalFiles = true;
-      else if (!exists) plannedHashes[absolute] = computeHash(write.content);
+      else if (hash === null) plannedHashes[absolute] = computeHash(write.content);
+      else
+        backups.push({
+          path: path.relative(root, resolved),
+          before: hash,
+          after: computeHash(write.content),
+        });
     }
     for (const file of paths) {
       let parent = path.dirname(file);
@@ -66,7 +71,7 @@ export const inspectTargets = (cwd: string, targets: string[], writes: readonly 
         parent = path.dirname(parent);
       }
     }
-    return { snapshots, checked, plannedHashes, hasExternalFiles };
+    return { backups, snapshots, checked, plannedHashes, hasExternalFiles };
   });
 
 // Compare physical destinations, including aliases through a symlinked directory.

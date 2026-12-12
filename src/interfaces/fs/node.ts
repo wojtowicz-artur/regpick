@@ -23,7 +23,7 @@ async function removeProjectFile(cwd: string, file: string, expectedHash?: strin
     if (!isProjectFile(root, resolved) || isStatePath(path.relative(root, resolved))) {
       throw new Error(`Refusing to remove a protected path: ${file}`);
     }
-    if (expectedHash && computeHash(await fsPromises.readFile(target, "utf8")) !== expectedHash) {
+    if (expectedHash && computeHash(await fsPromises.readFile(target)) !== expectedHash) {
       throw new Error(`File has changed since installation: ${file}`);
     }
     await fsPromises.unlink(target);

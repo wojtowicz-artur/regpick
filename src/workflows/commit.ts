@@ -30,7 +30,7 @@ export const commitChanges = ({
         message: "Project lockfile changed while planning. Retry the command.",
       });
     const all = changes.flatMap((change) => change.files);
-    const { snapshots, checked, plannedHashes, hasExternalFiles } = yield* inspectTargets(
+    const { backups, snapshots, checked, plannedHashes, hasExternalFiles } = yield* inspectTargets(
       cwd,
       all.map((file) => file.id),
       mutations,
@@ -52,6 +52,7 @@ export const commitChanges = ({
         lastCompletedStep: "transform_files",
         plannedFiles: Object.keys(plannedHashes),
         plannedHashes,
+        backups,
         hasExternalFiles,
         installDependencies: Boolean(installDependencies),
         lockfileBackup: previous,

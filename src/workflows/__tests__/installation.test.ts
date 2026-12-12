@@ -164,6 +164,7 @@ describe("installation steps", () => {
               Effect.zipRight(scenario === "journal failure" ? fail : Effect.void),
             );
           },
+          restore: () => Effect.void,
           updateStep: (_, step) => record(step),
           clear: () => record("clear"),
         }),
@@ -188,6 +189,9 @@ describe("installation steps", () => {
     expect(entries[0].plannedHashes).toEqual({
       [path.join(cwd, "new.ts")]: computeHash("updated"),
     });
+    expect(entries[0].backups).toEqual([
+      { path: "old.ts", before: computeHash("original"), after: computeHash("updated") },
+    ]);
     expect(entries[0].installDependencies).toBe(true);
     const steps = [
       "journal",

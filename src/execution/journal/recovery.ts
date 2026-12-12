@@ -33,6 +33,7 @@ export function determineRecoveryAction(entry: {
 }
 
 export interface RecoveryPorts {
+  restoreFiles: () => Effect.Effect<void, Error>;
   removeFile: (path: string) => Effect.Effect<void, Error>;
   restoreLockfile: (lockfile: RegpickLockfile) => Effect.Effect<void, Error>;
   deleteJournalEntry: () => Effect.Effect<void, Error>;
@@ -48,6 +49,7 @@ export function executeRecovery(entry: JournalEntry, ports: RecoveryPorts) {
           "Review files outside the project manually. Recovery leaves them in place.",
         );
       }
+      if (entry.backups?.length) yield* ports.restoreFiles();
       for (const file of entry.plannedFiles) yield* ports.removeFile(file);
     }
     if (action === "rollback_full" && entry.lockfileBackup) {
