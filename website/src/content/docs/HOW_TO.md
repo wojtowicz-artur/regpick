@@ -98,8 +98,15 @@ Suppose a component imports a utility from `@/lib/utils` and your project keeps 
 }
 ```
 
-The installer rewrites matching import prefixes before running transform plugins.
-The same transformations apply when checking for updates.
+Regpick applies the longest matching prefix once, before running transform plugins.
+For example, with `@/` mapped to `./` and `@/ui/` mapped to `./components/`,
+`import '@/ui/button'` becomes `import './components/button'`. The same
+transformations apply to previews and updates.
+
+The built-in transform reads JavaScript and TypeScript files, including JSX and TSX.
+It rewrites quoted module paths in imports, re-exports, `import()` and direct
+`require()` calls. Comments, example strings, JSX text and computed paths keep
+their original contents. For other file formats, use a transform plugin.
 
 ## Use a local registry
 

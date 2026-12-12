@@ -39,6 +39,11 @@ async function installPackage() {
   const installed = path.join(consumer, "node_modules", "regpick");
   const pkg = await readJson(path.join(installed, "package.json"));
   assert.equal(pkg.dependencies.effect, undefined);
+  assert.equal(pkg.dependencies["@babel/parser"], undefined);
+  assert.match(
+    await readFile(path.join(installed, "dist/licenses/babel-parser/LICENSE"), "utf8"),
+    /Copyright/,
+  );
   for (const notice of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) {
     assert.ok(
       (await readFile(path.join(installed, "dist/licenses/effect", notice), "utf8")).length,
@@ -254,6 +259,28 @@ async function testPortableRegistry() {
   assert.deepEqual(Object.keys((await readJson(lock)).components), ["button"]);
 }
 
+// Both operations load the optional parser chunk from the installed tarball.
+async function testPackedImports() {
+  const cwd = path.join(temp, "imports");
+  const cli = (...args) => execa(bin, args, { cwd, timeout: 30000 });
+  await mkdir(path.join(cwd, "source"), { recursive: true });
+  const source = `// import 'deleted-addon'
+export const demo = "import { x } from '@/demo'";
+export const load = () => import(/* lazy */ '@/ui/modal');
+`;
+  await writeFile(path.join(cwd, "source/card.tsx"), source);
+  await cli("pack", "source");
+  const manifest = await readJson(path.join(cwd, "source/registry.json"));
+  assert.deepEqual(manifest.items[0].dependencies, []);
+  await writeJson(path.join(cwd, "regpick.json"), {
+    resolve: { aliases: { "@/": "./", "@/ui/": "./components/" } },
+  });
+  await cli("add", "source", "card", "--yes");
+  const installed = await readFile(path.join(cwd, "src/components/ui/card.tsx"), "utf8");
+  assert.equal(installed, source.replace("@/ui/modal", "./components/modal"));
+  await cli("update", "--check");
+}
+
 // Optional network check. Compile an installation in a separate consumer
 // so dependencies in this repository cannot mask a missing package.
 async function testExamples(label, sources) {
@@ -306,6 +333,7 @@ async function testExamples(label, sources) {
 try {
   await installPackage();
   await testPortableRegistry();
+  await testPackedImports();
   for (const manager of managers) await testManager(manager);
   if (args.includes("--examples")) {
     await testExamples("examples", [

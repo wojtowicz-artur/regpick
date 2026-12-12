@@ -32,4 +32,37 @@ describe("package detection in packed components", () => {
     `),
     ).toEqual([]);
   });
+
+  it("distinguishes TSX syntax from examples of imports", () => {
+    expect(
+      extractDependencies(`
+        // import 'deleted-addon'
+        /* export * from "old-example" */
+        const demo = "import { x } from 'sample-library'";
+        const code = \`require('sample-helper')\`;
+        const matcher = /require('pattern')/;
+        const identity = <T,>(arg: T) => arg;
+        const element = <p title="import 'in-title'">import 'in-text'{import('in-jsx/lib')}</p>;
+        const helper = obj.require("member");
+        const path = import("computed" + suffix);
+        const lazy = import(/* step */ '@org/entry/subpath', { with: { type: 'json' } });
+        const data = require( /* shared */ "real/module");
+        export * as tools from "toolkit";
+      `),
+    ).toEqual(["in-jsx", "@org/entry", "real", "toolkit"]);
+  });
+
+  it("handles angle-bracket assertions, typed references and CommonJS imports", () => {
+    expect(
+      extractDependencies(
+        `
+        import data = require("package-one");
+        const x = <number>data.result;
+        type Value = import("types/lib").Value;
+        export type { Helper } from "@org/util/types";
+      `,
+        "index.ts",
+      ),
+    ).toEqual(["package-one", "types", "@org/util"]);
+  });
 });

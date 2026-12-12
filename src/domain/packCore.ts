@@ -1,14 +1,17 @@
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import type { RegistryItem } from "@/domain/models/registry.js";
+import { moduleSpecifiers } from "./moduleSpecifiers.js";
 
-export function extractDependencies(content: string): string[] {
-  // Best effort for TS/TSX imports, re-exports, and literal import()/require() calls.
-  const imports =
-    /(?:\b(?:import|export)\s+(?:[\w$*,\s{}]+\s+from\s*)?|\b(?:import|require)\s*\(\s*)["']([^"'\r\n]+)["']/g;
+export function extractDependencies(content: string, file = "component.tsx"): string[] {
   const dependencies = new Set<string>();
-  for (const [, specifier] of content.matchAll(imports)) {
-    if (isBuiltin(specifier) || /^(?:[./~#]|@[/\\]|[a-zA-Z][\w+.-]*:)/.test(specifier)) continue;
+  for (const { value: specifier } of moduleSpecifiers(content, file)) {
+    if (
+      !specifier ||
+      isBuiltin(specifier) ||
+      /^(?:[./~#]|@[/\\]|[a-zA-Z][\w+.-]*:)/.test(specifier)
+    )
+      continue;
     const [scope, name] = specifier.split("/");
     dependencies.add(scope.startsWith("@") && name ? `${scope}/${name}` : scope);
   }
@@ -27,7 +30,7 @@ export function buildRegistryItemFromFile(file: {
     title: name,
     description: "Packed component",
     type: "registry:component",
-    dependencies: extractDependencies(file.content),
+    dependencies: extractDependencies(file.content, file.path),
     devDependencies: [],
     registryDependencies: [],
     files: [{ path: relativePath, type: "registry:component" }],

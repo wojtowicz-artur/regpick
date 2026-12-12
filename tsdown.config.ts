@@ -4,12 +4,16 @@ export default defineConfig({
   entry: ["./src/index.ts", "./src/config.ts"],
   format: ["esm"],
   target: "node20",
-  // Bundle just the Effect code the CLI uses. Consumers need neither Effect nor its types.
-  deps: { onlyBundle: ["effect"] },
+  // Keep the parser in a lazy chunk. Neither library's types are part of the SDK.
+  deps: { onlyBundle: ["effect", "@babel/parser"] },
   copy: [
     {
       from: ["node_modules/effect/LICENSE", "node_modules/effect/THIRD_PARTY_NOTICES.md"],
       to: "dist/licenses/effect",
+    },
+    {
+      from: ["node_modules/@babel/parser/LICENSE"],
+      to: "dist/licenses/babel-parser",
     },
   ],
   clean: true,

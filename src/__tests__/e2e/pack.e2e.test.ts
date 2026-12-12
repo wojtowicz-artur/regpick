@@ -16,7 +16,10 @@ describe("portable registry manifests", () => {
   let consumer: string;
   const source = "published components";
   const run = (cwd: string, ...args: string[]) =>
-    execa("node", [cli, ...args, "--cwd", path.relative(root, cwd)], { cwd: root });
+    execa("node", [cli, ...args, "--cwd", path.relative(root, cwd)], {
+      cwd: root,
+      env: { REGPICK_CACHE_DIR: path.join(root, "cache") },
+    });
   const button = "export const Button = () => null;";
 
   beforeEach(async () => {
@@ -62,6 +65,68 @@ describe("portable registry manifests", () => {
     },
     15000,
   );
+
+  it("packs, previews and merges the same TSX imports without editing examples", async () => {
+    const file = path.join(publisher, source, "button.tsx");
+    const manifest = path.join(publisher, source, "registry.json");
+    const original = `// import 'deleted-addon'
+export const demo = "import { x } from '@/demo'";
+import '@/setup';
+const identity = <T,>(arg: T) => arg;
+const element = <p>require('example-module')</p>;
+export const load = () => import(/* lazy */ '@/ui/modal');
+`;
+    await writeFile(file, original);
+    await run(publisher, "pack", source);
+    expect(JSON.parse(await readFile(manifest, "utf8")).items[0].dependencies).toEqual([]);
+    await writeFile(
+      path.join(consumer, "regpick.json"),
+      JSON.stringify({
+        resolve: { aliases: { "@/": "./", "@/ui/": "./lib/" } },
+      }),
+    );
+    await run(consumer, "add", manifest, "button", "--save-base", "--yes");
+    const target = path.join(consumer, "src/components/ui/button.tsx");
+    const transformed = original.replace("@/setup", "./setup").replace("@/ui/", "./lib/");
+    expect(await readFile(target, "utf8")).toBe(transformed);
+    const check = await run(consumer, "update", "--check", "--json");
+    expect(JSON.parse(check.stdout).status).toBe("up_to_date");
+    const custom = transformed.replace("deleted-addon", "local-example");
+    await writeFile(target, custom);
+    await writeFile(file, original.replace("modal", "sheet"));
+    const result = await run(consumer, "update", "--diff", "--merge", "--json");
+    expect(JSON.parse(result.stdout).components[0].files.details[0].action).toBe("merge");
+    expect(await readFile(target, "utf8")).toBe(custom);
+    await run(consumer, "update", "--merge", "--yes");
+    expect(await readFile(target, "utf8")).toBe(custom.replace("modal", "sheet"));
+  }, 15000);
+
+  it("keeps the manifest and consumer files intact on an unreadable import", async () => {
+    const file = path.join(publisher, source, "button.tsx");
+    const manifest = path.join(publisher, source, "registry.json");
+    await run(publisher, "pack", source);
+    const before = await readFile(manifest, "utf8");
+    await writeFile(file, "import { incomplete from '@/utils'");
+    await expect(run(publisher, "pack", source, "--force")).rejects.toThrow(
+      /imports in .*button.tsx/,
+    );
+    expect(await readFile(manifest, "utf8")).toBe(before);
+    await writeFile(
+      path.join(consumer, "regpick.json"),
+      JSON.stringify({
+        resolve: { aliases: { "@/": "./" } },
+      }),
+    );
+    await expect(run(consumer, "add", manifest, "button", "--yes")).rejects.toThrow(
+      /imports in .*button.tsx/,
+    );
+    await expect(
+      readFile(path.join(consumer, "src/components/ui/button.tsx")),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(path.join(consumer, "regpick.lock.json"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  });
 
   it("rejects malformed UTF-8 before packing or installing and preserves the source BOM", async () => {
     const file = path.join(publisher, source, "button.tsx");

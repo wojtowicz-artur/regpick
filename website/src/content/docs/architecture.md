@@ -137,7 +137,9 @@ reported separately.
    existing files. Unmanaged paths skipped during installation stay excluded.
 3. **Prepare files.** `src/workflows/files.ts` loads content with bounded
    concurrency, rewrites import aliases, runs transform plugins in order and
-   hashes the results.
+   hashes the results. The alias transform and `pack` share the lazy-loaded
+   parser in `src/domain/moduleSpecifiers.ts`. Aliases replace only module
+   literals at their original offsets, preserving surrounding source text.
 4. **Plan changes.** `src/domain/changeSet.ts` compares the installed, local and
    incoming hashes for each file. The same plan drives previews and writes.
    Regpick checks ownership across registries and compares requested packages

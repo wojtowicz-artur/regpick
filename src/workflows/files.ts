@@ -1,8 +1,7 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
-import { PluginError } from "@/core/errors.js";
+import { PluginError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
-import { applyAliases } from "@/domain/aliasCore.js";
 import type { InstallPlan } from "@/domain/models/plan.js";
 import type { PreparedFile, Snapshot } from "@/domain/changeSet.js";
 import { RegistryPort } from "@/registry/port.js";
@@ -11,15 +10,24 @@ const hydrateFiles = (plan: InstallPlan) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
     const config = yield* ConfigTag;
+    const aliases = Object.keys(config.resolve.aliases).length
+      ? yield* Effect.promise(() => import("@/domain/aliasCore.js"))
+      : undefined;
     return yield* Effect.forEach(
       plan.plannedWrites,
-      ({ item, sourceFile, absoluteTarget }) =>
-        registry.loadFileContent(sourceFile, item).pipe(
-          Effect.map((content) => ({
-            id: absoluteTarget,
-            content: applyAliases(content, config),
-          })),
-        ),
+      ({ item, sourceFile, relativeTarget }) =>
+        Effect.gen(function* () {
+          const content = yield* registry.loadFileContent(sourceFile, item);
+          if (!aliases) return content;
+          return yield* Effect.try({
+            try: () => aliases.applyAliases(content, config, relativeTarget),
+            catch: (cause) =>
+              new ValidationError({
+                message: `Cannot rewrite imports in ${relativeTarget}: ${String(cause)}`,
+                cause,
+              }),
+          });
+        }),
       { concurrency: 8 },
     );
   });
@@ -35,7 +43,7 @@ export const prepareFiles = (
     const transforms = config.plugins.filter((plugin) => plugin.type === "transform");
     const filesByItem = new Map<string, PreparedFile[]>();
     for (const [index, { item, relativeTarget, absoluteTarget }] of plan.plannedWrites.entries()) {
-      let { content } = files[index];
+      let content = files[index];
       for (const plugin of transforms) {
         const result = yield* Effect.tryPromise({
           try: async () => plugin.transform(content, absoluteTarget, { cwd, config }),

@@ -4,7 +4,6 @@ import { ValidationError } from "@/core/errors.js";
 import { decodeUtf8 } from "@/core/text.js";
 import type { PackIntent } from "@/domain/models/intent.js";
 import { isStatePath } from "@/domain/models/state.js";
-import { buildRegistryItemFromFile } from "@/domain/packCore.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel } from "@/interfaces/terminal.js";
@@ -38,6 +37,9 @@ export const packWorkflow = ({ flags, source, output }: PackIntent) =>
     const names = new Set<string>();
     const items = [];
     const files = (yield* fs.readdir(sourcePath)).filter((file) => /\.tsx?$/.test(file)).sort();
+    const { buildRegistryItemFromFile } = yield* Effect.promise(
+      () => import("@/domain/packCore.js"),
+    );
     for (const file of files) {
       const fullPath = path.join(sourcePath, file);
       if (!(yield* fs.stat(fullPath)).isFile()) continue;
@@ -46,7 +48,14 @@ export const packWorkflow = ({ flags, source, output }: PackIntent) =>
         try: () => decodeUtf8(rawContent),
         catch: () => new ValidationError({ message: `Expected valid UTF-8 text in ${fullPath}.` }),
       });
-      const item = buildRegistryItemFromFile({ path: fullPath, content, manifestDir });
+      const item = yield* Effect.try({
+        try: () => buildRegistryItemFromFile({ path: fullPath, content, manifestDir }),
+        catch: (cause) =>
+          new ValidationError({
+            message: `Cannot read imports in ${fullPath}: ${String(cause)}`,
+            cause,
+          }),
+      });
       if (names.has(item.name)) {
         return yield* new ValidationError({
           message: `Multiple source files share the component name "${item.name}".`,

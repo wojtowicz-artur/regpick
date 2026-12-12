@@ -138,6 +138,11 @@ to a custom location relative to the working directory. Both commands include th
 extension must be unique. Pass `--force` to replace an existing manifest.
 
 The manifest references files relative to its own directory. Keep those relative paths
-intact when distributing the registry. Regpick estimates dependencies from imports,
-re-exports, and literal `require()` and `import()` calls. Check the detected packages
-before publishing, especially in projects with custom import aliases.
+intact when distributing the registry. Regpick parses TypeScript and TSX to estimate
+dependencies from imports, re-exports, type references and direct `require()` and
+`import()` calls with quoted paths. It ignores comments, JSX text and computed
+paths. A file the parser cannot read stops the command before the manifest changes.
+
+Review the detected packages before publishing. The parser cannot resolve custom
+path aliases, infer versions or distinguish a local function named `require` from
+the CommonJS loader. Add any dependencies that are only loaded at runtime.
