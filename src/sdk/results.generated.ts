@@ -63,6 +63,10 @@ export type PlannedComponent = {
   readonly source: string;
   readonly currentVersion: string | null;
   readonly availableVersion: string | null;
+  readonly registryDependencies?: {
+    readonly current: globalThis.ReadonlyArray<string> | null;
+    readonly planned: globalThis.ReadonlyArray<string>;
+  };
   readonly files: {
     readonly created: number;
     readonly modified: number;
@@ -201,6 +205,7 @@ export type RegpickResult =
         readonly message: string;
         readonly details?:
           | { readonly conflicts: globalThis.ReadonlyArray<DependencyIssue> }
+          | { readonly unverifiedComponents: globalThis.ReadonlyArray<ComponentId> }
           | {
               readonly dependents: globalThis.ReadonlyArray<{
                 readonly name: string;

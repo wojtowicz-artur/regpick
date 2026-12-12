@@ -17,6 +17,9 @@ export const selectRemoval = (
       return yield* new ValidationError({ message: "Specify components to remove." });
     const selected = yield* selectInstalled(previous, flags, sources);
     const removed = new Map(selected.map(([key, record]) => [record.name ?? key, record]));
+    const removedSources = new Set(
+      selected.map(([, { source }]) => (source ? registryId(source, flags.cwd) : null)),
+    );
     const next: RegpickLockfile = {
       ...previous,
       lockfileVersion: 3,
@@ -25,7 +28,19 @@ export const selectRemoval = (
     for (const [key] of selected) delete next.components[key];
 
     const dependents = [];
+    const unverified = [];
     for (const [key, record] of Object.entries(next.components)) {
+      // Older installers recorded package dependencies but no component
+      // relationships. A partial upgrade can leave these records in v3 too.
+      if (record.registryDependencies === undefined) {
+        if (
+          !record.source ||
+          removedSources.has(null) ||
+          removedSources.has(registryId(record.source, flags.cwd))
+        )
+          unverified.push({ name: record.name ?? key, source: record.source ?? null });
+        continue;
+      }
       for (const name of new Set(record.registryDependencies)) {
         const dependency = removed.get(name);
         if (!dependency) continue;
@@ -48,6 +63,13 @@ export const selectRemoval = (
       return yield* new ValidationError({
         message: `Cannot remove components still in use: ${pairs.join(", ")}. Include the dependents in the same removal or keep their dependencies.`,
         details: { dependents } satisfies ValidationDetails,
+      });
+    }
+    if (unverified.length) {
+      const names = unverified.map(({ name }) => name).join(", ");
+      return yield* new ValidationError({
+        message: `Cannot verify removal. The lockfile has no registry dependency information for ${names}. Check their registry sources, review regpick update --diff and update these components before retrying.`,
+        details: { unverifiedComponents: unverified } satisfies ValidationDetails,
       });
     }
     return { selected, next };

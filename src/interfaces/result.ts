@@ -13,6 +13,12 @@ export function commandResult(result: CommandResult) {
 export function failureResult(error: AppError): RegpickFailure {
   const info = { code: error._tag, message: error.message };
   const details = error instanceof ValidationError ? error.details : undefined;
+  if (Array.isArray(details?.unverifiedComponents))
+    return {
+      schemaVersion,
+      status: "error",
+      error: { ...info, details: { unverifiedComponents: details.unverifiedComponents } },
+    };
   if (Array.isArray(details?.conflicts))
     return {
       schemaVersion,

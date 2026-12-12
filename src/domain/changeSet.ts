@@ -34,6 +34,7 @@ export type ComponentChange = {
   detached: string[];
   previous?: ComponentLockItem;
   record: ComponentLockItem;
+  registryDependencies?: { current: string[] | null; planned: string[] };
   packages: DependencyPlan;
   changed: boolean;
 };
@@ -123,11 +124,21 @@ export function planComponent(
     devDependencies: item.devDependencies ?? [],
     registryDependencies: item.registryDependencies ?? [],
   };
+  // An absent list in a legacy record is different from a verified empty
+  // list. Record it even when the version and every file are unchanged.
+  const current = stored?.registryDependencies;
+  const planned = record.registryDependencies ?? [];
+  const registryDependenciesChanged = stored
+    ? current === undefined || different(current, planned)
+    : planned.length > 0;
   return {
     source,
     item,
     previous: stored,
     record,
+    registryDependencies: registryDependenciesChanged
+      ? { current: current ?? null, planned }
+      : undefined,
     files,
     detached,
     packages: {
@@ -144,7 +155,7 @@ export function planComponent(
       record.version !== (stored.version ?? "0.0.0") ||
       different(record.dependencies, stored.dependencies) ||
       different(record.devDependencies, stored.devDependencies) ||
-      different(record.registryDependencies, stored.registryDependencies) ||
+      registryDependenciesChanged ||
       different(record.skippedPaths, stored.skippedPaths),
   };
 }

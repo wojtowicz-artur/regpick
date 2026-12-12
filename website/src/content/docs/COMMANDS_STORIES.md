@@ -223,6 +223,13 @@ which identifies components by registry source and name. Two registries can supp
 a component with the same name if they target separate files. The first entry keeps
 its original key and subsequent entries can have a suffix such as `button#2`.
 
+Older versions, including Regpick 0.22.0, could leave out registry
+dependencies. After upgrading, review `update --diff`. The first update can
+record these relationships even when the version and files are unchanged.
+For example, `registry dependencies: not recorded -> none` means Regpick
+checked the registry and found no required components. Files marked
+`preserve` keep your local contents.
+
 ## Remove components
 
 ```bash
@@ -256,6 +263,14 @@ name both components in one command. Regpick keeps unselected registry
 dependencies, leaves installed packages alone and never removes directories.
 If two components claim the same file, resolve the ownership problem before
 retrying.
+
+If a remaining component from the same registry has no recorded dependency
+list, Regpick cannot tell whether it needs the files. It stops before deleting
+anything and names the components to check. Review `update --diff`, then update
+those components and preview removal again. In JSON, the names and sources
+appear under `error.details.unverifiedComponents`. This check also applies
+after a partial lockfile upgrade. Removing the entire group together needs
+no registry access.
 
 Removal uses the same [journal and recovery process](/architecture/) as
 installation. If interrupted before the lockfile commit is recorded, the next
@@ -405,6 +420,11 @@ path and action under `components[].files`. An add or update preview includes
 `currentVersion`, `availableVersion`, counts under `files`, the action for each
 path in `files.details`, and the proposed `packages`. Only `--diff` requests patch
 text. A `null` patch means the comparison exceeded its time limit.
+
+When registry dependencies change or are recorded for the first time,
+`components[].registryDependencies` contains `current` and `planned`.
+A `null` current list means there was no recorded list. An empty array
+means the component requires no other registry components.
 
 For example, a check can return the following object with exit code 1.
 

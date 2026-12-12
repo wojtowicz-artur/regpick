@@ -85,6 +85,9 @@ const plannedComponent = S.Struct({
   source: text,
   currentVersion: nullable,
   availableVersion: nullable,
+  registryDependencies: S.optionalKey(
+    S.Struct({ current: S.NullOr(S.Array(text)), planned: S.Array(text) }),
+  ),
   files: S.Struct({
     created: count,
     modified: count,
@@ -171,6 +174,7 @@ export type CommandResult = (typeof commandResults)[number]["Type"];
 
 export const validationDetails = S.Union([
   S.Struct({ conflicts: S.Array(dependencyIssue) }),
+  S.Struct({ unverifiedComponents: S.Array(componentId) }),
   S.Struct({
     dependents: S.Array(S.Struct({ name: text, source: nullable, dependency: text })),
   }),

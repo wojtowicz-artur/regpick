@@ -336,6 +336,35 @@
             }
           ]
         },
+        "registryDependencies": {
+          "type": "object",
+          "properties": {
+            "current": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "planned": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "current",
+            "planned"
+          ],
+          "additionalProperties": false
+        },
         "files": {
           "type": "object",
           "properties": {
@@ -1100,6 +1129,21 @@
                   },
                   "required": [
                     "conflicts"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "unverifiedComponents": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/ComponentId"
+                      }
+                    }
+                  },
+                  "required": [
+                    "unverifiedComponents"
                   ],
                   "additionalProperties": false
                 },

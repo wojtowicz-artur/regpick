@@ -34,6 +34,7 @@ export const previewInstallation = (
         source,
         currentVersion: change.previous?.version ?? null,
         availableVersion: item.version ?? null,
+        ...(change.registryDependencies && { registryDependencies: change.registryDependencies }),
         files,
       });
     }

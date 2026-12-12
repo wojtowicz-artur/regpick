@@ -96,6 +96,11 @@ const showPreview = (result: PreviewResult) =>
       yield* prompt.log(
         `${component.name} @ ${component.availableVersion ?? component.currentVersion ?? "0.0.0"} (${component.source})`,
       );
+      if (component.registryDependencies) {
+        const { current, planned } = component.registryDependencies;
+        const before = current ? current.join(", ") || "none" : "not recorded";
+        yield* prompt.log(`  registry dependencies: ${before} -> ${planned.join(", ") || "none"}`);
+      }
       for (const file of component.files.details) {
         yield* prompt.log(
           `  ${file.action.padEnd(10)} ${describeFile(file)}${file.action === "untrack" ? " (keep on disk)" : ""}`,

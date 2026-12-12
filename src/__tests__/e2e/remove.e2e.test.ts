@@ -41,6 +41,7 @@ const component = (file: string, overrides: Partial<ComponentLockItem> = {}) => 
   source: "registry.json",
   version: "1",
   files: [tracked(file)],
+  registryDependencies: [],
   ...overrides,
 });
 const save = (components: Record<string, ComponentLockItem>) =>
@@ -147,6 +148,99 @@ it("requires every dependent in the removal and never cascades to other componen
   await missing("button.ts");
   await missing("other.ts");
   expect(JSON.parse(await read(LOCKFILE_NAME)).components).toEqual({});
+  await clean();
+});
+
+it.each([1, 2, 3])(
+  "checks missing registry metadata per record in a v%i lockfile",
+  async (lockfileVersion) => {
+    const legacy = (file: string) =>
+      component(file, { registryDependencies: undefined, version: "0.0.0" });
+    const before = JSON.stringify({
+      lockfileVersion,
+      components: { button: legacy("button.ts"), toolbar: legacy("other.ts") },
+    });
+    await write(LOCKFILE_NAME, before);
+    const blocked = await execa(
+      process.execPath,
+      [bin, "remove", "button", "--dry-run", "--json"],
+      { cwd, reject: false },
+    );
+    expect(blocked.exitCode).toBe(1);
+    expect(readResult(blocked.stdout)).toMatchObject({
+      status: "error",
+      error: {
+        code: "ValidationError",
+        details: { unverifiedComponents: [{ name: "toolbar", source: "registry.json" }] },
+      },
+    });
+    await expect(run("remove", "button", "--yes")).rejects.toThrow(
+      /Cannot verify removal.*toolbar/,
+    );
+    expect(await read(LOCKFILE_NAME)).toBe(before);
+    expect(await read("button.ts")).toBe("original");
+    await clean();
+
+    // The published v2 installer wrote version 0.0.0 without recording edges.
+    // Learn the empty and non-empty lists once, without touching customized files.
+    const catalog = (registryDependencies: string[]) =>
+      write(
+        "registry.json",
+        JSON.stringify([
+          { name: "button", files: [{ target: "button.ts", content: "original" }] },
+          {
+            name: "toolbar",
+            registryDependencies,
+            files: [{ target: "other.ts", content: "original" }],
+          },
+        ]),
+      );
+    await catalog(["button"]);
+    await write("other.ts", "local toolbar");
+    const refresh = await run("update", "toolbar", "--diff", "--json");
+    expect(readResult(refresh.stdout)).toMatchObject({
+      status: "updates_available",
+      components: [
+        {
+          name: "button",
+          registryDependencies: { current: null, planned: [] },
+          files: { details: [{ action: "preserve" }] },
+        },
+        {
+          name: "toolbar",
+          registryDependencies: { current: null, planned: ["button"] },
+          files: { details: [{ action: "preserve" }] },
+        },
+      ],
+    });
+    expect(await read(LOCKFILE_NAME)).toBe(before);
+    await run("update", "toolbar", "--yes");
+    await run("update", "--check");
+    await expect(run("remove", "button", "--yes")).rejects.toThrow(/toolbar requires button/);
+    await catalog([]);
+    expect((await run("update", "toolbar", "--dry-run")).stdout).toContain(
+      "registry dependencies: button -> none",
+    );
+    await run("update", "toolbar", "--yes");
+    await run("remove", "button", "--yes");
+    await missing("button.ts");
+    expect(await read("other.ts")).toBe("local toolbar");
+    await clean();
+  },
+  25000,
+);
+
+it("ignores unrelated registries and can remove a whole legacy group while offline", async () => {
+  const legacy = { registryDependencies: undefined };
+  await save({
+    button: component("button.ts", legacy),
+    toolbar: component("other.ts", legacy),
+    icon: component("icon.ts", { ...legacy, source: "other.json" }),
+  });
+  await run("remove", "toolbar", "button", "--yes");
+  await missing("button.ts");
+  await missing("other.ts");
+  expect(Object.keys(JSON.parse(await read(LOCKFILE_NAME)).components)).toEqual(["icon"]);
   await clean();
 });
 
