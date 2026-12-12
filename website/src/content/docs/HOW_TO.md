@@ -110,7 +110,13 @@ their original contents. For other file formats, use a transform plugin.
 
 ## Use a local registry
 
-If `./packages/ui/registry` contains a `registry.json` manifest, give the directory an alias.
+A folder with a `registry.json` file works fine. Point Regpick at the folder to see what’s in it.
+
+```bash
+npx regpick list ./packages/ui/registry
+```
+
+If you use that folder a lot, give it a shorter name in your config.
 
 ```json
 {

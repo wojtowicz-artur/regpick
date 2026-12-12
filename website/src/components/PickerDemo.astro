@@ -3,11 +3,11 @@ import CopyCommand from "./CopyCommand.astro";
 import { items } from "../data/demo.json";
 ---
 
-<regpick-demo data-pagefind-ignore>
+<regpick-demo id="demo" tabindex="-1" aria-label="Component demo" role="region" data-pagefind-ignore>
   <div class="window">
     <div class="bar">
       <span class="dots" aria-hidden="true"></span>
-      Interactive demo
+      Nothing gets installed here.
       <button type="button" class="reset" title="Reset demo" aria-label="Reset demo">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 4v6h6M3.3 10A9 9 0 1 1 5 18" />
@@ -18,27 +18,27 @@ import { items } from "../data/demo.json";
       <CopyCommand label="Copy add command"><span class="runner">npx regpick</span> add <a href="/demo.json" download title="Download the demo registry">./demo.json</a><span class="selection"></span></CopyCommand>
       <form autocomplete="off">
         <fieldset>
-          <legend>Select components to install</legend>
+          <legend>What do you need?</legend>
           {items.map(({ name }, i) => (
             <label>
-              <input type="checkbox" value={name} checked={i === 0 || i === 2} />
+              <input type="checkbox" value={name} checked={i === 0} />
               {name}
             </label>
           ))}
         </fieldset>
         <div class="controls">
-          <output aria-live="polite">2 selected</output>
-          <button type="submit">Preview <span aria-hidden="true">↵</span></button>
+          <output aria-live="polite">1 selected</output>
+          <button type="submit">Show files <span aria-hidden="true">↵</span></button>
         </div>
       </form>
       <div class="preview" hidden>
-        <h2 tabindex="-1">Files to create</h2>
+        <h2 tabindex="-1">Here’s what you’d get</h2>
         <ul>
           {items.map(({files}) => <li><span>src/components/ui/<wbr />{files[0].path}</span></li>)}
         </ul>
-        <p>Packages <span>react</span> and <span>@types/react</span></p>
+        <p>Also needs <span>react</span> and <span>@types/react</span>.</p>
         <div class="controls">
-          <a href="/demo.json" download>Download registry</a>
+          <a href="/demo.json" download>Download demo.json</a>
           <button type="button">Back</button>
         </div>
       </div>
@@ -112,6 +112,7 @@ import { items } from "../data/demo.json";
 
 <style>
   regpick-demo {
+    scroll-margin-top: var(--sl-nav-height);
     display: grid;
     place-items: center;
     min-width: 0;
@@ -251,6 +252,7 @@ import { items } from "../data/demo.json";
   @media (max-width: 23rem) {
     li { padding-left: .4rem; gap: .35rem; }
     .controls { font-size: .75rem; }
+    .bar { font-size: .75rem; padding-left: .65rem; }
   }
   @media (max-width: 50rem) {
     regpick-demo { grid-row: 1; padding: 1.45rem clamp(.8rem, 4vw, 2rem); }

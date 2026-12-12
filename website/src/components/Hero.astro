@@ -16,15 +16,18 @@ const github = "https://github.com/wojtowicz-artur/regpick";
     <section class="intro">
       <RegistryStack />
       <h1 id="_top" data-page-title tabindex="-1">
-        Pick components. <span>Own the code.</span>
+        Say you need <span>a button.</span>
       </h1>
-      <p>Install from shadcn-compatible registries and preview every update.</p>
+      <p>
+        Regpick copies components from shadcn registries into your project.
+        Pick one in your terminal, open <code>button.tsx</code> and tweak the padding.
+      </p>
       <div class="actions">
-        <a class="primary" href="/getting-started/">Get started <Icon name="right-arrow" size="1.15rem" /></a>
-        <a href={github}><Icon name="github" size="1.12rem" /> View on GitHub</a>
+        <a class="primary" href="#demo">Try it here <Icon name="down-arrow" size="1.15rem" /></a>
+        <a href="/getting-started/">Install Regpick</a>
       </div>
       <a class="release" href="/changelog/">
-        <span>v{version}</span> File previews and three-way merges
+        What’s new in <span>v{version}</span>
         <Icon name="right-arrow" size=".95rem" />
       </a>
     </section>
@@ -41,8 +44,8 @@ const github = "https://github.com/wojtowicz-artur/regpick";
       <a href="/" class="signature"><img src="/favicon.svg" width="21" height="21" alt="" /> Regpick</a>
       <nav aria-label="Guides">
         <a href="/how_to/#try-a-local-update">Try a local update</a>
-        <a href="/commands_stories/#plan-from-nodejs">Plan from Node.js</a>
-        <a href="/commands_stories/#read-json-in-scripts">Read JSON in scripts</a>
+        <a href="/commands_stories/#plan-from-nodejs">Preview from Node.js</a>
+        <a href="/commands_stories/#read-json-in-scripts">Use JSON in scripts</a>
       </nav>
       <a href="/roadmap/">Road to 1.0</a>
       <a href="/getting-started/">Docs</a>
@@ -79,7 +82,9 @@ const github = "https://github.com/wojtowicz-artur/regpick";
     line-height: 1.1;
   }
   h1 span { color: var(--ink); }
+  p code { color: var(--command); font-size: .92em; }
   p {
+    max-width: 39em;
     color: var(--sl-color-gray-2);
     font-size: clamp(1.05rem, 1.45vw, 1.235rem);
     line-height: 1.52;
@@ -179,8 +184,8 @@ const github = "https://github.com/wojtowicz-artur/regpick";
     .intro { padding: 2.3rem 1rem 1.8rem; }
     .release { gap: .4rem; font-size: clamp(.72rem, 3.2vw, .85rem); }
     .release span { font-size: .94em; }
-    h1 { margin-top: 1.4rem; font-size: clamp(1.88rem, 8.6vw, 2.85rem); }
-    h1 span { display: block; }
+    h1 { margin-top: 1.4rem; font-size: clamp(1.88rem, 8.6vw, 2.85rem); text-wrap: balance; }
+    h1 span { white-space: nowrap; }
     p { margin-block: 1rem 1.55rem; max-width: 28rem; }
     .columns { grid-template-columns: 100%; }
     .actions { gap: .55rem; }

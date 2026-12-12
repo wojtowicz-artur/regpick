@@ -1,13 +1,15 @@
 ---
 title: Getting started
-description: Preview and install a TypeScript utility from a sample registry with Regpick 0.34.0.
+description: Try the button from the demo or copy a small TypeScript utility into your project. See which files you’ll get before you install anything.
 ---
 
-Regpick copies source files into your project so you can edit them. This walkthrough uses Node.js 20.12 or newer. Start in a project directory with a `package.json`. In an empty directory, run `npm init -y` first.
+Regpick is a command-line tool. Give it a registry (a list of components and their files), pick what you want and it copies the source into your project. From there, it’s just code you can edit.
+
+You’ll need Node.js 20.12 or newer. Open a terminal in a project with a `package.json`. Starting in an empty folder? Run `npm init -y` first.
 
 ## Install Regpick 0.34.0
 
-Install the [release package](/releases/regpick-0.34.0.tgz) from this site and check the local version. You can verify the download with its [SHA-256 checksum](/releases/regpick-0.34.0.tgz.sha256).
+This installs the [CLI](/releases/regpick-0.34.0.tgz) as a dev dependency and prints its version. The components come later. Here’s the [SHA-256 checksum](/releases/regpick-0.34.0.tgz.sha256) if you’d like to verify the download.
 
 ```bash frame=none wrap
 npm install --save-dev https://regpick.vercel.app/releases/regpick-0.34.0.tgz
@@ -18,17 +20,35 @@ npm ls regpick --depth=0
 Regpick 0.22.0 can ignore `--dry-run` and `--diff` and still write files. If you already use Regpick, read the [upgrade notes](/changelog/#upgrading-from-0220).
 :::
 
-Run `npx regpick init` if you want to configure output folders or import aliases. This example uses the defaults.
+You can skip `npx regpick init`. It’s there if you want to [change the defaults](/configuration_reference/).
+
+## Want the button from the demo?
+
+Save <a href="/demo.json" download>demo.json</a> next to your `package.json`. Take a look at what Regpick would add.
+
+```bash frame=none wrap
+npx regpick add ./demo.json button --dry-run
+```
+
+In a fresh project you’ll see `src/components/ui/button.tsx` and two packages, `react` and `@types/react`. So far, nothing from the demo has been installed.
+
+If that looks good, run the command without `--dry-run` and review the prompts.
+
+```bash frame=none wrap
+npx regpick add ./demo.json button
+```
+
+Open `src/components/ui/button.tsx`. That’s the whole button. Try adding a little padding.
 
 ## Browse a registry
 
-Download <a href="/registry.json" download>the sample registry</a> and save it as `registry.json` in your project directory.
+Prefer an example without React? Download <a href="/registry.json" download>the sample registry</a> and save it as `registry.json` in your project directory. Here’s how to see what’s in it.
 
 ```bash frame=none wrap
 npx regpick list ./registry.json
 ```
 
-You should see `format-date` and `use-debounce`. The first is a standalone TypeScript utility. The second is a React hook.
+There are two items. `format-date` is a TypeScript utility and `use-debounce` is a React hook. Let’s grab the utility.
 
 ## Preview and install
 
@@ -38,7 +58,7 @@ Check where Regpick would put the utility. In a new project the preview shows `c
 npx regpick add ./registry.json format-date --dry-run
 ```
 
-Install the utility and keep the original source for [three-way merges](/commands_stories/#merge-local-edits).
+Ready to add it? `--save-base` keeps a copy of the original so Regpick can [merge your edits with future updates](/commands_stories/#merge-local-edits).
 
 ```bash frame=none wrap
 npx regpick add ./registry.json format-date --save-base
@@ -54,4 +74,4 @@ Keep the registry at the same path and check for changes.
 npx regpick update --diff
 ```
 
-With the unchanged sample, the CLI reports `No updates found.` Next, [try a local update](/how_to/#try-a-local-update) to see how Regpick handles your edits when the registry changes.
+You’ll probably see `No updates found.` That’s expected. You just installed the version that’s on disk. [Try changing the registry](/how_to/#try-a-local-update) to see how an update works when you’ve edited the file too.

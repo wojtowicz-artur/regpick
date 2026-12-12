@@ -2,7 +2,9 @@
 title: Configuration Reference
 ---
 
-This reference covers [Regpick 0.34.0](/getting-started/). See the [upgrade notes](/changelog/#upgrading-from-0220) if you use an older version.
+You can skip the config file. Give [Regpick 0.34.0](/getting-started/) a local path or a URL and it’ll use the defaults. A config file comes in handy when you’re tired of typing the same URL or you want the files somewhere else.
+
+On an older version? Check the [upgrade notes](/changelog/#upgrading-from-0220) first.
 
 Run `npx regpick init` in your project to create a configuration with the default settings.
 The CLI generates `regpick.config.ts` when it finds a `tsconfig.json`, `regpick.config.cjs`
@@ -42,16 +44,16 @@ at the top level for editor completions and validation.
 
 ## Registry and paths
 
+The [demo button](/#demo) lands in `src/components/ui/button.tsx`. That’s the default folder for components and generic files. Icons go in `src/components/ui/icons`. If a registry specifies a different target, that path usually wins.
+
+When there’s no matching folder or explicit target, Regpick puts the file in `src/` under its original name. A path resolver plugin can change where it goes.
+
 | Setting                         | Default   | Behavior                                                                                                                                                         |
 | ------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `registry.sources`              | `{}`      | Maps an alias to a URL, a local JSON file, or a directory containing `registry.json`. With no source argument, `list` uses the first alias or asks for a source. |
 | `registry.preferManifestTarget` | `true`    | Gives a file's explicit `target` priority. Set to `false` to prefer a matching directory in `resolve.targets`.                                                   |
 | `resolve.targets`               | See below | Maps each registry type to an output directory. Custom mappings merge with the built-in ones.                                                                    |
 | `resolve.aliases`               | `{}`      | Rewrites import prefixes in downloaded files before transform plugins run.                                                                                       |
-
-Components and generic files default to `src/components/ui`. Icons default to
-`src/components/ui/icons`. When no mapping or manifest target applies, regpick uses
-`src/` and the file's basename. A path resolver plugin can change this destination.
 
 ## Installation
 

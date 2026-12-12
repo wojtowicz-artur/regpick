@@ -30,7 +30,9 @@ For a local directory, make sure it contains `registry.json`.
 
 ## Install components
 
-Run `npx regpick add ui` and select components. The CLI resolves registry dependencies,
+You get the source files for the components you pick, plus any components they need. If they need npm packages too, Regpick lists them before you confirm. For a peek at the [demo](/#demo) without writing files, [install Regpick 0.34.0](/getting-started/), download [demo.json](/demo.json) and run `npx regpick add ./demo.json button --dry-run` in the same folder.
+
+To pick from a registry you’ve named `ui`, run `npx regpick add ui`. The CLI resolves registry dependencies,
 plans output paths, and checks for existing files. When `install.overwritePolicy` is
 `"prompt"`, you can overwrite or skip conflicts individually or apply a decision to
 all remaining conflicts.
@@ -104,7 +106,9 @@ package has competing sources that Regpick cannot combine, choose a source in
 
 ## Check for updates
 
-Run `npx regpick update` to group installed components by their original registry.
+Curious what’s changed since you grabbed that button? With [Regpick 0.34.0](/getting-started/), run `npx regpick update button --diff` to see the changes without applying them. Leave out `button` to check everything.
+
+When you’re ready to update, run `npx regpick update`. Regpick groups installed components by their original registry.
 For each file Regpick compares the last installed hash, local content, and transformed
 registry content. Local edits and deletions survive updates to other files. Paths skipped
 during the original installation stay excluded. Use `add --overwrite` to opt back in.
@@ -142,7 +146,9 @@ always show the plan without asking for decisions.
 
 ### Merge local edits
 
-Save a baseline when installing code you plan to customize.
+If you’ve already edited the file, start with `npx regpick update button --diff` on [Regpick 0.34.0](/getting-started/). You can see what changed before deciding what to keep.
+
+If you’re about to install the button, save a copy of the original. Regpick can use it later to tell your edits apart from changes in the registry.
 
 ```bash
 npx regpick add ui button --save-base
