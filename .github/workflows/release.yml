@@ -57,12 +57,38 @@ jobs:
             exit 1
           fi
 
+      # A release commit pushed with its tag already has the intended version.
+      # Retrying that run after an npm failure must not increment it again.
+      - name: Check for an existing release tag
+        id: tagged
+        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ "$(git log -1 --format=%s)" == "chore: release v$version" ]]; then
+            test "$(git rev-parse --verify "refs/tags/v$version^{commit}")" = "$GITHUB_SHA"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test tagged release
+        if: steps.tagged.outputs.publish == 'true'
+        run: |
+          npm run build
+          SKIP_BUILD=1 npm test
+          npm run test:package
+
+      - name: Publish tagged version to npm
+        if: steps.tagged.outputs.publish == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
+
       - name: Configure Git user
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
 
       - name: Run release-it
+        if: steps.tagged.outputs.publish != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
