@@ -15,6 +15,7 @@ import type {
 } from "@/domain/models/index.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
+import { showPreview } from "./preview.js";
 import { commitChanges } from "./commit.js";
 import { prepareFiles } from "./files.js";
 import { checkOwnership } from "./targets.js";
@@ -59,16 +60,25 @@ export const prepareChanges = (
 
 export const applyChanges = (
   command: "add" | "update",
-  cwd: string,
+  flags: AddFlags,
   previous: RegpickLockfile,
   changes: ComponentChange[],
   commands: InstallCommand[],
 ) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
+    const { cwd } = flags;
     const exec = yield* ExecPort;
     const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
     yield* checkOwnership(cwd, previous, plan.next);
+    if (flags.dryRun) {
+      yield* showPreview(plan, Boolean(flags.diff));
+      if (flags.check)
+        return yield* new ValidationError({
+          message: `Updates available for ${changes.length} component(s).`,
+        });
+      return;
+    }
     const conflicts = changes.flatMap((change) =>
       change.files.filter((file) => file.action === "conflict").map((file) => file.path),
     );

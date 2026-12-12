@@ -108,5 +108,3 @@ export const buildRootLayer = (options?: {
 
   return Layer.mergeAll(writer, LockfileLive, JournalLive, RegistryLive, ExecLive);
 };
-
-export const container = buildRootLayer();

@@ -17,6 +17,21 @@ npx regpick init
 npx regpick add <registry-url>
 ```
 
+## Inspect changes
+
+```bash
+npx regpick add ./registry.json button --dry-run
+npx regpick status
+npx regpick doctor
+npx regpick update --diff
+npx regpick update --check
+```
+
+These commands leave project files, dependencies and pending journals untouched.
+Use `update --check` in CI to fail when updates are available or a registry cannot
+be checked. Run `update` to select changes. Conflicting edits require an explicit
+`--overwrite`. See the [command guide](website/src/content/docs/COMMANDS_STORIES.md).
+
 ## Development
 
 See the [architecture guide](website/src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.

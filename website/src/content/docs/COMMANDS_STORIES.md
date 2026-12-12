@@ -70,6 +70,30 @@ which identifies components by registry source and name. Two registries can supp
 a component with the same name if they target separate files. The first entry keeps
 its original key and subsequent entries can have a suffix such as `button#2`.
 
+## Preview changes and inspect the project
+
+```bash
+npx regpick add ui button --dry-run
+npx regpick update --diff
+npx regpick update --check
+npx regpick status
+npx regpick doctor
+```
+
+Use `--dry-run` with `add` or `update` to see the file plan and new dependency
+requests. Add `--diff` to compare current files with transformed registry content.
+It implies `--dry-run`. A conflict in the preview remains unresolved until you
+review the file. The patch can contain local source code, so review it before
+sharing logs. Previews still run your configured registry and transform plugins.
+
+In CI, `update --check` exits with code 0 when no updates are pending. It exits
+with code 1 for pending changes or an error such as a failed registry request.
+
+Use `status` for a local comparison against installed hashes. A modified file is
+a normal part of customizing a component. Use `doctor` to check project state,
+ownership, tracked files and interrupted operations. It exits with code 1 on
+problems. Neither command contacts the original registries or runs recovery.
+
 ## Pack a directory
 
 ```bash

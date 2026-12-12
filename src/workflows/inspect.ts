@@ -1,0 +1,60 @@
+import { Effect } from "effect";
+import path from "node:path";
+import { ValidationError } from "@/core/errors.js";
+import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
+import { LockfilePort } from "@/execution/lockfile/port.js";
+import { FileSystemPort } from "@/interfaces/fs/port.js";
+import { PromptPort } from "@/interfaces/prompt/port.js";
+import { checkOwnership, inspectTargets } from "./targets.js";
+
+export const inspectProject = (cwd: string, command: "status" | "doctor") =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystemPort;
+    const prompt = yield* PromptPort;
+    const lockfile = yield* LockfilePort;
+    const state = yield* lockfile.read(cwd);
+    let problems = 0;
+    for (const file of [PROJECT_LOCK, JOURNAL_NAME]) {
+      if (yield* fs.pathExists(path.join(cwd, file))) {
+        problems++;
+        yield* prompt.warn(
+          `${file} present. A write may be active or interrupted. Check again after it completes.`,
+        );
+      }
+    }
+    yield* checkOwnership(cwd, state, state);
+    const entries = Object.entries(state.components);
+    if (!entries.length) yield* prompt.info("No components installed.");
+    for (const [key, record] of entries) {
+      yield* prompt.log(
+        `${record.name ?? key} @ ${record.version ?? "unknown"} (${record.source ?? "missing registry source"})`,
+      );
+      if (!record.source) problems++;
+      const { snapshots } = yield* inspectTargets(
+        cwd,
+        record.files.map((file) => file.path),
+      );
+      for (const file of record.files) {
+        const current = snapshots.get(file.path)!.hash;
+        const status =
+          current === null
+            ? "missing"
+            : !file.hash
+              ? "unknown"
+              : current === file.hash
+                ? "clean"
+                : "modified";
+        if (status === "missing" || status === "unknown") problems++;
+        if (command === "status" || status !== "clean")
+          yield* prompt.log(`  ${status.padEnd(10)} ${file.path}`);
+      }
+      for (const file of record.skippedPaths ?? []) yield* prompt.log(`  skipped    ${file}`);
+    }
+    if (command === "doctor") {
+      if (problems)
+        return yield* new ValidationError({
+          message: `Found ${problems} project issue(s). Review the entries above.`,
+        });
+      yield* prompt.success("Project checks passed.");
+    }
+  });

@@ -74,7 +74,7 @@ export const updateWorkflow = ({ flags }: UpdateIntent) =>
     if (!updates.length) return yield* prompt.info("No updates found.");
 
     let approved = updates;
-    if (!flags.all && !flags.yes) {
+    if (!flags.dryRun && !flags.all && !flags.yes) {
       const selected = yield* prompt.multiselect({
         message: "Select components to update, including their required dependencies",
         options: updates.map(({ item, source }, i) => ({
@@ -85,15 +85,18 @@ export const updateWorkflow = ({ flags }: UpdateIntent) =>
       approved = includeDependencies(updates, selected);
     }
     if (!approved.length) return yield* prompt.info("No updates approved.");
-    const commands = yield* approveDependencies(
-      {
-        dependencies: [...new Set(approved.flatMap((change) => change.packages.dependencies))],
-        devDependencies: [
-          ...new Set(approved.flatMap((change) => change.packages.devDependencies)),
-        ],
-      },
-      flags,
-    );
-    yield* applyChanges("update", flags.cwd, previous, approved, commands);
+    const commands = flags.dryRun
+      ? []
+      : yield* approveDependencies(
+          {
+            dependencies: [...new Set(approved.flatMap((change) => change.packages.dependencies))],
+            devDependencies: [
+              ...new Set(approved.flatMap((change) => change.packages.devDependencies)),
+            ],
+          },
+          flags,
+        );
+    yield* applyChanges("update", flags, previous, approved, commands);
+    if (flags.dryRun) return;
     yield* prompt.success(`Updated ${approved.length} components.`);
   });

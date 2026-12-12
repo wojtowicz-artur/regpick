@@ -41,10 +41,17 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags) =>
       fs.pathExists(write.absoluteTarget),
     );
     const policy = resolveOverwritePolicy(flags, config.install.overwritePolicy);
-    const { skipped } = yield* prompt.resolveConflicts(conflicts, policy);
+    const { skipped } = flags.dryRun
+      ? { skipped: policy === "skip" ? conflicts : [] }
+      : yield* prompt.resolveConflicts(conflicts, policy);
+    if (flags.dryRun)
+      for (const file of skipped) yield* prompt.log(`skip     ${file.relativeTarget}`);
     const approved = excludeSkippedWrites(plan, skipped);
-    if (!flags.yes && approved.plannedWrites.length) yield* prompt.confirmInstall(approved);
+    if (!flags.dryRun && !flags.yes && approved.plannedWrites.length)
+      yield* prompt.confirmInstall(approved);
 
-    const installCommands = yield* approveDependencies(approved.dependencyPlan, flags);
+    const installCommands = flags.dryRun
+      ? []
+      : yield* approveDependencies(approved.dependencyPlan, flags);
     return { ...approved, skipped, installCommands } satisfies ResolvedPlan;
   });

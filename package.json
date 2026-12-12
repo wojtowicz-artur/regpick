@@ -64,6 +64,7 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.1.0",
+    "diff": "^9.0.0",
     "effect": "^3.19.19",
     "execa": "^8.0.1",
     "jiti": "^2.6.1",

@@ -5,7 +5,8 @@ import { CommandContextTag } from "@/core/context.js";
 import { type AppError, toAppError } from "@/core/errors.js";
 import { withProjectLock } from "@/execution/projectLock.js";
 import { recoverPending } from "@/workflows/recover.js";
-import { container } from "@/interfaces/bootstrap/container.js";
+import { inspectProject } from "@/workflows/inspect.js";
+import { buildRootLayer } from "@/interfaces/bootstrap/container.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { addWorkflow } from "@/workflows/add/workflow.js";
@@ -20,7 +21,9 @@ Usage:
   regpick init
   regpick list [registry-name-or-url]
   regpick add <registry-name-or-url> [components...]
-  regpick update
+  regpick update [--diff | --check]
+  regpick status
+  regpick doctor
   regpick pack <directory> [manifest.json]
 
 Options:
@@ -29,6 +32,9 @@ Options:
   --all                  Select all items in add or update
   --select=a,b,c         Select explicit names for add (alias --components)
   --overwrite            Replace conflicting files even when configured to skip
+  --dry-run              Preview add or update without writing files or running installs
+  --diff                 Preview changes with a unified diff (implies --dry-run)
+  --check                Preview updates and exit nonzero if changes are pending
   --yes                  Skip confirmation prompts where safe
   --help                 Show this help
 `);
@@ -62,13 +68,22 @@ function run() {
     }
     const context = { cwd: intent.flags.cwd, command: intent.command };
 
+    const readOnly =
+      intent.command === "list" ||
+      intent.command === "status" ||
+      intent.command === "doctor" ||
+      ("dryRun" in intent.flags && intent.flags.dryRun);
     console.log(styleText("cyan", "regpick"));
 
     const executeCommand = Effect.gen(function* () {
       const prompt = yield* PromptPort;
-      if (intent.command !== "list") yield* recoverPending(context.cwd);
+      if (!readOnly) yield* recoverPending(context.cwd);
 
       switch (intent.command) {
+        case "status":
+        case "doctor":
+          yield* inspectProject(intent.flags.cwd, intent.command);
+          break;
         case "add":
           yield* addWorkflow(intent);
           break;
@@ -90,10 +105,10 @@ function run() {
     });
 
     const program = executeCommand.pipe(
-      Effect.provide(container),
+      Effect.provide(buildRootLayer({ signal: abortController.signal })),
       Effect.provideService(CommandContextTag, context),
     );
-    yield* intent.command === "list" ? program : withProjectLock(context.cwd, program);
+    yield* readOnly ? program : withProjectLock(context.cwd, program);
   });
 }
 

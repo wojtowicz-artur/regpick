@@ -5,6 +5,9 @@ import type { CommandIntent } from "@/domain/models/intent.js";
 import { parseSelectedNames } from "@/domain/selection.js";
 
 const options = {
+  "dry-run": { type: "boolean" },
+  diff: { type: "boolean" },
+  check: { type: "boolean" },
   cwd: { type: "string" },
   yes: { type: "boolean", short: "y" },
   all: { type: "boolean", short: "a" },
@@ -16,11 +19,13 @@ const options = {
 } as const;
 
 const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof options)[]> = {
-  add: ["yes", "all", "overwrite", "select", "components"],
+  doctor: [],
+  status: [],
+  add: ["dry-run", "diff", "yes", "all", "overwrite", "select", "components"],
   init: ["yes", "force"],
   list: [],
   pack: ["force"],
-  update: ["yes", "all", "overwrite"],
+  update: ["dry-run", "diff", "check", "yes", "all", "overwrite"],
 };
 
 function parseOptions(args: string[]) {
@@ -53,7 +58,17 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
   }
   const cwd = path.resolve(values.cwd ?? ".");
   const { yes, all, force, overwrite } = values;
+  const preview = {
+    dryRun: values["dry-run"] || values.diff || values.check,
+    diff: values.diff,
+    check: values.check,
+  };
   switch (command) {
+    case "status":
+    case "doctor":
+      if (source !== undefined)
+        throw new ValidationError({ message: `Run ${command} without arguments.` });
+      return { command, flags: { cwd } };
     case "init":
       if (source !== undefined)
         throw new ValidationError({ message: "Use init --cwd to select a project directory." });
@@ -73,7 +88,7 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
         throw new ValidationError({ message: "Choose either --all or specific components." });
       if (!components.length && (values.select || values.components))
         throw new ValidationError({ message: "Expected a non-empty list of component names." });
-      return { command, source, flags: { cwd, yes, all, overwrite, components } };
+      return { command, source, flags: { cwd, yes, all, overwrite, components, ...preview } };
     }
     case "pack":
       if (!source || rest.length > 1)
@@ -89,6 +104,6 @@ export function parseCliArgs(args: string[]): CommandIntent | null {
         throw new ValidationError({
           message: "Run update without component names to select changes.",
         });
-      return { command, flags: { cwd, yes, all, overwrite } };
+      return { command, flags: { cwd, yes, all, overwrite, ...preview } };
   }
 }

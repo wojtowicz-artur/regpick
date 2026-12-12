@@ -1,4 +1,10 @@
-export type AddFlags = {
+export type PlanFlags = {
+  dryRun?: boolean;
+  diff?: boolean;
+  check?: boolean;
+};
+
+export type AddFlags = PlanFlags & {
   cwd: string;
   yes?: boolean;
   overwrite?: boolean;
@@ -12,7 +18,7 @@ export type AddIntent = {
 };
 
 export type UpdateIntent = {
-  flags: { cwd: string; yes?: boolean; overwrite?: boolean; all?: boolean };
+  flags: PlanFlags & { cwd: string; yes?: boolean; overwrite?: boolean; all?: boolean };
 };
 
 export type InitIntent = {
@@ -31,6 +37,7 @@ export type PackIntent = {
 };
 
 export type CommandIntent =
+  | { command: "status" | "doctor"; flags: { cwd: string } }
   | ({ command: "add" } & AddIntent)
   | ({ command: "init" } & InitIntent)
   | ({ command: "list" } & ListIntent)
