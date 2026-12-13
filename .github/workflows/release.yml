@@ -141,24 +141,29 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts --no-fund --no-audit
-      - name: Wait for the public dist-tag
+      - name: Wait for npm latest and its tarball
         run: |
           expected=$(node -p "require('./package.json').version")
-          # npm can acknowledge a publish before public registry reads catch up.
-          # Keep retries here so a slow registry never triggers another publish.
+          # Both the metadata and the tarball can lag behind a successful publish.
+          # Retry reads only. The actual installation uses its own empty cache.
           deadline=$((SECONDS + 900))
           delay=5
           while (( SECONDS < deadline )); do
             version=$(npm view regpick@latest version --prefer-online --fetch-retries=0 --fetch-timeout=10000 || true)
-            if [[ "$version" = "$expected" ]]; then
-              echo "Public regpick@latest resolves to $expected."
+            if [[ "$version" != "$expected" ]]; then
+              echo "Expected $expected, got ${version:-no version}."
+            elif npm pack "regpick@$expected" --pack-destination "$RUNNER_TEMP" --ignore-scripts \
+              --prefer-online --fetch-retries=0 --fetch-timeout=15000 --silent; then
+              echo "Public regpick@latest resolves to $expected and the tarball is available."
               exit 0
+            else
+              echo "Found $expected but could not download its tarball."
             fi
-            echo "Expected $expected, got ${version:-no version}. Checking again in ${delay}s."
+            echo "Checking again in ${delay}s."
             sleep "$delay"
             if (( delay < 30 )); then delay=$((delay + 5)); fi
           done
-          echo "::error::Public regpick@latest does not resolve to $expected. Re-run only the failed verification job once the registry catches up."
+          echo "::error::Could not fetch regpick@latest at $expected. Re-run only the failed verification job once the registry catches up."
           exit 1
       - name: Install npm latest and verify the CLI and SDK
         run: npm run test:package -- --published
