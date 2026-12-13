@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.41.0](/changelog/) uses one execution plan to check and apply approved changes to files, CSS variables and packages. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.42.0](/changelog/) can manage individual JSON properties alongside source files, CSS variables and packages. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Define the public API
 
