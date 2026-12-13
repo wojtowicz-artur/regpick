@@ -8,6 +8,8 @@ import { computeHash } from "@/core/hash.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { FileSystemError, InstallError, UserCancelled } from "@/core/errors.js";
 import { planComponent } from "@/domain/changeSet.js";
+import { installationExecution } from "@/engine/executionPlan.js";
+import { preparePackages } from "@/project/packages.js";
 import { planInstallation } from "../changes.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
@@ -88,7 +90,11 @@ describe("installation steps", () => {
     };
     const request = planComponent("registry.json", item, undefined, [], [], "add", false);
     const result = await Effect.runPromise(
-      approveDependencies(request.packages, { cwd }).pipe(
+      Effect.gen(function* () {
+        const execution = yield* preparePackages(request.packages, { cwd });
+        const allowed = yield* approveDependencies(request.packages, { cwd }, execution);
+        return { allowed, commands: execution.commands };
+      }).pipe(
         Effect.provideService(ConfigTag, config),
         Effect.provideService(PromptPort, prompt),
         Effect.provide(createNodeFileSystemLive()),
@@ -97,7 +103,7 @@ describe("installation steps", () => {
     expect(detect).toHaveBeenCalledOnce();
     expect(prompt.confirmDependencyInstall).toHaveBeenCalledWith(["react"], [], "custom");
     expect(buildInstallCommands).toHaveBeenCalledWith(["react"], []);
-    expect(result).toEqual(commands);
+    expect(result).toEqual({ allowed: true, commands });
   });
 
   it("stops on cancellation before asking to install dependencies", async () => {
@@ -118,6 +124,7 @@ describe("installation steps", () => {
 
   it.each([
     "success",
+    "packages declined",
     "journal failure",
     "flush failure",
     "lockfile failure",
@@ -148,17 +155,33 @@ describe("installation steps", () => {
     const result = await Effect.runPromise(
       commitChanges({
         command: "add",
-        sheets,
-        plan,
-        installDependencies: record("deps").pipe(
-          Effect.andThen(
-            scenario === "deps failure"
-              ? Effect.fail(new InstallError({ message: "install failed" }))
-              : Effect.void,
-          ),
-        ),
+        cwd,
+        previous,
+        next: plan.next,
+        executionPlan: installationExecution(plan, sheets, {
+          kind: "install",
+          manager: "npm",
+          commands: [{ command: "npm", args: ["install", "react"] }],
+        }),
+        allowOutside: false,
+        installPackages:
+          scenario === "packages declined"
+            ? undefined
+            : (target, commands) => {
+                expect(calls.at(-1)).toBe("commit_lockfile");
+                return Effect.gen(function* () {
+                  expect(target).toBe(cwd);
+                  expect(commands).toEqual([{ command: "npm", args: ["install", "react"] }]);
+                  yield* record("deps").pipe(
+                    Effect.andThen(
+                      scenario === "deps failure"
+                        ? Effect.fail(new InstallError({ message: "install failed" }))
+                        : Effect.void,
+                    ),
+                  );
+                });
+              },
       }).pipe(
-        Effect.provideService(ConfigTag, cwdConfig),
         Effect.provideService(JournalPort, {
           read: () => Effect.succeed(null),
           write: (entry) => {
@@ -194,7 +217,7 @@ describe("installation steps", () => {
     expect(entries[0].backups).toEqual([
       { path: "old.ts", before: computeHash("original"), after: computeHash("updated") },
     ]);
-    expect(entries[0].installDependencies).toBe(true);
+    expect(entries[0].installDependencies).toBe(scenario !== "packages declined");
     expect(entries[0].lockfileWasAbsent).toBe(true);
     const steps = [
       "journal",
@@ -202,12 +225,12 @@ describe("installation steps", () => {
       "commit_files",
       "lockfile",
       "commit_lockfile",
-      "deps",
-      "reconcile_deps",
+      ...(scenario === "packages declined" ? [] : ["deps", "reconcile_deps"]),
       "clear",
     ];
-    const lastStep = scenario === "success" ? "clear" : scenario.split(" ")[0];
-    expect(result._tag).toBe(scenario === "success" ? "Success" : "Failure");
+    const success = scenario === "success" || scenario === "packages declined";
+    const lastStep = success ? "clear" : scenario.split(" ")[0];
+    expect(result._tag).toBe(success ? "Success" : "Failure");
     expect(calls).toEqual(steps.slice(0, steps.indexOf(lastStep) + 1));
   });
 });

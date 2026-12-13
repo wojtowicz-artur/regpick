@@ -1,7 +1,8 @@
 import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
-import type { InstallCommand } from "@/sdk/PackageManagerPlugin.js";
+import type { InstallationExecution } from "@/engine/executionPlan.js";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import type { Installation } from "@/workflows/changes.js";
 import { commitChanges } from "@/workflows/commit.js";
@@ -26,13 +27,13 @@ export function checkInstallation(pending: Installation) {
 
 export const writeInstallation = (
   command: "add" | "update",
-  pending: Installation,
+  pending: Installation & { executionPlan: InstallationExecution },
   saveBase: boolean,
-  commands: readonly InstallCommand[],
+  approvePackages: boolean,
 ) =>
   Effect.gen(function* () {
     yield* checkInstallation(pending);
-    const { plan, bases, declarations } = pending;
+    const { plan, bases, declarations, executionPlan } = pending;
     const { cwd } = plan;
     if (!isDeepStrictEqual(declarations, yield* readDeclaredPackages(cwd)))
       return yield* new ValidationError({
@@ -40,13 +41,17 @@ export const writeInstallation = (
       });
     if (saveBase || bases.some((change) => change.record.portableBases))
       yield* saveBases(cwd, bases, Boolean(saveBase));
-    const installDependencies = commands.length
-      ? (yield* ExecPort).installPackages(cwd, commands)
-      : undefined;
+    const installPackages =
+      approvePackages && executionPlan.packages.kind === "install"
+        ? (yield* ExecPort).installPackages
+        : undefined;
     yield* commitChanges({
       command,
-      plan,
-      sheets: pending.sheets,
-      installDependencies,
+      cwd,
+      previous: plan.previous,
+      next: plan.next,
+      executionPlan,
+      installPackages,
+      allowOutside: (yield* ConfigTag).install.allowOutsideProject,
     });
   });

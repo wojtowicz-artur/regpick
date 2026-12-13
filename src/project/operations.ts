@@ -4,7 +4,7 @@ import type { Decision } from "@/engine/review.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import type { ProjectContext } from "@/projectOptions.js";
 import { registryLayer } from "@/registryLayer.js";
-import { stylesheetInputs } from "@/workflows/stylesheets.js";
+import { deletionBackups, stylesheetInputs } from "@/engine/executionPlan.js";
 import { fingerprint } from "./approval.js";
 import type { Operation } from "./contract.js";
 import { trackingForProject, removalForProject } from "./read.js";
@@ -30,13 +30,14 @@ export const planOperation = (
       const pending = yield* removalForProject({
         flags: { cwd, registry: request.registry, components: [...new Set(request.components)] },
       });
+      const { result, root, snapshots } = pending.inspection;
       const planId = fingerprint({
         format: "regpick.remove.v1",
         request,
         previous: pending.lockHash,
         next: pending.next,
-        inspection: pending.inspection,
-        ...(pending.sheets.length && { stylesheets: stylesheetInputs(pending.sheets) }),
+        inspection: { result, root, snapshots, backups: deletionBackups(pending.executionPlan) },
+        ...stylesheetInputs(pending.executionPlan),
       });
       return { kind: "remove", status: "ready", planId, pending, ...metadata } as const;
     }
@@ -68,7 +69,7 @@ export const planOperation = (
         config,
         previous: previous.hash,
         commit: result.commit,
-        ...(pending.sheets.length && { stylesheets: stylesheetInputs(pending.sheets) }),
+        ...stylesheetInputs(pending.executionPlan),
         components: result.components.map(({ files, ...component }) => ({
           ...component,
           files: files.map((file) => ({ ...file, diff: undefined })),
@@ -92,7 +93,7 @@ export const planOperation = (
         config: yield* ConfigTag,
         saveBase: !!input.saveBase,
         planId: result.pending.planId,
-        execution: result.pending.execution,
+        execution: result.pending.executionPlan.packages,
       };
     }).pipe(Effect.provide(registryLayer(context, signal)));
   });

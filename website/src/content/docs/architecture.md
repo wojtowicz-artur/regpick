@@ -29,6 +29,7 @@ engine. Only the terminal adapter displays menus.
 | `src/domain/resources.ts` | Index file, CSS variable and package requirements before and after each operation. |
 | `src/workflows/resources.ts` | Prepare the same index and ownership checks for project operations, status and doctor. |
 | `src/engine/handlers.ts` | Bind each resource kind to its typed input and decision. |
+| `src/engine/executionPlan.ts` | Turn reviewed changes into the operations used by approval, execution and recovery. |
 | `src/engine/resourcePlan.ts` | Collect reviewed file writes, check removals and combine package decisions in request order. |
 | `src/engine/ownership.ts` | Check exclusive file ownership and collisions between files and shared declarations. |
 | `src/engine/css.ts` | Decide whether owners agree on a value and which edits the local declaration permits. |
@@ -123,6 +124,34 @@ and test the policy in isolation. Then connect the host to the relevant
 project operations. If a new operation writes data, cover approval, replay,
 local edits and recovery before enabling it. The contract tests are in
 `src/engine/__tests__/handlers.test.ts`.
+
+## Execution plans
+
+A resource handler decides what should happen to one resource. The engine
+then builds an internal `ExecutionPlan` for the whole command. For example,
+two declaration changes in one stylesheet produce a single file replacement.
+An unchanged stylesheet still contributes a hash that the writer must verify.
+
+| `ResourceOperation` | What the host checks | What the writer can do |
+| --- | --- | --- |
+| `check` | Resolved destination and previous hash | Verify that the reviewed input is still current. |
+| `write` | Destination, previous hash and planned content | Write one file and record its expected result for recovery. |
+| `delete` | Explicit removal, resolved destination, previous hash and permissions | Remove one intact file and keep its recovery record. |
+| `install` | Selected manager, exact arguments and separate package consent | Run the approved commands after committing the lockfile. |
+
+The SDK returns a reference and the package command preview. The internal
+plan stays in memory. Applying a reference rebuilds the plan under the project
+lock and compares its digest with the approval. The terminal can also decline
+package installation on an ordinary install. A reviewed update that requires
+packages stops if permission is missing.
+
+Installations and removals share the journal writer in
+`src/workflows/commit.ts`. On removal, stylesheet writes precede file
+deletions. Only deletions produce a null after-hash. Replacing a stylesheet
+with an empty string produces the SHA-256 of an empty file. Tracking allows
+only check operations on project sources and uses its existing metadata-only
+commit path. These constraints are covered by
+`src/engine/__tests__/executionPlan.test.ts` and the workflow tests.
 
 ## Shared declarations
 

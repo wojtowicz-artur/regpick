@@ -1,4 +1,4 @@
-import type { PackageExecution } from "@/project/packages.js";
+import type { InstallationExecution } from "@/engine/executionPlan.js";
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec } from "@/domain/dependencies.js";
@@ -114,7 +114,7 @@ export type Installation = {
   plan: ChangeSet;
   sheets: StylesheetPlan[];
   planId?: string;
-  execution?: PackageExecution;
+  executionPlan?: InstallationExecution;
   candidate?: CandidateReview;
   bases: ComponentChange[];
   declarations: ReadonlyMap<string, string>;

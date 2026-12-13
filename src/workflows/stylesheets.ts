@@ -29,16 +29,6 @@ export function cssView(sheets: readonly StylesheetPlan[], diff = false) {
   return cssVariables.length ? { cssVariables } : {};
 }
 
-export const stylesheetWrites = (sheets: readonly StylesheetPlan[]) =>
-  sheets.flatMap(({ id, content }) => (content === undefined ? [] : [{ id, content }]));
-
-export const stylesheetInputs = (sheets: readonly StylesheetPlan[]) =>
-  sheets.map(({ path, before, content }) => ({
-    path,
-    before,
-    after: content === undefined ? before.hash : computeHash(content),
-  }));
-
 export const planStylesheets = (cwd: string, variables: ResourceIndex["variables"]) =>
   Effect.gen(function* () {
     const groups = yield* Effect.try({

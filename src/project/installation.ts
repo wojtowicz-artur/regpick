@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import type { ComponentChange } from "@/domain/changeSet.js";
+import { installationExecution } from "@/engine/executionPlan.js";
 import type { Decision } from "@/engine/review.js";
 import { noChanges, planInstallation } from "@/workflows/changes.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
@@ -42,7 +43,8 @@ export const finishInstallation = (
     const pending = yield* planInstallation(flags.cwd, session.previous, scope, skipped);
     if (session.kind === "update" && session.candidate)
       return { ...pending, candidate: session.candidate };
-    const execution = yield* preparePackages(pending.packages, flags);
-    const planId = yield* installationPlanId(flags, pending, execution, decisions, session);
-    return { ...pending, execution, planId };
+    const packages = yield* preparePackages(pending.packages, flags);
+    const executionPlan = installationExecution(pending.plan, pending.sheets, packages);
+    const planId = yield* installationPlanId(flags, pending, executionPlan, decisions, session);
+    return { ...pending, executionPlan, planId };
   });

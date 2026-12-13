@@ -8,6 +8,7 @@ import type { TrackingFile, TrackingResult } from "@/domain/models/results.js";
 import { type ComponentLockItem } from "@/domain/models/state.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import type { InstallationHistory } from "@/execution/history.js";
+import { trackingExecution } from "@/engine/executionPlan.js";
 import { classifyTracking } from "@/engine/tracking.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { configIdentity } from "./approval.js";
@@ -119,17 +120,15 @@ export const planTracking = (intent: TrackIntent, history?: InstallationHistory)
     const installation =
       status === "ready" ? yield* planInstallation(cwd, previous.value, changes) : undefined;
     const sheets = installation?.sheets ?? [];
-    if (sheets.some((sheet) => sheet.content !== undefined))
-      return yield* new ValidationError({
-        message: "Tracking requires matching cssVars in the working tree. Review add --diff first.",
-      });
+    const executionPlan = trackingExecution(candidates, sheets);
+    if (executionPlan instanceof ValidationError) return yield* executionPlan;
     return {
       result: { ...result, ...cssView(sheets) },
       previous,
       next: installation?.plan.next,
       changes,
       candidates,
-      sheets,
+      executionPlan,
       config: configIdentity(config),
     };
   });

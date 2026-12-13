@@ -63,7 +63,7 @@ export function openWriter(options: RegpickOptions = {}): Writer {
               result.kind,
               result.pending,
               result.saveBase,
-              execution.commands,
+              consent.packages === "allow",
             ).pipe(
               Effect.provideService(ConfigTag, result.config),
               Effect.provideService(ExecPort, ExecService),

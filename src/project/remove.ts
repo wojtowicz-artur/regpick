@@ -4,10 +4,11 @@ import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { RemoveIntent } from "@/domain/models/intent.js";
 import type { RemovalFile, RemovalResult } from "@/domain/models/results.js";
-import { isStatePath, type ComponentLockItem, type FileBackup } from "@/domain/models/state.js";
+import { isStatePath, type ComponentLockItem } from "@/domain/models/state.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import type { ResourceIndex } from "@/domain/resources.js";
 import { selectRemoval } from "@/domain/removePlan.js";
+import { removalExecution, type Deletion } from "@/engine/executionPlan.js";
 import { planFileRemoval } from "@/engine/resourcePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
@@ -25,7 +26,7 @@ export const inspectRemoval = (
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const { resolved: root } = yield* fs.inspectPath(cwd);
-    const backups: FileBackup[] = [];
+    const deletions: Deletion[] = [];
     const components: RemovalResult["components"] = [];
     const paths = new Set<string>();
     const snapshots = [];
@@ -76,10 +77,11 @@ export const inspectRemoval = (
                 message: `Duplicate removal target: ${file.path}`,
               });
             paths.add(target.resolved);
-            backups.push({
+            deletions.push({
+              kind: "delete",
               path: relative,
+              resolved: target.resolved,
               before: decision.before,
-              after: null,
               mode: target.mode,
             });
           }
@@ -101,7 +103,7 @@ export const inspectRemoval = (
       components,
       ...cssView(sheets),
     };
-    return { result, backups, root, snapshots };
+    return { result, deletions, root, snapshots };
   });
 
 export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, string>) =>
@@ -111,7 +113,8 @@ export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, str
     const { selected, next: proposed } = yield* selectRemoval(previous, flags, sources);
     const { resources, sheets, next } = yield* prepareResources(flags.cwd, previous, proposed);
     const inspection = yield* inspectRemoval(flags.cwd, selected, sheets, resources.files);
-    return { previous, next, selected, inspection, lockHash, sheets, resources };
+    const executionPlan = removalExecution(sheets, inspection.deletions);
+    return { previous, next, selected, inspection, lockHash, sheets, resources, executionPlan };
   });
 
 export type Removal = Effect.Success<ReturnType<typeof planRemoval>>;

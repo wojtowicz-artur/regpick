@@ -19,15 +19,14 @@ export const assertNoPendingOperation = (cwd: string) =>
 
 export const writeTracking = (
   cwd: string,
-  { next, previous, changes, candidates, sheets }: TrackingPlan,
+  { next, previous, changes, executionPlan }: TrackingPlan,
 ) =>
   Effect.gen(function* () {
     if (!next)
       return yield* new ValidationError({
         message: "Only verified, new components can be tracked.",
       });
-    for (const change of candidates) for (const file of change.files) yield* readPlannedFile(file);
-    for (const sheet of sheets) yield* readPlannedFile(sheet);
+    for (const target of executionPlan.targets) yield* readPlannedFile(target);
     yield* assertNoPendingOperation(cwd);
     const lock = yield* LockfilePort;
     if ((yield* lock.read(cwd)).hash !== previous.hash)

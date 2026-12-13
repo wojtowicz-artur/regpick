@@ -2,7 +2,13 @@ import { Effect } from "effect";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import type { ChangeSet } from "@/domain/changeSet.js";
+import {
+  deletionBackups,
+  type InstallationExecution,
+  type RemovalExecution,
+} from "@/engine/executionPlan.js";
+import { FileSystemPort } from "@/execution/fs/port.js";
+import type { ExecPort } from "@/execution/exec/port.js";
 import { ValidationError, type FileSystemError, type InstallError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import {
@@ -15,8 +21,7 @@ import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
 import { serializeState } from "@/execution/stateFile.js";
-import { stylesheetWrites, type StylesheetPlan } from "./stylesheets.js";
-import { inspectInstallTargets } from "./targets.js";
+import { inspectTargets } from "./targets.js";
 
 type ProjectChange = {
   command: JournalEntry["command"];
@@ -30,7 +35,7 @@ type ProjectChange = {
   installDependencies?: Effect.Effect<void, InstallError>;
 };
 
-export const commitProjectChange = ({
+const commitProjectChange = ({
   command,
   cwd,
   previous,
@@ -85,41 +90,65 @@ export const commitProjectChange = ({
     yield* journal.clear(cwd, id);
   });
 
-export const commitChanges = ({
-  command,
-  plan: { cwd, mutations, previous, next, changes },
-  sheets,
-  installDependencies,
-}: {
-  command: "add" | "update";
-  plan: ChangeSet;
-  sheets: readonly StylesheetPlan[];
-  installDependencies?: Effect.Effect<void, InstallError>;
-}) =>
+type Commit = Pick<ProjectChange, "cwd" | "previous" | "next"> &
+  (
+    | {
+        command: "add" | "update";
+        executionPlan: InstallationExecution;
+        installPackages?: (typeof ExecPort.Service)["installPackages"];
+        allowOutside: boolean;
+      }
+    | { command: "remove"; executionPlan: RemovalExecution }
+  );
+
+// A write and a check both guard the approved snapshot. Only an explicit
+// deletion from a removal plan can add a null after-hash to the journal.
+export const commitChanges = (input: Commit) =>
   Effect.gen(function* () {
+    const { command, cwd, previous, next, executionPlan } = input;
+    const fs = yield* FileSystemPort;
     const writer = yield* FileWriter;
-    const all = [...changes.flatMap((change) => change.files), ...sheets];
-    const { backups, snapshots, checked, plannedHashes, hasExternalFiles } =
-      yield* inspectInstallTargets(
-        cwd,
-        all.map((file) => file.id),
-        [...mutations.values(), ...stylesheetWrites(sheets)],
-      );
-    for (const file of all) {
-      if (!isDeepStrictEqual(file.before, snapshots.get(file.id)))
+    const { targets } = executionPlan;
+    const deletions = executionPlan.kind === "removal" ? executionPlan.deletions : [];
+    const { backups, snapshots, checked, plannedHashes, hasExternalFiles } = yield* inspectTargets(
+      cwd,
+      targets.map((op) => op.id),
+      Effect.succeed(input.command !== "remove" && input.allowOutside),
+      targets.filter((op) => op.kind === "write"),
+    );
+    for (const target of targets) {
+      if (!isDeepStrictEqual(target.before, snapshots.get(target.id)))
         return yield* new ValidationError({
-          message: `Target changed while planning: ${file.path}. Retry the command.`,
+          message:
+            command === "remove"
+              ? "Stylesheet changed while planning. Retry remove."
+              : `Target changed while planning: ${target.path}. Retry the command.`,
         });
     }
+    const deleted = executionPlan.kind === "removal" ? deletionBackups(executionPlan) : [];
+    const install = input.command === "remove" ? undefined : input.installPackages;
+    const packages = executionPlan.kind === "installation" ? executionPlan.packages : undefined;
+    const installDependencies =
+      install && packages?.kind === "install"
+        ? Effect.suspend(() => install(cwd, packages.commands))
+        : undefined;
     yield* commitProjectChange({
       command,
       cwd,
       previous,
       next,
-      backups,
+      backups: [...deleted, ...backups],
       plannedHashes,
       hasExternalFiles,
-      mutateFiles: (id) => writer.write(checked, id),
+      mutateFiles: (id) =>
+        Effect.andThen(
+          writer.write(checked, id),
+          Effect.forEach(
+            deletions,
+            (op) => fs.removeProjectFile(cwd, op.path, op.before, { expectedPath: op.resolved }),
+            { discard: true },
+          ),
+        ),
       installDependencies,
     });
   });

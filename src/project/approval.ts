@@ -7,10 +7,9 @@ import { componentsSource } from "@/domain/namespaces.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
-import { stylesheetInputs } from "@/workflows/stylesheets.js";
+import { stylesheetInputs, type InstallationExecution } from "@/engine/executionPlan.js";
 import type { Installation } from "@/workflows/changes.js";
 import type { Decision } from "@/engine/review.js";
-import type { PackageExecution } from "./packages.js";
 
 // Preserve operation and dependency order but ignore object property order.
 // The digest is an equality check. It never grants permission to apply a plan.
@@ -53,7 +52,7 @@ export type ApprovalScope =
 export const installationPlanId = (
   flags: UpdateIntent["flags"],
   pending: Installation,
-  execution: PackageExecution,
+  executionPlan: InstallationExecution,
   decisions: readonly Decision[],
   operation: ApprovalScope,
 ) =>
@@ -83,6 +82,9 @@ export const installationPlanId = (
         ? computeHash(yield* fs.readFile(file))
         : null;
     }
+    const files = new Map(
+      executionPlan.targets.filter((op) => op.resource === "file").map((op) => [op.id, op]),
+    );
     const scope = bases.map((change) => ({
       source: change.source,
       item: {
@@ -103,7 +105,7 @@ export const installationPlanId = (
       record: change.record,
       detached: change.detached,
       files: change.files.map((file) => {
-        const mutation = plan.mutations.get(file);
+        const target = files.get(file.id);
         return {
           path: file.path,
           target: path.relative(root, file.before.resolved).split(path.sep).join("/"),
@@ -111,14 +113,14 @@ export const installationPlanId = (
           issue: file.mergeIssue,
           before: file.before.hash,
           incoming: file.hash,
-          after: mutation ? computeHash(mutation.content) : file.before.hash,
+          after: target ? target.after : file.before.hash,
         };
       }),
     }));
     return fingerprint({
       format: operation.kind === "add" ? "regpick.add.v1" : "regpick.update.v2",
       ...(operation.kind === "add" && { skippedInputs: operation.skippedInputs }),
-      execution,
+      execution: executionPlan.packages,
       decisions: [...decisions].sort((a, b) => a.id.localeCompare(b.id)),
       options: {
         merge: !!flags.merge,
@@ -132,7 +134,7 @@ export const installationPlanId = (
       },
       project: { ...configIdentity(config), configFiles },
       previous: plan.previous,
-      ...(pending.sheets.length && { stylesheets: stylesheetInputs(pending.sheets) }),
+      ...stylesheetInputs(executionPlan),
       scope,
       packages,
       warnings,
