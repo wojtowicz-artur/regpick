@@ -1,5 +1,5 @@
 import type { CommandIntent } from "@/domain/models/intent.js";
-import { helpCommand, supportedOptions, type OptionName } from "./parser.js";
+import { helpCommand, supportedOptions, updatePreviews, type OptionName } from "./parser.js";
 
 type Command = CommandIntent["command"];
 const commands: Record<Command, [string[], string]> = {
@@ -16,7 +16,7 @@ A mismatch blocks the whole group and exits 1. Review the matching registry vers
 Existing records stay unchanged. To share their bases, preview regpick update --portable --diff`,
   ],
   update: [
-    ["update [components...] [--merge] [--check] [--diff] [--explain]"],
+    [`update [components...] [--merge] ${updatePreviews.map((name) => `[--${name}]`).join(" ")}`],
     `Review incoming changes and conflicts before applying an update.
   regpick update --explain
   regpick update --merge --diff

@@ -125,16 +125,27 @@ describe("CLI arguments", () => {
     }
   });
 
-  it("accepts explanations only as update previews, including candidates", () => {
+  it.each(["--dry-run", "--diff", "--check", "--explain"])(
+    "keeps %s read-only for candidates and reviewed plans",
+    (flag) => {
+      expect(cliUsage(["update", "--help"])).toContain("[" + flag + "]");
+      const candidate = ["update", "--candidate", "release.json", "--registry", "@acme", "--json"];
+      expect(parseCliArgs([...candidate, flag], false)).toMatchObject({
+        flags: { dryRun: true, candidate: "release.json" },
+      });
+      expect(() =>
+        parseCliArgs(["update", flag, "--expect-plan", "a".repeat(64), "--yes"], false),
+      ).toThrow(flag);
+    },
+  );
+
+  it("accepts explanations only as update previews", () => {
     expect(
       parseCliArgs(
         ["update", "--candidate", "release.json", "--registry", "@acme", "--explain"],
         false,
       ),
     ).toMatchObject({ flags: { dryRun: true, explain: true, candidate: "release.json" } });
-    expect(() =>
-      parseCliArgs(["update", "--explain", "--expect-plan", "a".repeat(64), "--yes"]),
-    ).toThrow(/--explain/);
     expect(() => parseCliArgs(["add", "ui", "button", "--explain"])).toThrow(/Unsupported option/);
   });
 

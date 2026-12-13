@@ -33,6 +33,12 @@ const options = {
 } as const;
 
 export type OptionName = keyof typeof options;
+
+const basicPreview = ["dry-run"] as const;
+const filePreviews = [...basicPreview, "diff"] as const;
+export const updatePreviews = [...filePreviews, "check", "explain"] as const;
+const previewFlags = updatePreviews.map((name) => "--" + name).join(", ");
+
 export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
   cache: ["json", "yes"],
   doctor: ["json"],
@@ -42,8 +48,7 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
     "portable",
     "cache",
     "offline",
-    "dry-run",
-    "diff",
+    ...filePreviews,
     "yes",
     "all",
     "overwrite",
@@ -51,11 +56,11 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
     "components",
     "json",
   ],
-  track: ["portable", "from", "dry-run", "diff", "json", "yes", "offline", "cache"],
+  track: ["portable", "from", ...filePreviews, "json", "yes", "offline", "cache"],
   init: ["yes", "force"],
   list: ["cache", "offline", "json"],
   validate: ["cache", "offline", "format", "registry", "select", "components", "json"],
-  remove: ["registry", "yes", "dry-run", "json"],
+  remove: ["registry", "yes", ...basicPreview, "json"],
   pack: ["force", "format", "registry", "select", "components"],
   update: [
     "save-base",
@@ -65,10 +70,7 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
     "candidate",
     "cache",
     "offline",
-    "dry-run",
-    "diff",
-    "check",
-    "explain",
+    ...updatePreviews,
     "yes",
     "all",
     "overwrite",
@@ -141,7 +143,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     saveBase: values["save-base"] || values.merge || values.portable,
     portable: values.portable,
     json,
-    dryRun: values["dry-run"] || values.diff || values.check || values.explain,
+    dryRun: updatePreviews.some((name) => values[name]) || undefined,
     diff: values.diff,
     check: values.check,
   };
@@ -284,8 +286,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
       validateUpdateSelection(components, exclude, values);
       if (values.candidate && (!preview.dryRun || !values.registry))
         throw new ValidationError({
-          message:
-            "Use --candidate with --registry and a read-only --diff, --explain, --check or --dry-run.",
+          message: `Use --candidate with --registry and a read-only preview flag (${previewFlags}).`,
         });
       const expectPlan = values["expect-plan"];
       if (expectPlan !== undefined) {
@@ -295,8 +296,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
           });
         if (preview.dryRun)
           throw new ValidationError({
-            message:
-              "Use --expect-plan when applying a reviewed update, without --diff, --explain, --check or --dry-run.",
+            message: `Use --expect-plan when applying a reviewed update, without preview flags (${previewFlags}).`,
           });
         if (!interactive && !yes)
           throw new ValidationError({
