@@ -70,7 +70,9 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
         });
       const plan = yield* buildInstallPlan(resolvedItems, flags.cwd, config);
       const prepared = yield* prepareChanges("update", flags, installed, source, plan);
-      const changes = flags.merge ? yield* mergeUpdates(flags.cwd, prepared) : prepared;
+      const changes = flags.merge
+        ? yield* mergeUpdates(flags.cwd, prepared, !!flags.diff && !!flags.dryRun)
+        : prepared;
       candidates.push(...changes);
       const names = new Set(roots.map((root) => root.name));
       selectedRoots.push(...changes.filter((change) => names.has(change.item.name)));

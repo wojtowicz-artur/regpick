@@ -30,6 +30,19 @@ function isNode(value: unknown): value is Node {
   );
 }
 
+export function* syntaxNodes(program: Node) {
+  const stack: Node[] = [program];
+  while (stack.length) {
+    const node = stack.pop()!;
+    yield node;
+    for (const child of Object.values(node)) {
+      if (Array.isArray(child)) {
+        for (const entry of child) if (isNode(entry)) stack.push(entry);
+      } else if (isNode(child)) stack.push(child);
+    }
+  }
+}
+
 // Collect ranges in the original text so aliasing never has to print or
 // reformat a component. Walk the parsed tree without loading a code generator.
 export function moduleSpecifiers(content: string, file: string): Specifier[] {
@@ -50,18 +63,10 @@ export function moduleSpecifiers(content: string, file: string): Specifier[] {
   });
 
   const sources: Specifier[] = [];
-  const stack: Node[] = [program];
-  while (stack.length) {
-    const node = stack.pop()!;
+  for (const node of syntaxNodes(program)) {
     const literal = moduleSource(node);
     if (literal?.type === "StringLiteral" && literal.start != null && literal.end != null)
       sources.push({ value: literal.value, start: literal.start, end: literal.end });
-
-    for (const child of Object.values(node)) {
-      if (Array.isArray(child)) {
-        for (const entry of child) if (isNode(entry)) stack.push(entry);
-      } else if (isNode(child)) stack.push(child);
-    }
   }
   return sources.sort((a, b) => a.start - b.start);
 }

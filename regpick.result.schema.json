@@ -263,9 +263,50 @@
       ],
       "additionalProperties": false
     },
+    "JsxSuggestion": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "jsx_attributes"
+          ]
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "review_only"
+          ]
+        },
+        "localAttribute": {
+          "type": "string"
+        },
+        "upstreamAttribute": {
+          "type": "string"
+        },
+        "openingTag": {
+          "type": "string"
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "decision",
+        "localAttribute",
+        "upstreamAttribute",
+        "openingTag",
+        "warning"
+      ],
+      "additionalProperties": false
+    },
     "PreviewFile": {
       "type": "object",
       "properties": {
+        "suggestion": {
+          "$ref": "#/$defs/JsxSuggestion"
+        },
         "path": {
           "type": "string"
         },

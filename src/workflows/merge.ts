@@ -52,7 +52,7 @@ export const saveBases = (
     return local.size + portable.size;
   });
 
-export const mergeUpdates = (cwd: string, changes: ComponentChange[]) =>
+export const mergeUpdates = (cwd: string, changes: ComponentChange[], reviewJsx = false) =>
   Effect.gen(function* () {
     const result: ComponentChange[] = [];
     for (const change of changes) {
@@ -81,8 +81,17 @@ export const mergeUpdates = (cwd: string, changes: ComponentChange[]) =>
         const local = yield* readPlannedFile(file);
         const { mergeText } = yield* Effect.promise(() => import("@/domain/merge.js"));
         const merged = mergeText(base, local, file.content);
-        if ("issue" in merged) files.push({ ...file, mergeIssue: merged.issue });
-        else if (merged.content === local) files.push({ ...file, action: "sync" });
+        if ("issue" in merged) {
+          const review = reviewJsx && merged.issue === "overlap" && /\.[jt]sx$/i.test(file.path);
+          const suggestion = review
+            ? (yield* Effect.promise(() => import("@/domain/jsxSuggestion.js"))).suggestJsx(
+                base,
+                local,
+                file.content,
+              )
+            : undefined;
+          files.push({ ...file, mergeIssue: merged.issue, ...(suggestion && { suggestion }) });
+        } else if (merged.content === local) files.push({ ...file, action: "sync" });
         else files.push({ ...file, action: "merge", mergedContent: merged.content });
       }
       result.push({ ...change, files });

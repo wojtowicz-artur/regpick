@@ -1,5 +1,6 @@
 import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
+import type { JsxSuggestion } from "./models/results.js";
 import type { MergeIssue } from "./merge.js";
 import type {
   ComponentLockItem,
@@ -17,7 +18,7 @@ export type PreparedFile = {
   before: Snapshot;
 };
 type FileAction = "create" | "replace" | "preserve" | "sync" | "conflict";
-export type FileChange = PreparedFile & { mergeIssue?: MergeIssue } & (
+export type FileChange = PreparedFile & { mergeIssue?: MergeIssue; suggestion?: JsxSuggestion } & (
     | { action: FileAction }
     | { action: "merge"; mergedContent: string }
   );

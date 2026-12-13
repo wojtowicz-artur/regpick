@@ -49,7 +49,17 @@ export type DependencyIssue = {
   readonly reason: "incompatible" | "ambiguous" | "unverified";
 };
 
+export type JsxSuggestion = {
+  readonly kind: "jsx_attributes";
+  readonly decision: "review_only";
+  readonly localAttribute: string;
+  readonly upstreamAttribute: string;
+  readonly openingTag: string;
+  readonly warning: string;
+};
+
 export type PreviewFile = {
+  readonly suggestion?: JsxSuggestion;
   readonly path: string;
   readonly action: "create" | "replace" | "merge" | "preserve" | "sync" | "conflict" | "untrack";
   readonly mergeIssue?:

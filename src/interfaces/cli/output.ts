@@ -125,6 +125,11 @@ const showPreview = (result: PreviewResult) =>
         );
         if (file.diff !== undefined)
           yield* prompt.log(file.diff ?? "Diff too large. Review this file separately.");
+        if (file.suggestion) {
+          yield* prompt.warn("JSX suggestion for review only. The conflict still blocks writing.");
+          yield* prompt.log(file.suggestion.openingTag);
+          yield* prompt.warn(file.suggestion.warning);
+        }
       }
     }
     for (const name of result.packages.dependencies) yield* prompt.log(`  dependency ${name}`);

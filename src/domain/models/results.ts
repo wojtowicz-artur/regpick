@@ -76,7 +76,18 @@ export const inspection = S.Struct({
 });
 export type InspectionResult = typeof inspection.Type;
 
+const jsxSuggestion = S.Struct({
+  kind: S.Literal("jsx_attributes"),
+  decision: S.Literal("review_only"),
+  localAttribute: text,
+  upstreamAttribute: text,
+  openingTag: text,
+  warning: text,
+}).annotate({ identifier: "JsxSuggestion" });
+export type JsxSuggestion = typeof jsxSuggestion.Type;
+
 const previewFile = S.Struct({
+  suggestion: S.optionalKey(jsxSuggestion),
   path: text,
   action: S.Literals(["create", "replace", "merge", "preserve", "sync", "conflict", "untrack"]),
   mergeIssue: S.optionalKey(

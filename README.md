@@ -209,6 +209,16 @@ base. Unresolved conflicts still require review. Read the
 [merge guide](website/src/content/docs/COMMANDS_STORIES.md#merge-local-edits)
 for existing installs and cleanup.
 
+### Review a same-line JSX conflict on main
+
+`regpick update --merge --diff` can suggest one opening tag when both sides
+add different static attributes at distinct positions on a single self-closing
+`<button>`. The original must have a final, unchanged `{...props}` spread.
+Check its precedence and test the button. The preview keeps
+`action: "conflict"` and labels any suggestion `review_only`. Regpick never
+applies a suggestion, even with `--yes` or a matching plan ID. Without
+`--diff`, JSON contains no suggested source.
+
 ### Share merge bases with a team on main
 
 Use `--portable` on `add` or `track`, or enable it for an installed component

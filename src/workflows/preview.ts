@@ -22,6 +22,7 @@ export const previewInstallation = (
           action: file.action,
           path: file.path,
           ...(file.mergeIssue && { mergeIssue: file.mergeIssue }),
+          ...(flags.diff && file.suggestion && { suggestion: file.suggestion }),
           ...(patch && { diff: yield* fileDiff(file) }),
         });
         if (file.action === "create") files.created++;
