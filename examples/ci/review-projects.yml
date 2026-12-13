@@ -37,7 +37,7 @@ jobs:
             --merge --check --json |
             node examples/ci/review.mjs --doctor "$doctor" --export > "$RUNNER_TEMP/$PROJECT.json" || status=$?
           exit "$status"
-      - name: Share counts even when an update is pending
+      - name: Share counts and revision digests even when an update is pending
         if: always()
         uses: actions/upload-artifact@v7
         with:

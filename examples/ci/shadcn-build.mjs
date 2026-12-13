@@ -24,7 +24,7 @@ const regpick = process.argv[3]
   ? resolve(process.argv[3])
   : fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(regpick, "bin/regpick.js");
-const { reviewTable, summarizeProject } = await import(
+const { reviewTable, summarizeCandidate } = await import(
   pathToFileURL(join(regpick, "dist/review.mjs")).href
 );
 const root = mkdtempSync(join(tmpdir(), "regpick-build-"));
@@ -82,7 +82,7 @@ function icon(cwd, size) {
   data.files[0].content = "export const Icon = " + size + "\n";
   write(join(cwd, "shared/icon.json"), data);
 }
-function install(project) {
+function install(project, size = 16) {
   const cwd = join(root, project);
   write(join(cwd, "package.json"), { name: project, private: true });
   write(join(cwd, "tsconfig.json"), { compilerOptions: { paths: { "@/*": ["./src/*"] } } });
@@ -91,25 +91,25 @@ function install(project) {
     registries: { "@acme": "r/{name}.json", "@shared": "shared/{name}.json" },
   });
   cpSync(join(author, "public/r"), join(cwd, "r"), { recursive: true });
-  icon(cwd, 16);
+  icon(cwd, size);
   run(cwd, 0, cli, "add", "@acme/command", "--yes", "--portable", "--offline");
   // No fallback to the old registry should be needed during candidate review.
   rmSync(join(cwd, "r"), { recursive: true, force: true });
   return cwd;
 }
 const source = (cwd, name) => join(cwd, "src/components/ui/" + name + ".tsx");
-function review(cwd, id) {
+function review(cwd, id, file = candidate, expected = 1) {
   const inputs = [source(cwd, "button"), source(cwd, "icon"), join(cwd, "regpick.lock.json")];
   const before = inputs.map(read);
   const doctor = json(cwd, 0, "doctor");
   const result = json(
     cwd,
-    1,
+    expected,
     "update",
     "--registry",
     "@acme",
     "--candidate",
-    candidate,
+    file,
     "--offline",
     "--merge",
     "--check",
@@ -118,7 +118,23 @@ function review(cwd, id) {
   assert.equal(result.candidateId, id);
   assert.deepEqual(result.scope, { components: 4, registries: 2 });
   assert.equal(result.planId, undefined);
-  return summarizeProject(result, doctor);
+  assert.equal(result.externalDependencies.length, 1);
+  assert.equal(result.externalDependencies[0].name, "@shared/icon");
+  assert.equal(result.externalDependencies[0].status, "resolved");
+  const summary = summarizeCandidate(result, doctor);
+  assert.equal(summary.version, 3);
+  assert.doesNotMatch(JSON.stringify(summary), /@shared|@acme|icon|tsx/);
+  return summary;
+}
+function compare(store, dashboard, id) {
+  return reviewTable(
+    [
+      { project: "Store", owner: "Commerce", summary: store },
+      { project: "Dashboard", owner: "Platform", summary: dashboard },
+    ],
+    id,
+    { requireExternalRevisions: true },
+  );
 }
 try {
   write(join(author, "package.json"), { name: "author", private: true });
@@ -131,6 +147,26 @@ try {
   write(glyph, read(glyph).replace("16", "18"));
 
   const selection = ["public/r", "--format", "shadcn", "--registry", "@acme"];
+  // Both applications can be current relative to their own mirrors and
+  // still be evaluating the candidate against different icon releases.
+  const baseline = join(author, "baseline.json");
+  run(author, 0, cli, "pack", ...selection, baseline);
+  const baselineId = createHash("sha256").update(readFileSync(baseline)).digest("hex");
+  const current = review(store, baselineId, baseline, 0);
+  const same = compare(current, review(dashboard, baselineId, baseline, 0), baselineId);
+  assert.equal(same.ok, true);
+  assert.deepEqual(same.external, { shared: 1, different: 0, retained: 0 });
+  const rebuilt = install("dashboard-rebuilt", 24);
+  const divergent = compare(current, review(rebuilt, baselineId, baseline, 0), baselineId);
+  assert.equal(divergent.current, 2);
+  assert.equal(divergent.passedDoctor, 2);
+  assert.equal(divergent.ok, false);
+  assert.deepEqual(divergent.external, { shared: 1, different: 1, retained: 0 });
+  console.log(
+    "Both projects are current. Their mirrors supplied different revisions of the same dependency.",
+  );
+  console.log(divergent.markdown);
+
   build(44, false);
   const bad = json(author, 1, "validate", ...selection);
   assert.deepEqual(bad.build.blocked, ["@acme/command", "@acme/dialog"]);
@@ -149,21 +185,18 @@ try {
   assert.equal(id, check.build.candidateId);
   const merge = review(store, id);
   assert.equal(merge.outcome, "merge");
-  assert.equal(review(dashboard, id).outcome, "ready");
+  const ready = review(dashboard, id);
+  assert.equal(ready.outcome, "ready");
+  assert.deepEqual(ready.externalDependencies, merge.externalDependencies);
   icon(dashboard, 24);
   const conflict = review(dashboard, id);
   assert.equal(conflict.outcome, "conflict");
   console.log(
     "The candidate stayed the same. Updating @shared/icon from 16 to 24 conflicted with the dashboard's local value of 18.",
   );
-  const report = reviewTable(
-    [
-      { project: "Store", owner: "Commerce", summary: merge },
-      { project: "Dashboard", owner: "Platform", summary: conflict },
-    ],
-    id,
-    { requireDoctor: true },
-  );
+  const report = compare(merge, conflict, id);
+  assert.deepEqual(report.external, { shared: 1, different: 1, retained: 0 });
+  assert.doesNotMatch(report.markdown, /@acme|@shared|icon|tsx/);
   assert.equal(report.assessed, 2);
   assert.equal(report.passedDoctor, 2);
   assert.equal(report.ok, false);

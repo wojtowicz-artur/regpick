@@ -1,7 +1,7 @@
 # Review a registry update in CI
 
-Use Regpick 0.36.0 or later for the combined update and project checks.
-Commit the package manager's lockfile before copying these workflows.
+Use Regpick 0.38.0 or later with these scripts. Pin the same version
+in every project and the collector. Commit the package manager's lockfile.
 To try the demo in a Regpick checkout on Node 24, run the following.
 
 ```bash
@@ -96,8 +96,8 @@ the checker tests in the Regpick checkout after a build, run
 
 ## Build one candidate for two projects
 
-With Regpick 0.37.0 or later, start in the registry project. Use a fresh
-output file for each CI run and stop on the first failure.
+Start in the registry project. Use a fresh output file for each CI run and
+stop on the first failure. The build checks and `pack` support shipped in 0.37.0.
 
 ```bash
 set -e
@@ -127,6 +127,39 @@ it. After the fix, Store can merge a size change while keeping its own color.
 Dashboard needs a conflict resolved when its separate `@shared/icon` registry
 changes. Both reviews use the same `release.json`. Its digest covers only the
 packed namespace. Consumer checks still need the other registries.
+
+## Compare external revisions
+
+In the same example, Store and Dashboard both pass `doctor` and need no
+update from their own registries. Store's mirror serves a 16px icon and
+Dashboard's serves a 24px icon. The shared review flags one difference
+across two current projects. To investigate it, run the preview in each app.
+
+```bash
+npx regpick update --registry @acme --candidate ./release.json --merge --check
+```
+
+Find the item code in the local output. Use `--json` for full values under
+`externalDependencies`. Compare the registry configuration, cached responses
+and published source. Rerun against the same candidate after aligning the
+inputs. If projects deliberately follow different channels, review them in
+separate groups.
+
+- The candidate ID covers the input file. Each external item ID covers that
+  candidate ID and a qualified name. Only items resolved in at least two
+  projects for the same candidate are compared. Different subsets are fine.
+- Revisions cover the item's type and version, file paths, targets, types
+  and contents, package declarations and qualified registry dependencies.
+  The check includes transitive items. A revision can change even if the
+  publisher reuses a version or omits it.
+- Titles, descriptions, mirror URLs, list order, consumer aliases, RSC
+  transformations and local edits do not affect the revision. The check
+  uses the items fetched for the preview, including any cached responses.
+  It cannot establish that a cached response is the latest release.
+- When `--exclude @shared/icon` keeps an installed dependency, Regpick
+  records the reached item as `retained` and skips that branch. The shared
+  review requires a new check without that exclusion. A preview in one
+  project keeps the usual CLI exit codes.
 
 ## Check a release before publication
 
@@ -160,7 +193,7 @@ A pending update produces a valid artifact and exits 1. Collect artifacts
 even when the check fails. Place them in the paths specified by the roster,
 relative to the roster's directory. The supplied example expects
 `examples/ci/results/store.json` and `examples/ci/results/dashboard.json`.
-Compute the expected digest from the exact published bytes.
+Compute the expected digest from the candidate file sent to each project.
 
 ```bash
 candidate_id=$(sha256sum release.json | cut -d ' ' -f 1)
@@ -168,9 +201,11 @@ node examples/ci/review.mjs --collect examples/ci/projects.json \
   --candidate-id "$candidate_id"
 ```
 
-The collector exits 0 only when every expected project reports a current
-version of the requested candidate and a successful doctor check. The raw
-doctor result stays in the runner's temporary directory. Missing results, malformed data,
+With `--candidate-id`, the collector requires version 3 summaries. It exits 0
+when every expected project is current for the requested candidate, passes
+doctor and agrees on every shared external revision, with no retained items.
+The raw doctor result stays in the runner's temporary directory.
+Missing results, malformed data,
 mismatched candidates and untracked projects require review. Package and file
 conflicts block a whole update. Writes in the table are proposals, and merges
 are a subset of those proposed writes. An error can prevent calculation of
@@ -178,17 +213,39 @@ file counts.
 
 ### Use the review API
 
-Pass the two CLI v1 objects from the same project to
-`summarizeProject(updateResult, doctorResult)` from `regpick/review`. This
-produces a version 2 artifact. Pass all expected rows to
-`reviewTable(rows, expectedCandidate, { requireDoctor: true })`. Set
-`expectedCandidate` to `undefined` for a live registry. Check `report.ok` for
-the combined decision. The `current` count refers to upstream results and
-`passedDoctor` counts projects with a successful local check.
+Use both CLI JSON objects from the same project. Export one summary per
+consumer. Keep every expected project in the collector's roster even when
+its summary is missing.
 
-`summarizeUpdate(updateResult)` still emits version 1 for upstream-only clients.
-Update exporters and collectors together. The example collector rejects
-artifacts without a doctor result, including version 1 summaries.
+```js
+import { reviewTable, summarizeCandidate } from "regpick/review"
+
+// In the consumer
+const summary = summarizeCandidate(updateResult, doctorResult)
+
+// In the collector, rows contain { project, owner, summary }
+const report = reviewTable(rows, expectedCandidate, { requireExternalRevisions: true })
+console.log(report.markdown)
+process.exitCode = report.ok ? 0 : 1
+```
+
+`current` counts upstream results and `passedDoctor` counts successful
+local checks. `report.external.shared` and `report.external.different`
+count distinct items. `report.external.retained` counts exclusions per
+project. The table shows up to three affected items per row.
+`report.differentExternalIds` lists all differing IDs in full.
+
+Update exporters and collectors together. A version 3 row enables the
+comparison automatically. Set `requireExternalRevisions: true` to catch a
+roster made entirely of older summaries as well. A live registry can still
+use `summarizeProject(updateResult, doctorResult)` (version 2) with
+`reviewTable(rows, undefined, { requireDoctor: true })`.
+`summarizeUpdate(updateResult)` emits version 1 for upstream-only clients.
+
+Each version 3 summary shares only the ID and revision for each external
+item, with `null` for a retained revision. The hashes allow matching items
+within a candidate. Someone who knows the candidate ID can guess common
+names and check their hashes. Limit access to the intended reviewers.
 
 Only run project checks in environments suitable for the project's own code.
 Regpick can load executable configuration and plugins. Keep secrets out of

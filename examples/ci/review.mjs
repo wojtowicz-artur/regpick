@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { reviewTable, summarizeProject } from "regpick/review";
+import { reviewTable, summarizeCandidate, summarizeProject } from "regpick/review";
 
 const { values } = parseArgs({
   options: {
@@ -57,7 +57,10 @@ async function fromCli() {
     {
       project: values.project ?? "Current project",
       owner: values.owner ?? "Maintainers",
-      summary: summarizeProject(result, doctor),
+      summary:
+        result?.candidateId || values["candidate-id"]
+          ? summarizeCandidate(result, doctor)
+          : summarizeProject(result, doctor),
     },
   ];
 }
@@ -65,6 +68,9 @@ async function fromCli() {
 if (values.collect && (values.export || values.doctor))
   throw new Error("Use --collect separately from --doctor and --export.");
 const projects = values.collect ? await aggregate(values.collect) : await fromCli();
-const report = reviewTable(projects, values["candidate-id"], { requireDoctor: true });
+const report = reviewTable(projects, values["candidate-id"], {
+  requireDoctor: true,
+  requireExternalRevisions: values["candidate-id"] !== undefined,
+});
 process.stdout.write(values.export ? JSON.stringify(projects[0].summary) + "\n" : report.markdown);
 process.exitCode = report.ok ? 0 : 1;

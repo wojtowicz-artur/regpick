@@ -104,13 +104,20 @@ async function installPackage() {
   });
   await writeJson(path.join(consumer, "components.json"), {
     aliases: { components: "@/components", utils: "@/shared/cn" },
-    registries: { "@demo": "./{name}.json" },
+    registries: { "@demo": "./{name}.json", "@shared": "./shared-{name}.json" },
   });
   await writeJson(path.join(consumer, "jsconfig.json"), {
     compilerOptions: { paths: { "@/*": ["./src/*"] } },
   });
+  await writeJson(path.join(consumer, "shared-mark.json"), {
+    name: "mark",
+    type: "registry:ui",
+    version: "1.2.0",
+    files: [{ path: "ui/mark.tsx", type: "registry:ui", content: "export const size=12" }],
+  });
   await writeJson(path.join(consumer, "card.json"), {
     name: "card",
+    registryDependencies: ["@shared/mark"],
     type: "registry:ui",
     files: [
       { path: "ui/card.tsx", type: "registry:ui", content: 'import { cn } from "@/lib/utils"' },
@@ -150,7 +157,8 @@ async function installPackage() {
   const named = await execa(bin, ["add", "@demo/card", "--offline", "--diff", "--json"], {
     cwd: consumer,
   });
-  const [detail] = JSON.parse(named.stdout).components[0].files.details;
+  const [detail] = JSON.parse(named.stdout).components.find((item) => item.name === "@demo/card")
+    .files.details;
   assert.equal(detail.path, "src/components/ui/card.tsx");
   assert.match(detail.diff, /@\/shared\/cn/);
   const result = await run(
@@ -192,6 +200,26 @@ async function installPackage() {
   assert.equal(result.stdout, "");
   assert.equal(result.stderr, "");
   assert.deepEqual(await readdir(consumer), before);
+  await execa(bin, ["add", "@demo/card", "--offline", "--yes"], { cwd: consumer });
+  await run(
+    "--input-type=module",
+    "-e",
+    `
+    import assert from "node:assert/strict";
+    import {createRegpick} from "regpick";
+    import {summarizeCandidate,reviewTable} from "regpick/review";
+    const client=createRegpick({cwd:process.cwd(),offline:true});
+    const result=await client.planUpdate({registry:"@demo",candidate:"release.json"});
+    assert.equal(result.reason,"no_updates",JSON.stringify(result));
+    assert.equal(result.externalDependencies[0].name,"@shared/mark");
+    const summary=summarizeCandidate(result,await client.doctor());
+    assert.equal(summary.version,3);
+    assert.doesNotMatch(JSON.stringify(summary),/@shared|1\\.2\\.0|mark/);
+    const report=reviewTable([{project:"app",owner:"UI",summary}],result.candidateId,{requireExternalRevisions:true});
+    assert.equal(report.ok,true);
+    assert.equal(report.external.different,0);
+  `,
+  );
   await writeFile(
     path.join(consumer, "config.ts"),
     `
@@ -205,7 +233,24 @@ async function installPackage() {
       const command: "add" = plan.command;
     }
     const tracking:RegpickResponse<"track">=await client.planTracking({registry:"ui",components:["button"],from:"HEAD",portable:true});
-    const {reviewTable,summarizeUpdate,summarizeProject} = await import("regpick/review");
+    const {reviewTable,summarizeUpdate,summarizeProject,summarizeCandidate} = await import("regpick/review");
+    const preview=await client.planUpdate({registry:"@demo",candidate:"release.json"});
+    const safe:import("regpick/review").CandidateSummary=summarizeCandidate(preview,await client.doctor());
+    const comparison=reviewTable([{project:"web",owner:"Team",summary:safe}],undefined,{requireExternalRevisions:true});
+    const count: number|undefined = comparison.external?.different;
+    const differences: readonly string[]|undefined = comparison.differentExternalIds;
+    if (preview.status !== "error") for (const dep of preview.externalDependencies ?? []) {
+      const key:string=dep.id;
+      if(dep.status==="resolved"){
+        const ver:string|null=dep.version;
+        const rev:string=dep.revision;
+      }
+    }
+    for (const ref of safe.externalDependencies) {
+      const digest:string|null=ref.revision;
+      // @ts-expect-error Names are private to the local result.
+      ref.name;
+    }
     const summary: import("regpick/review").ProjectSummary = summarizeProject(await client.planUpdate(), await client.doctor());
     reviewTable([{project:"app",owner:"UI",summary}], undefined, {requireDoctor:true});
     reviewTable([{project:"app",owner:"UI",summary:summarizeUpdate(await client.planUpdate({registry:"@acme",candidate:"candidate.json"}))}]);

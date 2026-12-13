@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { reviewTable, summarizeProject } from "regpick/review";
+import { reviewTable, summarizeCandidate, summarizeProject } from "regpick/review";
 
 const script = fileURLToPath(new URL("review.mjs", import.meta.url));
 const pkg = createRequire(import.meta.url).resolve("regpick/package.json");
@@ -134,7 +134,9 @@ try {
     const data = JSON.parse(result.stdout);
     assert.equal(result.status, localCheck ? 0 : 1, result.stderr);
     if (!localCheck) assert.equal(readFileSync(target, "utf8"), local);
-    const summary = summarizeProject(data, health);
+    const summary = data.candidateId
+      ? summarizeCandidate(data, health)
+      : summarizeProject(data, health);
     assert.equal(summary.outcome, expected, JSON.stringify(data));
     if (data.candidateId) assert.equal(data.candidateId, digest);
     const exported = spawnSync(
