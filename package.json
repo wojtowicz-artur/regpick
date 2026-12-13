@@ -44,6 +44,14 @@
       "types": "./dist/config.d.mts",
       "default": "./dist/config.mjs"
     },
+    "./plugin": {
+      "types": "./dist/plugin.d.mts",
+      "default": "./dist/plugin.mjs"
+    },
+    "./write": {
+      "types": "./dist/write.d.mts",
+      "default": "./dist/write.mjs"
+    },
     "./review": {
       "types": "./dist/review.d.mts",
       "default": "./dist/review.mjs"
@@ -86,6 +94,7 @@
     "jiti": "^2.7.0",
     "jsonc-parser": "^3.3.1",
     "picocolors": "^1.1.1",
+    "postcss": "^8.5.35",
     "semver": "^7.8.6",
     "unconfig": "^7.5.0"
   },

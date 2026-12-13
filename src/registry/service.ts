@@ -6,13 +6,13 @@ import { relativeRegistryPath } from "../domain/registrySource.js";
 import type { RegistryAdapter, AdapterContext } from "../sdk/RegistryAdapter.js";
 import { Effect } from "effect";
 import { isLocalSource, localPath } from "./adapters/file.js";
-import { componentsSource, namespaceOf } from "@/domain/namespaces.js";
-import { RegistryPort, type ManifestRequest } from "./port.js";
+import { RegistryPort, type ManifestRequest, type RegistryIntegration } from "./port.js";
 
 export const createRegistryService = (
   adapters: RegistryAdapter[],
   adapterCtx: AdapterContext,
   historical = false,
+  integrations: readonly RegistryIntegration[] = [],
 ): typeof RegistryPort.Service => {
   const findAdapter = (source: string): RegistryAdapter | undefined =>
     adapters.find((a) => a.canHandle(source));
@@ -32,19 +32,21 @@ export const createRegistryService = (
     });
 
   return RegistryPort.of({
+    materializeFile(item, input) {
+      const integration = integrations.find((entry) => entry.name === item.sourceMeta.type);
+      return integration
+        ? integration.materialize(input)
+        : { content: input.rewrite(input.content), before: input.before };
+    },
     loadManifest: (source: string, request?: ManifestRequest) =>
       Effect.gen(function* () {
-        if (source === componentsSource || namespaceOf(source)) {
+        const integration = integrations.find((entry) => entry.matches(source));
+        if (integration) {
           return yield* Effect.tryPromise({
-            try: async () =>
-              (await import("./shadcn/loader.js")).loadNamespacedRegistry(
-                adapterCtx,
-                source,
-                request,
-              ),
+            try: () => integration.load(adapterCtx, source, request),
             catch: (cause) =>
               new RegistryError({
-                message: cause instanceof Error ? cause.message : "Cannot load shadcn registry.",
+                message: cause instanceof Error ? cause.message : "Cannot load registry.",
               }),
           });
         }

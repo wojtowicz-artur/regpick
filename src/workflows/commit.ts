@@ -15,6 +15,7 @@ import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
 import { serializeState } from "@/execution/stateFile.js";
+import { stylesheetWrites, type StylesheetPlan } from "./stylesheets.js";
 import { inspectInstallTargets } from "./targets.js";
 
 type ProjectChange = {
@@ -87,20 +88,22 @@ export const commitProjectChange = ({
 export const commitChanges = ({
   command,
   plan: { cwd, mutations, previous, next, changes },
+  sheets,
   installDependencies,
 }: {
   command: "add" | "update";
   plan: ChangeSet;
+  sheets: readonly StylesheetPlan[];
   installDependencies?: Effect.Effect<void, InstallError>;
 }) =>
   Effect.gen(function* () {
     const writer = yield* FileWriter;
-    const all = changes.flatMap((change) => change.files);
+    const all = [...changes.flatMap((change) => change.files), ...sheets];
     const { backups, snapshots, checked, plannedHashes, hasExternalFiles } =
       yield* inspectInstallTargets(
         cwd,
         all.map((file) => file.id),
-        mutations,
+        [...mutations, ...stylesheetWrites(sheets)],
       );
     for (const file of all) {
       if (!isDeepStrictEqual(file.before, snapshots.get(file.id)))

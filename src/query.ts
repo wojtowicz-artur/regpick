@@ -1,18 +1,28 @@
-import { Cause, Effect, Exit, Result, Schema as S } from "effect";
-import { commandProgram } from "./bootstrap.js";
-import { toAppError, UserCancelled, ValidationError } from "./core/errors.js";
+import { Effect, Result, Schema as S } from "effect";
+import { LockfilePort } from "./execution/lockfile/port.js";
+import { LockfileService } from "./execution/lockfile/service.js";
+import {
+  trackingForProject,
+  removalForProject,
+  inspectForProject,
+  validateForProject,
+} from "./project/read.js";
+import { registryLayer } from "./registryLayer.js";
+import { listWorkflow } from "./workflows/list/workflow.js";
+import { loadAdd, finishAdd } from "./project/add.js";
+import { previewInstallation } from "./workflows/preview.js";
+import { ValidationError, type AppError } from "./core/errors.js";
 import type { CommandIntent } from "./domain/models/intent.js";
-import { validateUpdateSelection } from "./domain/selection.js";
-import { createNodeFileSystemLive } from "./execution/fs/node.js";
-import { nonInteractive } from "./interfaces/prompt/nonInteractive.js";
-import { PromptPort } from "./interfaces/prompt/port.js";
-import { commandResult, failureResult } from "./interfaces/result.js";
+import type { FileSystemPort } from "./execution/fs/port.js";
+import type { CommandResult } from "./domain/models/results.js";
+import { runProject } from "./project/runtime.js";
+import { commandResult } from "./interfaces/result.js";
 import type { RegpickResponse } from "./sdk/client.js";
 
-type Project = { cwd: string; offline: boolean; signal?: AbortSignal };
+import type { ProjectContext as Project } from "./projectOptions.js";
 type Query =
   | Extract<CommandIntent, { command: "list" | "validate" | "status" | "doctor" }>
-  | (Extract<CommandIntent, { command: "add" | "update" | "track" | "remove" }> & {
+  | (Extract<CommandIntent, { command: "add" | "track" | "remove" }> & {
       flags: { dryRun: true };
     });
 export type ReadCommand = Query["command"];
@@ -41,15 +51,6 @@ const tracking = S.Struct({
   diff: S.optional(S.Boolean),
 });
 const removal = S.Struct({ registry: S.optional(name), components: names });
-const update = S.Struct({
-  candidate: S.optional(name),
-  registry: S.optional(name),
-  components: S.optional(names),
-  exclude: S.optional(S.Array(name)),
-  merge: S.optional(S.Boolean),
-  ...preview,
-});
-
 function parse<A, I>(schema: S.Codec<A, I>, input: unknown) {
   const result = S.decodeUnknownResult(schema, { onExcessProperty: "error" })(input);
   if (Result.isFailure(result))
@@ -91,15 +92,6 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
         flags: { ...flags, components: [...components], from, diff, portable, dryRun: true },
       };
     }
-    case "update": {
-      const options = parse(update, input);
-      if (options.candidate && !options.registry)
-        throw new ValidationError({ message: "Select a registry for the candidate." });
-      const components = [...new Set(options.components)];
-      const exclude = [...new Set(options.exclude)];
-      validateUpdateSelection(components, exclude, options);
-      return { command, flags: { ...flags, ...options, components, exclude, dryRun: true } };
-    }
     case "remove": {
       const { components, registry } = parse(removal, input);
       return {
@@ -110,30 +102,44 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
   }
 }
 
+function readOnly(
+  intent: Query,
+  signal?: AbortSignal,
+): Effect.Effect<CommandResult, AppError, LockfilePort | FileSystemPort> {
+  switch (intent.command) {
+    case "status":
+    case "doctor":
+      return inspectForProject(intent);
+    case "validate":
+      return validateForProject(intent, signal);
+    case "list":
+      return listWorkflow(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
+    case "remove":
+      return removalForProject(intent).pipe(Effect.map((p) => p.inspection.result));
+    case "track":
+      return trackingForProject(intent, signal).pipe(Effect.map((p) => p.result));
+    case "add":
+      return Effect.gen(function* () {
+        const session = yield* loadAdd(intent);
+        const pending = yield* finishAdd(intent.flags.cwd, session);
+        return yield* previewInstallation("add", intent.flags, pending);
+      }).pipe(Effect.provide(registryLayer(intent.flags, signal)));
+  }
+}
+
 export async function runQuery<C extends ReadCommand>(
   project: Project,
   command: C,
   input: unknown,
 ): Promise<RegpickResponse<C>> {
-  const { signal } = project;
-  const cancelled = () => new UserCancelled({ message: "Query cancelled." });
-  try {
-    if (signal?.aborted) throw cancelled();
+  return runProject(project, () => {
     const intent = query(project, command, input);
-    const exit = await Effect.runPromiseExit(
-      commandProgram(intent, signal).pipe(
-        Effect.provideService(PromptPort, nonInteractive),
-        Effect.provide(createNodeFileSystemLive()),
-      ),
-      { signal },
+    return readOnly(intent, project.signal).pipe(
+      Effect.provideService(LockfilePort, LockfileService),
+      Effect.map((result) => {
+        if (result.command !== command) throw new Error("Unexpected result from Regpick.");
+        return commandResult(result) as RegpickResponse<C>;
+      }),
     );
-    if (Exit.isFailure(exit)) throw signal?.aborted ? cancelled() : Cause.squash(exit.cause);
-    if (!exit.value || exit.value.command !== command)
-      throw new Error("Unexpected result from Regpick.");
-    // The dispatcher handles multiple commands. The check above narrows
-    // this particular response to the command requested by the caller.
-    return commandResult(exit.value) as RegpickResponse<C>;
-  } catch (error) {
-    return failureResult(toAppError(error));
-  }
+  });
 }

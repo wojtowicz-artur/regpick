@@ -3,8 +3,8 @@ import { computeHash } from "@/core/hash.js";
 import type { ComponentChange, FileChange } from "@/domain/changeSet.js";
 import type { MergeIssue } from "@/domain/merge.js";
 import { createProjectCache } from "@/execution/cache.js";
-import { readPortableBase, writePortableBase } from "@/execution/portableBases.js";
-import { useCache } from "./cache.js";
+import { readPortableBase } from "@/execution/portableBases.js";
+import { useCache } from "@/project/cache.js";
 import { readPlannedFile } from "./diff.js";
 
 const reasons: Record<MergeIssue, string> = {
@@ -19,38 +19,6 @@ const reasons: Record<MergeIssue, string> = {
 export function describeFile(file: { path: string; mergeIssue?: MergeIssue }) {
   return file.mergeIssue ? `${file.path} (${reasons[file.mergeIssue]})` : file.path;
 }
-
-// Save only the post-transform registry content corresponding to a tracked
-// hash. Never populate a missing base with the user's working copy.
-export const saveBases = (
-  cwd: string,
-  changes: readonly ComponentChange[],
-  includePrivate = true,
-) =>
-  Effect.gen(function* () {
-    const portable = new Map<string, string>();
-    const local = new Map<string, string>();
-    for (const change of changes) {
-      const entries = change.record.portableBases ? portable : local;
-      if (entries === local && !includePrivate) continue;
-      const tracked = new Map(change.record.files.map((file) => [file.path, file.hash]));
-      for (const file of change.files)
-        if (tracked.get(file.path) === file.hash) entries.set(file.hash, file.content);
-    }
-    if (local.size) {
-      const cache = yield* useCache(async () => createProjectCache(cwd));
-      yield* Effect.forEach(
-        local,
-        ([hash, content]) => useCache(() => cache.write("base", hash, content)),
-        { concurrency: 8, discard: true },
-      );
-    }
-    yield* Effect.forEach(portable, ([hash, content]) => writePortableBase(cwd, hash, content), {
-      concurrency: 8,
-      discard: true,
-    });
-    return local.size + portable.size;
-  });
 
 export const readMergeBase = (cwd: string, hash: string | undefined, portable = false) =>
   Effect.gen(function* () {

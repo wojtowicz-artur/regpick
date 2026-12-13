@@ -43,6 +43,15 @@ For example, `acme` or `@acme` selects `@acme`, and `shadcn/ui` selects
 `@shadcn`. Supply a complete index and local built items. Regpick does not
 follow includes, pagination or file URLs in this check.
 
+### Shared variables in the development build
+
+The shadcn build check compares `cssVars` in the index with the built item.
+It reports conflicting values for one selector and variable within each
+installation graph. `validate @acme` checks the combined catalog. Packing
+preserves the supported `light` and `dark` maps in the release candidate.
+Use [the consumer preview](/commands_stories/#shared-css-variables) to check
+the actual stylesheet, local values and other installed owners.
+
 ### Try a built registry
 
 Use [Regpick 0.37.0 or later](/getting-started/) and create an empty

@@ -2,8 +2,8 @@ import { Effect, Schema as S } from "effect";
 import path from "node:path";
 import { InstallError } from "@/core/errors.js";
 import { isPackageSpec } from "@/domain/dependencies.js";
-import type { DependencyPlan, InstallCommand, RegpickConfig } from "@/domain/models/index.js";
-import type { PackageManagerPlugin } from "@/sdk/index.js";
+import type { DependencyPlan, RegpickConfig } from "@/domain/models/index.js";
+import type { InstallCommand, PackageManagerPlugin } from "@/sdk/index.js";
 
 function builtIn(name: string, verb: "add" | "install", lockfiles: string[]): PackageManagerPlugin {
   return {

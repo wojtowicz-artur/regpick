@@ -2,12 +2,7 @@ import { Effect, Schema as S } from "effect";
 import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
 import type { DependencyIssue } from "@/domain/models/results.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
-import type { AddFlags, DependencyPlan, InstallCommand } from "@/domain/models/index.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
-import { planInstallCommands } from "@/execution/packageManagers/strategy.js";
-import { resolvePackageManager } from "@/execution/packageManagers/resolver.js";
 
 const declarations = S.optional(S.Record(S.String, S.String));
 const packages = S.Struct({
@@ -44,41 +39,4 @@ export const readDeclaredPackages = (cwd: string) =>
         for (const [name, version] of Object.entries(group ?? {})) declared.set(name, version);
     }
     return declared;
-  });
-
-export const approveDependencies = (plan: DependencyPlan, flags: AddFlags) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystemPort;
-    const config = yield* ConfigTag;
-    const prompt = yield* PromptPort;
-    const { dependencies, devDependencies } = plan;
-    let installCommands: InstallCommand[] = [];
-    if (dependencies.length || devDependencies.length) {
-      if (flags.offline) {
-        yield* prompt.warn(
-          "Offline mode skipped package installation. Run regpick doctor to review undeclared dependencies.",
-        );
-        return installCommands;
-      }
-      if (!flags.yes && !prompt.interactive)
-        return yield* new ValidationError({
-          message:
-            "New packages require approval. Review the plan with --dry-run, then pass --yes to install them in a non-interactive terminal.",
-        });
-      const manager = yield* resolvePackageManager(
-        flags.cwd,
-        config.install.packageManager,
-        { fs },
-        config,
-      );
-      const confirmed =
-        flags.yes ||
-        (yield* prompt.confirmDependencyInstall(dependencies, devDependencies, manager));
-      if (confirmed) installCommands = yield* planInstallCommands(manager, plan, config);
-      else
-        yield* prompt.warn(
-          "Package installation skipped. Run regpick doctor to review undeclared dependencies.",
-        );
-    }
-    return installCommands;
   });

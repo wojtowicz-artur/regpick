@@ -1,3 +1,4 @@
+import type { SourcePlugin, FileTransform } from "@/sdk/extensions.js";
 import { Effect, Schema as S } from "effect";
 import type {
   PackageManagerPlugin,
@@ -81,7 +82,27 @@ function method<F extends (...args: never[]) => unknown>() {
   });
 }
 
+const identifier = S.NonEmptyString.check(S.isTrimmed());
+const extension = { apiVersion: S.Literal(1), name: identifier, version: identifier };
+const scheme = S.String.check(
+  S.isPattern(/^[a-z][a-z0-9+.-]+$/),
+  S.makeFilter((value) => !["http", "https", "shadcn", "file", "components"].includes(value), {
+    message: "This source scheme is reserved.",
+  }),
+);
+
 export const RegpickPluginSchema: S.Codec<RegpickPlugin> = S.Union([
+  S.Struct({
+    ...extension,
+    type: S.Literal("source"),
+    scheme,
+    load: method<SourcePlugin["load"]>(),
+  }),
+  S.Struct({
+    ...extension,
+    type: S.Literal("file-transform"),
+    transform: method<FileTransform["transform"]>(),
+  }),
   S.Struct({
     type: S.Literal("registry-adapter"),
     name: S.String,

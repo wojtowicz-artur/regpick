@@ -1,5 +1,5 @@
+import type { PackageExecution } from "@/project/packages.js";
 import { Effect } from "effect";
-import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
 import { installedGraph } from "@/domain/registryGraph.js";
@@ -25,13 +25,9 @@ import type {
   RegpickLockfile,
 } from "@/domain/models/index.js";
 import { readPortableBase } from "@/execution/portableBases.js";
-import { ExecPort } from "@/execution/exec/port.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
-import { countLabel } from "@/interfaces/terminal.js";
-import { commitChanges } from "./commit.js";
+import { planStylesheets, type StylesheetPlan } from "./stylesheets.js";
 import { prepareFiles } from "./files.js";
-import { describeFile, saveBases } from "./merge.js";
-import { approveDependencies, describeDependency, readDeclaredPackages } from "./dependencies.js";
+import { describeDependency, readDeclaredPackages } from "./dependencies.js";
 import { checkOwnership, inspectInstallTargets } from "./targets.js";
 
 export const prepareChanges = (
@@ -114,7 +110,9 @@ export type CandidateReview = {
 
 export type Installation = {
   plan: ChangeSet;
+  sheets: StylesheetPlan[];
   planId?: string;
+  execution?: PackageExecution;
   candidate?: CandidateReview;
   bases: ComponentChange[];
   declarations: ReadonlyMap<string, string>;
@@ -140,8 +138,10 @@ export const planInstallation = (
 ) =>
   Effect.gen(function* () {
     const changes = scope.filter((change) => change.changed);
-    const plan = buildChangeSet(cwd, previous, changes, new Date().toISOString());
-    yield* checkOwnership(cwd, previous, plan.next);
+    const files = buildChangeSet(cwd, previous, changes, new Date().toISOString());
+    yield* checkOwnership(cwd, previous, files.next);
+    const { next, sheets } = yield* planStylesheets(cwd, previous, files.next);
+    const plan = { ...files, next };
     const graph = installedGraph(cwd, plan.next, previous);
     const [cyclic] = graph.cycles;
     if (cyclic)
@@ -169,58 +169,5 @@ export const planInstallation = (
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,
         details: { conflicts } satisfies ValidationDetails,
       });
-    return { plan, bases: scope, declarations, packages, warnings: unverified, skipped };
-  });
-
-export const applyInstallation = (
-  command: "add" | "update",
-  flags: AddFlags,
-  { plan, bases, declarations, packages, warnings }: Installation,
-) =>
-  Effect.gen(function* () {
-    const prompt = yield* PromptPort;
-    for (const issue of warnings) yield* prompt.warn(describeDependency(issue));
-    const { changes, cwd } = plan;
-    const conflicts = changes.flatMap((change) =>
-      change.files.filter((file) => file.action === "conflict").map(describeFile),
-    );
-    if (conflicts.length)
-      return yield* new ValidationError({
-        message: `Local changes or untracked files conflict with registry files: ${conflicts.join(", ")}. Review them before retrying with --overwrite.`,
-      });
-    for (const change of changes) {
-      if (change.detached.length)
-        yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
-    }
-    const commands = yield* approveDependencies(packages, flags);
-    if (
-      "expectPlan" in flags &&
-      flags.expectPlan &&
-      !flags.offline &&
-      (packages.dependencies.length || packages.devDependencies.length) &&
-      !commands.length
-    )
-      return yield* new ValidationError({
-        message: "The reviewed plan requires package installation. Nothing was applied.",
-      });
-    if (!isDeepStrictEqual(declarations, yield* readDeclaredPackages(cwd)))
-      return yield* new ValidationError({
-        message: "Project package declarations changed while planning. Retry the command.",
-      });
-    if (flags.saveBase || bases.some((change) => change.record.portableBases))
-      yield* saveBases(cwd, bases, Boolean(flags.saveBase));
-    const installDependencies = commands.length
-      ? (yield* ExecPort).installPackages(cwd, commands)
-      : undefined;
-    yield* commitChanges({
-      command,
-      plan,
-      installDependencies,
-    });
-    if (command === "update") {
-      for (const change of changes)
-        for (const file of change.files)
-          if (file.action === "merge") yield* prompt.success(`Merged ${file.path}`);
-      yield* prompt.success(`Updated ${countLabel(changes.length, "component")}.`);
-    }
+    return { plan, sheets, bases: scope, declarations, packages, warnings: unverified, skipped };
   });

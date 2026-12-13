@@ -171,7 +171,10 @@ async function installPackage() {
     const original = snapshot();
     const cwd = process.cwd();
     const exit = process.exitCode;
-    const { defineConfig, createRegpick } = await import("regpick");
+    const { defineConfig, createRegpick, openProject } = await import("regpick");
+    const project = openProject({cwd});
+    assert.equal((await project.plan({kind:"update"})).status,"unchanged");
+    assert.equal("apply" in project, false);
     const require = createRequire(import.meta.url);
     assert.equal(require("regpick/regpick.config.schema.json").title, "regpick config");
     assert.equal(require("regpick/regpick.registry.schema.json").title, "regpick registry");
@@ -207,7 +210,7 @@ async function installPackage() {
     `
     import assert from "node:assert/strict";
     import {createRegpick} from "regpick";
-    import {summarizeCandidate,reviewTable} from "regpick/review";
+    import {summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown} from "regpick/review";
     const client=createRegpick({cwd:process.cwd(),offline:true});
     const result=await client.planUpdate({registry:"@demo",candidate:"release.json"});
     assert.equal(result.reason,"no_updates",JSON.stringify(result));
@@ -218,12 +221,62 @@ async function installPackage() {
     const report=reviewTable([{project:"app",owner:"UI",summary}],result.candidateId,{requireExternalRevisions:true});
     assert.equal(report.ok,true);
     assert.equal(report.external.different,0);
+    const roster = [{project:"app",owner:"UI",summary}];
+    assert.equal(renderMarkdown(evaluateRelease(roster,result.candidateId)),report.markdown);
   `,
   );
   await writeFile(
     path.join(consumer, "config.ts"),
     `
     import {createRegpick, defineConfig, type RegpickPlugin, type RegpickConfigInput, type RegpickResult, type RegpickResponse} from "regpick";
+    import {openProject} from "regpick";
+    import {openWriter} from "regpick/write";
+    import {defineSource, defineTransform} from "regpick/plugin";
+    defineConfig({plugins:[
+      defineSource({name:"local",version:"1",scheme:"acme",load: async (id,ctx) => ctx.getText(id)}),
+      defineTransform({name:"mark",version:"1",transform:({content,path})=>path.endsWith(".ts")?content:null})
+    ]});
+    const reader = openProject();
+    const writer = openWriter();
+    const update = await reader.plan({kind:"update",components:["button"]});
+    if (update.status === "ready") {
+      const receipt = await writer.apply(update.ref,{project:true,packages:"deny"});
+      if (receipt.status === "applied") console.log(receipt.planId);
+      // @ts-expect-error The reader has no write permission.
+      reader.apply(update.ref);
+      // @ts-expect-error Consent is required for every write.
+      writer.apply(update.ref);
+    }
+    const input={registry:"ui",components:["button"]} as const;
+    const addition:import("regpick").AddPlan=await reader.plan({kind:"add",...input});
+    if(addition.status==="needs_decision"){
+      const resolved:import("regpick").AddPlan=await reader.resolve(addition,[{id:addition.questions[0].id,choice:"local"}]);
+      if(resolved.status==="ready") {
+        const name:"add"=resolved.view.command;
+        const ref:import("regpick").ProjectReference=resolved.ref;
+        const receipt:import("regpick/write").ProjectReceipt=await writer.apply(ref,{project:true,packages:"deny"});
+      }
+    }
+    const tracked:import("regpick").TrackPlan=await reader.plan({kind:"track",...input,from:"HEAD"});
+    if(tracked.status==="blocked"){
+      const commit:string|null=tracked.view.commit;
+      // @ts-expect-error Unverified tracking cannot be applied.
+      writer.apply(tracked.ref,{project:true,packages:"deny"});
+    }
+    const removal:import("regpick").RemovePlan=await reader.plan({kind:"remove",...input});
+    if(removal.status==="ready"){
+      const action:string=removal.view.components[0].files[0].action;
+      await writer.apply(removal.ref,{project:true,packages:"deny"});
+    }
+    // @ts-expect-error Removal always needs an explicit set of targets.
+    reader.plan({kind:"remove"});
+    // @ts-expect-error Tracking never permits overwriting working files.
+    reader.plan({kind:"track",...input,overwrite:true});
+    const candidate = await reader.previewCandidate({candidate:"r.json", registry:"@demo"});
+    // @ts-expect-error A candidate preview is never a writable reference.
+    writer.apply(candidate,{project:true,packages:"allow"});
+    // @ts-expect-error Candidates have a separate preview method.
+    reader.plan({kind:"update",candidate:"r.json"});
     const client = createRegpick({ cwd: process.cwd(), signal: new AbortController().signal });
     const plan: RegpickResponse<"add"> = await client.plan({ registry: "ui", components: ["button"] as const });
     if (plan.status === "error") {
@@ -309,6 +362,91 @@ async function installPackage() {
   );
   assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick add/);
   console.log(`Verified installed package ${pkg.name}@${pkg.version} and public TypeScript API.`);
+}
+
+async function testProjectApi() {
+  const cwd = path.join(consumer, "project");
+  await mkdir(cwd);
+  await writeFile(
+    path.join(cwd, "regpick.mjs"),
+    `
+    import {readFile} from "node:fs/promises";
+    import {defineConfig} from "regpick";
+    import {defineSource,defineTransform} from "regpick/plugin";
+    export default defineConfig({plugins:[
+      defineSource({name:"catalog",scheme:"acme",version:"1",async load(locator,{offline,signal}){
+        if(locator !== "acme://ui" || !offline || signal.aborted) throw new Error("Unexpected request");
+        return readFile(new URL("./inline.json",import.meta.url));
+      }}),
+      defineTransform({name:"one",version:"1",transform:({component,path,content})=>[component,path,content].join("/")}),
+      defineTransform({name:"two",version:"1",transform:({content})=>content.toUpperCase()}),
+    ]});
+  `,
+  );
+  const registry = (content) =>
+    writeJson(path.join(cwd, "inline.json"), {
+      items: [{ name: "tag", files: [{ path: "tag.ts", target: "tag.ts", content }] }],
+    });
+  const file = path.join(cwd, "tag.ts");
+  await registry("initial");
+  await execa(bin, ["add", "acme://ui", "tag", "--yes", "--offline"], { cwd });
+  assert.equal(await readFile(file, "utf8"), "TAG/TAG.TS/INITIAL");
+  await registry("updated");
+  await execa(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import assert from "node:assert/strict";
+    import {openProject} from "regpick";
+    import {openWriter} from "regpick/write";
+    const project=openProject({offline:true});
+    const plan=await project.plan({kind:"update"});
+    assert.equal(plan.status,"ready",JSON.stringify(plan));
+    const ref=JSON.parse(JSON.stringify(plan.ref));
+    const receipt=await openWriter({offline:true}).apply(ref,{project:true,packages:"deny"});
+    assert.equal(receipt.status,"applied",JSON.stringify(receipt));
+    assert.equal((await project.plan({kind:"update"})).status,"unchanged");
+  `,
+    ],
+    { cwd },
+  );
+  assert.equal(await readFile(file, "utf8"), "TAG/TAG.TS/UPDATED");
+  await execa(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import assert from "node:assert/strict";
+    import {readFile, writeFile} from "node:fs/promises";
+    import {openProject} from "regpick";
+    import {openWriter} from "regpick/write";
+    const project=openProject({offline:true});
+    const writer=openWriter({offline:true});
+    async function apply(kind) {
+      const plan=await project.plan({kind,registry:"acme://ui",components:["tag"]});
+      assert.equal(plan.status,"ready",JSON.stringify(plan));
+      const receipt=await writer.apply(JSON.parse(JSON.stringify(plan.ref)),{project:true,packages:"deny"});
+      assert.equal(receipt.status,"applied",JSON.stringify(receipt));
+    }
+    await apply("remove");
+    await assert.rejects(readFile("tag.ts"),{code:"ENOENT"});
+    await apply("add");
+    const content=await readFile("tag.ts","utf8");
+    assert.equal(content,"TAG/TAG.TS/UPDATED");
+    await apply("remove");
+    await writeFile("tag.ts",content);
+    await apply("track");
+    await writeFile("tag.ts","customized");
+    await apply("remove");
+    assert.equal(await readFile("tag.ts","utf8"),"customized");
+  `,
+    ],
+    { cwd, env: { REGPICK_CACHE_DIR: path.join(temp, "cache") } },
+  );
+  console.log("Verified project planning and writes for add, update, track and remove.");
 }
 
 async function testManager(manager) {
@@ -501,6 +639,7 @@ async function testExamples(label, sources) {
 
 try {
   await installPackage();
+  await testProjectApi();
   await testPortableRegistry();
   await testPackedImports();
   for (const manager of managers) await testManager(manager);

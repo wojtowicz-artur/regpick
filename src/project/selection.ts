@@ -1,25 +1,23 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
-import {
-  type AddSelection,
-  excludeSkippedWrites,
-  resolveOverwritePolicy,
-  resolveInstallItems,
-} from "@/domain/addPlan.js";
-import type { AddFlags, AddIntent, InstallPlan } from "@/domain/models/index.js";
+import { resolveInstallItems } from "@/domain/addPlan.js";
+import { ValidationError, type UserCancelled } from "@/core/errors.js";
+import type { AddIntent, RegistryItem } from "@/domain/models/index.js";
 import { componentsSource, namespacePattern } from "@/domain/namespaces.js";
 import { indexComponents } from "@/domain/changeSet.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { inspectInstallTargets } from "../targets.js";
 
-export const loadSelection = (intent: AddIntent) =>
+export type ChooseItems = (items: RegistryItem[]) => Effect.Effect<RegistryItem[], UserCancelled>;
+
+export const loadSelection = (intent: AddIntent, choose?: ChooseItems) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
-    const prompt = yield* PromptPort;
+    const select =
+      choose ??
+      (() => Effect.fail(new ValidationError({ message: "Specify components to install." })));
     const config = yield* ConfigTag;
     const source = resolveRegistrySource(intent.source, config.registry.sources);
     const lock = yield* LockfilePort;
@@ -31,21 +29,21 @@ export const loadSelection = (intent: AddIntent) =>
       // Let the user pick from the lightweight index. A broken or unsupported
       // item must not prevent installing a different one from the same catalog.
       const index = yield* registry.loadManifest(source, { indexOnly: true });
-      const picked = yield* prompt.selectItems(index.items, intent);
+      const picked = yield* select(index.items);
       if (!picked.length)
         return { source, items: [], roots: [], previous, installed: bySource(source) };
       names = picked.map((item) => item.name);
     }
     const manifest = yield* registry.loadManifest(source, {
       names,
-      importsFor: (name) => shadcn.get(name)?.record.shadcnImports,
+      previous: (name) => shadcn.get(name)?.record,
     });
     const requested = manifest.roots && new Set(manifest.roots);
     const available = requested
       ? manifest.items.filter((item) => requested.has(item.name))
       : manifest.items;
     const explicit = requested ? available : yield* selectItemsFromFlags(available, intent.flags);
-    const selection = explicit ?? (yield* prompt.selectItems(available, intent));
+    const selection = explicit ?? (yield* select(available));
     const items = yield* resolveInstallItems(selection, manifest);
     return {
       source: manifest.source,
@@ -54,28 +52,4 @@ export const loadSelection = (intent: AddIntent) =>
       previous,
       installed: bySource(manifest.source),
     };
-  });
-
-export const approveInstallation = (plan: InstallPlan, flags: AddFlags, selection: AddSelection) =>
-  Effect.gen(function* () {
-    const config = yield* ConfigTag;
-    const prompt = yield* PromptPort;
-    const { snapshots } = yield* inspectInstallTargets(
-      flags.cwd,
-      plan.plannedWrites.map((write) => write.absoluteTarget),
-    );
-    const conflicts = plan.plannedWrites.filter(
-      (write) => snapshots.get(write.absoluteTarget)?.hash !== null,
-    );
-    const policy = resolveOverwritePolicy(flags, config.install.overwritePolicy);
-    const review = !flags.dryRun && !flags.yes;
-    const { skipped } = review
-      ? yield* prompt.resolveConflicts(conflicts, policy)
-      : { skipped: policy === "skip" ? conflicts : [] };
-    const overwrite = policy === "overwrite" || (policy === "prompt" && review);
-    const approved = yield* excludeSkippedWrites(plan, skipped, selection);
-    if (!flags.dryRun && !flags.yes && approved.plannedWrites.length)
-      yield* prompt.confirmInstall(approved);
-
-    return { ...approved, skipped, snapshots, overwrite };
   });

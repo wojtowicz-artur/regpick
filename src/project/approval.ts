@@ -2,16 +2,19 @@ import path from "node:path";
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
-import { plannedContent } from "@/domain/changeSet.js";
+import { plannedContent, type Snapshot } from "@/domain/changeSet.js";
 import { componentsSource } from "@/domain/namespaces.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
-import type { Installation } from "../changes.js";
+import { stylesheetInputs } from "@/workflows/stylesheets.js";
+import type { Installation } from "@/workflows/changes.js";
+import type { Decision } from "@/engine/review.js";
+import type { PackageExecution } from "./packages.js";
 
 // Preserve operation and dependency order but ignore object property order.
 // The digest is an equality check. It never grants permission to apply a plan.
-function fingerprint(value: unknown) {
+export function fingerprint(value: unknown) {
   return computeHash(
     JSON.stringify(value, (_key, entry: unknown) => {
       if (entry && typeof entry === "object" && !Array.isArray(entry))
@@ -29,11 +32,35 @@ export const changedPlan = () =>
       "The update no longer matches --expect-plan. Review a new update --diff before applying changes.",
   });
 
-export const updatePlanId = (flags: UpdateIntent["flags"], pending: Installation) =>
+export function configIdentity({ registry, install, resolve, plugins }: typeof ConfigTag.Service) {
+  return {
+    registry,
+    install,
+    resolve,
+    plugins: plugins.map((plugin) => ({
+      type: plugin.type,
+      name: plugin.name,
+      ...("apiVersion" in plugin && { apiVersion: plugin.apiVersion, version: plugin.version }),
+      ...(plugin.type === "source" && { scheme: plugin.scheme }),
+    })),
+  };
+}
+
+export type ApprovalScope =
+  | { kind: "update" }
+  | { kind: "add"; skippedInputs: readonly { path: string; before: Snapshot }[] };
+
+export const installationPlanId = (
+  flags: UpdateIntent["flags"],
+  pending: Installation,
+  execution: PackageExecution,
+  decisions: readonly Decision[],
+  operation: ApprovalScope,
+) =>
   Effect.gen(function* () {
     const { plan, bases, packages, declarations, warnings } = pending;
     const { cwd } = flags;
-    const { registry, install, resolve, plugins } = yield* ConfigTag;
+    const config = yield* ConfigTag;
     const fs = yield* FileSystemPort;
     const { resolved: root } = yield* fs.inspectPath(cwd);
     const hasPackages = packages.dependencies.length + packages.devDependencies.length > 0;
@@ -88,7 +115,10 @@ export const updatePlanId = (flags: UpdateIntent["flags"], pending: Installation
       })),
     }));
     return fingerprint({
-      format: "regpick.update.v1",
+      format: operation.kind === "add" ? "regpick.add.v1" : "regpick.update.v2",
+      ...(operation.kind === "add" && { skippedInputs: operation.skippedInputs }),
+      execution,
+      decisions: [...decisions].sort((a, b) => a.id.localeCompare(b.id)),
       options: {
         merge: !!flags.merge,
         overwrite: !!flags.overwrite,
@@ -99,14 +129,9 @@ export const updatePlanId = (flags: UpdateIntent["flags"], pending: Installation
         components: [...(flags.components ?? [])].sort(),
         exclude: [...(flags.exclude ?? [])].sort(),
       },
-      project: {
-        registry,
-        install,
-        resolve,
-        plugins: plugins.map(({ type, name }) => ({ type, name })),
-        configFiles,
-      },
+      project: { ...configIdentity(config), configFiles },
       previous: plan.previous,
+      ...(pending.sheets.length && { stylesheets: stylesheetInputs(pending.sheets) }),
       scope,
       packages,
       warnings,

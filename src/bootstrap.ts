@@ -1,18 +1,19 @@
-import { Effect, Layer, Schema as S } from "effect";
-import { ConfigError, type AppError } from "@/core/errors.js";
-import type { CommandIntent, RegistryFlags } from "@/domain/models/intent.js";
+import { Effect, Layer } from "effect";
+import type { AppError } from "@/core/errors.js";
+import type { CommandIntent } from "@/domain/models/intent.js";
 import type { CommandResult } from "@/domain/models/results.js";
-import { installationHistory, type InstallationHistory } from "@/execution/history.js";
-import { decodeUtf8, parseJsonText } from "@/core/text.js";
-import { JsonConfigSchema } from "@/domain/configModel.js";
+import {
+  trackingForProject,
+  removalForProject,
+  inspectForProject,
+  validateForProject,
+} from "@/project/read.js";
 import { createProjectCache } from "@/execution/cache.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import { ExecService } from "@/execution/exec/service.js";
 import { FileWriter, createFileWriter } from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { createFetchHttpLive } from "@/execution/http/fetch.js";
-import { HttpPort } from "@/execution/http/port.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { JournalService } from "@/execution/journal/service.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
@@ -25,86 +26,24 @@ import {
   showTrackingPlan,
 } from "@/interfaces/cli/output.js";
 import { InitConfigLive } from "@/interfaces/config/init.js";
-import { readConfig } from "@/interfaces/config/loader.js";
-import { loadPlugins } from "@/interfaces/config/plugins.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
 import { createClackPromptLive } from "@/interfaces/prompt/clack.js";
 import { nonInteractive } from "@/interfaces/prompt/nonInteractive.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import {
-  ShadcnRegistryAdapter,
-  HttpRegistryAdapter,
-  FileRegistryAdapter,
-  DirectoryRegistryAdapter,
-  createAdapterContext,
-} from "@/registry/adapters/index.js";
-import { RegistryPort } from "@/registry/port.js";
-import { createRegistryService } from "@/registry/service.js";
-import { planAdd } from "@/workflows/add/workflow.js";
+import { registryLayer } from "./registryLayer.js";
+import { planCliAdd } from "@/interfaces/cli/add.js";
 import { manageCache } from "@/workflows/cache.js";
-import { applyInstallation } from "@/workflows/changes.js";
+import { applyInstallation } from "@/interfaces/cli/install.js";
 import { checkedScope, previewInstallation } from "@/workflows/preview.js";
 import { initWorkflow } from "@/workflows/init/workflow.js";
-import { inspectProject } from "@/workflows/inspect.js";
 import { listWorkflow } from "@/workflows/list/workflow.js";
-import { saveBases } from "@/workflows/merge.js";
+import { saveBases } from "@/writer/bases.js";
 import { packWorkflow } from "@/workflows/pack/workflow.js";
 import { recoverPending } from "@/workflows/recover.js";
-import { applyRemoval, planRemoval } from "@/workflows/remove.js";
-import { planTracking, applyTracking, assertNoPendingOperation } from "@/workflows/track.js";
-import { planUpdate } from "@/workflows/update/workflow.js";
-import { validateRegistryFormat } from "@/workflows/validateFormat.js";
-import { validateRegistry } from "@/workflows/validate.js";
-
-function registryLayer(
-  { cwd, cache, offline }: RegistryFlags,
-  signal?: AbortSignal,
-  history?: InstallationHistory,
-) {
-  const http = createFetchHttpLive(
-    cache || offline ? { signal, cache: createProjectCache(cwd), offline } : { signal },
-  );
-  const settings = Layer.effect(
-    ConfigTag,
-    Effect.gen(function* () {
-      const { config } = yield* readConfig(cwd);
-      const plugins = yield* loadPlugins(config.plugins, cwd);
-      if (history?.has("regpick.json")) {
-        // Only data affecting the original file layout may come from Git.
-        const { resolve } = yield* Effect.tryPromise({
-          try: async () =>
-            S.decodeUnknownSync(JsonConfigSchema)(
-              parseJsonText(decodeUtf8(await history.read("regpick.json"))),
-            ),
-          catch: () => new ConfigError({ message: "Cannot read historical regpick.json." }),
-        });
-        return { ...config, resolve, plugins };
-      }
-      return { ...config, plugins };
-    }),
-  );
-  return Layer.effect(
-    RegistryPort,
-    Effect.gen(function* () {
-      const http = yield* HttpPort;
-      const fs = yield* FileSystemPort;
-      const config = yield* ConfigTag;
-      const context = createAdapterContext(http, fs, cwd);
-      if (history) context.fs = history.overlay(context.fs);
-      return createRegistryService(
-        [
-          ...config.plugins.filter((plugin) => plugin.type === "registry-adapter"),
-          new ShadcnRegistryAdapter(),
-          new HttpRegistryAdapter(),
-          new FileRegistryAdapter(),
-          new DirectoryRegistryAdapter(),
-        ],
-        context,
-        !!history,
-      );
-    }),
-  ).pipe(Layer.provideMerge(settings), Layer.provide(http));
-}
+import { applyRemoval } from "@/interfaces/cli/remove.js";
+import { applyTracking } from "@/interfaces/cli/track.js";
+import { assertNoPendingOperation } from "@/writer/track.js";
+import { planCliUpdate } from "@/interfaces/cli/update.js";
+import { previewUpdate } from "@/project/update.js";
 
 // Lock ownership covers service setup, recovery and the entire write operation.
 function withWriteServices<R>(cwd: string, operation: Effect.Effect<void, AppError, R>) {
@@ -126,14 +65,8 @@ export function commandProgram(
     case "cache":
       return manageCache(intent, createProjectCache(cwd));
     case "status":
-    case "doctor": {
-      const access = readConfig(cwd).pipe(
-        Effect.map(({ config }) => config.install.allowOutsideProject),
-      );
-      return inspectProject(cwd, intent.command, access).pipe(
-        Effect.provideService(LockfilePort, LockfileService),
-      );
-    }
+    case "doctor":
+      return inspectForProject(intent).pipe(Effect.provideService(LockfilePort, LockfileService));
     case "init":
       return withWriteServices(
         cwd,
@@ -147,23 +80,26 @@ export function commandProgram(
           cwd,
           Effect.gen(function* () {
             yield* assertNoPendingOperation(cwd);
-            const { packBuild } = yield* Effect.promise(() => import("./workflows/shadcnBuild.js"));
+            const { packBuild } = yield* Effect.promise(
+              () => import("./interfaces/cli/packBuild.js"),
+            );
             yield* packBuild(intent);
           }),
         );
       return withWriteServices(cwd, Effect.andThen(recoverPending(cwd), packWorkflow(intent)));
     case "list":
-      return listWorkflow(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
+      return Effect.gen(function* () {
+        const prompt = yield* PromptPort;
+        const choose =
+          prompt.interactive && !intent.flags.json
+            ? () => prompt.text({ message: "Enter registry URL to list components from:" })
+            : undefined;
+        return yield* listWorkflow(intent, choose);
+      }).pipe(Effect.provide(registryLayer(intent.flags, signal)));
     case "validate":
-      if (intent.flags.format === "shadcn") return validateRegistryFormat(intent);
-      return validateRegistry(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
+      return validateForProject(intent, signal);
     case "track": {
-      const planning = Effect.gen(function* () {
-        const history = yield* installationHistory(cwd, intent.flags.from, signal);
-        return yield* planTracking(intent, history).pipe(
-          Effect.provide(registryLayer(intent.flags, signal, history)),
-        );
-      });
+      const planning = trackingForProject(intent, signal);
       if (intent.flags.dryRun)
         return planning.pipe(
           Effect.map(({ result }) => result),
@@ -180,12 +116,7 @@ export function commandProgram(
       );
     }
     case "remove": {
-      const planning = Effect.gen(function* () {
-        const sources = intent.flags.registry
-          ? (yield* readConfig(cwd)).config.registry.sources
-          : {};
-        return yield* planRemoval(intent, sources);
-      });
+      const planning = removalForProject(intent);
       if (intent.flags.dryRun)
         return planning.pipe(
           Effect.map(({ inspection }) => inspection.result),
@@ -204,14 +135,19 @@ export function commandProgram(
     case "add":
     case "update": {
       const registry = registryLayer(intent.flags, signal);
-      const planning = intent.command === "add" ? planAdd(intent) : planUpdate(intent);
       if (intent.flags.dryRun) {
-        return planning.pipe(
-          Effect.flatMap((pending) => previewInstallation(intent.command, intent.flags, pending)),
+        const preview =
+          intent.command === "update"
+            ? previewUpdate(intent.flags)
+            : planCliAdd(intent).pipe(
+                Effect.flatMap((pending) => previewInstallation("add", intent.flags, pending)),
+              );
+        return preview.pipe(
           Effect.provide(registry),
           Effect.provideService(LockfilePort, LockfileService),
         );
       }
+      const planning = intent.command === "add" ? planCliAdd(intent) : planCliUpdate(intent);
       const install = planning.pipe(
         Effect.flatMap((pending) => {
           if ("reason" in pending) {

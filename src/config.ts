@@ -11,7 +11,27 @@ export type {
   TrackingPlanOptions,
   UpdatePlanOptions,
 } from "./sdk/client.js";
-export { createRegpick } from "./client.js";
+export type {
+  FileAnswer,
+  FileQuestion,
+  Project,
+  ProjectRequest,
+  ProjectPlan,
+  ProjectReference,
+  ProjectDraft,
+  PackageExecution,
+  AddRequest,
+  AddPlan,
+  TrackRequest,
+  TrackPlan,
+  RemoveRequest,
+  RemovePlan,
+  UpdateRequest,
+  UpdateDraft,
+  UpdateReference,
+  UpdatePlan,
+} from "./sdk/project.js";
+export { createRegpick, openProject } from "./client.js";
 
 export type RegpickConfig = Omit<PluginConfig, "plugins"> & {
   readonly plugins: (string | RegpickPlugin)[];

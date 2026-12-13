@@ -5,7 +5,7 @@ import { type FileChange, plannedContent } from "@/domain/changeSet.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 
 // Preview, interactive review and merge must use the exact bytes we planned.
-export const readPlannedFile = (file: FileChange) =>
+export const readPlannedFile = (file: Pick<FileChange, "id" | "path" | "before">) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const target = yield* fs.inspectPath(file.id);

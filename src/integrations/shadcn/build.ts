@@ -1,12 +1,12 @@
+import { declarations } from "./cssVars.js";
 import { posix } from "node:path";
 import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
 import type { BuildIssue } from "@/domain/models/results.js";
-import type { RegistryItem } from "@/domain/models/registry.js";
 import { isStatePath } from "@/domain/models/state.js";
 import { moduleSpecifiers } from "@/domain/moduleSpecifiers.js";
 import { registryGraph } from "@/domain/registryGraph.js";
 import type { ShadcnLayout } from "./config.js";
-import { installableItem } from "./item.js";
+import { installableItem, type ShadcnItem } from "./item.js";
 import { prepareFile, rewriteImport, shorthandGroup } from "./transform.js";
 
 // A build has no consumer project. Use a fixed, conventional src/ layout.
@@ -26,14 +26,14 @@ const layout: ShadcnLayout = {
 };
 
 type Problem = Omit<BuildIssue, "affected">;
-export type BuildEntry = { name: string; item: RegistryItem } | { name: string; problem: string };
+export type BuildEntry = { name: string; item: ShadcnItem } | { name: string; problem: string };
 type Module = { target: string; imports: string[] };
 
 function prepare(entry: BuildEntry) {
   const name = entry.name;
   const files: Module[] = [];
   const problems: Problem[] = [];
-  let item: RegistryItem | undefined;
+  let item: ShadcnItem | undefined;
   if ("problem" in entry) {
     problems.push({ component: name, code: "invalid_build", message: entry.problem });
   } else {
@@ -178,7 +178,18 @@ function installation(
 ) {
   const targets = new Set<string>();
   const outside = new Set<string>();
+  const variables = new Map<string, string>();
   for (const node of nodes) {
+    for (const { selector, name, value } of declarations(node.item?.cssVars ?? {})) {
+      const key = selector + " " + name;
+      if (variables.has(key) && variables.get(key) !== value)
+        report({
+          code: "build_conflict",
+          component: node.name,
+          message: "Conflicting cssVars requirements for " + key + ".",
+        });
+      variables.set(key, value);
+    }
     for (const dep of node.registryDependencies)
       if (external.has(dep)) outside.add(dep.split("/")[1]);
     for (const { target } of node.files) {

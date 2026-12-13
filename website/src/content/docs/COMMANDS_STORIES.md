@@ -169,11 +169,61 @@ Updates include required components, even through unchanged ones. Repeat `--excl
 <details>
 <summary>Older lockfiles and duplicate names</summary>
 
-The next successful lockfile write [upgrades compatible v1 and v2 files to v3](/changelog/#upgrading-from-0220). Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
+For projects without shared CSS variables, the next successful lockfile write [upgrades compatible v1 and v2 files to v3](/changelog/#upgrading-from-0220). Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
 
 The first update may record missing dependency information even when files haven’t changed. `registry dependencies: not recorded -> none` means the registry has no required components. Files marked `preserve` keep your edits.
 
 </details>
+
+## Shared CSS variables
+
+:::caution[Development build]
+The published 0.38.0 release stops on `cssVars`. Use the development build across the team and in CI before committing a v4 lockfile. Regpick writes v4 when at least one component requires CSS variables. After the last requirement goes away, it writes v3 again.
+:::
+
+Suppose `@acme/button` and `@acme/card` both include this field in their built shadcn items.
+
+```json
+{
+  "cssVars": {
+    "light": { "radius": "8px" },
+    "dark": { "radius": "10px" }
+  }
+}
+```
+
+Set `tailwind.css` in the project's `components.json` to a relative path such as `src/globals.css`. The UTF-8 stylesheet must already contain a single top-level rule for each requested mode. For example, start with the following blocks.
+
+```css
+:root {
+  --spacing: 4px;
+}
+
+.dark {
+}
+```
+
+```bash frame=none wrap
+npx regpick add @acme/button @acme/card --diff
+npx regpick add @acme/button @acme/card
+npx regpick update --registry @acme --diff --json
+npx regpick remove @acme/button --dry-run
+```
+
+The first preview shows one `--radius` declaration per selector. After installation, removing the button alone leaves both declarations for the card. If the registry changes the shared value, update all affected owners together. A component excluded from the update still has to work with the result.
+
+The CLI JSON preview and the project API's `view` expose an optional `cssVariables` array. Each entry identifies the path, selector, name, action and remaining owners. With `--diff`, an add or update preview also shows the affected declarations. The approval digest covers the complete stylesheet, so an unrelated edit requires a fresh plan.
+
+| Action | Meaning |
+| --- | --- |
+| `create`, `replace`, `delete` | Edit one declaration. All edits to the same stylesheet share a write and backup. |
+| `share`, `release`, `preserve` | Change or retain the set of consumers without changing the declaration. |
+| `keep_existing` | Leave a matching project declaration outside Regpick's control. |
+| `keep_modified` | Keep a local edit or deletion. Inspect changes with `status` or `doctor`. |
+
+`track` requires matching declarations in the working tree, including when you supply a Git commit for component files. It never writes CSS. If an incoming revision conflicts with a local value, both `--overwrite` and `--merge` stop. Review the declaration manually. A final removal only deletes a declaration created by Regpick whose text still matches the recorded value and formatting.
+
+The adapter accepts simple names without the leading `--` and a restricted set of values such as `8px`, `var(--space)` and `oklch(0.7 0.1 120 / 50%)`. It rejects URLs, injected declarations, duplicate or nested target blocks, linked stylesheets and files already owned as a whole. It does not interpret arbitrary `css` rules, `cssVars.theme`, theme items or CSS in native registry manifests.
 
 ## Remove components
 
@@ -199,7 +249,7 @@ npx regpick remove button
 | `keep_unsafe` | Leave a linked path, directory or Git metadata alone. |
 | `missing` | The file is already absent. |
 
-Regpick removes the selected lock records, including tracking for files you keep. Packages, directories and unselected components stay. In scripts, name the components and pass `--yes`. Modified files stay on disk even then.
+For [shared CSS variables](#shared-css-variables), review the separate declaration actions above. Regpick removes the selected lock records, including tracking for files you keep. Packages, directories and unselected components stay. In scripts, name the components and pass `--yes`. Modified files stay on disk even then.
 
 <details>
 <summary>Blocked or interrupted removal</summary>
@@ -418,6 +468,138 @@ entries or recovers a journal. It leaves the host process's working directory,
 exit code and signal handlers alone. Only use it with trusted projects.
 Configuration scripts and plugins run in the calling process and can perform
 their own I/O, including network requests.
+
+## Plan a project operation
+
+Use the experimental `openProject` API to prepare an operation for a reviewer.
+Each row below is an independent example for a project with a configured `ui` registry.
+
+| Operation | Example request to `project.plan()` | Effect of applying a ready plan |
+| --- | --- | --- |
+| Add | `{ kind: "add", registry: "ui", components: ["button"] }` | Install the selection and its required dependencies. |
+| Update | `{ kind: "update", components: ["button"], merge: true }` | Reconcile local changes with the registry. Omit the selection to check all installed components. |
+| Track | `{ kind: "track", registry: "ui", components: ["button"], from: "HEAD" }` | Store verified originals and tracking metadata. Preserve the working copy. |
+| Remove | `{ kind: "remove", components: ["button"] }` | Drop the lock records and delete files and CSS declarations marked `delete`. Package declarations remain in place. |
+
+Add, track and remove require explicit component names. Pass an optional
+`registry` on removal to disambiguate a name. Removal checks dependents before
+issuing a reference. Review `keep_modified`, `keep_skipped` and other retained
+paths in the preview.
+
+Track defaults to verifying the working tree. Use `from` to supply the original
+installation commit and `portable: true` to store the originals in the project.
+A `blocked` plan reports unverified evidence in `view.components` and has no
+write reference. An already tracked selection returns `unchanged`. A moved
+Git reference or an edited working file invalidates a ready tracking plan.
+
+Add and update can return `needs_decision`. Keeping an unmanaged file leaves
+it outside Regpick ownership. Declining every file of a new component drops
+that component and dependencies that no other selected component needs.
+A project configured to skip existing files applies that policy automatically.
+
+## Resolve and apply an update
+
+The experimental project API separates review from write access. Open the
+reader in a trusted project and pass display options separately. Requesting
+diffs can expose private code. Keep both patches and package arguments local.
+
+```ts
+import { openProject, type FileAnswer, type FileQuestion } from "regpick";
+
+const project = openProject({ cwd: process.cwd() });
+
+export async function review(choose: (file: FileQuestion) => Promise<FileAnswer["choice"]>) {
+  let plan = await project.plan(
+    { kind: "update", components: ["button"], merge: true },
+    { diff: true },
+  );
+  while (plan.status === "needs_decision") {
+    const file = plan.questions[0];
+    const choice = await choose(file);
+    plan = await project.resolve(plan, [{ id: file.id, choice }], { diff: true });
+  }
+  return plan;
+}
+```
+
+Ask the reviewer to choose `local` to preserve the file, `registry` to use
+the incoming content or `skip-component` to drop the component and recalculate
+its dependents. Always show the questions from the latest draft. A skipped
+component can remove other questions and package requests. Restart on `stale`,
+stop on `error` and leave the project alone on `unchanged`.
+
+For a `ready` result, review `plan.view` and `plan.execution` together.
+Store the approved `plan.ref` in a trusted location. Its version, request,
+answers and digest survive a JSON round trip. Keep references local to the
+checkout because conflict identities include the physical file path.
+A reviewed reference can be passed to a separate process.
+
+```ts
+import type { ProjectReference } from "regpick";
+import { openWriter } from "regpick/write";
+
+export function applyApproved(ref: ProjectReference) {
+  return openWriter({ cwd: process.cwd() }).apply(ref, {
+    project: true,
+    packages: "deny",
+  });
+}
+```
+
+The same writer accepts ready references for all four operations. The
+`--expect-plan` flag in the CLI remains specific to updates. A reference is
+an equality check and contains no proof of who approved the operation.
+
+Use the same project and offline settings for review and execution.
+If packages are required, `"deny"` stops the entire operation before writing.
+Use `"allow"` only after approving the commands. Offline plans defer package
+installation. The writer locks the project and rebuilds the plan, ignoring
+all presentation data. An altered digest or unresolved decision gives `stale`.
+An unreadable input or invalid request can return `error`.
+
+On `applied`, inspect `packages` for `installed`, `deferred` or `none`.
+On `packages_failed`, the files and lockfile have already been committed.
+Inspect the project and use [CLI recovery](/architecture/#recovery-limits)
+before retrying a write. A pending journal produces `recovery_required`.
+The SDK leaves that journal intact.
+
+Use `project.previewCandidate({ registry: "@acme", candidate: "release.json" })`
+for proposed releases. It returns a read-only update result without an applicable reference.
+
+## Check approved external revisions
+
+Build the roster in a trusted CI collector. Include every expected application,
+even when its job produced no summary. Attach the output of `summarizeCandidate`
+to each successful job. Assign profiles in the collector to compare revisions
+only within the same style and release channel.
+
+```ts
+import { evaluateRelease, renderMarkdown, type RevisionApproval } from "regpick/review";
+
+export function checkStore(summary: unknown, candidateId: string, approval: RevisionApproval) {
+  const report = evaluateRelease(
+    [{ project: "store", owner: "Design", profile: "default/stable", summary }],
+    candidateId,
+    { approval },
+  );
+  return { passed: report.ok, findings: report.rows[0].approval, markdown: renderMarkdown(report) };
+}
+```
+
+An approval contains `candidateId` and a list of `projects`. Each project has
+its trusted `project`, optional `profile` and exact list of `entries` containing
+`id` and `revision` SHA-256 digests. Review these independently for each
+candidate. Never derive the expected values from the report being checked.
+Use an empty list for an application with no external items. Omitting a project
+from the approval fails that row. Extra approved projects outside the roster
+and duplicate entries are configuration errors.
+
+With an approval, even one project requires a matching v3 summary, a healthy
+doctor result and exact external revisions. Changed, missing, unexpected and
+retained items require review. The existing `reviewTable` helper accepts the
+same options and returns the rendered table. Summaries contain counts and
+candidate-specific digests. Keep each job bound to its intended component
+selection because counts alone cannot prove which roots were inspected.
 
 ## Pack a directory
 

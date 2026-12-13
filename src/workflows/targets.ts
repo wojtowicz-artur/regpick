@@ -6,7 +6,7 @@ import { computeHash } from "@/core/hash.js";
 import type { Snapshot } from "@/domain/changeSet.js";
 import { isStatePath, type RegpickLockfile, type FileBackup } from "@/domain/models/state.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
-import type { CheckedWrite, Write } from "@/execution/fileWriter.js";
+import type { CheckedWrite, Write } from "@/domain/models/plan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 
 // Validate the entire batch before opening the journal or creating directories.
@@ -119,9 +119,11 @@ export const checkOwnership = (cwd: string, previous: RegpickLockfile, next: Reg
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const owners = new Map<string, string>();
+    const styles = new Set<string>();
     for (const state of previous === next ? [previous] : [previous, next]) {
       for (const [key, record] of Object.entries(state.components)) {
         if (state !== previous && previous.components[key] === record) continue;
+        for (const variable of record.cssVariables ?? []) styles.add(variable.path);
         for (const file of record.files) {
           const { resolved } = yield* fs.inspectPath(path.resolve(cwd, file.path));
           const owner = owners.get(resolved);
@@ -132,5 +134,17 @@ export const checkOwnership = (cwd: string, previous: RegpickLockfile, next: Reg
           owners.set(resolved, key);
         }
       }
+    }
+    for (const relative of styles) {
+      const { resolved } = yield* fs.inspectPath(path.resolve(cwd, relative));
+      if (owners.has(resolved))
+        return yield* new ValidationError({
+          message:
+            "Cannot manage cssVars in " +
+            relative +
+            ". The entire file is owned by " +
+            owners.get(resolved) +
+            ".",
+        });
     }
   });

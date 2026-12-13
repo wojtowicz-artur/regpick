@@ -8,7 +8,7 @@ import {
 import { configSources } from "./sources.js";
 import { Effect, Schema as S } from "effect";
 import fs from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { readProjectModule } from "./module.js";
 import path from "node:path";
 
 // Validate each partial file before merging. unconfig otherwise drops invalid null fields.
@@ -28,15 +28,7 @@ const configFiles = {
     if (ext === ".json" || ext === ".config" || !ext) {
       return validateSource(JSON.parse(await fs.readFile(file, "utf8")), file);
     }
-    // Older init templates import defineConfig even when regpick runs via npx.
-    const { createJiti } = await import("jiti");
-    const loader = createJiti(file, {
-      alias: { regpick: fileURLToPath(import.meta.resolve("regpick")) },
-      fsCache: false,
-      moduleCache: false,
-      tryNative: false,
-    });
-    return validateSource(await loader.import(file, { default: true }), file);
+    return validateSource(await readProjectModule(path.dirname(file), file), file);
   },
   ...configSources,
 };

@@ -94,6 +94,55 @@ export default defineConfig({
 });
 ```
 
+### Source and file extensions
+
+The experimental `regpick/plugin` entry point has two versioned contracts.
+Use a dedicated URL scheme to supply a private registry. The host parses the
+native JSON manifest and checks file destinations. Source API v1 requires
+inline items with complete file content. It accepts text or UTF-8 bytes.
+
+```ts
+import { defineConfig } from "regpick";
+import { defineSource, defineTransform } from "regpick/plugin";
+
+export default defineConfig({
+  registry: { sources: { ui: "company://ui" } },
+  plugins: [
+    defineSource({
+      name: "company-catalog",
+      scheme: "company",
+      version: "1.0.0",
+      async load(locator, { getText }) {
+        if (locator !== "company://ui") throw new Error("Unknown catalog");
+        return getText("https://registry.example.org/ui.json");
+      },
+    }),
+    defineTransform({
+      name: "banner",
+      version: "1.0.0",
+      transform({ component, path, content }) {
+        return path.endsWith(".ts") ? "// " + component + "\n" + content : null;
+      },
+    }),
+  ],
+});
+```
+
+Choose distinct extension names and lowercase schemes. A duplicate scheme
+fails configuration. Built-in schemes are reserved. Sources also receive
+`signal` and `offline`. The host's `getText` follows its cache and offline
+settings. Node.js plugins have the permissions of the process, so only run
+trusted code even in offline mode.
+
+Transforms receive the component name, relative destination and current text.
+They run in configuration order after alias rewriting and before hashing the
+new original. Return a string or `null` to leave the text unchanged. Keep
+transforms deterministic and free of I/O. Both helpers set `apiVersion: 1`.
+Bump the implementation's `version` on changes so old plans require review.
+Regpick reloads the config and explicitly registered plugin entry files on
+each plan. Restart long-running Node.js processes after changing their imported
+dependencies, which can still be cached by the runtime.
+
 ## Migrating older examples
 
 Unknown fields cause a config error. Rename older settings as follows.

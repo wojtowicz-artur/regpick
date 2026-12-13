@@ -32,6 +32,8 @@ it("keeps the SDK independent and the domain free of adapters", () => {
   const allowed: Record<string, string[]> = {
     sdk: ["sdk"],
     core: ["core"],
+    engine: ["engine", "core", "domain"],
+    review: ["review", "core", "domain"],
     domain: ["core", "domain", "sdk"],
     execution: ["core", "domain", "sdk", "execution"],
   };
@@ -56,4 +58,29 @@ it("has no cycles between source files", () => {
     visited.add(file);
   }
   for (const file of graph.keys()) visit(file);
+});
+
+it("keeps project planning and writing free of terminal dependencies, including indirect imports", () => {
+  for (const root of [...graph.keys()].filter((file) =>
+    /^(engine\/|project\/|writer\/|integrations\/|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
+      file,
+    ),
+  )) {
+    const seen = new Set<string>();
+    function visit(file: string) {
+      if (seen.has(file)) return;
+      seen.add(file);
+      expect(file, root).not.toMatch(/^interfaces\/(cli\/|prompt\/|terminal\.)/);
+      if (root.startsWith("engine/") || root === "review.ts")
+        expect(file, root).not.toMatch(
+          /^(sdk|execution|interfaces|project|integrations|registry|workflows)\//,
+        );
+      if (root.startsWith("project/") || ["projectApi.ts", "client.ts", "query.ts"].includes(root))
+        expect(file, root).not.toMatch(
+          /^(writer\/|write\.ts|execution\/(fileWriter\.|(journal|exec)\/)|workflows\/commit\.ts)/,
+        );
+      for (const dependency of graph.get(file) ?? []) visit(dependency);
+    }
+    visit(root);
+  }
 });

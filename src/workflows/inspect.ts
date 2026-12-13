@@ -9,6 +9,7 @@ import { readPortableBase } from "@/execution/portableBases.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { readDeclaredPackages } from "./dependencies.js";
+import { planStylesheets } from "./stylesheets.js";
 import { checkOwnership, inspectTargets } from "./targets.js";
 
 export const inspectProject = (
@@ -35,6 +36,11 @@ export const inspectProject = (
         issues.push({ code: "pending_operation", path: file });
     }
     yield* checkOwnership(cwd, state, state);
+    const { sheets } = yield* planStylesheets(cwd, state, state);
+    for (const sheet of sheets)
+      for (const { path, selector, name, action, owners } of sheet.changes)
+        if (action === "keep_modified")
+          issues.push({ code: "css_variable_drift", path, selector, name, owners });
     const { snapshots } = yield* inspectTargets(
       cwd,
       Object.values(state.components).flatMap((record) => record.files.map((file) => file.path)),

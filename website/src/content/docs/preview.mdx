@@ -163,7 +163,7 @@ npx regpick add @acme/example-with-css @magicui/magic-card --diff
 
 The two indexes contain 4 and 258 entries respectively. A listing tells you what the registry offers. Run the preview to see what Regpick can install together in your project.
 
-With the usual aliases, the plan includes `src/components/example-card.tsx`, its adjacent `example-card.css` and `src/components/ui/magic-card.tsx`. Check the proposed `motion` package if it is missing. The CSS here is a separate file. Regpick blocks items that require editing your global stylesheet through `css` or `cssVars`.
+With the usual aliases, the plan includes `src/components/example-card.tsx`, its adjacent `example-card.css` and `src/components/ui/magic-card.tsx`. Check the proposed `motion` package if it is missing. The CSS here is a separate file. Version 0.38.0 blocks global stylesheet edits. The development build also supports a [limited set of shared CSS variables](/commands_stories/#shared-css-variables).
 
 ### Repeat offline
 
@@ -186,4 +186,4 @@ npx regpick add @demo/regpick-button --diff
 
 The first command checks one local document against the bundled [shadcn JSON Schemas](https://github.com/shadcn-ui/ui/tree/a3ba5d44947e53034ac124f728e20b3b5b20e53f/apps/v4/public/schema). The second previews a real project installation. For a full registry with a `registry.json` index, use `list @demo` to browse and `validate @demo` to check installing all items together.
 
-Named registries use TypeScript path aliases, built JSON items and public HTTP(S) or local endpoints. Bare component dependencies resolve to `@shadcn`. A native catalog keeps its dependencies local. Global CSS, theme variables, fonts, environment changes, private headers and URL parameters are unsupported. Regpick stops before a partial install. Test imports and styling in your own application.
+Named registries use TypeScript path aliases, built JSON items and public HTTP(S) or local endpoints. Bare component dependencies resolve to `@shadcn`. A native catalog keeps its dependencies local. Arbitrary CSS rules, theme items, fonts, environment changes, private headers and URL parameters are unsupported. Regpick stops before a partial install. Test imports and styling in your own application.

@@ -10,6 +10,7 @@ import type { RegistryIssue, ValidationResult } from "@/domain/models/results.js
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryPort } from "@/registry/port.js";
+import { cssKey } from "@/engine/css.js";
 import { resolveTargets } from "./targets.js";
 
 // Check the registry as a whole, independently of any packages or components
@@ -24,7 +25,21 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
     const { items } = manifest;
     const issues: RegistryIssue[] = [];
     const names = new Set(items.map((item) => item.name));
+    const variables = new Map<string, string>();
+    const sheets = new Set<string>();
     for (const [index, item] of items.entries()) {
+      for (const variable of item.cssVariables ?? []) {
+        const { path, selector, name, value } = variable;
+        sheets.add(path);
+        const key = cssKey(variable);
+        if (variables.has(key) && variables.get(key) !== value) {
+          issues.push({
+            code: "invalid_target",
+            message: `Conflicting cssVars requirements for ${path} ${selector} ${name}.`,
+          });
+        }
+        variables.set(key, value);
+      }
       if (!hasComponentName(item)) issues.push({ code: "invalid_name", index });
       for (const dependency of new Set(item.registryDependencies)) {
         if (!names.has(dependency))
@@ -43,7 +58,7 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
       Effect.flatMap(({ plannedWrites }) =>
         resolveTargets(
           cwd,
-          plannedWrites.map((write) => write.absoluteTarget),
+          [...plannedWrites.map((write) => write.absoluteTarget), ...sheets],
           Effect.succeed(config.install.allowOutsideProject),
         ),
       ),

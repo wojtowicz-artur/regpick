@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { validCssValue } from "../cssVariables.js";
 import { shadcnImports, shadcnTransform } from "../namespaces.js";
 
 export const LOCKFILE_NAME = "regpick.lock.json";
@@ -19,7 +20,25 @@ function stateRecord<const Fields extends S.Struct.Fields>(fields: Fields) {
   return S.StructWithRest(S.Struct(fields), [S.Record(S.String, S.Unknown)]);
 }
 
+const variable = S.Struct({
+  path: S.NonEmptyString.check(
+    S.makeFilter(
+      (path) =>
+        path.endsWith(".css") &&
+        !/[\\:]/.test(path) &&
+        [...path].every((c) => c >= " ") &&
+        !path.split("/").some((part) => !part || part === "." || part === ".."),
+    ),
+  ),
+  selector: S.Literals([":root", ".dark"]),
+  name: S.String.check(S.isPattern(/^--[a-zA-Z][\w-]*$/)),
+  value: S.String.check(S.makeFilter(validCssValue)),
+  managed: S.Boolean,
+});
+export type CssVariable = typeof variable.Type;
+
 const component = stateRecord({
+  cssVariables: S.optionalKey(S.Array(variable)),
   name: S.optional(S.NonEmptyString),
   portableBases: S.optional(S.Boolean),
   shadcnImports: S.optional(shadcnImports),
@@ -45,9 +64,16 @@ export type ComponentLockItem = typeof component.Type;
 
 export const LockfileSchema = stateRecord({
   // Accept older files only when their component records are compatible.
-  lockfileVersion: S.Union([S.Literals([2, 3]), S.Literal(1).transform(2)]),
+  lockfileVersion: S.Union([S.Literals([2, 3, 4]), S.Literal(1).transform(2)]),
   components: S.Record(S.String, S.mutableKey(component)),
-});
+}).check(
+  S.makeFilter(
+    (state) =>
+      state.lockfileVersion === 4 ||
+      !Object.values(state.components).some((record) => record.cssVariables?.length),
+    { message: "CSS variable claims require lockfile version 4." },
+  ),
+);
 
 export type RegpickLockfile = typeof LockfileSchema.Type;
 
@@ -115,7 +141,16 @@ export const JournalSchema = stateRecord({
           !!entry.lockfileBackup &&
           !!entry.lockfileAfterHash &&
           !!entry.backups &&
-          entry.backups.every((file) => file.after === null && file.mode !== undefined) &&
+          entry.backups.every((file) =>
+            file.after === null
+              ? file.mode !== undefined
+              : entry.lockfileBackup?.lockfileVersion === 4 &&
+                Object.values(entry.lockfileBackup.components).some((record) =>
+                  record.cssVariables?.some(
+                    (v) => v.managed && v.path === file.path.replaceAll("\\", "/"),
+                  ),
+                ),
+          ) &&
           ["write_journal", "commit_files", "commit_lockfile"].includes(entry.lastCompletedStep)
         : !entry.backups?.some((file) => file.after === null),
     { message: "Invalid removal journal" },

@@ -150,7 +150,18 @@ export async function projectSettings(ctx: AdapterContext) {
     const src = directory("components").startsWith("src/");
     return { aliases, directory, src, rsc: config.rsc !== false };
   };
-  return { location, layout };
+  const cssPath = () => {
+    const css = tailwind.css;
+    if (
+      typeof css !== "string" ||
+      !safeRelative(css) ||
+      !css.endsWith(".css") ||
+      [...css].some((c) => c < " ")
+    )
+      throw new Error("cssVars requires a project-relative tailwind.css in components.json.");
+    return path.posix.normalize(css);
+  };
+  return { location, layout, cssPath };
 }
 
 export type ShadcnLayout = Awaited<

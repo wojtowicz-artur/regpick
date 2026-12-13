@@ -2,20 +2,18 @@ import { Effect } from "effect";
 import type { Registry, RegistryItem } from "@/domain/models/registry.js";
 import { componentsSource, isQualified, itemPattern, namespaceOf } from "@/domain/namespaces.js";
 import { externalDependencies } from "@/domain/external.js";
-import { normalizeItem } from "@/domain/registryModel.js";
+import { declarations } from "./cssVars.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
-import type { ManifestRequest } from "../port.js";
+import type { ManifestRequest } from "@/registry/port.js";
 import { object, projectSettings, readDocument } from "./config.js";
 import { transformFiles } from "./transform.js";
-import { installableItem, qualified } from "./item.js";
+import { installableItem, normalizeShadcnItem, qualified } from "./item.js";
 
 async function decode(raw: unknown, name: string) {
   if (!object(raw) || raw.name !== name.split("/")[1] || typeof raw.type !== "string")
     throw new Error("Expected an item named " + name + " with a registry type.");
   try {
-    return await Effect.runPromise(
-      normalizeItem({ ...raw, name }, { type: "shadcn", originalSource: name }),
-    );
+    return await Effect.runPromise(normalizeShadcnItem(raw, name));
   } catch {
     throw new Error("Invalid shadcn item " + name + ". Check file and dependency fields.");
   }
@@ -82,7 +80,14 @@ export async function loadNamespacedRegistry(
         const [namespace, itemName] = name.split("/");
         const raw = await fetchItem(namespace, itemName);
         const item = await decode(raw, name);
-        return layout ? installableItem(item) : item;
+        if (!layout) return item;
+        const { cssVars, ...ready } = installableItem(item);
+        if (!cssVars) return ready;
+        const path = settings.cssPath();
+        return {
+          ...ready,
+          cssVariables: declarations(cssVars).map((variable) => ({ path, ...variable })),
+        };
       }),
     );
     for (const item of results) {
@@ -99,7 +104,9 @@ export async function loadNamespacedRegistry(
     ...(request.candidate && {
       externalDependencies: externalDependencies(request.candidate, resolved, request.retained),
     }),
-    items: layout ? transformFiles(resolved, layout, request.importsFor) : resolved,
+    items: layout
+      ? transformFiles(resolved, layout, (name) => request.previous?.(name)?.shadcnImports)
+      : resolved,
     roots: [...roots],
   };
 }

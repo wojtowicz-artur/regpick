@@ -3,6 +3,7 @@ import { Schema as S } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, RegpickConfigSchema, configOptions } from "@/domain/configModel.js";
+import { defineSource, defineTransform } from "@/plugin.js";
 import { defineConfig } from "@/config.js";
 import { createConfigJsonSchema } from "@/interfaces/config/jsonSchema.js";
 
@@ -65,6 +66,35 @@ describe("published configuration schema", () => {
       "Failure",
     );
     expect(validateJson(input)).toBe(false);
+  });
+
+  it("validates the extension API version and reserves built-in URL schemes", () => {
+    const source = defineSource({
+      name: "team",
+      scheme: "team",
+      version: "1",
+      load: async () => "[]",
+    });
+    const transform = defineTransform({ name: "banner", version: "1", transform: () => null });
+    expect(decode({ plugins: [source, transform] })._tag).toBe("Success");
+    for (const scheme of [
+      "http",
+      "https",
+      "shadcn",
+      "components",
+      "file",
+      "C",
+      "a",
+      "@team",
+      "Team",
+    ]) {
+      expect(decode({ plugins: [{ ...source, scheme }] })._tag).toBe("Failure");
+    }
+    for (const plugin of [source, transform]) {
+      for (const invalid of [{ name: "" }, { version: " " }, { apiVersion: 2 }]) {
+        expect(decode({ plugins: [{ ...plugin, ...invalid }] })._tag).toBe("Failure");
+      }
+    }
   });
 
   it("uses the same defaults when entire sections or individual settings are omitted", () => {

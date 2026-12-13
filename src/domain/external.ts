@@ -31,6 +31,9 @@ function revision(id: string, item: RegistryItem) {
       [...(item.devDependencies ?? [])].sort(),
       [...(item.registryDependencies ?? [])].sort(),
       files.sort(),
+      ...(item.cssVariables?.length
+        ? [item.cssVariables.map(({ selector, name, value }) => [selector, name, value])]
+        : []),
     ]),
   );
 }

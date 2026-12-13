@@ -7,6 +7,7 @@ import { commandResult, failureResult } from "../result.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
 import type {
   CommandResult,
+  CssVariableChange,
   InspectionResult,
   PreviewResult,
   RegistryIssue,
@@ -100,6 +101,11 @@ const showInspection = (result: InspectionResult) =>
               ". Check .regpick/bases in source control.",
           );
           break;
+        case "css_variable_drift":
+          yield* prompt.warn(
+            `Changed CSS variable ${issue.path} ${issue.selector} ${issue.name} (${issue.owners.join(", ")}).`,
+          );
+          break;
         case "missing_package":
           yield* prompt.warn(`Undeclared package in package.json: ${issue.spec}`);
           break;
@@ -114,9 +120,23 @@ const showInspection = (result: InspectionResult) =>
       yield* prompt.success("Project checks passed.");
   });
 
+export const showCssVariables = (changes: readonly CssVariableChange[] = []) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    for (const change of changes) {
+      const { action, path, selector, name, owners, diff } = change;
+      yield* prompt.log(
+        `  ${action.padEnd(14)} ${path} ${selector} ${name}` +
+          (owners.length ? " (" + owners.join(", ") + ")" : ""),
+      );
+      if (diff) yield* prompt.log(diff);
+    }
+  });
+
 const showPreview = (result: PreviewResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
+    yield* showCssVariables(result.cssVariables);
     for (const file of result.skipped) yield* prompt.log(`skip     ${file}`);
     if (result.command === "update" && result.candidateId) {
       yield* prompt.info("Read-only registry candidate " + result.candidateId);
@@ -209,6 +229,7 @@ function describeRegistryIssue(issue: RegistryIssue) {
 export const showTrackingPlan = (result: TrackingResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
+    yield* showCssVariables(result.cssVariables);
     yield* prompt.info("Comparing against " + (result.commit ?? "working files") + ".");
     for (const component of result.components) {
       yield* prompt.log(component.action + " " + component.name + " (" + component.source + ")");
@@ -284,6 +305,7 @@ export const showRemovalPlan = (result: RemovalResult) =>
       for (const file of component.files)
         yield* prompt.log(`  ${file.action.padEnd(14)} ${file.path}`);
     }
+    yield* showCssVariables(result.cssVariables);
     yield* prompt.info("Packages and unselected components will stay installed.");
   });
 

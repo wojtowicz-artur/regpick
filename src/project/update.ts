@@ -1,22 +1,21 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
-import { RegistryError, ValidationError, UserCancelled } from "@/core/errors.js";
+import { RegistryError, ValidationError } from "@/core/errors.js";
 import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
 import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
-import type { RegpickLockfile, UpdateIntent } from "@/domain/models/index.js";
+import type { RegpickLockfile } from "@/domain/models/index.js";
 import { componentsSource, namespacePattern, installedNameFilter } from "@/domain/namespaces.js";
-import { selectUpdateScope } from "@/domain/updateChanges.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { type CandidateReview, noChanges, planInstallation, prepareChanges } from "../changes.js";
-import { mergeUpdates } from "../merge.js";
-import { updatePlanId, changedPlan } from "./approval.js";
+import { type CandidateReview, noChanges, prepareChanges } from "@/workflows/changes.js";
+import { mergeUpdates } from "@/workflows/merge.js";
+import { finishInstallation, type InstallationInput as UpdateInput } from "./installation.js";
 import { readCandidate } from "./candidate.js";
-import { reviewUpdateConflicts } from "./conflicts.js";
+import { beginReview } from "@/engine/review.js";
+import { previewInstallation } from "@/workflows/preview.js";
 
-const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) =>
+const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateInput) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
     const config = yield* ConfigTag;
@@ -26,8 +25,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
     const groups = yield* selectUpdateRoots(lockfile, flags, config.registry.sources);
     if (
       flags.candidate &&
-      (!flags.dryRun ||
-        !flags.registry ||
+      (!flags.registry ||
         groups.size !== 1 ||
         (groups.has(componentsSource) && !namespacePattern.test(flags.registry)))
     )
@@ -48,7 +46,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       const manifest = yield* registry.loadManifest(source, {
         names: keys.map((key) => lockfile.components[key].name ?? key),
         retained,
-        importsFor: (name) => installed.get(name)?.record.shadcnImports,
+        previous: (name) => installed.get(name)?.record,
         candidate,
       });
       if (candidate) {
@@ -79,7 +77,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       const plan = yield* buildInstallPlan(resolvedItems, flags.cwd, config);
       const prepared = yield* prepareChanges("update", flags, installed, source, plan);
       const changes = flags.merge
-        ? yield* mergeUpdates(flags.cwd, prepared, !!flags.diff && !!flags.dryRun)
+        ? yield* mergeUpdates(flags.cwd, prepared, !!flags.diff)
         : prepared;
       candidates.push(...changes);
       const names = new Set(roots.map((root) => root.name));
@@ -88,59 +86,43 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
     return { candidates, selectedRoots, candidate: review };
   });
 
-export const planUpdate = ({ flags }: UpdateIntent) =>
+export const loadUpdate = (flags: UpdateInput) =>
   Effect.gen(function* () {
     const lockfile = yield* LockfilePort;
     const { value: previous } = yield* lockfile.read(flags.cwd);
     const filtered = flags.components?.length || flags.registry || flags.exclude?.length;
     if ((!filtered || flags.candidate) && !Object.keys(previous.components).length) {
-      if (flags.expectPlan) return yield* changedPlan();
       return noChanges("no_components");
     }
 
     const { candidates, selectedRoots, candidate } = yield* detectUpdates(previous, flags);
     const updates = candidates.filter((change) => change.changed);
     if (!updates.length) {
-      if (flags.expectPlan) return yield* changedPlan();
       if (!selectedRoots.length) return noChanges("no_selection");
       return noChanges("no_updates", [], candidates, candidate);
     }
 
-    const prompt = yield* PromptPort;
-    const review = !flags.dryRun && !flags.all && !flags.yes && !flags.expectPlan;
-    let roots = selectedRoots;
-    if (!filtered && review) {
-      if (!prompt.interactive)
-        return yield* new ValidationError({
-          message: "Select updates by name or use --all or --yes in a non-interactive terminal.",
-        });
-      const selected = yield* prompt.multiselect({
-        message: "Select components to update, including their required dependencies",
-        options: updates.map(({ item, source }, i) => ({
-          value: String(i),
-          label: `${item.name} (${source})`,
-        })),
-      });
-      roots = updates.filter((_, i) => selected.includes(String(i)));
-    }
-    let approved = selectUpdateScope(candidates, roots);
-    if (review && prompt.interactive && !flags.overwrite)
-      approved = yield* reviewUpdateConflicts(candidates, roots, approved);
-    if (!approved.some((change) => change.changed)) return noChanges("no_selection", [], approved);
-    const pending = yield* planInstallation(flags.cwd, previous, approved);
-    if (candidate) return { ...pending, candidate };
-    if (!flags.dryRun && !flags.expectPlan) return pending;
-    const planId = yield* updatePlanId(flags, pending);
-    if (flags.expectPlan) {
-      if (planId !== flags.expectPlan) return yield* changedPlan();
-      if (
-        !flags.yes &&
-        !(yield* prompt.confirm({
-          message: "Apply reviewed plan " + planId + "?",
-          initialValue: false,
-        }))
-      )
-        return yield* new UserCancelled({ message: "Update cancelled." });
-    }
-    return { ...pending, planId };
+    return {
+      kind: "update" as const,
+      previous,
+      candidates,
+      selectedRoots,
+      candidate,
+      updates,
+      filtered,
+    };
+  });
+
+export const previewUpdate = (input: UpdateInput) =>
+  Effect.gen(function* () {
+    const session = yield* loadUpdate(input);
+    const pending =
+      "reason" in session
+        ? session
+        : yield* finishInstallation(
+            input,
+            session,
+            beginReview(session.candidates, session.selectedRoots).changes(),
+          );
+    return yield* previewInstallation("update", input, pending);
   });

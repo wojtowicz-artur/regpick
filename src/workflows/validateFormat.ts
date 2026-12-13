@@ -37,7 +37,7 @@ export const validateRegistryFormat = (intent: ValidateIntent) =>
     });
     return yield* Effect.tryPromise({
       try: async () =>
-        (await import("@/registry/shadcn/format.js")).checkShadcnFormat(source, value),
+        (await import("@/integrations/shadcn/format.js")).checkShadcnFormat(source, value),
       catch: () =>
         new ValidationError({ message: "Could not check the document against the shadcn schema." }),
     });

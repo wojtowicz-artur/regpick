@@ -19,4 +19,5 @@ export type InstallPlan = {
 
 export type OverwritePolicy = "prompt" | "overwrite" | "skip";
 
-export type { InstallCommand } from "@/sdk/PackageManagerPlugin.js";
+export type Write = { id: string; content: string };
+export type CheckedWrite = Write & { expectedHash: string | null };

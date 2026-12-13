@@ -53,6 +53,13 @@ const projectIssue = S.Union([
     component: componentId,
     path: text,
   }),
+  S.Struct({
+    code: S.Literal("css_variable_drift"),
+    path: text,
+    selector: text,
+    name: text,
+    owners: S.Array(text),
+  }),
   S.Struct({ code: S.Literal("missing_package"), spec: text }),
   conflict,
 ]).annotate({ identifier: "ProjectIssue" });
@@ -113,7 +120,28 @@ const plannedComponent = S.Struct({
     details: S.Array(previewFile),
   }),
 }).annotate({ identifier: "PlannedComponent" });
+const cssVariable = S.Struct({
+  path: text,
+  selector: S.Literals([":root", ".dark"]),
+  name: text,
+  action: S.Literals([
+    "create",
+    "replace",
+    "delete",
+    "share",
+    "release",
+    "keep_existing",
+    "keep_modified",
+    "preserve",
+  ]),
+  owners: S.Array(text),
+  diff: S.optionalKey(text),
+}).annotate({ identifier: "CssVariableChange" });
+export type CssVariableChange = typeof cssVariable.Type;
+const cssVariables = S.optionalKey(S.Array(cssVariable));
+
 const preview = {
+  cssVariables,
   components: S.mutable(S.Array(plannedComponent)),
   skipped: S.Array(text),
   packages: S.Struct({ dependencies: S.Array(text), devDependencies: S.Array(text) }),
@@ -220,6 +248,7 @@ const evidence = S.Struct({
 });
 export type TrackingFile = typeof evidence.Type;
 export const tracking = S.Struct({
+  cssVariables,
   command: S.Literal("track"),
   status: S.Literals(["ready", "unverified", "already_tracked"]),
   commit: nullable,
@@ -263,6 +292,7 @@ const removalFile = S.Struct({
 });
 export type RemovalFile = typeof removalFile.Type;
 export const removal = S.Struct({
+  cssVariables,
   command: S.Literal("remove"),
   status: S.Literal("preview"),
   components: S.mutable(

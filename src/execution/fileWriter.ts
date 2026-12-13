@@ -3,8 +3,7 @@ import path from "node:path";
 import { FileSystemError } from "@/core/errors.js";
 import type { FileSystemPort } from "@/execution/fs/port.js";
 
-export type Write = { id: string; content: string };
-export type CheckedWrite = Write & { expectedHash: string | null };
+import type { CheckedWrite } from "@/domain/models/plan.js";
 
 export class FileWriter extends Context.Service<
   FileWriter,

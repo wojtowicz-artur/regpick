@@ -1,0 +1,23 @@
+// Support a deliberately small value grammar. A registry can supply color and
+// dimension tokens, never additional declarations, URLs or arbitrary functions.
+export function validCssValue(value: string) {
+  if (
+    !value ||
+    value.length > 512 ||
+    value !== value.trim() ||
+    !/^[a-zA-Z0-9_.,%#() +\-/]+$/.test(value) ||
+    value.includes("//")
+  )
+    return false;
+  let depth = 0;
+  for (const token of value.match(/[a-zA-Z0-9_-]*\(|\)/g) ?? []) {
+    if (token === ")") {
+      if (--depth < 0) return false;
+    } else if (
+      ++depth > 8 ||
+      !/^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|var|calc|min|max|clamp)\($/i.test(token)
+    )
+      return false;
+  }
+  return depth === 0;
+}

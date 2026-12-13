@@ -3,7 +3,7 @@ title: Architecture
 description: Follow a Regpick command from argument parsing to file writes and recovery.
 ---
 
-Regpick has two entry points. The executable starts at `bin/regpick.js` and runs
+Regpick ships one npm package. The executable starts at `bin/regpick.js` and runs
 the CLI in `src/index.ts`. Importing `defineConfig` from `regpick` loads
 `src/config.ts`, so a configuration file can use the public API without launching a
 second CLI process. This entry point exports an identity function, SDK types and
@@ -15,6 +15,75 @@ The CLI uses Effect 4. The build bundles the parts it uses and copies the
 upstream license and notices into `dist/licenses/effect`. Consumers do not
 need Effect to run Regpick or to type-check their configuration. The packed
 package test checks both use cases outside the development checkout.
+
+## Project operations
+
+The engine receives prepared components and file snapshots. It calculates
+the active dependency graph, asks about conflicting files and recalculates the
+graph after a skipped component. The terminal and Node.js API use the same
+engine. Only the terminal adapter displays menus.
+
+| Boundary | Responsibility |
+| --- | --- |
+| `src/engine/review.ts` and `src/domain/updateChanges.ts` | Select active components and apply answers without project I/O. |
+| `src/engine/css.ts` | Group CSS requirements by path, selector and property, then decide ownership and edits from local evidence. |
+| `src/integrations/stylesheet.ts` | Locate declarations with PostCSS and apply precise source edits in memory. |
+| `src/engine/tracking.ts` | Classify evidence from file hashes and Git, then produce metadata-only changes for verified components. |
+| `src/domain/removePlan.ts` and `src/project/remove.ts` | Check dependents and identify safe deletions using the current project snapshot. |
+| `src/project` | Read registry and project inputs, prepare package commands, replay answers and compute the plan digest. |
+| `src/integrations/shadcn` | Interpret namespaced items, imports and file variants, including evidence from Git. |
+| `src/interfaces/cli` | Ask the user for selections, answers and approval. |
+| `src/projectApi.ts` and `src/project/contract.ts` | Validate public requests and expose drafts, ready plans and read-only previews. |
+| `src/write.ts` and `src/writer` | Acquire the project lock, replay the reviewed request and run the writer for its operation. |
+| `src/review` | Validate summaries, evaluate release policy and render reports independently of consumer projects. |
+
+The [project API](/commands_stories/#resolve-and-apply-an-update) exports
+`openProject` from `regpick` and `openWriter` from `regpick/write`.
+Both call `src/project/operations.ts` to prepare an operation. The reader
+returns a view, package execution details and a reference for a ready plan.
+The writer rechecks this reference under the lock. File contents, destinations
+and commands come from the rebuilt operation. The CLI and SDK share the same
+state and recovery format.
+
+| Operation | Inputs bound to approval | Write path |
+| --- | --- | --- |
+| `add`, `update` | Selected graph, inputs, file decisions, package commands and previous state | Guarded file changes and lockfile, followed by approved package commands. |
+| `track` | Resolved Git commit when requested, hashes of working files and originals, verification results and previous state | Save verified bases and conditionally write the lockfile. Source files stay untouched. |
+| `remove` | Explicit selection, previous lockfile, proposed state and inspected file actions | Journal file deletions and any stylesheet edits, then update the lockfile. |
+
+The SDK stops on a pending journal. Ordinary CLI writes can run recovery.
+Tracking never performs recovery automatically. The architecture tests walk imports, including type-only
+edges, and reject terminal dependencies in planning, writing and release review.
+
+## Shared declarations
+
+The development build treats a [CSS variable](/commands_stories/#shared-css-variables)
+as a resource inside a file. The shadcn adapter maps light and dark tokens to
+`:root` and `.dark`, and resolves the stylesheet from `components.json`.
+Each lockfile component stores its own requirements and whether Regpick
+created the corresponding declarations. Version 4 makes older writers stop
+before they can drop that information.
+
+The engine compares the old and proposed sets of owners, including owners
+outside the selected update. A new owner can share the same value. A different
+value requires agreement from every owner. A matching declaration found in
+an existing project remains outside Regpick's control. A declaration can only
+be deleted when the final requirement goes away and the original text still
+matches. Locally edited declarations survive removal.
+
+`src/workflows/stylesheets.ts` reads each affected sheet once during planning.
+The editor records source offsets, preserving unrelated bytes, comments,
+line endings and a UTF-8 byte order mark. The writer rechecks the full file
+hash and uses one conditional replacement and one backup per changed sheet.
+A removal journal can contain both deletions and stylesheet replacements.
+Only the former have a null after-hash. Recovery restores both through the
+same journal. The review summary counts physical writes and omits CSS values.
+
+This is an internal operation. Source and transform plugins remain independent
+of the journal, deletion rules and write permissions. A future resource type
+will need its own evidence for safe adoption, replacement and release before
+it can use this write path. The lifecycle tests live in
+`src/__tests__/e2e/cssVariables.e2e.test.ts`.
 
 ## Where a change belongs
 
@@ -42,10 +111,11 @@ retains its detailed result. Only explicit diff requests add patch text to the
 preview. The JSON renderer never serializes a raw installation plan.
 
 `src/query.ts` validates method inputs and constructs only inspection or preview
-commands. It calls `commandProgram` directly, without invoking the CLI parser
-or terminal renderer. Both clients use `src/interfaces/result.ts` to add the
-schema version and expose only public error fields. A shared prompt service
-rejects unexpected interactive choices in JSON mode and in Node.js queries.
+requests. The Node.js clients use the project services directly. Their
+dependency graphs exclude terminal prompts, CLI rendering and writers.
+Both clients use `src/interfaces/result.ts` to add the schema version and
+expose only public error fields. In JSON mode the CLI rejects unexpected
+interactive choices through its own prompt service.
 
 `npm run schema:generate` emits the configuration, registry and CLI result
 schemas. `src/registry/jsonSchema.ts` uses the manifest decoder's field
@@ -165,7 +235,7 @@ lockfile migration or a formatting change can produce different bytes even
 when the decoded values agree. Regpick cannot lock out editors between the
 last hash check and a rename. Avoid editing files during an installation.
 
-At the next write command, `src/workflows/recover.ts` checks
+At the next ordinary CLI write command, `src/workflows/recover.ts` checks
 `.regpick-journal.json` before starting new work.
 
 | Last completed step    | Next command                                                                            |

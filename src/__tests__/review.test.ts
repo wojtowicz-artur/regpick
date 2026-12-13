@@ -1,6 +1,13 @@
 import { it, expect } from "vitest";
 import { externalId } from "@/domain/external.js";
-import { reviewTable, summarizeCandidate, summarizeProject, summarizeUpdate } from "@/review.js";
+import {
+  evaluateRelease,
+  renderMarkdown,
+  reviewTable,
+  summarizeCandidate,
+  summarizeProject,
+  summarizeUpdate,
+} from "@/review.js";
 
 const current = {
   schemaVersion: 1,
@@ -379,4 +386,91 @@ it("returns every divergent full identifier while keeping the Markdown table sho
   expect(report.markdown).toContain("3".repeat(64));
   expect(report.markdown).toContain("3".repeat(63) + "4");
   expect(report.markdown).not.toContain("private");
+});
+
+it("checks one current consumer against independently approved revisions for this candidate", () => {
+  const project = { ...candidateRow("store"), profile: "main/stable" };
+  const entry = { id: external().id, revision };
+  const policy = {
+    approval: {
+      candidateId: digest,
+      projects: [{ project: "store", profile: "main/stable", entries: [entry] }],
+    },
+  };
+  const approved = evaluateRelease([project], digest, policy);
+  expect(approved).toMatchObject({ ok: true, rows: [{ ok: true, approval: [] }] });
+  expect(renderMarkdown(JSON.parse(JSON.stringify(approved)))).toEqual(
+    reviewTable([project], digest, policy).markdown,
+  );
+  const updated = {
+    ...candidateRow("store", candidateResult([external(undefined, "5".repeat(64))])),
+    profile: "main/stable",
+  };
+  const changed = evaluateRelease([updated], digest, policy);
+  expect(changed).toMatchObject({
+    ok: false,
+    current: 1,
+    passedDoctor: 1,
+    rows: [{ approval: [{ code: "changed", id: entry.id }] }],
+  });
+  expect(renderMarkdown(changed)).toContain("changed");
+  expect(
+    evaluateRelease([{ ...project, profile: "main/canary" }], digest, policy).rows[0].approval,
+  ).toEqual([{ code: "wrong_profile" }]);
+  expect(evaluateRelease([{ ...project, summary: undefined }], digest, policy).ok).toBe(false);
+  expect(
+    evaluateRelease([project], digest, { approval: { candidateId: digest, projects: [] } }).ok,
+  ).toBe(false);
+  expect(() => evaluateRelease([project], "b".repeat(64), policy)).toThrow(/candidate/);
+  expect(() => evaluateRelease([], digest, policy)).toThrow(/roster/);
+});
+
+it("checks the exact expected subset, rejects duplicate or malformed approvals and ignores private extra fields", () => {
+  const missing = { id: "1".repeat(64), revision };
+  const app = candidateRow("store");
+  const kept = candidateRow("store", candidateResult([external(undefined, null)]));
+  const check = (entries: { id: string; revision: string }[], row = app) =>
+    evaluateRelease([row], digest, {
+      approval: { candidateId: digest, projects: [{ project: "store", entries }] },
+    });
+  const result = check([missing]);
+  expect(result.rows[0].approval).toEqual(
+    expect.arrayContaining([
+      { code: "missing", id: missing.id },
+      { code: "unexpected", id: external().id },
+    ]),
+  );
+  expect(check([{ id: external().id, revision }], kept).rows[0].approval).toEqual([
+    { code: "retained", id: external().id },
+  ]);
+  expect(() => check([missing, missing])).toThrow(/Duplicate/);
+  expect(() => check([{ ...missing, revision: "bad" }])).toThrow(/Invalid/);
+  const noisy = {
+    ...app.summary,
+    secret: "private",
+    doctor: { ...app.summary.doctor, secret: "private" },
+    externalDependencies: app.summary.externalDependencies.map((entry) => ({
+      ...entry,
+      secret: "private",
+    })),
+  };
+  expect(JSON.stringify(check([], { ...app, summary: noisy }))).not.toContain("private");
+});
+
+it("compares only within trusted roster profiles, ignoring group names from summaries", () => {
+  const a = { ...candidateRow("store"), profile: "a" };
+  const b = {
+    ...candidateRow("docs", candidateResult([external(undefined, "7".repeat(64))])),
+    profile: "b",
+  };
+  expect(evaluateRelease([a, b], digest)).toMatchObject({
+    ok: true,
+    external: { shared: 0, different: 0 },
+  });
+  const report = evaluateRelease(
+    [a, { ...b, profile: "a", summary: { ...b.summary, profile: "b" } }],
+    digest,
+  );
+  expect(report).toMatchObject({ ok: false, external: { shared: 1, different: 1 } });
+  expect(renderMarkdown(report)).toContain("Compare external revisions");
 });

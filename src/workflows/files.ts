@@ -4,7 +4,6 @@ import { PluginError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { InstallPlan } from "@/domain/models/plan.js";
 import type { InstalledComponents, PreparedFile, Snapshot } from "@/domain/changeSet.js";
-import { shadcnVariants, type ShadcnTransform } from "@/domain/namespaces.js";
 import { RegistryPort } from "@/registry/port.js";
 
 const hydrateFiles = (
@@ -31,41 +30,24 @@ const hydrateFiles = (
         Effect.gen(function* () {
           const before = snapshots.get(absoluteTarget)!;
           const previous = tracked.get(item.name)?.get(relativeTarget);
-          const variants = sourceFile[shadcnVariants];
-          let shadcnTransform: ShadcnTransform | undefined = previous
-            ? previous.shadcnTransform
-            : variants?.builtIn
-              ? { cn: "declared" }
-              : undefined;
-          let content = yield* registry.loadFileContent(sourceFile, item);
-          if (variants?.legacy !== undefined && !shadcnTransform?.cn) content = variants.legacy;
-          if (aliases)
-            content = yield* Effect.try({
-              try: () => aliases.applyAliases(content, config, relativeTarget),
-              catch: (cause) =>
-                new ValidationError({
-                  message: `Cannot rewrite imports in ${relativeTarget}: ${String(cause)}`,
-                  cause,
-                }),
-            });
-
-          // Some shadcn batches retain a leading directive even with rsc: false.
-          // Replay the recorded decision per path. Only an exact Git blob can
-          // select the alternate form, never a local edit or the order of a batch.
-          let needsInstallationCommit = false;
-          if (variants?.directive) {
-            const retained = variants.directive + content;
-            if (shadcnTransform?.useClient === "keep") content = retained;
-            else if (!previous && allowVariants && before.hash !== null) {
-              const hash = computeHash(retained);
-              if (before.installationHash === hash) {
-                content = retained;
-                shadcnTransform = { ...shadcnTransform, useClient: "keep" };
-              } else if (before.installationHash === undefined && before.hash === hash)
-                needsInstallationCommit = true;
-            }
-          }
-          return { content, before, shadcnTransform, needsInstallationCommit };
+          const input = yield* registry.loadFileContent(sourceFile, item);
+          return yield* Effect.try({
+            try: () =>
+              registry.materializeFile(item, {
+                sourceFile,
+                content: input,
+                previous,
+                before,
+                allowVariants,
+                rewrite: (content) =>
+                  aliases ? aliases.applyAliases(content, config, relativeTarget) : content,
+              }),
+            catch: (cause) =>
+              new ValidationError({
+                message: `Cannot rewrite imports in ${relativeTarget}: ${String(cause)}`,
+                cause,
+              }),
+          });
         }),
       { concurrency: 8 },
     );
@@ -79,7 +61,9 @@ export const prepareFiles = (
 ) =>
   Effect.gen(function* () {
     const config = yield* ConfigTag;
-    const transforms = config.plugins.filter((plugin) => plugin.type === "transform");
+    const transforms = config.plugins.filter(
+      (plugin) => plugin.type === "transform" || plugin.type === "file-transform",
+    );
     // A project plugin can depend on the complete input and have side effects.
     // Never run it speculatively on multiple variants.
     const files = yield* hydrateFiles(plan, installed, snapshots, !transforms.length);
@@ -89,10 +73,24 @@ export const prepareFiles = (
       let content = file.content;
       for (const plugin of transforms) {
         const result = yield* Effect.tryPromise({
-          try: async () => plugin.transform(content, absoluteTarget, { cwd, config }),
+          try: async () => {
+            if (plugin.type === "transform")
+              return plugin.transform(content, absoluteTarget, { cwd, config });
+            const value = await plugin.transform({
+              content,
+              path: relativeTarget,
+              component: item.name,
+            });
+            if (value !== null && typeof value !== "string")
+              throw new Error("Invalid transform result.");
+            return value;
+          },
           catch: (cause) =>
             new PluginError({
-              message: `Plugin ${plugin.name} transform failed: ${String(cause)}`,
+              message:
+                plugin.type === "file-transform"
+                  ? `Plugin ${plugin.name} transform failed for ${relativeTarget}. Expected text or null.`
+                  : `Plugin ${plugin.name} transform failed: ${String(cause)}`,
               cause,
             }),
         });
@@ -100,13 +98,11 @@ export const prepareFiles = (
       }
       const records = filesByItem.get(item.name) ?? [];
       records.push({
+        ...file,
         id: absoluteTarget,
         path: relativeTarget,
         hash: computeHash(content),
         content,
-        before: file.before,
-        ...(file.shadcnTransform && { shadcnTransform: file.shadcnTransform }),
-        ...(file.needsInstallationCommit && { needsInstallationCommit: true }),
       });
       filesByItem.set(item.name, records);
     }

@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 import path from "node:path";
-import { isDeepStrictEqual } from "node:util";
-import { UserCancelled, ValidationError } from "@/core/errors.js";
+import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { RemoveIntent } from "@/domain/models/intent.js";
 import type { RemovalFile, RemovalResult } from "@/domain/models/results.js";
@@ -10,20 +9,19 @@ import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import { selectRemoval } from "@/domain/removePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
-import { countLabel } from "@/interfaces/terminal.js";
-import { commitProjectChange } from "./commit.js";
-import { checkOwnership } from "./targets.js";
+import { planStylesheets, cssView, type StylesheetPlan } from "@/workflows/stylesheets.js";
+import { checkOwnership } from "@/workflows/targets.js";
 
 type Selected = [string, ComponentLockItem][];
 
-const inspectRemoval = (cwd: string, selected: Selected) =>
+export const inspectRemoval = (cwd: string, selected: Selected, sheets: StylesheetPlan[]) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const { resolved: root } = yield* fs.inspectPath(cwd);
     const backups: FileBackup[] = [];
     const components: RemovalResult["components"] = [];
     const paths = new Set<string>();
+    const snapshots = [];
     for (const [key, record] of selected) {
       const files: RemovalFile[] = [];
       const skipped = new Set(record.skippedPaths?.map((file) => path.resolve(cwd, file)));
@@ -37,6 +35,12 @@ const inspectRemoval = (cwd: string, selected: Selected) =>
         if (isStatePath(relative) || skipped.has(absolute))
           return yield* new ValidationError({ message: `Protected removal target: ${file.path}` });
         const target = yield* fs.inspectPath(absolute);
+        const snapshot: { path: string; resolved: string; hash?: string; mode?: number } = {
+          path: file.path,
+          resolved: target.resolved,
+          mode: target.mode,
+        };
+        snapshots.push(snapshot);
         // Never follow a changed symlink or remove a directory. Only a
         // regular file at the original project-relative destination qualifies.
         let action: RemovalFile["action"];
@@ -50,9 +54,12 @@ const inspectRemoval = (cwd: string, selected: Selected) =>
           action = "keep_unsafe";
         else if (!target.exists) action = "missing";
         else if (!file.hash) action = "keep_unknown";
-        else if (computeHash(yield* fs.readFile(target.resolved)) !== file.hash)
-          action = "keep_modified";
         else {
+          snapshot.hash = computeHash(yield* fs.readFile(target.resolved));
+          if (snapshot.hash !== file.hash) {
+            files.push({ path: file.path, action: "keep_modified" });
+            continue;
+          }
           if (paths.has(target.resolved))
             return yield* new ValidationError({
               message: `Duplicate removal target: ${file.path}`,
@@ -72,62 +79,24 @@ const inspectRemoval = (cwd: string, selected: Selected) =>
         files,
       });
     }
-    const result: RemovalResult = { command: "remove", status: "preview", components };
-    return { result, backups, root };
+    const result: RemovalResult = {
+      command: "remove",
+      status: "preview",
+      components,
+      ...cssView(sheets),
+    };
+    return { result, backups, root, snapshots };
   });
 
 export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, string>) =>
   Effect.gen(function* () {
     const lockfile = yield* LockfilePort;
-    const { value: previous } = yield* lockfile.read(flags.cwd);
+    const { value: previous, hash: lockHash } = yield* lockfile.read(flags.cwd);
     const { selected, next } = yield* selectRemoval(previous, flags, sources);
     yield* checkOwnership(flags.cwd, previous, next);
-    const inspection = yield* inspectRemoval(flags.cwd, selected);
-    return { previous, next, selected, inspection };
+    const { sheets } = yield* planStylesheets(flags.cwd, previous, next);
+    const inspection = yield* inspectRemoval(flags.cwd, selected, sheets);
+    return { previous, next, selected, inspection, lockHash, sheets };
   });
 
-type Removal = Effect.Success<ReturnType<typeof planRemoval>>;
-
-export const applyRemoval = ({ flags: { cwd, yes } }: RemoveIntent, pending: Removal) =>
-  Effect.gen(function* () {
-    const prompt = yield* PromptPort;
-    const fs = yield* FileSystemPort;
-    const { previous, next, selected, inspection } = pending;
-    if (!yes) {
-      if (!prompt.interactive)
-        return yield* new ValidationError({
-          message:
-            "Review remove --dry-run, then use --yes to remove components in a non-interactive terminal.",
-        });
-      const confirmed = yield* prompt.confirm({
-        message: "Remove the selected components and delete only the files marked for deletion?",
-        initialValue: false,
-      });
-      if (!confirmed) return yield* new UserCancelled({ message: "Removal cancelled." });
-    }
-    yield* checkOwnership(cwd, previous, next);
-    if (!isDeepStrictEqual(inspection, yield* inspectRemoval(cwd, selected)))
-      return yield* new ValidationError({
-        message: "Removal targets changed while planning. Retry the command.",
-      });
-    const { backups, root } = inspection;
-    yield* commitProjectChange({
-      command: "remove",
-      cwd,
-      previous,
-      next,
-      backups,
-      plannedHashes: {},
-      hasExternalFiles: false,
-      mutateFiles: () =>
-        Effect.forEach(
-          backups,
-          (file) =>
-            fs.removeProjectFile(cwd, file.path, file.before, {
-              expectedPath: path.resolve(root, file.path),
-            }),
-          { discard: true },
-        ),
-    });
-    yield* prompt.success(`Removed ${countLabel(selected.length, "component")}.`);
-  });
+export type Removal = Effect.Success<ReturnType<typeof planRemoval>>;

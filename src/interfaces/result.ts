@@ -5,6 +5,9 @@ import type { RegpickResult } from "@/sdk/results.generated.js";
 
 export const schemaVersion = 1;
 
+export function commandResult<T extends CommandResult>(
+  result: T,
+): T & { readonly schemaVersion: typeof schemaVersion };
 export function commandResult(result: CommandResult) {
   return { schemaVersion, ...result } as const satisfies RegpickResult;
 }

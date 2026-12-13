@@ -1,5 +1,5 @@
 import { Effect, Schema as S } from "effect";
-import path from "node:path";
+import { readProjectModule } from "./module.js";
 import { appError } from "@/core/errors.js";
 import { RegpickPluginSchema } from "@/domain/configModel.js";
 import type { RegpickPlugin } from "@/sdk/index.js";
@@ -15,11 +15,10 @@ export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd
 
       return Effect.tryPromise({
         try: async (): Promise<unknown> => {
-          // Resolve package names and relative paths from the consumer project.
-          const { createJiti } = await import("jiti");
-          const loader = createJiti(path.join(cwd, "package.json"));
-          const module = await import(loader.esmResolve(plugin));
-          return module.default ?? module.plugin ?? module;
+          const module = await readProjectModule(cwd, plugin);
+          return module && typeof module === "object" && "plugin" in module
+            ? module.plugin
+            : module;
         },
         catch: (cause) => appError("PluginError", `Failed to load plugin module: ${plugin}`, cause),
       }).pipe(
@@ -33,5 +32,24 @@ export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd
       );
     },
     { concurrency: "unbounded" },
+  ).pipe(
+    Effect.flatMap((plugins) =>
+      Effect.gen(function* () {
+        const schemes = new Set<string>();
+        const names = new Set<string>();
+        for (const plugin of plugins) {
+          if (plugin.type !== "source" && plugin.type !== "file-transform") continue;
+          if (plugin.type === "source") {
+            if (schemes.has(plugin.scheme))
+              return yield* appError("PluginError", `Duplicate source scheme: ${plugin.scheme}`);
+            schemes.add(plugin.scheme);
+          }
+          if (names.has(plugin.name))
+            return yield* appError("PluginError", `Duplicate extension: ${plugin.name}`);
+          names.add(plugin.name);
+        }
+        return plugins;
+      }),
+    ),
   );
 }

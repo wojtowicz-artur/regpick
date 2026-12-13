@@ -133,6 +133,19 @@ or environment variables. Authenticated endpoints, URL parameters, conversion
 to JavaScript, RTL and Tailwind prefixes are outside this first version.
 Inspect imports and run the project's own checks before merging any update.
 
+### Shared CSS variables in the development build
+
+Named shadcn registries can supply `cssVars.light` and `cssVars.dark` for
+existing `:root` and `.dark` blocks in the project's `tailwind.css` file.
+Preview with `regpick add @acme/button --diff`. If two items require the
+same value, the preview shows one declaration and both owners. Conflicting
+requirements stop the plan. Removing the last owner deletes only an unchanged
+declaration created by Regpick. Matching pre-existing values stay in place.
+
+This feature requires a build from this branch. Projects with variable claims
+use lockfile v4. Upgrade the CLI in CI and for all contributors before
+committing that state. See the [examples and limits](website/src/content/docs/COMMANDS_STORIES.md#shared-css-variables).
+
 ### Track files already in your project
 
 Use the commit that first installed the unmodified files. For an
@@ -218,6 +231,10 @@ an update that has disappeared. Preview-only options do not affect the ID.
 In a non-interactive terminal, approval still requires `--yes`. A matching ID
 never resolves a conflict. Treat it as an equality check and keep approval
 decisions in your review process.
+
+This branch uses the v2 update digest. It includes conflict decisions and the
+exact package manager commands. Generate a fresh preview for plans reviewed
+with 0.38.0. The project lockfile format stays the same.
 
 ### Check an unpublished registry candidate
 
@@ -432,6 +449,19 @@ returns the same versioned results as `--json`. It can inspect a project,
 validate a registry and preview additions, updates and removals. See the
 [Node.js guide](website/src/content/docs/COMMANDS_STORIES.md#plan-from-nodejs)
 for options, cancellation and trust requirements.
+
+### Experimental project API
+
+Use [`openProject`](website/src/content/docs/COMMANDS_STORIES.md#plan-a-project-operation)
+to plan `add`, `update`, `track` and `remove`. Additions and updates support
+per-file conflict decisions. Review the final preview and
+package commands before passing a ready reference to `openWriter` from
+`regpick/write`. Candidates are preview-only.
+
+The [release review API](website/src/content/docs/COMMANDS_STORIES.md#check-approved-external-revisions)
+can verify one consumer against approved revisions or compare groups of
+applications by profile. For private registries, [`regpick/plugin`](website/src/content/docs/CONFIGURATION_REFERENCE.md#source-and-file-extensions)
+provides a source loader and a file transform.
 
 ## Development
 

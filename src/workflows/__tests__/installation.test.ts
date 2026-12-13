@@ -21,8 +21,8 @@ import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { approveDependencies } from "../dependencies.js";
-import { approveInstallation } from "../add/steps.js";
+import { approveDependencies } from "@/interfaces/cli/install.js";
+import { approveInstallation } from "@/interfaces/cli/add.js";
 import { commitChanges } from "../commit.js";
 
 const item: RegistryItem = {
@@ -143,6 +143,7 @@ describe("installation steps", () => {
     const result = await Effect.runPromise(
       commitChanges({
         command: "add",
+        sheets: [],
         plan: buildChangeSet(
           cwd,
           previous,

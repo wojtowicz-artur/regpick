@@ -1,21 +1,18 @@
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { Effect, Result } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { decodeUtf8, parseJsonText } from "@/core/text.js";
 import type { PackIntent, ValidateIntent } from "@/domain/models/intent.js";
-import type { RegistryItem } from "@/domain/models/registry.js";
+import { normalizeShadcnItem, type ShadcnItem } from "@/integrations/shadcn/item.js";
 import type { ValidationResult } from "@/domain/models/results.js";
-import { isStatePath } from "@/domain/models/state.js";
 import { itemPattern, namespacePattern } from "@/domain/namespaces.js";
-import { isGitMetadata } from "@/domain/pathPolicy.js";
-import { normalizeItem, referenceKeys, unsupportedOperations } from "@/domain/registryModel.js";
+import { referenceKeys, unsupportedOperations } from "@/domain/registryModel.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
-import { countLabel } from "@/interfaces/terminal.js";
-import { type BuildEntry, checkBuild } from "@/registry/shadcn/build.js";
-import { object } from "@/registry/shadcn/config.js";
-import { checkShadcnFormat } from "@/registry/shadcn/format.js";
+import { type BuildEntry, checkBuild } from "@/integrations/shadcn/build.js";
+import { object } from "@/integrations/shadcn/config.js";
+import { checkShadcnFormat } from "@/integrations/shadcn/format.js";
 
 const invalid = (message: string) => new ValidationError({ message });
 const read = (dir: string, file: string) =>
@@ -65,6 +62,7 @@ function mismatch(index: Record<string, unknown>, item: Record<string, unknown>)
     )
       return "files";
   }
+  if (!isDeepStrictEqual(index.cssVars, item.cssVars)) return "cssVars";
   if (unsupportedOperations(index).join() !== unsupportedOperations(item).join())
     return "registry operations";
 }
@@ -114,14 +112,13 @@ const loadEntry = (
         name,
         problem: "Expected inline file content in " + file + ". Run shadcn build first.",
       };
-    const result = yield* Effect.result(
-      normalizeItem({ ...value, name }, { type: "shadcn", originalSource: name }),
-    );
+    const result = yield* Effect.result(normalizeShadcnItem(value, name));
     if (Result.isFailure(result))
       return { name, problem: "Invalid registry item in " + file + "." };
     const item = result.success;
     if (
       !item.files.length &&
+      !item.cssVars &&
       !item.registryDependencies.length &&
       !item.dependencies.length &&
       !item.devDependencies.length &&
@@ -133,7 +130,7 @@ const loadEntry = (
 
 // Serialize only fields used by the installer. Preserve array order and file
 // contents, but discard build-machine paths, arbitrary metadata and key order.
-function candidateItem(item: RegistryItem) {
+function candidateItem(item: ShadcnItem) {
   const {
     name,
     type,
@@ -154,6 +151,7 @@ function candidateItem(item: RegistryItem) {
     dependencies,
     devDependencies,
     registryDependencies,
+    ...(item.cssVars && { cssVars: item.cssVars }),
     files: files.map(({ path, type, target, content }) => ({ path, type, target, content })),
   };
 }
@@ -240,61 +238,4 @@ export const inspectBuild = ({
       issues,
     } satisfies ValidationResult;
     return { dir, seen, result, content };
-  });
-
-export const packBuild = (intent: PackIntent) =>
-  Effect.gen(function* () {
-    const { dir, seen, result, content } = yield* inspectBuild(intent);
-    if (!content) {
-      const issue = result.issues[0];
-      return yield* invalid(
-        issue.component +
-          ": " +
-          issue.message +
-          " Run validate on the build directory with --format shadcn for details.",
-      );
-    }
-    const { cwd, force } = intent.flags;
-    const output = path.resolve(cwd, intent.output);
-    const fs = yield* FileSystemPort;
-    const file = yield* fs.inspectPath(output);
-    const relative = path.relative(cwd, output);
-    const resolved = path.relative((yield* fs.inspectPath(cwd)).resolved, file.resolved);
-    if (
-      !output.endsWith(".json") ||
-      /^(?:package|package-lock|components|[jt]sconfig)\.json$/i.test(path.basename(output)) ||
-      isStatePath(path.basename(output)) ||
-      [relative, resolved].some(
-        (p) => isStatePath(p) || isGitMetadata(p) || /(?:^|[\\/])\.regpick[\\/]bases[\\/]/i.test(p),
-      ) ||
-      (path.dirname(file.resolved) === dir &&
-        seen.has(path.basename(file.resolved, ".json").toLowerCase()))
-    )
-      return yield* invalid(
-        "Choose a separate .json candidate outside the build inputs, project state and configuration.",
-      );
-    if (file.exists && (!force || !file.regular))
-      return yield* invalid(
-        "Choose a new candidate file or use --force to replace a regular file.",
-      );
-    // Publish complete bytes only. Even with --force a concurrent edit or
-    // newly created file must survive the review and write window.
-    const expectedHash = file.exists ? computeHash(yield* fs.readFile(file.resolved)) : null;
-    yield* fs.ensureDir(path.dirname(file.resolved));
-    yield* fs.writeFile(file.resolved, content, { expectedHash });
-    const prompt = yield* PromptPort;
-    yield* prompt.success("Packed " + countLabel(result.componentCount, "item") + " to " + output);
-    if (result.build.checked < result.build.total)
-      yield* prompt.info(
-        "Selected " +
-          result.build.checked +
-          " of " +
-          result.build.total +
-          " registry items including dependencies.",
-      );
-    yield* prompt.info("Candidate SHA-256: " + result.build.candidateId);
-    if (result.build.externalDependencies.length)
-      yield* prompt.info(
-        "External dependencies are not included: " + result.build.externalDependencies.join(", "),
-      );
   });

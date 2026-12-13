@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RegistryFile } from "@/domain/models/registry.js";
-import { checkBuild, type BuildEntry } from "../shadcn/build.js";
+import { checkBuild, type BuildEntry } from "@/integrations/shadcn/build.js";
 
 const ui = (
   name: string,

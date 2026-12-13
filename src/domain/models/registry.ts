@@ -3,6 +3,7 @@ import type {
   RegistryItemSchema,
   RegistrySourceMeta,
 } from "../registryModel.js";
+import type { CssVariable } from "./state.js";
 import type { ExternalDependency } from "./results.js";
 import type { shadcnVariants } from "../namespaces.js";
 
@@ -14,6 +15,7 @@ export type RegistryItem = Omit<typeof RegistryItemSchema.Encoded, "files" | "na
   Pick<typeof RegistryItemSchema.Type, "type"> & {
     name: string;
     files: RegistryFile[];
+    cssVariables?: readonly Omit<CssVariable, "managed">[];
     sourceMeta: Partial<RegistrySourceMeta> & Record<string, unknown>;
   };
 

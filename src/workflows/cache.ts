@@ -1,15 +1,11 @@
 import { Effect } from "effect";
-import { FileSystemError, UserCancelled, ValidationError } from "@/core/errors.js";
+import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { CacheIntent } from "@/domain/models/intent.js";
 import type { CacheResult } from "@/domain/models/results.js";
 import type { ProjectCache } from "@/execution/cache.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 
-export const useCache = <A>(operation: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: operation,
-    catch: (cause) => new FileSystemError({ message: "Cannot access the Regpick cache.", cause }),
-  });
+import { useCache } from "@/project/cache.js";
 
 export const manageCache = ({ operation, flags }: CacheIntent, cache: ProjectCache) =>
   Effect.gen(function* () {

@@ -3,12 +3,9 @@ import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
 import type { JsxSuggestion } from "./models/results.js";
 import type { MergeIssue } from "./merge.js";
-import type {
-  ComponentLockItem,
-  DependencyPlan,
-  RegistryItem,
-  RegpickLockfile,
-} from "./models/index.js";
+import type { ComponentLockItem, RegpickLockfile } from "./models/state.js";
+import type { RegistryItem } from "./models/registry.js";
+import type { DependencyPlan, Write } from "./models/plan.js";
 
 export type Snapshot = {
   resolved: string;
@@ -123,8 +120,25 @@ export function planComponent(
   for (const file of stored?.files ?? []) if (skip.has(file.path)) tracked.push(file);
   const paths = new Set(tracked.map((file) => file.path));
   const detached = (stored?.files ?? []).filter((old) => !paths.has(old.path)).map((f) => f.path);
+  const cssVariables = (item.cssVariables ?? []).map((declaration) => ({
+    ...declaration,
+    managed: false,
+  }));
+  const { cssVariables: old = [], ...existing } = stored ?? {};
+  const cssChanged =
+    old.length !== cssVariables.length ||
+    old.some((v, i) => {
+      const next = cssVariables[i];
+      return (
+        v.path !== next.path ||
+        v.selector !== next.selector ||
+        v.name !== next.name ||
+        v.value !== next.value
+      );
+    });
   const record: ComponentLockItem = {
-    ...stored,
+    ...existing,
+    ...(cssVariables.length ? { cssVariables } : {}),
     ...(source === componentsSource && { shadcnImports: item.sourceMeta.shadcnImports }),
     name: item.name,
     source,
@@ -161,7 +175,12 @@ export function planComponent(
       ),
     },
     changed:
-      command === "add" ||
+      (command === "add" &&
+        (!cssVariables.length ||
+          files.some((file) => file.action !== "preserve") ||
+          !!item.dependencies?.length ||
+          !!item.devDependencies?.length)) ||
+      cssChanged ||
       !stored ||
       hasFileChanges(stored, tracked) ||
       record.version !== (stored.version ?? "0.0.0") ||
@@ -182,10 +201,9 @@ export function buildChangeSet(
 ) {
   const next: RegpickLockfile = {
     ...previous,
-    lockfileVersion: 3,
     components: { ...previous.components },
   };
-  const mutations: Pick<PreparedFile, "id" | "content">[] = [];
+  const mutations: Write[] = [];
   const bySource = indexComponents(previous, cwd);
   for (const change of changes) {
     const name = change.item.name;
@@ -207,6 +225,11 @@ export function buildChangeSet(
       if (file.action === "create" || file.action === "replace" || file.action === "merge")
         mutations.push({ id: file.id, content: plannedContent(file) });
   }
-  return { cwd, previous, next, changes, mutations };
+  return { cwd, previous, next: withResourceVersion(next), changes, mutations };
+}
+export function withResourceVersion(state: RegpickLockfile): RegpickLockfile {
+  // A v3 writer must never silently discard the obligations of a shared owner.
+  const shared = Object.values(state.components).some((record) => record.cssVariables?.length);
+  return { ...state, lockfileVersion: shared ? 4 : 3 };
 }
 export type ChangeSet = ReturnType<typeof buildChangeSet>;

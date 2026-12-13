@@ -199,6 +199,40 @@
             "code": {
               "type": "string",
               "enum": [
+                "css_variable_drift"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "selector": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owners": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "code",
+            "path",
+            "selector",
+            "name",
+            "owners"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
                 "missing_package"
               ]
             },
@@ -260,6 +294,54 @@
         "package",
         "requirements",
         "reason"
+      ],
+      "additionalProperties": false
+    },
+    "CssVariableChange": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string",
+          "enum": [
+            ":root",
+            ".dark"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "replace",
+            "delete",
+            "share",
+            "release",
+            "keep_existing",
+            "keep_modified",
+            "preserve"
+          ]
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "diff": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "selector",
+        "name",
+        "action",
+        "owners"
       ],
       "additionalProperties": false
     },
@@ -907,6 +989,12 @@
             "preview"
           ]
         },
+        "cssVariables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CssVariableChange"
+          }
+        },
         "components": {
           "type": "array",
           "items": {
@@ -1021,6 +1109,12 @@
         "planId": {
           "type": "string"
         },
+        "cssVariables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CssVariableChange"
+          }
+        },
         "components": {
           "type": "array",
           "items": {
@@ -1089,6 +1183,12 @@
           "enum": [
             1
           ]
+        },
+        "cssVariables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CssVariableChange"
+          }
         },
         "command": {
           "type": "string",
@@ -1430,6 +1530,12 @@
           "enum": [
             1
           ]
+        },
+        "cssVariables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CssVariableChange"
+          }
         },
         "command": {
           "type": "string",

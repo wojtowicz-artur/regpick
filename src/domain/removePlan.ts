@@ -3,6 +3,7 @@ import { ValidationError } from "@/core/errors.js";
 import type { RemoveIntent } from "./models/intent.js";
 import type { ValidationDetails } from "./models/results.js";
 import type { RegpickLockfile } from "./models/state.js";
+import { withResourceVersion } from "./changeSet.js";
 import { registryId } from "./registrySource.js";
 import { selectInstalled } from "./updatePlan.js";
 
@@ -22,7 +23,6 @@ export const selectRemoval = (
     );
     const next: RegpickLockfile = {
       ...previous,
-      lockfileVersion: 3,
       components: { ...previous.components },
     };
     for (const [key] of selected) delete next.components[key];
@@ -72,5 +72,5 @@ export const selectRemoval = (
         details: { unverifiedComponents: unverified } satisfies ValidationDetails,
       });
     }
-    return { selected, next };
+    return { selected, next: withResourceVersion(next) };
   });

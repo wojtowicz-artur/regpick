@@ -1,3 +1,4 @@
+import type { SourcePlugin, FileTransform } from "./extensions.js";
 import type { PackageManagerPlugin } from "./PackageManagerPlugin.js";
 import type { RegistryAdapter } from "./RegistryAdapter.js";
 
@@ -53,6 +54,8 @@ export interface PathResolverPlugin {
 }
 
 export type RegpickPlugin =
+  | SourcePlugin
+  | FileTransform
   | RegistryAdapter
   | TransformPlugin
   | PackageManagerPlugin

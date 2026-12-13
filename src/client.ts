@@ -1,4 +1,5 @@
-import path from "node:path";
+import { projectOptions } from "./projectOptions.js";
+import type { Project, ProjectPlan, ProjectRequest } from "./sdk/project.js";
 import type { RegpickClient, RegpickOptions } from "./sdk/client.js";
 import type { ReadCommand } from "./query.js";
 
@@ -16,17 +17,7 @@ function captureInput(input: unknown) {
 
 /** Create an isolated project reader. Loading a config never starts the CLI. */
 export function createRegpick(options: RegpickOptions = {}): RegpickClient {
-  if (!options || typeof options !== "object" || Array.isArray(options))
-    throw new TypeError("Expected Regpick client options.");
-  for (const key of Object.keys(options))
-    if (key !== "cwd" && key !== "offline" && key !== "signal")
-      throw new TypeError(`Unknown Regpick option: ${key}`);
-  const { cwd = ".", offline = false, signal } = options;
-  if (typeof cwd !== "string" || !cwd.trim()) throw new TypeError("Expected a project directory.");
-  if (typeof offline !== "boolean") throw new TypeError("Expected a boolean for offline.");
-  if (signal !== undefined && !(signal instanceof AbortSignal))
-    throw new TypeError("Expected an AbortSignal.");
-  const project = { cwd: path.resolve(cwd), offline, signal };
+  const project = projectOptions(options);
   const read = async <C extends ReadCommand>(command: C, input?: unknown) => {
     const request = captureInput(input);
     const { runQuery } = await import("./query.js");
@@ -40,7 +31,45 @@ export function createRegpick(options: RegpickOptions = {}): RegpickClient {
     doctor: () => read("doctor"),
     plan: (input) => read("add", input),
     planTracking: (input) => read("track", input),
-    planUpdate: (input = {}) => read("update", input),
+    planUpdate: async (input = {}) => {
+      const request = captureInput(input);
+      return (await import("./projectApi.js")).readUpdatePreview(project, request);
+    },
     planRemoval: (input) => read("remove", input),
+  };
+}
+
+/** The project API has no writer. Snapshot caller-owned inputs before lazy loading. */
+export function openProject(options: RegpickOptions = {}): Project {
+  const context = projectOptions(options);
+  const { status, doctor, list, validate } = createRegpick(context);
+  const plan = async <K extends ProjectRequest["kind"]>(
+    input: unknown,
+  ): Promise<ProjectPlan<K>> => {
+    let snapshot;
+    try {
+      snapshot = structuredClone(input);
+    } catch {
+      return {
+        schemaVersion: 1,
+        status: "error",
+        error: { code: "ValidationError", message: "Project inputs must contain only data." },
+      } as const;
+    }
+    // readPlan validates the envelope, reconstructs the operation and checks
+    // the preview command against the request before returning to this caller.
+    return (await import("./projectApi.js")).readPlan(context, snapshot) as Promise<ProjectPlan<K>>;
+  };
+  return {
+    status,
+    doctor,
+    list,
+    validate,
+    plan: (request, display = {}) => plan({ request, display }),
+    resolve: (draft, answers, display = {}) => plan({ draft, answers, display }),
+    previewCandidate: async (input) => {
+      const request = captureInput(input);
+      return (await import("./projectApi.js")).readUpdatePreview(context, request, true);
+    },
   };
 }

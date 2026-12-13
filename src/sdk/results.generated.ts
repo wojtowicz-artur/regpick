@@ -35,6 +35,13 @@ export type ProjectIssue =
       readonly component: ComponentId;
       readonly path: string;
     }
+  | {
+      readonly code: "css_variable_drift";
+      readonly path: string;
+      readonly selector: string;
+      readonly name: string;
+      readonly owners: globalThis.ReadonlyArray<string>;
+    }
   | { readonly code: "missing_package"; readonly spec: string }
   | DependencyConflict;
 
@@ -47,6 +54,23 @@ export type DependencyIssue = {
     readonly version?: string;
   }>;
   readonly reason: "incompatible" | "ambiguous" | "unverified";
+};
+
+export type CssVariableChange = {
+  readonly path: string;
+  readonly selector: ":root" | ".dark";
+  readonly name: string;
+  readonly action:
+    | "create"
+    | "replace"
+    | "delete"
+    | "share"
+    | "release"
+    | "keep_existing"
+    | "keep_modified"
+    | "preserve";
+  readonly owners: globalThis.ReadonlyArray<string>;
+  readonly diff?: string;
 };
 
 export type JsxSuggestion = {
@@ -167,6 +191,7 @@ export type RegpickResult =
       readonly schemaVersion: 1;
       readonly command: "add";
       readonly status: "preview";
+      readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
       readonly components: globalThis.ReadonlyArray<PlannedComponent>;
       readonly skipped: globalThis.ReadonlyArray<string>;
       readonly packages: {
@@ -184,6 +209,7 @@ export type RegpickResult =
       readonly candidateId?: string;
       readonly externalDependencies?: globalThis.ReadonlyArray<ExternalDependency>;
       readonly planId?: string;
+      readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
       readonly components: globalThis.ReadonlyArray<PlannedComponent>;
       readonly skipped: globalThis.ReadonlyArray<string>;
       readonly packages: {
@@ -195,6 +221,7 @@ export type RegpickResult =
     }
   | {
       readonly schemaVersion: 1;
+      readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
       readonly command: "track";
       readonly status: "ready" | "unverified" | "already_tracked";
       readonly commit: string | null;
@@ -255,6 +282,7 @@ export type RegpickResult =
     }
   | {
       readonly schemaVersion: 1;
+      readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
       readonly command: "remove";
       readonly status: "preview";
       readonly components: globalThis.ReadonlyArray<{

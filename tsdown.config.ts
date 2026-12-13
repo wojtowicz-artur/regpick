@@ -1,7 +1,13 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ["./src/index.ts", "./src/config.ts", "./src/review.ts"],
+  entry: [
+    "./src/index.ts",
+    "./src/config.ts",
+    "./src/review.ts",
+    "./src/write.ts",
+    "./src/plugin.ts",
+  ],
   format: ["esm"],
   target: "node20",
   // Keep the parser in a lazy chunk. Neither library's types are part of the SDK.
@@ -12,7 +18,7 @@ export default defineConfig({
       to: "dist/licenses/effect",
     },
     {
-      from: ["src/registry/shadcn/schema/LICENSE.md"],
+      from: ["src/integrations/shadcn/schema/LICENSE.md"],
       to: "dist/licenses/shadcn",
     },
     {
