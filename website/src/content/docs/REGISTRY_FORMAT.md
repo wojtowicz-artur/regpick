@@ -43,7 +43,7 @@ For example, `acme` or `@acme` selects `@acme`, and `shadcn/ui` selects
 `@shadcn`. Supply a complete index and local built items. Regpick does not
 follow includes, pagination or file URLs in this check.
 
-### Shared variables in the development build
+### Shared variables in Regpick 0.39.0
 
 The shadcn build check compares `cssVars` in the index with the built item.
 It reports conflicting values for one selector and variable within each
@@ -131,7 +131,7 @@ module whose filename matches an external item is reported separately in
 are outside the candidate digest. [Compare their revisions](/preview/#compare-external-revisions)
 in each project with Regpick 0.38.0 or later. Test the result with your own
 aliases, dependencies, TypeScript compiler and runtime tests. The
-[two-project example](https://github.com/wojtowicz-artur/regpick/tree/v0.38.0/examples/ci#build-one-candidate-for-two-projects)
+[two-project example](https://github.com/wojtowicz-artur/regpick/tree/v0.39.0/examples/ci#build-one-candidate-for-two-projects)
 shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources

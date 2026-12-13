@@ -1,13 +1,26 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.38.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.39.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.39.0
+
+[Install 0.39.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.39.0) · [Release package](/releases/regpick-0.39.0.tgz) · [SHA-256](/releases/regpick-0.39.0.tgz.sha256) · [Compare with 0.38.0](https://github.com/wojtowicz-artur/regpick/compare/v0.38.0...v0.39.0)
+
+- [Share CSS variables](/commands_stories/#shared-css-variables) across shadcn components. Review the remaining owners and inspect the declaration changes before applying them.
+- [Plan an operation in Node.js](/commands_stories/#plan-a-project-operation), resolve individual file decisions and apply the reviewed reference with explicit write permissions.
+- [Check external revisions](/commands_stories/#check-approved-external-revisions) against an approved list in one application or compare groups of applications by profile.
+- [Define trusted sources and transforms](/configuration_reference/#source-and-file-extensions) with the experimental `regpick/plugin` API.
+
+### Upgrading from 0.38.0
+
+Keep your lockfile. Upgrade Regpick in CI and for every contributor before committing a v4 lockfile. Regpick writes v4 when at least one component requires shared CSS variables. Other projects keep v3. Generate a fresh preview for any previously approved update. The new digest includes decisions and package commands. Update strict JSON validators to recognize the optional `cssVariables` preview and the `css_variable_drift` diagnostic.
+
 ## Regpick 0.38.0
 
-[Install 0.38.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.38.0) · [Release package](/releases/regpick-0.38.0.tgz) · [SHA-256](/releases/regpick-0.38.0.tgz.sha256) · [Compare with 0.37.0](https://github.com/wojtowicz-artur/regpick/compare/v0.37.0...v0.38.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.38.0) · [Release package](/releases/regpick-0.38.0.tgz) · [SHA-256](/releases/regpick-0.38.0.tgz.sha256) · [Compare with 0.37.0](https://github.com/wojtowicz-artur/regpick/compare/v0.37.0...v0.38.0)
 
 - [Compare the external items](/preview/#compare-external-revisions) used by different projects for the same candidate. The check catches different file contents even if the version stays the same.
 - Identify a flagged item in the local `update --candidate` output. The JSON result includes full IDs, versions and revisions under `externalDependencies`. Reached exclusions appear as `retained`.
@@ -69,9 +82,9 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.37.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.39.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
-3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
+3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3, or v4 for shared CSS variables. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
 
 ## Development build

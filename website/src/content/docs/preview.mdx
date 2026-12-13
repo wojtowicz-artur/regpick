@@ -1,25 +1,25 @@
 ---
 title: Track an existing shadcn component
-description: Use Regpick 0.38.0 to verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
+description: Use Regpick 0.39.0 to verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
 ---
 
 import RevisionDemo from "../../components/RevisionDemo.astro";
 
 Regpick can start tracking a component after you’ve customized it. Give it the Git commit that contains the original installation. It compares the transformed registry files with that commit and leaves your working files alone.
 
-## Install Regpick 0.38.0
+## Install Regpick 0.39.0
 
-Install [Regpick from npm](https://www.npmjs.com/package/regpick/v/0.38.0) or download [the release archive](/releases/regpick-0.38.0.tgz) and [check its SHA-256](/releases/regpick-0.38.0.tgz.sha256). See [getting started](/getting-started/) for a new project.
+Install [Regpick from npm](https://www.npmjs.com/package/regpick/v/0.39.0) or download [the release archive](/releases/regpick-0.39.0.tgz) and [check its SHA-256](/releases/regpick-0.39.0.tgz.sha256). See [getting started](/getting-started/) for a new project.
 
 Use a test branch in a TypeScript project with Git, React, shadcn and a `components.json` file. Regpick supports Node.js 20.12 and later. Use Node.js 24 to run both CLIs in this example.
 
 ```bash frame=none wrap
-npm install --save-dev --save-exact regpick@0.38.0
+npm install --save-dev --save-exact regpick@0.39.0
 npm ls regpick --depth=0
 npx regpick --version
 ```
 
-Check for `0.38.0` before using preview commands. Version 0.22.0 can write files during a preview. With the default policy, `add --yes` in 0.38.0 stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
+Check for `0.39.0` before using preview commands. Version 0.22.0 can write files during a preview. With the default policy, `add --yes` in 0.39.0 stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
 
 ## Start with a shadcn install
 
@@ -105,7 +105,7 @@ Review the **plain-text registry originals** and their licenses. Commit `.regpic
 
 Use the optional [TypeScript check](https://github.com/wojtowicz-artur/regpick/tree/main/examples/ci#check-proposed-typescript-in-memory) to catch missing imports and changes that break existing callers. It reads a fresh `--diff --json` preview and checks your project in memory. Keep diagnostics local.
 
-The [GitHub Actions examples](https://github.com/wojtowicz-artur/regpick/tree/v0.38.0/examples/ci) check `doctor` and `update --merge --check` separately. For live registries, version 2 summaries from `regpick/review` show upstream coverage and local issue counts. A missing file, broken portable original or incompatible package declaration fails the review even when the registry is current. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
+The [GitHub Actions examples](https://github.com/wojtowicz-artur/regpick/tree/v0.39.0/examples/ci) check `doctor` and `update --merge --check` separately. For live registries, version 2 summaries from `regpick/review` show upstream coverage and local issue counts. A missing file, broken portable original or incompatible package declaration fails the review even when the registry is current. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
 
 ## Compare external revisions
 
@@ -131,7 +131,7 @@ dependencies, before project aliases or local edits. Regpick checks
 transitive items too. The hashes describe the responses used for this
 preview, including any cached responses.
 
-The [collector](https://github.com/wojtowicz-artur/regpick/tree/v0.38.0/examples/ci#compare-external-revisions)
+The [collector](https://github.com/wojtowicz-artur/regpick/tree/v0.39.0/examples/ci#compare-external-revisions)
 compares items shared by at least two apps. Apps may install different
 subsets. If revisions differ, check the endpoints and cached data and run
 the same candidate again. An installed dependency skipped with
@@ -163,7 +163,7 @@ npx regpick add @acme/example-with-css @magicui/magic-card --diff
 
 The two indexes contain 4 and 258 entries respectively. A listing tells you what the registry offers. Run the preview to see what Regpick can install together in your project.
 
-With the usual aliases, the plan includes `src/components/example-card.tsx`, its adjacent `example-card.css` and `src/components/ui/magic-card.tsx`. Check the proposed `motion` package if it is missing. The CSS here is a separate file. Version 0.38.0 blocks global stylesheet edits. The development build also supports a [limited set of shared CSS variables](/commands_stories/#shared-css-variables).
+With the usual aliases, the plan includes `src/components/example-card.tsx`, its adjacent `example-card.css` and `src/components/ui/magic-card.tsx`. Check the proposed `motion` package if it is missing. The CSS here is a separate file. Regpick 0.39.0 also supports a [limited set of shared CSS variables](/commands_stories/#shared-css-variables).
 
 ### Repeat offline
 

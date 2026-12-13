@@ -57,7 +57,7 @@ edges, and reject terminal dependencies in planning, writing and release review.
 
 ## Shared declarations
 
-The development build treats a [CSS variable](/commands_stories/#shared-css-variables)
+Regpick treats a [CSS variable](/commands_stories/#shared-css-variables)
 as a resource inside a file. The shadcn adapter maps light and dark tokens to
 `:root` and `.dark`, and resolves the stylesheet from `components.json`.
 Each lockfile component stores its own requirements and whether Regpick
