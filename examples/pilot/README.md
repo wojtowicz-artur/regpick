@@ -6,7 +6,7 @@ Zestaw służy do pilotażu w trzech zespołach. Każdy odtwarza dziesięć zmia
 
 1. Wybierz po dziesięć historycznych zmian przed rozpoczęciem pomiaru. Uwzględnij zwykłą aktualizację, lokalne zmiany w innym i tym samym wierszu, zmianę liczby plików, zależności oraz brak oryginału.
 2. Dla każdej zmiany przygotuj dwie kopie identycznego projektu, tę samą wersję rejestru i te same kryteria akceptacji. Zapisz oczekiwane pliki, zależności, zmiany globalne i lokalne poprawki, które muszą przetrwać. Użyj danych testowych.
-3. Zainstaluj [Regpick 0.35.0](https://regpick.vercel.app/preview/) i ustaloną wersję shadcn. Zanotuj poza formularzem ich wersje i rewizje. Startuj z tak samo przygotowanymi zależnościami i cache. Zmierz osobno czas pierwszego wdrożenia Regpick.
+3. Zainstaluj [Regpick 0.36.0](https://regpick.vercel.app/preview/) i ustaloną wersję shadcn. Zanotuj poza formularzem ich wersje i rewizje. Startuj z tak samo przygotowanymi zależnościami i cache. Zmierz osobno czas pierwszego wdrożenia Regpick.
 4. Wygeneruj pusty formularz w wybranym prywatnym katalogu. Zastąp ścieżkę w obu poleceniach. Nie uruchamiaj ponownie pierwszego polecenia na wypełnionym pliku.
 
 ```bash

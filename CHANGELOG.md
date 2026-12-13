@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.36.0](https://github.com/wojtowicz-artur/regpick/compare/v0.35.0...v0.36.0) (2026-12-13)
+
+Regpick 0.36.0 improves adoption of shadcn components and separates upstream changes from local project issues in CI.
+
+### Track shadcn installations
+
+- New `@shadcn` files keep imports from `"cn"` when an item declares that package. Existing lock records continue using their original import rules.
+- With RSC disabled, `track --from <install-commit>` can verify an original that retained `"use client"`. Regpick matches the complete file against Git and remembers the choice per path. A working copy alone cannot select this alternative. Projects with custom transform plugins still require the regular transformed output.
+- `track` reports which originals failed verification. For existing components it checks how many merge bases are available and where they are stored. To move private bases into the project, first inspect `update --portable --diff`.
+
+### Review changes in CI
+
+- `update --check` reports the number of components and registries compared. Its messages distinguish proposed changes, file conflicts and missing originals. Run `regpick <command> --help` for command-specific examples.
+- Both [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.36.0/examples/ci) run `doctor` and the update check. A current registry can still require local repairs. The new `summarizeProject(updateResult, doctorResult)` API exports a version 2 summary without source text, paths or package names.
+
+### Upgrade from 0.35.0
+
+- Keep `regpick.lock.json` in place. Pin the same Regpick version for developers and CI. An older CLI can suggest unnecessary updates for files first tracked with 0.36.0.
+- Update the CI exporter, collector and workflow together. CLI JSON remains at schema version 1. `summarizeUpdate` still produces upstream-only version 1 summaries. The new example collector requires both checks.
+
+[Tracking guide](https://regpick.vercel.app/preview/) · [Upgrade guide](https://regpick.vercel.app/changelog/) · [Compare with 0.35.0](https://github.com/wojtowicz-artur/regpick/compare/v0.35.0...v0.36.0)
+
 ## [0.35.0](https://github.com/wojtowicz-artur/regpick/compare/v0.34.0...v0.35.0) (2026-12-13)
 
 Regpick can now track components installed by shadcn, preserve your edits during updates and check a proposed registry release across projects.

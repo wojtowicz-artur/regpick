@@ -9,30 +9,29 @@ configuration file.
 
 ## Documentation
 
-Full documentation, guides, and configuration references are available at:  
-**👉 [https://regpick.vercel.app/](https://regpick.vercel.app/)**
+[Documentation and guides](https://regpick.vercel.app/)
 
 [Getting started](https://regpick.vercel.app/getting-started/) · [Changelog](https://regpick.vercel.app/changelog/)
 
 ## Quick Start
 
-Use Node.js 20.12.0 or newer. Install [Regpick 0.35.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.35.0)
+Use Node.js 20.12.0 or newer. Install [Regpick 0.36.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.36.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev regpick@0.35.0
+npm install --save-dev --save-exact regpick@0.36.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.35.0/website/public/releases/regpick-0.35.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.35.0/website/public/releases/regpick-0.35.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.36.0/website/public/releases/regpick-0.36.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.36.0/website/public/releases/regpick-0.36.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.35.0/website/public/releases/regpick-0.35.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.36.0/website/public/releases/regpick-0.36.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.35.0`.
+Confirm that `npx regpick --version` prints `0.36.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -51,11 +50,21 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## What's new in 0.35.0
+## What's new in 0.36.0
 
 Follow [the tracking walkthrough](https://regpick.vercel.app/preview/) to
 adopt a component you installed with shadcn and review an upstream update.
 Use `npx regpick` to run a local installation in the examples below.
+
+- Keep declared `cn` imports on new `@shadcn` installations. Use `track --from`
+  to verify files where shadcn retained `"use client"` with RSC disabled.
+- Review local project issues alongside upstream changes in the [CI examples](examples/ci/README.md).
+  Run `regpick track --help` or `regpick update --help` for focused examples.
+- Existing lock records keep their import rules. Pin the same CLI version in CI
+  and on developer machines. Older versions can propose spurious changes for
+  files first tracked with 0.36.0.
+
+### Before applying changes
 
 - `add --yes` approves prompts and package installs. A conflicting
   local file stops the whole plan before any file is written. Inspect it with
@@ -123,6 +132,23 @@ An approved track records a private merge base and `regpick.lock.json`. It
 leaves project code, CSS, environment variables and packages alone. In scripts
 use `--yes` after reviewing the preview. Run `regpick doctor` to check packages.
 
+For new files under `@shadcn`, Regpick keeps imports from `"cn"` when the item
+declares `cn` or a versioned `cn@…` dependency. Otherwise the existing utils
+alias rule applies. A manual import change still blocks verification.
+
+Some shadcn 4.24.1 batches retain a leading `"use client"` even with
+`"rsc": false`. When `needsInstallationCommit` appears, retry with `--from`
+and the original commit. Regpick requires a hash match for the entire file,
+including the exact directive from the registry. It records that choice per path
+and replays it on selective updates. Automatic detection of a retained directive
+is disabled when the project runs custom transform plugins.
+
+The top-level `bases` field describes storage requested for **new** records.
+For existing components check `existingBases.storage`, `verified`, `total`
+and `unreadable`. Repeating `track --portable` leaves existing storage alone.
+Review `regpick update @acme/button --portable --diff` to prepare a conversion.
+Applying that update can also install newer upstream files.
+
 To reproduce the interoperability test with the reference CLI on Node 24,
 install it outside the checkout and pass its directory to the test.
 
@@ -144,7 +170,8 @@ npx regpick update --check --json
 
 These commands leave project files, dependencies and pending journals untouched.
 Use `update --check` in CI to fail when updates are available or a registry cannot
-be checked. Add `--json` to distinguish `updates_available` from `error` in scripts.
+be checked. Preview JSON includes the number of components and registries
+compared in `scope`. Run `doctor` separately to verify local project health. Add `--json` to distinguish `updates_available` from `error` in scripts.
 JSON output also works with `list`, `validate`, `status`, `doctor` and installation previews.
 Validate the output with the [v1 result schema](regpick.result.schema.json).
 Run `update` in a terminal to compare conflicting files and choose which edits
@@ -184,15 +211,28 @@ again for an actionable `planId`.
 
 ### Review updates in CI
 
+Run both checks in a consumer with the [review script](examples/ci/review.mjs)
+and the pinned CLI. This Bash example keeps the raw project result local.
+
 ```bash
-set -o pipefail
-regpick update --merge --check --json | node examples/ci/review.mjs
+(
+  set -o pipefail
+  doctor=$(mktemp) || exit 1
+  trap 'rm -f "$doctor"' EXIT
+  status=0
+  npx regpick doctor --json > "$doctor" || status=$?
+  npx regpick update --merge --check --json |
+    node examples/ci/review.mjs --doctor "$doctor" || status=$?
+  exit "$status"
+)
 ```
 
 The [CI examples](examples/ci/README.md) include a read-only GitHub Actions
-job, a candidate check across projects and a six-application demo. The
-`regpick/review` export builds a compact Markdown table from approved summary
-fields. A missing result or an empty project cannot make the check pass.
+job, a candidate check across projects and an eleven-project demo.
+`summarizeProject(updateResult, doctorResult)` from `regpick/review` returns
+a version 2 summary with separate upstream and local results. The examples
+require both checks and a tracked project. `summarizeUpdate(result)`
+still returns version 1 for upstream-only clients.
 
 Use the optional [TypeScript check](examples/ci/README.md#check-proposed-typescript-in-memory)
 in a consumer to catch missing imports and incompatible changes before writing
