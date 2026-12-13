@@ -141,7 +141,7 @@ shows one merge and one conflict for the same candidate.
 | A [named shadcn registry](/preview/#preview-two-public-registries) in `components.json` | `@acme` or `@acme/button` |
 | A folder containing `registry.json` | `./catalog` |
 | A JSON file | `./catalog/registry.json` |
-| An HTTP or HTTPS URL | `https://regpick.vercel.app/demo.json` |
+| An HTTP or HTTPS URL | `https://akariworks.dev/regpick/docs/demo.json` |
 
 <a id="registry-item-structure-shadcn-v2-compatible"></a>
 

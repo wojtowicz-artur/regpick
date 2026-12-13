@@ -4,7 +4,8 @@ import path from "node:path";
 import { parse } from "parse5";
 
 const dist = new URL("../dist/", import.meta.url);
-const origin = "https://regpick.vercel.app";
+const base = process.env.AKARI_DOCS ? "/regpick/docs/" : "/";
+const origin = process.env.AKARI_DOCS ? "https://akariworks.dev" : "https://regpick.vercel.app";
 const files = new Set(
   (await readdir(dist, { recursive: true })).map((file) => file.split(path.sep).join("/")),
 );
@@ -31,10 +32,14 @@ let checked = 0;
 const broken = [];
 for (const [file, { links }] of pages) {
   for (const href of links) {
-    const url = new URL(href, new URL(file, origin));
+    const url = new URL(href, new URL(base + file, origin));
     if (url.origin !== origin) continue;
     checked++;
-    const pathname = decodeURIComponent(url.pathname.slice(1));
+    if (!url.pathname.startsWith(base)) {
+      broken.push(`${file} → ${href}`);
+      continue;
+    }
+    const pathname = decodeURIComponent(url.pathname.slice(base.length));
     const target = path.posix.extname(pathname)
       ? pathname
       : path.posix.join(pathname, "index.html");

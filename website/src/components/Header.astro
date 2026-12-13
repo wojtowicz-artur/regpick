@@ -5,6 +5,7 @@ import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
 import SocialIcons from "@astrojs/starlight/components/SocialIcons.astro";
 import { Icon } from "@astrojs/starlight/components";
 
+const pathname = "/" + Astro.url.pathname.slice(import.meta.env.BASE_URL.length);
 const { hasSidebar, siteTitleHref, siteTitle } = Astro.locals.starlightRoute;
 const links = [
   ["Docs", "/getting-started/"],
@@ -23,7 +24,7 @@ const links = [
   </a>
   <nav aria-label="Regpick" class="links">
     {links.map(([label, url]) => (
-      <a href={url} aria-current={Astro.url.pathname === url ? "page" : undefined}>
+      <a href={url} aria-current={pathname === url ? "page" : undefined}>
         {label}
       </a>
     ))}

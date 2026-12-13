@@ -30,3 +30,11 @@ Use `npm outdated` and `npm audit` to review dependencies. Check Starlight’s A
 Edit guides in `src/content/docs/` and sidebar entries in `astro.config.mjs`. The demo reads `src/data/demo.json`. The sample registry comes from `../examples/simple-utils-registry/`.
 
 The homepage uses the downloadable build specified in `src/data/release.ts`. When changing it, update the getting started guide and provide the matching archive and SHA-256 file in `public/releases/`. Keep previous downloads available for projects that reference them. The archive on the changelog page reads `../CHANGELOG.md`.
+
+## Cloudflare Workers Builds
+
+Connect main with root directory `website` and Node 24. Build with
+`npm run check && npm run build:worker` and deploy with
+`npx wrangler@4.173.1 deploy`. The Worker serves only /regpick/docs
+and its descendants. The product page is maintained separately.
+Use the regular build for local root-based previews.

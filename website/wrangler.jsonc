@@ -1,0 +1,20 @@
+{
+  "name": "akari-regpick-docs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "akariworks.dev/regpick/docs",
+      "zone_name": "akariworks.dev"
+    },
+    {
+      "pattern": "akariworks.dev/regpick/docs/*",
+      "zone_name": "akariworks.dev"
+    }
+  ],
+  "assets": {
+    "directory": "./worker-dist",
+    "not_found_handling": "404-page"
+  }
+}

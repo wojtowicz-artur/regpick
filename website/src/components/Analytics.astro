@@ -10,4 +10,4 @@ import VercelAnalytics from "@vercel/analytics/astro";
     localStorage.setItem("starlight-theme", "light");
   }
 </script>
-<VercelAnalytics />
+{!process.env.AKARI_DOCS && <VercelAnalytics />}

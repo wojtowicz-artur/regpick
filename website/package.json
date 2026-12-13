@@ -3,6 +3,7 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
+    "build:worker": "AKARI_DOCS=1 astro build && node scripts/mount-docs.mjs && AKARI_DOCS=1 node scripts/check-links.mjs",
     "dev": "astro dev",
     "start": "astro dev",
     "build": "npm run check && astro build && node scripts/check-links.mjs",

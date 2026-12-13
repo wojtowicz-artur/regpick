@@ -4,7 +4,8 @@ import starlight from "@astrojs/starlight";
 
 // https://astro.build/config
 export default defineConfig({
-  site: "https://regpick.vercel.app",
+  site: process.env.AKARI_DOCS ? "https://akariworks.dev" : "https://regpick.vercel.app",
+  base: process.env.AKARI_DOCS ? "/regpick/docs/" : "/",
   integrations: [
     starlight({
       title: "Regpick",
