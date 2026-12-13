@@ -18,7 +18,7 @@ export default defineConfig({
         {
           icon: "github",
           label: "GitHub",
-          href: "https://github.com/wojtowicz-artur/regpick",
+          href: "https://github.com/akariworks-dev/regpick",
         },
       ],
       sidebar: [

@@ -88,7 +88,7 @@ If package installation failed after the files and lockfile were saved, both sta
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.43.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.43.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 See what would change without applying it. Leave out `button` to check everything.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.43.0](https://github.com/wojtowicz-artur/regpick/compare/v0.42.0...v0.43.0) (2026-12-13)
+## [0.43.0](https://github.com/akariworks-dev/regpick/compare/v0.42.0...v0.43.0) (2026-12-13)
 
 Regpick now uses explicit operations for setting and removing shared CSS and JSON values. A JSON `null` is a value. Removing the last requirement releases an unchanged property created by Regpick.
 
@@ -18,7 +18,7 @@ npx regpick doctor
 npx regpick update --diff
 ```
 
-## [0.42.0](https://github.com/wojtowicz-artur/regpick/compare/v0.41.0...v0.42.0) (2026-12-13)
+## [0.42.0](https://github.com/akariworks-dev/regpick/compare/v0.41.0...v0.42.0) (2026-12-13)
 
 Native Regpick registries can now request individual scalar properties in existing JSON data files. For example, two components can share `/theme/radius` in `tokens.json`. The application explicitly allows each file through `install.jsonTargets`.
 
@@ -38,7 +38,7 @@ npx regpick update --diff
 
 See the [shared JSON example](https://regpick.vercel.app/registry_format/#shared-json-properties) for target restrictions and supported pointers. This extension supports native manifests, strict JSON objects and existing parent objects. It does not extend the shadcn registry format.
 
-## [0.41.0](https://github.com/wojtowicz-artur/regpick/compare/v0.40.0...v0.41.0) (2026-12-13)
+## [0.41.0](https://github.com/akariworks-dev/regpick/compare/v0.40.0...v0.41.0) (2026-12-13)
 
 Regpick now builds a single execution plan for file changes, shared CSS variables and package commands. Approving an update and applying it use the same operations. A file that needs no write still gets checked for changes before commit. Tracking can only check files and record metadata.
 
@@ -55,7 +55,7 @@ npx regpick doctor
 npx regpick update --diff
 ```
 
-## [0.40.0](https://github.com/wojtowicz-artur/regpick/compare/v0.39.0...v0.40.0) (2026-12-13)
+## [0.40.0](https://github.com/akariworks-dev/regpick/compare/v0.39.0...v0.40.0) (2026-12-13)
 
 Regpick now checks file, CSS variable and package requirements against a single index of owners. When you update one component, requirements from components outside the selection still apply.
 
@@ -73,7 +73,7 @@ npx regpick doctor
 npx regpick update --diff
 ```
 
-## [0.39.0](https://github.com/wojtowicz-artur/regpick/compare/v0.38.0...v0.39.0) (2026-12-13)
+## [0.39.0](https://github.com/akariworks-dev/regpick/compare/v0.38.0...v0.39.0) (2026-12-13)
 
 Regpick can now maintain shared CSS variables across components from named shadcn registries. If two components use the same `--radius`, they share a declaration. Removing the last owner deletes it only if Regpick created it and the declaration still matches.
 
@@ -94,7 +94,7 @@ npx regpick doctor
 
 Keep your existing lockfile. Upgrade the CLI across the team and in CI before committing CSS variable requirements. Projects with these requirements use lockfile v4. Projects without them use v3 on the next write. Regenerate previously approved update plans using the new v2 digest. Refresh strict JSON validators for the additional preview fields and CSS diagnostics.
 
-## [0.38.0](https://github.com/wojtowicz-artur/regpick/compare/v0.37.0...v0.38.0) (2026-12-13)
+## [0.38.0](https://github.com/akariworks-dev/regpick/compare/v0.37.0...v0.38.0) (2026-12-13)
 
 Two projects can pass `doctor` and need no updates while using different code for the same external component. Regpick can now catch that difference before a registry release.
 
@@ -102,13 +102,13 @@ Two projects can pass `doctor` and need no updates while using different code fo
 
 - `regpick update --registry @acme --candidate ./release.json --merge --check` shows external item codes and revisions. Use `--json` for qualified names and full SHA-256 values in `externalDependencies`, even when the result is `no_updates`.
 - The check reuses the resolved graph. It includes transitive dependencies, handles unversioned items and ignores project aliases and local edits. A reached external item kept by `--exclude` is marked `retained`.
-- Use `summarizeCandidate(updateResult, doctorResult)` from `regpick/review` and `reviewTable(rows, candidateId, { requireExternalRevisions: true })`. The [CI example](https://github.com/wojtowicz-artur/regpick/tree/v0.38.0/examples/ci#compare-external-revisions) flags differing shared revisions and retained items. Each app can check a different subset of the candidate.
+- Use `summarizeCandidate(updateResult, doctorResult)` from `regpick/review` and `reviewTable(rows, candidateId, { requireExternalRevisions: true })`. The [CI example](https://github.com/akariworks-dev/regpick/tree/v0.38.0/examples/ci#compare-external-revisions) flags differing shared revisions and retained items. Each app can check a different subset of the candidate.
 
 ### Upgrade from 0.37.0
 
 Keep your lockfile. The candidate ID, live update plans and CLI exit codes are unchanged. Update the CLI, strict JSON validators, exporters and collector together. Candidate previews extend CLI schema version 1. The updated example requires version 3 summaries for a candidate. The existing `summarizeUpdate` and `summarizeProject` APIs still return versions 1 and 2.
 
-## [0.37.0](https://github.com/wojtowicz-artur/regpick/compare/v0.36.0...v0.37.0) (2026-12-13)
+## [0.37.0](https://github.com/akariworks-dev/regpick/compare/v0.36.0...v0.37.0) (2026-12-13)
 
 Registry authors can now catch missing local imports before publishing and check the same build in multiple applications.
 
@@ -121,13 +121,13 @@ Registry authors can now catch missing local imports before publishing and check
 ### Review one release across projects
 
 - `regpick pack public/r release.json --format shadcn --registry @acme` repeats the checks and writes a deterministic, self-contained catalog for the selected namespace. A failed check leaves any previous candidate untouched.
-- Run `regpick update --registry @acme --candidate ./release.json --merge --check --json` in each consumer. The new catalog records the expected namespace. Other registries still resolve in each project. The [two-project example](https://github.com/wojtowicz-artur/regpick/tree/v0.37.0/examples/ci#build-one-candidate-for-two-projects) shows why the same candidate can merge in one application and conflict in another.
+- Run `regpick update --registry @acme --candidate ./release.json --merge --check --json` in each consumer. The new catalog records the expected namespace. Other registries still resolve in each project. The [two-project example](https://github.com/akariworks-dev/regpick/tree/v0.37.0/examples/ci#build-one-candidate-for-two-projects) shows why the same candidate can merge in one application and conflict in another.
 
 ### Upgrade from 0.36.0
 
 Keep your existing lockfile. A single JSON file with `--format shadcn` still gets a schema check. `validate @acme`, ordinary `pack` and older inline candidates keep their existing behavior. The new build fields extend CLI JSON schema version 1.
 
-## [0.36.0](https://github.com/wojtowicz-artur/regpick/compare/v0.35.0...v0.36.0) (2026-12-13)
+## [0.36.0](https://github.com/akariworks-dev/regpick/compare/v0.35.0...v0.36.0) (2026-12-13)
 
 Regpick 0.36.0 improves adoption of shadcn components and separates upstream changes from local project issues in CI.
 
@@ -140,16 +140,16 @@ Regpick 0.36.0 improves adoption of shadcn components and separates upstream cha
 ### Review changes in CI
 
 - `update --check` reports the number of components and registries compared. Its messages distinguish proposed changes, file conflicts and missing originals. Run `regpick <command> --help` for command-specific examples.
-- Both [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.36.0/examples/ci) run `doctor` and the update check. A current registry can still require local repairs. The new `summarizeProject(updateResult, doctorResult)` API exports a version 2 summary without source text, paths or package names.
+- Both [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.36.0/examples/ci) run `doctor` and the update check. A current registry can still require local repairs. The new `summarizeProject(updateResult, doctorResult)` API exports a version 2 summary without source text, paths or package names.
 
 ### Upgrade from 0.35.0
 
 - Keep `regpick.lock.json` in place. Pin the same Regpick version for developers and CI. An older CLI can suggest unnecessary updates for files first tracked with 0.36.0.
 - Update the CI exporter, collector and workflow together. CLI JSON remains at schema version 1. `summarizeUpdate` still produces upstream-only version 1 summaries. The new example collector requires both checks.
 
-[Tracking guide](https://regpick.vercel.app/preview/) · [Upgrade guide](https://regpick.vercel.app/changelog/) · [Compare with 0.35.0](https://github.com/wojtowicz-artur/regpick/compare/v0.35.0...v0.36.0)
+[Tracking guide](https://regpick.vercel.app/preview/) · [Upgrade guide](https://regpick.vercel.app/changelog/) · [Compare with 0.35.0](https://github.com/akariworks-dev/regpick/compare/v0.35.0...v0.36.0)
 
-## [0.35.0](https://github.com/wojtowicz-artur/regpick/compare/v0.34.0...v0.35.0) (2026-12-13)
+## [0.35.0](https://github.com/akariworks-dev/regpick/compare/v0.34.0...v0.35.0) (2026-12-13)
 
 Regpick can now track components installed by shadcn, preserve your edits during updates and check a proposed registry release across projects.
 
@@ -170,9 +170,9 @@ Regpick can now track components installed by shadcn, preserve your edits during
 - Use Node.js 20.12 or newer. Check your installation with `npm ls regpick --depth=0` and confirm `npx regpick --version` prints `0.35.0`. Version 0.22.0 can write files even with preview flags.
 - An empty update check reports `no_components`. It provides no coverage until you track or install a component.
 
-[Track a shadcn component](https://regpick.vercel.app/preview/) · [Upgrade guide](https://regpick.vercel.app/changelog/) · [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.35.0/examples/ci)
+[Track a shadcn component](https://regpick.vercel.app/preview/) · [Upgrade guide](https://regpick.vercel.app/changelog/) · [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.35.0/examples/ci)
 
-## [0.34.0](https://github.com/wojtowicz-artur/regpick/compare/v0.22.0...v0.34.0) (2026-12-12)
+## [0.34.0](https://github.com/akariworks-dev/regpick/compare/v0.22.0...v0.34.0) (2026-12-12)
 
 Regpick 0.34.0 brings the changes since 0.22.0 together in one release. You can now review file changes before installation, keep local edits during updates and check for updates in CI.
 
@@ -196,412 +196,412 @@ Regpick 0.34.0 brings the changes since 0.22.0 together in one release. You can 
 
 [Getting started](https://regpick.vercel.app/getting-started/) · [Migration guide](https://regpick.vercel.app/changelog/#upgrading-from-0220) · [Road to 1.0](https://regpick.vercel.app/roadmap/)
 
-## [0.22.0](https://github.com/wojtowicz-artur/regpick/compare/v0.21.0...v0.22.0) (2026-03-07)
+## [0.22.0](https://github.com/akariworks-dev/regpick/compare/v0.21.0...v0.22.0) (2026-03-07)
 
 ### Features
 
-* complete Sprint 1 – Types and Contracts ([5ec255e](https://github.com/wojtowicz-artur/regpick/commit/5ec255e64e8da794098411aa123a76088370c2be))
-* **core:** finalize V6 architecture implementation and stabilize workflows ([ad69942](https://github.com/wojtowicz-artur/regpick/commit/ad69942912319ccf9ecd2d61349612dfe07d1521))
-* **index:** export configuration model types for improved modularity ([cee1d4d](https://github.com/wojtowicz-artur/regpick/commit/cee1d4d3dd841d6a977c913b4a493e539e8bee29))
-* **infra:** implement infrastructure adapters for registry, lockfile, and journal (Sprint 5) ([1deeaa8](https://github.com/wojtowicz-artur/regpick/commit/1deeaa8d26995a43868184764fad58732355760f))
-* **recovery:** enhance recovery action handling and improve journal recovery process ([bc7bc2c](https://github.com/wojtowicz-artur/regpick/commit/bc7bc2c306a7786f206670d5fce468f817769a56))
-* **workflow:** implement add/update workflows and integrate execution pipeline (Sprint 6) ([d7cfb45](https://github.com/wojtowicz-artur/regpick/commit/d7cfb45664328713525016e649049c99691ed19c))
-* **workflow:** introduce update workflow and enhance CLI argument handling ([f9a86c1](https://github.com/wojtowicz-artur/regpick/commit/f9a86c185dd3e3542333eede8de05cb94dbc1f12))
+* complete Sprint 1 – Types and Contracts ([5ec255e](https://github.com/akariworks-dev/regpick/commit/5ec255e64e8da794098411aa123a76088370c2be))
+* **core:** finalize V6 architecture implementation and stabilize workflows ([ad69942](https://github.com/akariworks-dev/regpick/commit/ad69942912319ccf9ecd2d61349612dfe07d1521))
+* **index:** export configuration model types for improved modularity ([cee1d4d](https://github.com/akariworks-dev/regpick/commit/cee1d4d3dd841d6a977c913b4a493e539e8bee29))
+* **infra:** implement infrastructure adapters for registry, lockfile, and journal (Sprint 5) ([1deeaa8](https://github.com/akariworks-dev/regpick/commit/1deeaa8d26995a43868184764fad58732355760f))
+* **recovery:** enhance recovery action handling and improve journal recovery process ([bc7bc2c](https://github.com/akariworks-dev/regpick/commit/bc7bc2c306a7786f206670d5fce468f817769a56))
+* **workflow:** implement add/update workflows and integrate execution pipeline (Sprint 6) ([d7cfb45](https://github.com/akariworks-dev/regpick/commit/d7cfb45664328713525016e649049c99691ed19c))
+* **workflow:** introduce update workflow and enhance CLI argument handling ([f9a86c1](https://github.com/akariworks-dev/regpick/commit/f9a86c185dd3e3542333eede8de05cb94dbc1f12))
 
 ### Bug Fixes
 
-* **infra:** resolve compilation issues and finalize Effect-based container integration (Sprint 7) ([dfa088d](https://github.com/wojtowicz-artur/regpick/commit/dfa088ddeec4cd339c1834b8224af441ec98e467))
+* **infra:** resolve compilation issues and finalize Effect-based container integration (Sprint 7) ([dfa088d](https://github.com/akariworks-dev/regpick/commit/dfa088ddeec4cd339c1834b8224af441ec98e467))
 
 ### Code Refactoring
 
-* **core:** large-scale refactor of DI, workflows, SDK, and legacy cleanup ([1801e2c](https://github.com/wojtowicz-artur/regpick/commit/1801e2c7b856340b2adf546784acbbc81b86d98b))
-* **core:** migrate domain models and implement VFS engine with recovery (Sprints 2–4) ([f1d3317](https://github.com/wojtowicz-artur/regpick/commit/f1d3317f420d99824599b419a0d2064794ab651d))
-* **workflow:** extract add/update business logic into dedicated workflows (Sprint 6) ([f7c015b](https://github.com/wojtowicz-artur/regpick/commit/f7c015b90782c790ae0fb415193b14e74db4f4c7))
+* **core:** large-scale refactor of DI, workflows, SDK, and legacy cleanup ([1801e2c](https://github.com/akariworks-dev/regpick/commit/1801e2c7b856340b2adf546784acbbc81b86d98b))
+* **core:** migrate domain models and implement VFS engine with recovery (Sprints 2–4) ([f1d3317](https://github.com/akariworks-dev/regpick/commit/f1d3317f420d99824599b419a0d2064794ab651d))
+* **workflow:** extract add/update business logic into dedicated workflows (Sprint 6) ([f7c015b](https://github.com/akariworks-dev/regpick/commit/f7c015b90782c790ae0fb415193b14e74db4f4c7))
 
-## [0.21.0](https://github.com/wojtowicz-artur/regpick/compare/v0.20.6...v0.21.0) (2026-03-05)
+## [0.21.0](https://github.com/akariworks-dev/regpick/compare/v0.20.6...v0.21.0) (2026-03-05)
 
 ### Features
 
-* migrate plugin system to Effect TS with Promise adapters ([1f798e0](https://github.com/wojtowicz-artur/regpick/commit/1f798e07afc1e08198d7ef7198ccab16eeb89471))
+* migrate plugin system to Effect TS with Promise adapters ([1f798e0](https://github.com/akariworks-dev/regpick/commit/1f798e07afc1e08198d7ef7198ccab16eeb89471))
 
 ### Bug Fixes
 
-* add log method to prompt and update related implementations for improved logging ([46fc424](https://github.com/wojtowicz-artur/regpick/commit/46fc42440bfda00553189e62576cf29665b3277d))
-* add type property to plugins and update related schemas for pipeline integration ([999102a](https://github.com/wojtowicz-artur/regpick/commit/999102adf070ff18d0b39b64d8a4f73718942a00))
-* enhance error handling and validation in registry and manifest processing ([1d33fdc](https://github.com/wojtowicz-artur/regpick/commit/1d33fdca31aeb968be5a6d5af305e1d94b4f65bb))
-* improve error handling in normalizeManifestInline function for unsupported manifest structures ([196175e](https://github.com/wojtowicz-artur/regpick/commit/196175ec3f6c5470f92ca7edbc417be5e79cee7a))
-* refactor add and update commands for improved lockfile handling and plugin integration ([f2cd71e](https://github.com/wojtowicz-artur/regpick/commit/f2cd71e45d6790d441e4364e95f7fda61dea15b4))
-* refactor getPositionalArgs function for improved argument handling in query functions ([a470552](https://github.com/wojtowicz-artur/regpick/commit/a470552989e0a069ac031879d1bdbfcefd6a9934))
-* simplify config access by removing optional chaining in various files ([e9d283e](https://github.com/wojtowicz-artur/regpick/commit/e9d283e2a73dbd132dadecdd21efa8bf4bb00e19))
-* streamline type imports in types.ts for improved clarity and maintainability ([80ae6b9](https://github.com/wojtowicz-artur/regpick/commit/80ae6b996ff1def0ba3de912befb8858db1396ac))
-* update FileSystemPort methods to support both string and Uint8Array types for file operations ([271dd3d](https://github.com/wojtowicz-artur/regpick/commit/271dd3d838ac794d77ee6c6154e6fbfd67daea86))
-* update plugins handling in loadPlugins ([75714d8](https://github.com/wojtowicz-artur/regpick/commit/75714d8fde7045ae70f3eebc4ccbf8bcd99911c5))
-* update types to use ResolvedRegpickConfig across multiple modules for consistency ([b290e7a](https://github.com/wojtowicz-artur/regpick/commit/b290e7aad5395228e584fc3a2eb7a0626725673e))
+* add log method to prompt and update related implementations for improved logging ([46fc424](https://github.com/akariworks-dev/regpick/commit/46fc42440bfda00553189e62576cf29665b3277d))
+* add type property to plugins and update related schemas for pipeline integration ([999102a](https://github.com/akariworks-dev/regpick/commit/999102adf070ff18d0b39b64d8a4f73718942a00))
+* enhance error handling and validation in registry and manifest processing ([1d33fdc](https://github.com/akariworks-dev/regpick/commit/1d33fdca31aeb968be5a6d5af305e1d94b4f65bb))
+* improve error handling in normalizeManifestInline function for unsupported manifest structures ([196175e](https://github.com/akariworks-dev/regpick/commit/196175ec3f6c5470f92ca7edbc417be5e79cee7a))
+* refactor add and update commands for improved lockfile handling and plugin integration ([f2cd71e](https://github.com/akariworks-dev/regpick/commit/f2cd71e45d6790d441e4364e95f7fda61dea15b4))
+* refactor getPositionalArgs function for improved argument handling in query functions ([a470552](https://github.com/akariworks-dev/regpick/commit/a470552989e0a069ac031879d1bdbfcefd6a9934))
+* simplify config access by removing optional chaining in various files ([e9d283e](https://github.com/akariworks-dev/regpick/commit/e9d283e2a73dbd132dadecdd21efa8bf4bb00e19))
+* streamline type imports in types.ts for improved clarity and maintainability ([80ae6b9](https://github.com/akariworks-dev/regpick/commit/80ae6b996ff1def0ba3de912befb8858db1396ac))
+* update FileSystemPort methods to support both string and Uint8Array types for file operations ([271dd3d](https://github.com/akariworks-dev/regpick/commit/271dd3d838ac794d77ee6c6154e6fbfd67daea86))
+* update plugins handling in loadPlugins ([75714d8](https://github.com/akariworks-dev/regpick/commit/75714d8fde7045ae70f3eebc4ccbf8bcd99911c5))
+* update types to use ResolvedRegpickConfig across multiple modules for consistency ([b290e7a](https://github.com/akariworks-dev/regpick/commit/b290e7aad5395228e584fc3a2eb7a0626725673e))
 
-## [0.20.6](https://github.com/wojtowicz-artur/regpick/compare/v0.20.5...v0.20.6) (2026-03-05)
-
-### Bug Fixes
-
-* Supply complete defaults when a configuration section is omitted and report validation failures in referenced registry items. Packed components now carry their source directory ([c36e0f9](https://github.com/wojtowicz-artur/regpick/commit/c36e0f94396995b2b441090c382745402dfd4a2b)).
-
-## [0.20.5](https://github.com/wojtowicz-artur/regpick/compare/v0.20.4...v0.20.5) (2026-03-05)
+## [0.20.6](https://github.com/akariworks-dev/regpick/compare/v0.20.5...v0.20.6) (2026-03-05)
 
 ### Bug Fixes
 
-* update resolveRegistryDependencies to handle cyclic dependencies and improve error reporting ([85eabc8](https://github.com/wojtowicz-artur/regpick/commit/85eabc8cbc99d3dfcfc15ab056272b6eae919845))
+* Supply complete defaults when a configuration section is omitted and report validation failures in referenced registry items. Packed components now carry their source directory ([c36e0f9](https://github.com/akariworks-dev/regpick/commit/c36e0f94396995b2b441090c382745402dfd4a2b)).
 
-## [0.20.4](https://github.com/wojtowicz-artur/regpick/compare/v0.20.3...v0.20.4) (2026-03-05)
-
-### Bug Fixes
-
-* refactor error handling in various functions to use Effect.try for improved error management ([93bf1c3](https://github.com/wojtowicz-artur/regpick/commit/93bf1c39f9e0b2ace14ba801fcdf38dfed7800a7))
-
-## [0.20.3](https://github.com/wojtowicz-artur/regpick/compare/v0.20.2...v0.20.3) (2026-03-05)
+## [0.20.5](https://github.com/akariworks-dev/regpick/compare/v0.20.4...v0.20.5) (2026-03-05)
 
 ### Bug Fixes
 
-* add discard option to concurrency settings in runPipeline and fix pipeline types ([24c5275](https://github.com/wojtowicz-artur/regpick/commit/24c5275fbd3d07c211d7f1e2652d3f7f26773d75))
+* update resolveRegistryDependencies to handle cyclic dependencies and improve error reporting ([85eabc8](https://github.com/akariworks-dev/regpick/commit/85eabc8cbc99d3dfcfc15ab056272b6eae919845))
 
-## [0.20.2](https://github.com/wojtowicz-artur/regpick/compare/v0.20.1...v0.20.2) (2026-03-05)
+## [0.20.4](https://github.com/akariworks-dev/regpick/compare/v0.20.3...v0.20.4) (2026-03-05)
 
 ### Bug Fixes
 
-* update package.json to include types and exports for package.json ([9a2aee4](https://github.com/wojtowicz-artur/regpick/commit/9a2aee454055a266502d8e559afef09c12f35faf))
+* refactor error handling in various functions to use Effect.try for improved error management ([93bf1c3](https://github.com/akariworks-dev/regpick/commit/93bf1c39f9e0b2ace14ba801fcdf38dfed7800a7))
+
+## [0.20.3](https://github.com/akariworks-dev/regpick/compare/v0.20.2...v0.20.3) (2026-03-05)
+
+### Bug Fixes
+
+* add discard option to concurrency settings in runPipeline and fix pipeline types ([24c5275](https://github.com/akariworks-dev/regpick/commit/24c5275fbd3d07c211d7f1e2652d3f7f26773d75))
+
+## [0.20.2](https://github.com/akariworks-dev/regpick/compare/v0.20.1...v0.20.2) (2026-03-05)
+
+### Bug Fixes
+
+* update package.json to include types and exports for package.json ([9a2aee4](https://github.com/akariworks-dev/regpick/commit/9a2aee454055a266502d8e559afef09c12f35faf))
 
 ### Chores
 
-* update dependencies to latest versions in package.json and package-lock.json ([f8f45fd](https://github.com/wojtowicz-artur/regpick/commit/f8f45fdd28bbc9dc23398f0adad64b79ca60f7cf))
+* update dependencies to latest versions in package.json and package-lock.json ([f8f45fd](https://github.com/akariworks-dev/regpick/commit/f8f45fdd28bbc9dc23398f0adad64b79ca60f7cf))
 
-## [0.20.1](https://github.com/wojtowicz-artur/regpick/compare/v0.20.0...v0.20.1) (2026-03-05)
+## [0.20.1](https://github.com/akariworks-dev/regpick/compare/v0.20.0...v0.20.1) (2026-03-05)
 
 ### Chores
 
-* remove @effect/schema dependency from package.json ([6b36af6](https://github.com/wojtowicz-artur/regpick/commit/6b36af63f1ff874f0c84bd059bd74f6812a4f89f))
+* remove @effect/schema dependency from package.json ([6b36af6](https://github.com/akariworks-dev/regpick/commit/6b36af63f1ff874f0c84bd059bd74f6812a4f89f))
 
 ### Code Refactoring
 
-* segregate monolithic Runtime into granular Context Tags ([daf8ed0](https://github.com/wojtowicz-artur/regpick/commit/daf8ed06db0387601cfce9f2b01a7fd8fc332716))
+* segregate monolithic Runtime into granular Context Tags ([daf8ed0](https://github.com/akariworks-dev/regpick/commit/daf8ed06db0387601cfce9f2b01a7fd8fc332716))
 
-## [0.20.0](https://github.com/wojtowicz-artur/regpick/compare/v0.19.1...v0.20.0) (2026-03-05)
+## [0.20.0](https://github.com/akariworks-dev/regpick/compare/v0.19.1...v0.20.0) (2026-03-05)
 
 ### Features
 
-* enhance error handling by introducing specific error types and updating related tests ([8c88f99](https://github.com/wojtowicz-artur/regpick/commit/8c88f99b4975a44588f62e828d0fc751225b9068))
+* enhance error handling by introducing specific error types and updating related tests ([8c88f99](https://github.com/akariworks-dev/regpick/commit/8c88f99b4975a44588f62e828d0fc751225b9068))
 
-## [0.19.1](https://github.com/wojtowicz-artur/regpick/compare/v0.19.0...v0.19.1) (2026-03-05)
+## [0.19.1](https://github.com/akariworks-dev/regpick/compare/v0.19.0...v0.19.1) (2026-03-05)
 
 ### Bug Fixes
 
-* invalid usage on process.cwd ([d2fc9a7](https://github.com/wojtowicz-artur/regpick/commit/d2fc9a71cd2db700186554e46afee41841bbdc41))
+* invalid usage on process.cwd ([d2fc9a7](https://github.com/akariworks-dev/regpick/commit/d2fc9a71cd2db700186554e46afee41841bbdc41))
 
-## [0.19.0](https://github.com/wojtowicz-artur/regpick/compare/v0.18.1...v0.19.0) (2026-03-05)
-
-### Features
-
-* drop v1 compatibility and enhance list command UI -m ([4aae582](https://github.com/wojtowicz-artur/regpick/commit/4aae582a236ffc6caccdd0a8f0c1b3c27da1e95e))
-
-### Code Refactoring
-
-* extract orchestrators for init, list, and pack commands to improve modularity ([7ff3f90](https://github.com/wojtowicz-artur/regpick/commit/7ff3f900c55f453106c4c22b9517d4ebcf918d99))
-* reorganize update command logic and introduce update orchestrator ([633b1f9](https://github.com/wojtowicz-artur/regpick/commit/633b1f9574640668f0da41d517d1c924208d9024))
-* simplify code by consolidating imports and streamlining function logic ([3ca3a2f](https://github.com/wojtowicz-artur/regpick/commit/3ca3a2fc6af11b9733b1f47ded13283bf31bac09))
-* streamline test setup and improve code readability across multiple files ([4c5aeec](https://github.com/wojtowicz-artur/regpick/commit/4c5aeecacca57275d324eee32bf402b1056f97f9))
-
-## [0.18.1](https://github.com/wojtowicz-artur/regpick/compare/v0.18.0...v0.18.1) (2026-03-04)
-
-### Code Refactoring
-
-* Separate interactive `add` prompts from the logic that chooses file writes based on existing targets and overwrite decisions ([f7916e2](https://github.com/wojtowicz-artur/regpick/commit/f7916e2a146cce5784266bcc4ea9896f33a92a66)).
-
-## [0.18.0](https://github.com/wojtowicz-artur/regpick/compare/v0.17.0...v0.18.0) (2026-03-04)
+## [0.19.0](https://github.com/akariworks-dev/regpick/compare/v0.18.1...v0.19.0) (2026-03-05)
 
 ### Features
 
-* restructure project by moving config and lockfile handling to domain and core layers ([aa9205b](https://github.com/wojtowicz-artur/regpick/commit/aa9205be51053e9870fa28118edd4fc378458c22))
+* drop v1 compatibility and enhance list command UI -m ([4aae582](https://github.com/akariworks-dev/regpick/commit/4aae582a236ffc6caccdd0a8f0c1b3c27da1e95e))
 
 ### Code Refactoring
 
-* replace PipelineRenderer with runPipeline in add and update commands ([da282e5](https://github.com/wojtowicz-artur/regpick/commit/da282e5d26cba44ddcd2806bd8f39472eddb636c))
-* streamline code by removing unnecessary line breaks and improving readability ([6cfabdb](https://github.com/wojtowicz-artur/regpick/commit/6cfabdb04d77a7a0304110e0f298994f8a5cc846))
+* extract orchestrators for init, list, and pack commands to improve modularity ([7ff3f90](https://github.com/akariworks-dev/regpick/commit/7ff3f900c55f453106c4c22b9517d4ebcf918d99))
+* reorganize update command logic and introduce update orchestrator ([633b1f9](https://github.com/akariworks-dev/regpick/commit/633b1f9574640668f0da41d517d1c924208d9024))
+* simplify code by consolidating imports and streamlining function logic ([3ca3a2f](https://github.com/akariworks-dev/regpick/commit/3ca3a2fc6af11b9733b1f47ded13283bf31bac09))
+* streamline test setup and improve code readability across multiple files ([4c5aeec](https://github.com/akariworks-dev/regpick/commit/4c5aeecacca57275d324eee32bf402b1056f97f9))
 
-## [0.17.0](https://github.com/wojtowicz-artur/regpick/compare/v0.16.8...v0.17.0) (2026-03-04)
+## [0.18.1](https://github.com/akariworks-dev/regpick/compare/v0.18.0...v0.18.1) (2026-03-04)
+
+### Code Refactoring
+
+* Separate interactive `add` prompts from the logic that chooses file writes based on existing targets and overwrite decisions ([f7916e2](https://github.com/akariworks-dev/regpick/commit/f7916e2a146cce5784266bcc4ea9896f33a92a66)).
+
+## [0.18.0](https://github.com/akariworks-dev/regpick/compare/v0.17.0...v0.18.0) (2026-03-04)
 
 ### Features
 
-* implement crash journal for partial failure recovery ([5a90fc3](https://github.com/wojtowicz-artur/regpick/commit/5a90fc3b28ee3e94e8fa7b6d0b08610effaff853))
-
-## [0.16.8](https://github.com/wojtowicz-artur/regpick/compare/v0.16.7...v0.16.8) (2026-03-04)
+* restructure project by moving config and lockfile handling to domain and core layers ([aa9205b](https://github.com/akariworks-dev/regpick/commit/aa9205be51053e9870fa28118edd4fc378458c22))
 
 ### Code Refactoring
 
-* **core:** reorder add plugin steps to prevent partial failures ([4d4c291](https://github.com/wojtowicz-artur/regpick/commit/4d4c2914782e38955d828ded6367da277fef0b26))
+* replace PipelineRenderer with runPipeline in add and update commands ([da282e5](https://github.com/akariworks-dev/regpick/commit/da282e5d26cba44ddcd2806bd8f39472eddb636c))
+* streamline code by removing unnecessary line breaks and improving readability ([6cfabdb](https://github.com/akariworks-dev/regpick/commit/6cfabdb04d77a7a0304110e0f298994f8a5cc846))
 
-## [0.16.7](https://github.com/wojtowicz-artur/regpick/compare/v0.16.6...v0.16.7) (2026-03-04)
+## [0.17.0](https://github.com/akariworks-dev/regpick/compare/v0.16.8...v0.17.0) (2026-03-04)
+
+### Features
+
+* implement crash journal for partial failure recovery ([5a90fc3](https://github.com/akariworks-dev/regpick/commit/5a90fc3b28ee3e94e8fa7b6d0b08610effaff853))
+
+## [0.16.8](https://github.com/akariworks-dev/regpick/compare/v0.16.7...v0.16.8) (2026-03-04)
+
+### Code Refactoring
+
+* **core:** reorder add plugin steps to prevent partial failures ([4d4c291](https://github.com/akariworks-dev/regpick/commit/4d4c2914782e38955d828ded6367da277fef0b26))
+
+## [0.16.7](https://github.com/akariworks-dev/regpick/compare/v0.16.6...v0.16.7) (2026-03-04)
 
 ### Bug Fixes
 
-* Track source and local file hashes separately to avoid repeated update prompts for unchanged components ([7b24ee8](https://github.com/wojtowicz-artur/regpick/commit/7b24ee8c2cf2bf6cde5a2c2a588e3acf5b88a6d0)).
+* Track source and local file hashes separately to avoid repeated update prompts for unchanged components ([7b24ee8](https://github.com/akariworks-dev/regpick/commit/7b24ee8c2cf2bf6cde5a2c2a588e3acf5b88a6d0)).
 
-## [0.16.6](https://github.com/wojtowicz-artur/regpick/compare/v0.16.5...v0.16.6) (2026-03-04)
+## [0.16.6](https://github.com/akariworks-dev/regpick/compare/v0.16.5...v0.16.6) (2026-03-04)
 
 ### Bug Fixes
 
-* Show the underlying cause of CLI failures, including stack traces and structured error details when available ([fb92044](https://github.com/wojtowicz-artur/regpick/commit/fb9204413acf8ebd5a433b222e5dd46857e613a4)).
+* Show the underlying cause of CLI failures, including stack traces and structured error details when available ([fb92044](https://github.com/akariworks-dev/regpick/commit/fb9204413acf8ebd5a433b222e5dd46857e613a4)).
 
 The existing Git tag includes the hash change that first shipped on npm in 0.16.7. The npm package for 0.16.6 was built from `fb92044`.
 
-## [0.16.5](https://github.com/wojtowicz-artur/regpick/compare/v0.16.4...v0.16.5) (2026-03-04)
+## [0.16.5](https://github.com/akariworks-dev/regpick/compare/v0.16.4...v0.16.5) (2026-03-04)
 
 ### Code Refactoring
 
-* command execution to use Effect for better error handling ([c8ebb5c](https://github.com/wojtowicz-artur/regpick/commit/c8ebb5c5bc46c2c3484b8828fca6f292547a45b2))
-* migrate commands and tests to use Effect for improved error handling and async flow ([288ea8d](https://github.com/wojtowicz-artur/regpick/commit/288ea8dbfd258c07f55dfd6e676a37445e83bd0f))
-* streamline registry loading and error handling using Effect ([aedf340](https://github.com/wojtowicz-artur/regpick/commit/aedf340e847d3da38d7e37430a45f812a736e58f))
-* update error handling in add and update commands to use Effect for improved async flow ([49c5b0c](https://github.com/wojtowicz-artur/regpick/commit/49c5b0cd21a24682f5b594eb1bb9b9e89ae43e53))
+* command execution to use Effect for better error handling ([c8ebb5c](https://github.com/akariworks-dev/regpick/commit/c8ebb5c5bc46c2c3484b8828fca6f292547a45b2))
+* migrate commands and tests to use Effect for improved error handling and async flow ([288ea8d](https://github.com/akariworks-dev/regpick/commit/288ea8dbfd258c07f55dfd6e676a37445e83bd0f))
+* streamline registry loading and error handling using Effect ([aedf340](https://github.com/akariworks-dev/regpick/commit/aedf340e847d3da38d7e37430a45f812a736e58f))
+* update error handling in add and update commands to use Effect for improved async flow ([49c5b0c](https://github.com/akariworks-dev/regpick/commit/49c5b0cd21a24682f5b594eb1bb9b9e89ae43e53))
 
-## [0.16.4](https://github.com/wojtowicz-artur/regpick/compare/v0.16.3...v0.16.4) (2026-03-03)
-
-### Code Refactoring
-
-* migrate list and update commands to use Effect for better error handling and async flow ([b0fc259](https://github.com/wojtowicz-artur/regpick/commit/b0fc259ffe4a967c7a3e5b1ca34306f3441118f2))
-
-## [0.16.3](https://github.com/wojtowicz-artur/regpick/compare/v0.16.2...v0.16.3) (2026-03-03)
+## [0.16.4](https://github.com/akariworks-dev/regpick/compare/v0.16.3...v0.16.4) (2026-03-03)
 
 ### Code Refactoring
 
-* migrate from Result type to Either in command functions ([b5dcb58](https://github.com/wojtowicz-artur/regpick/commit/b5dcb5893945dc322e6ef560c10758433db76377))
-* migrate from valibot to effect for schema validation and error handling ([1138231](https://github.com/wojtowicz-artur/regpick/commit/11382314125d5a1ec386f067ab3f98aaa613ca28))
-* replace Result type with Either in various modules ([1636562](https://github.com/wojtowicz-artur/regpick/commit/163656272a5810d85583e70d3621d62afed019a5))
+* migrate list and update commands to use Effect for better error handling and async flow ([b0fc259](https://github.com/akariworks-dev/regpick/commit/b0fc259ffe4a967c7a3e5b1ca34306f3441118f2))
 
-## [0.16.2](https://github.com/wojtowicz-artur/regpick/compare/v0.16.1...v0.16.2) (2026-03-03)
+## [0.16.3](https://github.com/akariworks-dev/regpick/compare/v0.16.2...v0.16.3) (2026-03-03)
+
+### Code Refactoring
+
+* migrate from Result type to Either in command functions ([b5dcb58](https://github.com/akariworks-dev/regpick/commit/b5dcb5893945dc322e6ef560c10758433db76377))
+* migrate from valibot to effect for schema validation and error handling ([1138231](https://github.com/akariworks-dev/regpick/commit/11382314125d5a1ec386f067ab3f98aaa613ca28))
+* replace Result type with Either in various modules ([1636562](https://github.com/akariworks-dev/regpick/commit/163656272a5810d85583e70d3621d62afed019a5))
+
+## [0.16.2](https://github.com/akariworks-dev/regpick/compare/v0.16.1...v0.16.2) (2026-03-03)
 
 ### Performance Improvements
 
-* implement KeyedMutex for concurrent and thread-safe VFS processing ([8c9053a](https://github.com/wojtowicz-artur/regpick/commit/8c9053a6f5994d76976a360e4f4305cada984c93))
+* implement KeyedMutex for concurrent and thread-safe VFS processing ([8c9053a](https://github.com/akariworks-dev/regpick/commit/8c9053a6f5994d76976a360e4f4305cada984c93))
 
-## [0.16.1](https://github.com/wojtowicz-artur/regpick/compare/v0.16.0...v0.16.1) (2026-03-03)
+## [0.16.1](https://github.com/akariworks-dev/regpick/compare/v0.16.0...v0.16.1) (2026-03-03)
 
 ### Code Refactoring
 
-* enhance plugin retrieval logic to ensure proper object validation ([939f14d](https://github.com/wojtowicz-artur/regpick/commit/939f14d19bc74579deb30d728f287184ac4c5267))
-* improve plugin handling and configuration validation across commands ([4aef175](https://github.com/wojtowicz-artur/regpick/commit/4aef175ba6f4fa4f2d4134841dbadda088484b47))
-* replace legacy RegistryAdapter architecture with unified RegpickPlugin system ([2b89c5d](https://github.com/wojtowicz-artur/regpick/commit/2b89c5d994eb7caa7538f0f03d918fc871bb18a9))
+* enhance plugin retrieval logic to ensure proper object validation ([939f14d](https://github.com/akariworks-dev/regpick/commit/939f14d19bc74579deb30d728f287184ac4c5267))
+* improve plugin handling and configuration validation across commands ([4aef175](https://github.com/akariworks-dev/regpick/commit/4aef175ba6f4fa4f2d4134841dbadda088484b47))
+* replace legacy RegistryAdapter architecture with unified RegpickPlugin system ([2b89c5d](https://github.com/akariworks-dev/regpick/commit/2b89c5d994eb7caa7538f0f03d918fc871bb18a9))
 
-## [0.16.0](https://github.com/wojtowicz-artur/regpick/compare/v0.15.0...v0.16.0) (2026-03-03)
-
-### Features
-
-* enhance flushToDisk method to handle directory creation and error reporting ([3849e65](https://github.com/wojtowicz-artur/regpick/commit/3849e658291032ecc35d4ed3e2e9d0c7203fb24a))
-
-## [0.15.0](https://github.com/wojtowicz-artur/regpick/compare/v0.14.0...v0.15.0) (2026-03-03)
+## [0.16.0](https://github.com/akariworks-dev/regpick/compare/v0.15.0...v0.16.0) (2026-03-03)
 
 ### Features
 
-* update config file handling to support multiple formats and improve initialization logic ([0cd9bf9](https://github.com/wojtowicz-artur/regpick/commit/0cd9bf9e470797383d748a2bd3b7cd92ce6bec2b))
+* enhance flushToDisk method to handle directory creation and error reporting ([3849e65](https://github.com/akariworks-dev/regpick/commit/3849e658291032ecc35d4ed3e2e9d0c7203fb24a))
 
-## [0.14.0](https://github.com/wojtowicz-artur/regpick/compare/v0.13.0...v0.14.0) (2026-03-03)
-
-### Features
-
-* refactor to Vite-like domain-driven architecture ([3cf5eb6](https://github.com/wojtowicz-artur/regpick/commit/3cf5eb60a5c7c7815a1887dc7865451010cc58cf))
-
-## [0.13.0](https://github.com/wojtowicz-artur/regpick/compare/v0.12.0...v0.13.0) (2026-03-03)
+## [0.15.0](https://github.com/akariworks-dev/regpick/compare/v0.14.0...v0.15.0) (2026-03-03)
 
 ### Features
 
-* add registry adapter schema validation and improve adapter loading logic ([4993b4d](https://github.com/wojtowicz-artur/regpick/commit/4993b4d3f5bf7ec22c86083a18a0b9fcea672b61))
+* update config file handling to support multiple formats and improve initialization logic ([0cd9bf9](https://github.com/akariworks-dev/regpick/commit/0cd9bf9e470797383d748a2bd3b7cd92ce6bec2b))
+
+## [0.14.0](https://github.com/akariworks-dev/regpick/compare/v0.13.0...v0.14.0) (2026-03-03)
+
+### Features
+
+* refactor to Vite-like domain-driven architecture ([3cf5eb6](https://github.com/akariworks-dev/regpick/commit/3cf5eb60a5c7c7815a1887dc7865451010cc58cf))
+
+## [0.13.0](https://github.com/akariworks-dev/regpick/compare/v0.12.0...v0.13.0) (2026-03-03)
+
+### Features
+
+* add registry adapter schema validation and improve adapter loading logic ([4993b4d](https://github.com/akariworks-dev/regpick/commit/4993b4d3f5bf7ec22c86083a18a0b9fcea672b61))
 
 ### Bug Fixes
 
-* **vfs:** implement onError hooks, strict path normalizing, and support buffers ([7ff3f1f](https://github.com/wojtowicz-artur/regpick/commit/7ff3f1ff767151ff4a7c8d53ae05134901f57dd4))
+* **vfs:** implement onError hooks, strict path normalizing, and support buffers ([7ff3f1f](https://github.com/akariworks-dev/regpick/commit/7ff3f1ff767151ff4a7c8d53ae05134901f57dd4))
 
 ### Code Refactoring
 
-* format async function parameters and improve comments in VFS and PipelineRenderer ([89162e5](https://github.com/wojtowicz-artur/regpick/commit/89162e561f9e9f581a1091435379feba0cd368fb))
-* remove saga steps and implementing direct file operations ([3cd863f](https://github.com/wojtowicz-artur/regpick/commit/3cd863fa9157b3a860cbcaa7d8efb4c27f7b6e54))
+* format async function parameters and improve comments in VFS and PipelineRenderer ([89162e5](https://github.com/akariworks-dev/regpick/commit/89162e561f9e9f581a1091435379feba0cd368fb))
+* remove saga steps and implementing direct file operations ([3cd863f](https://github.com/akariworks-dev/regpick/commit/3cd863fa9157b3a860cbcaa7d8efb4c27f7b6e54))
 
-## [0.12.0](https://github.com/wojtowicz-artur/regpick/compare/v0.11.0...v0.12.0) (2026-03-02)
+## [0.12.0](https://github.com/akariworks-dev/regpick/compare/v0.11.0...v0.12.0) (2026-03-02)
 
 ### Features
 
-* introduce custom path resolver plugins ([5ac35bd](https://github.com/wojtowicz-artur/regpick/commit/5ac35bd2e4af54b994b576155f410ae2f3c65aa7))
+* introduce custom path resolver plugins ([5ac35bd](https://github.com/akariworks-dev/regpick/commit/5ac35bd2e4af54b994b576155f410ae2f3c65aa7))
 
-## [0.11.0](https://github.com/wojtowicz-artur/regpick/compare/v0.10.1...v0.11.0) (2026-03-02)
-
-### Features
-
-* enhance registry adapter system with improved source tracking and state management ([07da138](https://github.com/wojtowicz-artur/regpick/commit/07da138d194a1bc32688cec29c2067334aea5792))
-* implement extensible package manager plugin architecture ([2844630](https://github.com/wojtowicz-artur/regpick/commit/2844630d600e6b3a8e506ee60b987b379199ca06))
-* implement extensible registry adapter system ([d27d331](https://github.com/wojtowicz-artur/regpick/commit/d27d331b0255e55a482967936dff96611f904a6d))
-
-## [0.10.1](https://github.com/wojtowicz-artur/regpick/compare/v0.10.0...v0.10.1) (2026-03-01)
-
-### Code Refactoring
-
-* refactor command implementations to utilize a CQS pattern ([31ab07c](https://github.com/wojtowicz-artur/regpick/commit/31ab07cb91208673980d702f09b0ad5f6f286b88))
-* streamline error handling in queryInstallPlanState function ([e0b2792](https://github.com/wojtowicz-artur/regpick/commit/e0b279242c806ea35e1c5312861d747e2da945c5))
-
-## [0.10.0](https://github.com/wojtowicz-artur/regpick/compare/v0.9.4...v0.10.0) (2026-03-01)
+## [0.11.0](https://github.com/akariworks-dev/regpick/compare/v0.10.1...v0.11.0) (2026-03-02)
 
 ### Features
 
-* implement graceful rollbacks (SIGINT) and migrate update command to Saga ([ef7d3db](https://github.com/wojtowicz-artur/regpick/commit/ef7d3db159b515755b6abb9b77003421011f77fc))
+* enhance registry adapter system with improved source tracking and state management ([07da138](https://github.com/akariworks-dev/regpick/commit/07da138d194a1bc32688cec29c2067334aea5792))
+* implement extensible package manager plugin architecture ([2844630](https://github.com/akariworks-dev/regpick/commit/2844630d600e6b3a8e506ee60b987b379199ca06))
+* implement extensible registry adapter system ([d27d331](https://github.com/akariworks-dev/regpick/commit/d27d331b0255e55a482967936dff96611f904a6d))
 
-## [0.9.4](https://github.com/wojtowicz-artur/regpick/compare/v0.9.3...v0.9.4) (2026-03-01)
-
-### Code Refactoring
-
-* add formatting step to pre-commit hook ([bb67973](https://github.com/wojtowicz-artur/regpick/commit/bb679734de36cf34cfdea2ca0a1ca7ff564e643c))
-
-## [0.9.3](https://github.com/wojtowicz-artur/regpick/compare/v0.9.2...v0.9.3) (2026-03-01)
+## [0.10.1](https://github.com/akariworks-dev/regpick/compare/v0.10.0...v0.10.1) (2026-03-01)
 
 ### Code Refactoring
 
-* optimize file handling and error management in command execution ([e23b715](https://github.com/wojtowicz-artur/regpick/commit/e23b7156ad22afa0bfe6b4a6eae0cdd7e7d21a2e))
+* refactor command implementations to utilize a CQS pattern ([31ab07c](https://github.com/akariworks-dev/regpick/commit/31ab07cb91208673980d702f09b0ad5f6f286b88))
+* streamline error handling in queryInstallPlanState function ([e0b2792](https://github.com/akariworks-dev/regpick/commit/e0b279242c806ea35e1c5312861d747e2da945c5))
 
-## [0.9.2](https://github.com/wojtowicz-artur/regpick/compare/v0.9.1...v0.9.2) (2026-03-01)
-
-### Code Refactoring
-
-* update import paths to use .js extensions and enhance type definitions ([9485387](https://github.com/wojtowicz-artur/regpick/commit/94853874fa5105a55dde0b28aedc58a6cb5ff52b))
-
-## [0.9.1](https://github.com/wojtowicz-artur/regpick/compare/v0.9.0...v0.9.1) (2026-03-01)
-
-### Code Refactoring
-
-* enforce strict runtime type boundaries with valibot and format codebase ([1a20bd5](https://github.com/wojtowicz-artur/regpick/commit/1a20bd57d6e621455a37c0815536c6c2f7a498c6))
-
-## [0.9.0](https://github.com/wojtowicz-artur/regpick/compare/v0.8.0...v0.9.0) (2026-03-01)
+## [0.10.0](https://github.com/akariworks-dev/regpick/compare/v0.9.4...v0.10.0) (2026-03-01)
 
 ### Features
 
-* add valibot for schema validation and enhance registry dependency resolution ([eba8c20](https://github.com/wojtowicz-artur/regpick/commit/eba8c2095019c437fef171eba42a161b3e74dd28))
+* implement graceful rollbacks (SIGINT) and migrate update command to Saga ([ef7d3db](https://github.com/akariworks-dev/regpick/commit/ef7d3db159b515755b6abb9b77003421011f77fc))
+
+## [0.9.4](https://github.com/akariworks-dev/regpick/compare/v0.9.3...v0.9.4) (2026-03-01)
+
+### Code Refactoring
+
+* add formatting step to pre-commit hook ([bb67973](https://github.com/akariworks-dev/regpick/commit/bb679734de36cf34cfdea2ca0a1ca7ff564e643c))
+
+## [0.9.3](https://github.com/akariworks-dev/regpick/compare/v0.9.2...v0.9.3) (2026-03-01)
+
+### Code Refactoring
+
+* optimize file handling and error management in command execution ([e23b715](https://github.com/akariworks-dev/regpick/commit/e23b7156ad22afa0bfe6b4a6eae0cdd7e7d21a2e))
+
+## [0.9.2](https://github.com/akariworks-dev/regpick/compare/v0.9.1...v0.9.2) (2026-03-01)
+
+### Code Refactoring
+
+* update import paths to use .js extensions and enhance type definitions ([9485387](https://github.com/akariworks-dev/regpick/commit/94853874fa5105a55dde0b28aedc58a6cb5ff52b))
+
+## [0.9.1](https://github.com/akariworks-dev/regpick/compare/v0.9.0...v0.9.1) (2026-03-01)
+
+### Code Refactoring
+
+* enforce strict runtime type boundaries with valibot and format codebase ([1a20bd5](https://github.com/akariworks-dev/regpick/commit/1a20bd57d6e621455a37c0815536c6c2f7a498c6))
+
+## [0.9.0](https://github.com/akariworks-dev/regpick/compare/v0.8.0...v0.9.0) (2026-03-01)
+
+### Features
+
+* add valibot for schema validation and enhance registry dependency resolution ([eba8c20](https://github.com/akariworks-dev/regpick/commit/eba8c2095019c437fef171eba42a161b3e74dd28))
 
 ### Styles
 
-* format code for consistency and readability ([cdf79f7](https://github.com/wojtowicz-artur/regpick/commit/cdf79f70e5121287a69ede7dffca4c67f6aea579))
+* format code for consistency and readability ([cdf79f7](https://github.com/akariworks-dev/regpick/commit/cdf79f70e5121287a69ede7dffca4c67f6aea579))
 
-## [0.8.0](https://github.com/wojtowicz-artur/regpick/compare/v0.7.0...v0.8.0) (2026-03-01)
-
-### Features
-
-* use absolute paths with aliases and add e2e tests ([9b75766](https://github.com/wojtowicz-artur/regpick/commit/9b75766b2965b2d5f15704575b55025b6c0a021f))
-
-## [0.7.0](https://github.com/wojtowicz-artur/regpick/compare/v0.6.8...v0.7.0) (2026-03-01)
+## [0.8.0](https://github.com/akariworks-dev/regpick/compare/v0.7.0...v0.8.0) (2026-03-01)
 
 ### Features
 
-* add Vercel Analytics integration and update Hero component version ([d199ab3](https://github.com/wojtowicz-artur/regpick/commit/d199ab3f4d59dd0efcb29891e64d4ce234fa08b4))
+* use absolute paths with aliases and add e2e tests ([9b75766](https://github.com/akariworks-dev/regpick/commit/9b75766b2965b2d5f15704575b55025b6c0a021f))
 
-## [0.6.8](https://github.com/wojtowicz-artur/regpick/compare/v0.6.7...v0.6.8) (2026-03-01)
+## [0.7.0](https://github.com/akariworks-dev/regpick/compare/v0.6.8...v0.7.0) (2026-03-01)
 
-### Code Refactoring
+### Features
 
-* streamline prompt handling and improve code formatting in init and list commands ([1dd154b](https://github.com/wojtowicz-artur/regpick/commit/1dd154b51d7c890f627cd49787f5bf12e4b173d2))
+* add Vercel Analytics integration and update Hero component version ([d199ab3](https://github.com/akariworks-dev/regpick/commit/d199ab3f4d59dd0efcb29891e64d4ce234fa08b4))
 
-## [0.6.7](https://github.com/wojtowicz-artur/regpick/compare/v0.6.6...v0.6.7) (2026-03-01)
-
-### Code Refactoring
-
-* improve user cancellation handling in prompt functions ([561b440](https://github.com/wojtowicz-artur/regpick/commit/561b440c73990daad0f34a24ae09495d92eae1fa))
-
-## [0.6.6](https://github.com/wojtowicz-artur/regpick/compare/v0.6.5...v0.6.6) (2026-02-28)
+## [0.6.8](https://github.com/akariworks-dev/regpick/compare/v0.6.7...v0.6.8) (2026-03-01)
 
 ### Code Refactoring
 
-* improve code formatting and enhance GitHub URL handling in registry functions ([cfe4264](https://github.com/wojtowicz-artur/regpick/commit/cfe42641f73970eaf8f983b519f02fdb2259be9a))
+* streamline prompt handling and improve code formatting in init and list commands ([1dd154b](https://github.com/akariworks-dev/regpick/commit/1dd154b51d7c890f627cd49787f5bf12e4b173d2))
 
-## [0.6.5](https://github.com/wojtowicz-artur/regpick/compare/v0.6.4...v0.6.5) (2026-02-28)
-
-### Code Refactoring
-
-* enhance config reading logic and improve prompt interface with async imports ([bcee748](https://github.com/wojtowicz-artur/regpick/commit/bcee7481ce0d97e0c6cae3d27ffe1ecb816c0f58))
-
-## [0.6.4](https://github.com/wojtowicz-artur/regpick/compare/v0.6.3...v0.6.4) (2026-02-28)
+## [0.6.7](https://github.com/akariworks-dev/regpick/compare/v0.6.6...v0.6.7) (2026-03-01)
 
 ### Code Refactoring
 
-* update diff implementation to use dynamic import and change TypeScript target to esnext ([ec3037c](https://github.com/wojtowicz-artur/regpick/commit/ec3037cc5c589c081ef29424a081099b3367fca1))
+* improve user cancellation handling in prompt functions ([561b440](https://github.com/akariworks-dev/regpick/commit/561b440c73990daad0f34a24ae09495d92eae1fa))
 
-## [0.6.3](https://github.com/wojtowicz-artur/regpick/compare/v0.6.2...v0.6.3) (2026-02-28)
-
-### Code Refactoring
-
-* lazy load command modules and improve runtime initialization ([930d80b](https://github.com/wojtowicz-artur/regpick/commit/930d80b487dcbd8c1a73f37c84be9c9f089ab3ff))
-
-## [0.6.2](https://github.com/wojtowicz-artur/regpick/compare/v0.6.1...v0.6.2) (2026-02-28)
+## [0.6.6](https://github.com/akariworks-dev/regpick/compare/v0.6.5...v0.6.6) (2026-02-28)
 
 ### Code Refactoring
 
-* clean up formatting and improve readability in pack.ts ([519401f](https://github.com/wojtowicz-artur/regpick/commit/519401faa28a3478ff47c92eee23b0eb32339118))
+* improve code formatting and enhance GitHub URL handling in registry functions ([cfe4264](https://github.com/akariworks-dev/regpick/commit/cfe42641f73970eaf8f983b519f02fdb2259be9a))
 
-## [0.6.1](https://github.com/wojtowicz-artur/regpick/compare/v0.6.0...v0.6.1) (2026-02-28)
+## [0.6.5](https://github.com/akariworks-dev/regpick/compare/v0.6.4...v0.6.5) (2026-02-28)
+
+### Code Refactoring
+
+* enhance config reading logic and improve prompt interface with async imports ([bcee748](https://github.com/akariworks-dev/regpick/commit/bcee7481ce0d97e0c6cae3d27ffe1ecb816c0f58))
+
+## [0.6.4](https://github.com/akariworks-dev/regpick/compare/v0.6.3...v0.6.4) (2026-02-28)
+
+### Code Refactoring
+
+* update diff implementation to use dynamic import and change TypeScript target to esnext ([ec3037c](https://github.com/akariworks-dev/regpick/commit/ec3037cc5c589c081ef29424a081099b3367fca1))
+
+## [0.6.3](https://github.com/akariworks-dev/regpick/compare/v0.6.2...v0.6.3) (2026-02-28)
+
+### Code Refactoring
+
+* lazy load command modules and improve runtime initialization ([930d80b](https://github.com/akariworks-dev/regpick/commit/930d80b487dcbd8c1a73f37c84be9c9f089ab3ff))
+
+## [0.6.2](https://github.com/akariworks-dev/regpick/compare/v0.6.1...v0.6.2) (2026-02-28)
+
+### Code Refactoring
+
+* clean up formatting and improve readability in pack.ts ([519401f](https://github.com/akariworks-dev/regpick/commit/519401faa28a3478ff47c92eee23b0eb32339118))
+
+## [0.6.1](https://github.com/akariworks-dev/regpick/compare/v0.6.0...v0.6.1) (2026-02-28)
 
 ### Bug Fixes
 
-* update Node.js engine requirement and remove unused dependencies ([b11a5f6](https://github.com/wojtowicz-artur/regpick/commit/b11a5f61fbbcae39cc9810fce4abf72c917fb930))
+* update Node.js engine requirement and remove unused dependencies ([b11a5f6](https://github.com/akariworks-dev/regpick/commit/b11a5f61fbbcae39cc9810fce4abf72c917fb930))
 
-## [0.6.0](https://github.com/wojtowicz-artur/regpick/compare/v0.5.0...v0.6.0) (2026-02-28)
-
-### Features
-
-* update package dependencies, add unconfig, and implement readConfig tests ([aa74623](https://github.com/wojtowicz-artur/regpick/commit/aa74623c218c96be6f684527ecf19e62e78943f9))
-
-## [0.5.0](https://github.com/wojtowicz-artur/regpick/compare/v0.4.0...v0.5.0) (2026-02-27)
+## [0.6.0](https://github.com/akariworks-dev/regpick/compare/v0.5.0...v0.6.0) (2026-02-28)
 
 ### Features
 
-* implement an animated 3D grid and particle background, replacing the previous orb animation ([9f2fac0](https://github.com/wojtowicz-artur/regpick/commit/9f2fac08f4e0fe06fb5e37098917ca087dc77067))
+* update package dependencies, add unconfig, and implement readConfig tests ([aa74623](https://github.com/akariworks-dev/regpick/commit/aa74623c218c96be6f684527ecf19e62e78943f9))
 
-## [0.4.0](https://github.com/wojtowicz-artur/regpick/compare/v0.3.0...v0.4.0) (2026-02-27)
-
-### Features
-
-* redesign website hero section, update theme, enhance terminal UI ([5612898](https://github.com/wojtowicz-artur/regpick/commit/5612898386f23842eb3b73aab1306e3590701616))
-
-## [0.3.0](https://github.com/wojtowicz-artur/regpick/compare/v0.2.12...v0.3.0) (2026-02-27)
+## [0.5.0](https://github.com/akariworks-dev/regpick/compare/v0.4.0...v0.5.0) (2026-02-27)
 
 ### Features
 
-* **website:** redesign landing page with Vite-inspired layout ([865cc48](https://github.com/wojtowicz-artur/regpick/commit/865cc48d48fdf50a3040486da6ab024492a68ced))
+* implement an animated 3D grid and particle background, replacing the previous orb animation ([9f2fac0](https://github.com/akariworks-dev/regpick/commit/9f2fac08f4e0fe06fb5e37098917ca087dc77067))
 
-## [0.2.12](https://github.com/wojtowicz-artur/regpick/compare/v0.2.11...v0.2.12) (2026-02-27)
+## [0.4.0](https://github.com/akariworks-dev/regpick/compare/v0.3.0...v0.4.0) (2026-02-27)
+
+### Features
+
+* redesign website hero section, update theme, enhance terminal UI ([5612898](https://github.com/akariworks-dev/regpick/commit/5612898386f23842eb3b73aab1306e3590701616))
+
+## [0.3.0](https://github.com/akariworks-dev/regpick/compare/v0.2.12...v0.3.0) (2026-02-27)
+
+### Features
+
+* **website:** redesign landing page with Vite-inspired layout ([865cc48](https://github.com/akariworks-dev/regpick/commit/865cc48d48fdf50a3040486da6ab024492a68ced))
+
+## [0.2.12](https://github.com/akariworks-dev/regpick/compare/v0.2.11...v0.2.12) (2026-02-27)
 
 ### Chores
 
-* include config ([ff89151](https://github.com/wojtowicz-artur/regpick/commit/ff89151f932a544a0356082a77fc59887d91ffa3))
-* test commit ([5e22ca5](https://github.com/wojtowicz-artur/regpick/commit/5e22ca56f9099ac9a1766542aa6c1b769e683207))
-* test commit ([0d274e4](https://github.com/wojtowicz-artur/regpick/commit/0d274e473790dd36f0168ecf92c4cfc86d4416d6))
+* include config ([ff89151](https://github.com/akariworks-dev/regpick/commit/ff89151f932a544a0356082a77fc59887d91ffa3))
+* test commit ([5e22ca5](https://github.com/akariworks-dev/regpick/commit/5e22ca56f9099ac9a1766542aa6c1b769e683207))
+* test commit ([0d274e4](https://github.com/akariworks-dev/regpick/commit/0d274e473790dd36f0168ecf92c4cfc86d4416d6))
 
-## [0.2.11](https://github.com/wojtowicz-artur/regpick/compare/v0.2.10...v0.2.11) (2026-02-27)
+## [0.2.11](https://github.com/akariworks-dev/regpick/compare/v0.2.10...v0.2.11) (2026-02-27)
 
-## [0.2.10](https://github.com/wojtowicz-artur/regpick/compare/v0.2.9...v0.2.10) (2026-02-27)
+## [0.2.10](https://github.com/akariworks-dev/regpick/compare/v0.2.9...v0.2.10) (2026-02-27)
 
-## [0.2.9](https://github.com/wojtowicz-artur/regpick/compare/v0.2.8...v0.2.9) (2026-02-27)
+## [0.2.9](https://github.com/akariworks-dev/regpick/compare/v0.2.8...v0.2.9) (2026-02-27)
 
-## [0.2.8](https://github.com/wojtowicz-artur/regpick/compare/v0.2.7...v0.2.8) (2026-02-27)
+## [0.2.8](https://github.com/akariworks-dev/regpick/compare/v0.2.7...v0.2.8) (2026-02-27)
 
-## [0.2.7](https://github.com/wojtowicz-artur/regpick/compare/v0.2.6...v0.2.7) (2026-02-27)
+## [0.2.7](https://github.com/akariworks-dev/regpick/compare/v0.2.6...v0.2.7) (2026-02-27)
 
-## [0.2.6](https://github.com/wojtowicz-artur/regpick/compare/v0.2.5...v0.2.6) (2026-02-27)
+## [0.2.6](https://github.com/akariworks-dev/regpick/compare/v0.2.5...v0.2.6) (2026-02-27)
 
-## [0.2.5](https://github.com/wojtowicz-artur/regpick/compare/v0.2.4...v0.2.5) (2026-02-27)
+## [0.2.5](https://github.com/akariworks-dev/regpick/compare/v0.2.4...v0.2.5) (2026-02-27)
 
-## [0.2.4](https://github.com/wojtowicz-artur/regpick/compare/v0.2.3...v0.2.4) (2026-02-27)
+## [0.2.4](https://github.com/akariworks-dev/regpick/compare/v0.2.3...v0.2.4) (2026-02-27)
 
-## [0.2.3](https://github.com/wojtowicz-artur/regpick/compare/v0.2.2...v0.2.3) (2026-02-27)
+## [0.2.3](https://github.com/akariworks-dev/regpick/compare/v0.2.2...v0.2.3) (2026-02-27)
 
-## [0.2.2](https://github.com/wojtowicz-artur/regpick/compare/v0.2.1...v0.2.2) (2026-02-26)
+## [0.2.2](https://github.com/akariworks-dev/regpick/compare/v0.2.1...v0.2.2) (2026-02-26)
 
 
 ### Bug Fixes
 
-* refine dry run condition in release workflow ([1973f02](https://github.com/wojtowicz-artur/regpick/commit/1973f022ea3912e6999fe763b8e0c116a4edc177))
+* refine dry run condition in release workflow ([1973f02](https://github.com/akariworks-dev/regpick/commit/1973f022ea3912e6999fe763b8e0c116a4edc177))
 
-## [0.2.1](https://github.com/wojtowicz-artur/regpick/compare/v0.2.0...v0.2.1) (2026-02-26)
+## [0.2.1](https://github.com/akariworks-dev/regpick/compare/v0.2.0...v0.2.1) (2026-02-26)
 
-## [0.2.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.2.0) (2026-02-26)
+## [0.2.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.2.0) (2026-02-26)
 
 ### Features
 
-* Add autocomplete to the component picker ([813d82a](https://github.com/wojtowicz-artur/regpick/commit/813d82a371e7628be2f211f99af194738c2ee6aa)).
+* Add autocomplete to the component picker ([813d82a](https://github.com/akariworks-dev/regpick/commit/813d82a371e7628be2f211f99af194738c2ee6aa)).

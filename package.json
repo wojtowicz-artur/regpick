@@ -4,7 +4,7 @@
   "description": "Install source files from registries, track local edits and review upstream updates.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wojtowicz-artur/regpick.git"
+    "url": "git+https://github.com/akariworks-dev/regpick.git"
   },
   "keywords": [
     "cli",

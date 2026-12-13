@@ -15,7 +15,7 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.43.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.43.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.43.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.43.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
@@ -24,11 +24,11 @@ npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz
 ```
 
 Confirm that `npx regpick --version` prints `0.43.0`.
@@ -533,7 +533,7 @@ using the generated filename.
 
 The release workflow on `main` uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
 In the npm settings for `regpick`, authorize the GitHub Actions publisher
-`wojtowicz-artur/regpick`, workflow `release.yml`, with no environment.
+`akariworks-dev/regpick`, workflow `release.yml`, with no environment.
 Select **Allow npm publish** for direct releases. Publishing sets the `latest`
 tag without a separate `npm dist-tag` command, so leave **Allow npm dist-tag**
 unchecked.

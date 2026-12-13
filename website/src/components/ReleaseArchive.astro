@@ -24,7 +24,7 @@ const versions = Array.from(
   history.matchAll(/^## \[(\d+\.\d+\.\d+)\]\([^)]+\) \((\d{4}-\d{2}-\d{2})\)/gm),
   ([, version, date]) => ({
     version, date,
-    url: `https://github.com/wojtowicz-artur/regpick/releases/tag/v${version}`,
+    url: `https://github.com/akariworks-dev/regpick/releases/tag/v${version}`,
     summary: highlights[version],
   }),
 );
