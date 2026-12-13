@@ -454,6 +454,71 @@
       ],
       "additionalProperties": false
     },
+    "ExternalDependency": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "resolved"
+              ]
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "id",
+            "status",
+            "version",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "retained"
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "id",
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "BuildIssue": {
       "type": "object",
       "properties": {
@@ -946,6 +1011,12 @@
         },
         "candidateId": {
           "type": "string"
+        },
+        "externalDependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExternalDependency"
+          }
         },
         "planId": {
           "type": "string"

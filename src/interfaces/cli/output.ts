@@ -118,8 +118,20 @@ const showPreview = (result: PreviewResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     for (const file of result.skipped) yield* prompt.log(`skip     ${file}`);
-    if (result.command === "update" && result.candidateId)
+    if (result.command === "update" && result.candidateId) {
       yield* prompt.info("Read-only registry candidate " + result.candidateId);
+      for (const dependency of result.externalDependencies ?? []) {
+        const label = "External " + dependency.name + " [" + dependency.id.slice(0, 12) + "]";
+        if (dependency.status === "retained") {
+          yield* prompt.warn(label + " kept installed. Registry revision not checked.");
+          continue;
+        }
+        const version = dependency.version
+          ? " (version " + JSON.stringify(dependency.version) + ")"
+          : "";
+        yield* prompt.info(label + " revision " + dependency.revision.slice(0, 12) + version);
+      }
+    }
     if (result.reason)
       return yield* showNoChanges(
         result.reason,

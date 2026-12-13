@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { Registry, RegistryItem } from "@/domain/models/registry.js";
 import { componentsSource, isQualified, itemPattern, namespaceOf } from "@/domain/namespaces.js";
+import { externalDependencies } from "@/domain/external.js";
 import { normalizeItem } from "@/domain/registryModel.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
 import type { ManifestRequest } from "../port.js";
@@ -92,11 +93,13 @@ export async function loadNamespacedRegistry(
         if (!items.has(dep) && !request.retained?.has(dep)) pending.add(dep);
     }
   }
+  const resolved = [...items.values()];
   return {
     source: request.indexOnly ? source : componentsSource,
-    items: layout
-      ? transformFiles([...items.values()], layout, request.importsFor)
-      : [...items.values()],
+    ...(request.candidate && {
+      externalDependencies: externalDependencies(request.candidate, resolved, request.retained),
+    }),
+    items: layout ? transformFiles(resolved, layout, request.importsFor) : resolved,
     roots: [...roots],
   };
 }

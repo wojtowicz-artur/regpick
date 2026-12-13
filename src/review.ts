@@ -1,5 +1,8 @@
 import { Schema as S } from "effect";
 import { inspection, update, updateScope, validationDetails } from "./domain/models/results.js";
+import { externalId } from "./domain/external.js";
+import { isQualified, namespaceOf } from "./domain/namespaces.js";
+import { compareRevisions, consistentExternals, type SharedRevision } from "./review/external.js";
 
 // Artifacts are intentionally smaller than CLI results. No names, paths,
 // source code, package specs, URLs or server-supplied messages cross projects.
@@ -45,6 +48,14 @@ const projectSummary = S.Struct({
   doctor,
   scope: S.optionalKey(updateScope),
 });
+// Opt in to v3 when collecting a candidate across projects. Older collectors
+// reject this version rather than treating unchecked revisions as equivalent.
+const hash = S.String.check(S.isPattern(digest));
+const candidateSummary = S.Struct({
+  ...projectSummary.fields,
+  version: S.Literal(3),
+  externalDependencies: S.Array(S.Struct({ id: hash, revision: S.NullOr(hash) })),
+});
 type Outcome = (typeof outcomes)[number];
 
 export type ReviewSummary = {
@@ -70,8 +81,12 @@ export type ProjectSummary = Omit<ReviewSummary, "version"> & {
     readonly warnings: number;
   };
 };
-type Summary = ReviewSummary | ProjectSummary;
-const isSummary = S.is(S.Union([updateSummary, projectSummary]));
+export type CandidateSummary = Omit<ProjectSummary, "version"> & {
+  readonly version: 3;
+  readonly externalDependencies: readonly SharedRevision[];
+};
+type Summary = ReviewSummary | ProjectSummary | CandidateSummary;
+const isSummary = S.is(S.Union([updateSummary, projectSummary, candidateSummary]));
 const validInspection = S.is(inspection);
 const validUpdate = S.is(update);
 const validScope = S.is(updateScope);
@@ -117,6 +132,8 @@ export function summarizeUpdate(input: unknown): ReviewSummary {
     return empty("failed");
   }
   if (!validUpdate(input)) return empty("not_checked");
+  if ((input.candidateId && input.planId) || (input.externalDependencies && !input.candidateId))
+    return empty("not_checked");
   if (!consistentScope(input.scope, input.components.length, input.reason === "no_updates"))
     return empty("not_checked");
   const candidateId = input.candidateId ?? null;
@@ -201,6 +218,55 @@ export function summarizeProject(updateResult: unknown, doctorResult: unknown): 
   };
 }
 
+function compared(outcome: Outcome) {
+  return (
+    outcome === "current" ||
+    outcome === "ready" ||
+    outcome === "merge" ||
+    outcome === "conflict" ||
+    outcome === "missing_base"
+  );
+}
+
+/** Redact a candidate preview for comparing the same external items across consumers. */
+export function summarizeCandidate(updateResult: unknown, doctorResult: unknown): CandidateSummary {
+  const summary = summarizeProject(updateResult, doctorResult);
+  const incomplete: CandidateSummary = {
+    ...empty(compared(summary.outcome) ? "not_checked" : summary.outcome),
+    version: 3,
+    doctor: summary.doctor,
+    externalDependencies: [],
+  };
+  if (
+    !compared(summary.outcome) ||
+    !summary.candidateId ||
+    !summary.scope ||
+    !validUpdate(updateResult) ||
+    !updateResult.externalDependencies
+  )
+    return incomplete;
+  const externalDependencies: SharedRevision[] = [];
+  const namespaces = new Set<string>();
+  for (const item of updateResult.externalDependencies) {
+    if (!isQualified(item.name) || item.id !== externalId(summary.candidateId, item.name))
+      return incomplete;
+    if (item.status === "resolved") namespaces.add(namespaceOf(item.name)!);
+    else if ("revision" in item || "version" in item) return incomplete;
+    externalDependencies.push({
+      id: item.id,
+      revision: item.status === "resolved" ? item.revision : null,
+    });
+  }
+  if (
+    namespaces.size + 1 !== summary.scope.registries ||
+    !consistentExternals(externalDependencies, summary.scope)
+  )
+    return incomplete;
+  // Do not preserve the ordering of private component names.
+  externalDependencies.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { ...summary, version: 3, externalDependencies };
+}
+
 export type ReviewProject = {
   readonly project: string;
   readonly owner: string;
@@ -233,12 +299,20 @@ function safeLabel(value: string) {
 function checked(input: unknown): Summary {
   if (!isSummary(input)) return empty("not_checked");
   if (input.version === 1 && "doctor" in input) return empty("not_checked");
+  if (input.version !== 3 && "externalDependencies" in input) return empty("not_checked");
   if (
-    input.version === 2 &&
+    input.version === 3 &&
+    (compared(input.outcome)
+      ? !input.candidateId || !consistentExternals(input.externalDependencies, input.scope)
+      : input.externalDependencies.length || input.candidateId)
+  )
+    return empty("not_checked");
+  if (
+    input.version !== 1 &&
     !consistentScope(input.scope, input.components, input.outcome === "current")
   )
     return empty("not_checked");
-  if (input.version === 2 && (input.doctor.status === "issues_found") !== input.doctor.issues > 0)
+  if (input.version !== 1 && (input.doctor.status === "issues_found") !== input.doctor.issues > 0)
     return empty("not_checked");
   if (
     input.outcome === "current" &&
@@ -293,7 +367,7 @@ function doctorLabel(result: ProjectSummary["doctor"] | undefined) {
 export function reviewTable(
   roster: readonly ReviewProject[],
   expectedCandidate?: string,
-  options: { requireDoctor?: boolean } = {},
+  options: { requireDoctor?: boolean; requireExternalRevisions?: boolean } = {},
 ) {
   if (expectedCandidate !== undefined && !digest.test(expectedCandidate))
     throw new Error("Invalid expected candidate SHA-256.");
@@ -303,7 +377,22 @@ export function reviewTable(
   );
   const candidate = expectedCandidate ?? (ids.size === 1 ? [...ids][0] : undefined);
   const names = new Set<string>();
-  const requireDoctor = options.requireDoctor || rows.some(({ summary }) => summary.version === 2);
+  const requireExternal =
+    options.requireExternalRevisions || rows.some(({ summary }) => summary.version === 3);
+  const requireDoctor =
+    options.requireDoctor || requireExternal || rows.some(({ summary }) => summary.version === 2);
+  const comparison = requireExternal
+    ? compareRevisions(
+        rows.flatMap(({ summary }) =>
+          candidate &&
+          summary.version === 3 &&
+          summary.candidateId === candidate &&
+          compared(summary.outcome)
+            ? [summary.externalDependencies]
+            : [],
+        ),
+      )
+    : undefined;
   let passedDoctor = 0,
     passed = 0;
   let current = 0,
@@ -314,26 +403,25 @@ export function reviewTable(
       throw new Error("Every expected project needs a unique name.");
     names.add(project);
     let status = summary.outcome;
-    if (
-      status === "current" ||
-      status === "merge" ||
-      status === "ready" ||
-      status === "conflict" ||
-      status === "missing_base"
-    ) {
+    if (compared(status)) {
       if ((candidate && candidate !== summary.candidateId) || (!candidate && ids.size > 1))
         status = "wrong_candidate";
+      else if (requireExternal && summary.version !== 3) status = "not_checked";
     }
     const reviewed = !(
       ["not_checked", "wrong_candidate", "failed", "untracked"] as Outcome[]
     ).includes(status);
     if (reviewed) assessed++;
     if (status === "current") current++;
-    const health = summary.version === 2 ? summary.doctor : undefined;
+    const health = summary.version !== 1 ? summary.doctor : undefined;
+    const external = comparison?.project(
+      summary.version === 3 && compared(status) ? summary.externalDependencies : undefined,
+    );
     if (health?.status === "ok") passedDoctor++;
-    if (status === "current" && (!requireDoctor || health?.status === "ok")) passed++;
+    if (status === "current" && !external?.action && (!requireDoctor || health?.status === "ok"))
+      passed++;
     const [label, action] = decisions[status];
-    const scope = summary.version === 2 && reviewed ? summary.scope : undefined;
+    const scope = summary.version !== 1 && reviewed ? summary.scope : undefined;
     const upstream = scope
       ? label +
         " (" +
@@ -343,12 +431,17 @@ export function reviewTable(
         (scope.registries === 1 ? " registry)" : " registries)")
       : label;
     const counts = reviewed && status !== "dependency_conflict" ? impact(summary) : "Unknown";
-    const next =
-      requireDoctor && health?.status !== "ok"
-        ? status === "current"
-          ? "Run regpick doctor"
-          : action + " and run regpick doctor"
-        : action;
+    const legacy =
+      requireExternal &&
+      summary.version !== 3 &&
+      compared(summary.outcome) &&
+      status === "not_checked";
+    const actions = [
+      ...(status === "current" ? [] : [legacy ? "Export a v3 candidate summary" : action]),
+      ...(external?.action ? [external.action] : []),
+      ...(requireDoctor && health?.status !== "ok" ? ["Run regpick doctor"] : []),
+    ];
+    const next = actions.join(" · ") || action;
     body.push(
       "| " +
         [
@@ -356,6 +449,7 @@ export function reviewTable(
           safeLabel(owner),
           upstream,
           ...(requireDoctor ? [doctorLabel(health)] : []),
+          ...(external ? [external.text] : []),
           counts,
           next,
         ].join(" | ") +
@@ -371,22 +465,53 @@ export function reviewTable(
       ` · ${rows.length - passed} awaiting review`,
     ...(candidate ? ["", "Candidate `" + candidate + "`"] : []),
     "",
-    ...(requireDoctor
+    ...(comparison
       ? [
-          "| Project | Owner | Upstream | Doctor | Proposed changes | Next step |",
-          "| --- | --- | --- | --- | --- | --- |",
+          "External dependencies · " +
+            comparison.counts.shared +
+            " shared · " +
+            comparison.counts.different +
+            " with different revisions · " +
+            comparison.counts.retained +
+            " retained",
+          "",
+          "| Project | Owner | Upstream | Doctor | External items | Proposed changes | Next step |",
+          "| --- | --- | --- | --- | --- | --- | --- |",
         ]
-      : [
-          "| Project | Owner | Upstream | Proposed changes | Next step |",
-          "| --- | --- | --- | --- | --- |",
-        ]),
+      : requireDoctor
+        ? [
+            "| Project | Owner | Upstream | Doctor | Proposed changes | Next step |",
+            "| --- | --- | --- | --- | --- | --- |",
+          ]
+        : [
+            "| Project | Owner | Upstream | Proposed changes | Next step |",
+            "| --- | --- | --- | --- | --- |",
+          ]),
     ...body,
     "",
+    ...(comparison && (comparison.counts.different || comparison.counts.retained)
+      ? [
+          "Match the item codes to the local `regpick update --candidate` output." +
+            (comparison.counts.retained ? " Retained items were excluded from the check." : ""),
+          "",
+        ]
+      : []),
     requireDoctor
       ? "Doctor checks tracked files, portable bases and package declarations. Run build and runtime tests separately."
       : "This report checks upstream changes only. Run regpick doctor separately for local project issues.",
     "Counts describe proposed changes. A conflict blocks the whole update. Review source diffs in each project.",
     "",
   ].join("\n");
-  return { ok, assessed, current, passedDoctor, total: rows.length, markdown };
+  return {
+    ok,
+    assessed,
+    current,
+    passedDoctor,
+    total: rows.length,
+    markdown,
+    ...(comparison && {
+      external: comparison.counts,
+      differentExternalIds: comparison.differentIds,
+    }),
+  };
 }

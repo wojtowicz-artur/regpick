@@ -90,6 +90,16 @@ export type PlannedComponent = {
   };
 };
 
+export type ExternalDependency =
+  | {
+      readonly name: string;
+      readonly id: string;
+      readonly status: "resolved";
+      readonly version: string | null;
+      readonly revision: string;
+    }
+  | { readonly name: string; readonly id: string; readonly status: "retained" };
+
 export type BuildIssue = {
   readonly code:
     | "invalid_build"
@@ -172,6 +182,7 @@ export type RegpickResult =
       readonly scope?: { readonly components: number; readonly registries: number };
       readonly status: "up_to_date" | "updates_available";
       readonly candidateId?: string;
+      readonly externalDependencies?: globalThis.ReadonlyArray<ExternalDependency>;
       readonly planId?: string;
       readonly components: globalThis.ReadonlyArray<PlannedComponent>;
       readonly skipped: globalThis.ReadonlyArray<string>;

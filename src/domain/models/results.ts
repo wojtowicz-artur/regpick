@@ -127,12 +127,26 @@ export const add = S.Struct({
 });
 export const updateScope = S.Struct({ components: count, registries: count });
 export type UpdateScope = typeof updateScope.Type;
+const sha256 = S.String.check(S.isPattern(/^[a-f0-9]{64}$/));
+const externalDependency = S.Union([
+  S.Struct({
+    name: text,
+    id: sha256,
+    status: S.Literal("resolved"),
+    version: nullable,
+    revision: sha256,
+  }),
+  S.Struct({ name: text, id: sha256, status: S.Literal("retained") }),
+]).annotate({ identifier: "ExternalDependency" });
+export type ExternalDependency = typeof externalDependency.Type;
+
 export const update = S.Struct({
   command: S.Literal("update"),
   scope: S.optionalKey(updateScope),
   status: S.Literals(["up_to_date", "updates_available"]),
-  candidateId: S.optionalKey(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))),
-  planId: S.optionalKey(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))),
+  candidateId: S.optionalKey(sha256),
+  externalDependencies: S.optionalKey(S.Array(externalDependency)),
+  planId: S.optionalKey(sha256),
   ...preview,
 });
 export type PreviewResult = typeof add.Type | typeof update.Type;
@@ -178,7 +192,7 @@ export const validation = S.Struct({
       blocked: S.Array(text),
       externalDependencies: S.Array(text),
       externalImports: S.Array(S.Struct({ component: text, file: text, specifier: text })),
-      candidateId: S.optionalKey(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))),
+      candidateId: S.optionalKey(sha256),
     }),
   ),
   status: findings,

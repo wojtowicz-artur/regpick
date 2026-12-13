@@ -22,6 +22,8 @@ Existing records stay unchanged. To share their bases, preview regpick update --
   regpick update --merge --check --json
 --check exits 1 for any pending update. A successful --diff can still contain conflicts.
 Run regpick doctor separately to check the local project.
+Compare a candidate and the external revisions used by each project with
+  regpick update --registry @acme --candidate ./release.json --merge --check --json
 For a reviewed plan, repeat the selection and options with --expect-plan <id> instead of preview flags.`,
   ],
   add: [

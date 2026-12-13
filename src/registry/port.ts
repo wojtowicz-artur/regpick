@@ -8,7 +8,7 @@ export type ManifestRequest = {
   retained?: ReadonlySet<string>;
   importsFor?: (name: string) => ShadcnImports | undefined;
   indexOnly?: boolean;
-  candidate?: { registry: string; items: ReadonlyMap<string, unknown> };
+  candidate?: { id: string; registry: string; items: ReadonlyMap<string, unknown> };
 };
 
 export class RegistryPort extends Context.Service<

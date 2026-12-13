@@ -3,7 +3,12 @@ import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
 import { installedGraph } from "@/domain/registryGraph.js";
-import type { DependencyIssue, PreviewResult, ValidationDetails } from "@/domain/models/results.js";
+import type {
+  DependencyIssue,
+  ExternalDependency,
+  PreviewResult,
+  ValidationDetails,
+} from "@/domain/models/results.js";
 import {
   buildChangeSet,
   type InstalledComponents,
@@ -102,10 +107,15 @@ export const prepareChanges = (
     return changes;
   });
 
+export type CandidateReview = {
+  candidateId: string;
+  externalDependencies: readonly ExternalDependency[];
+};
+
 export type Installation = {
   plan: ChangeSet;
   planId?: string;
-  candidateId?: string;
+  candidate?: CandidateReview;
   bases: ComponentChange[];
   declarations: ReadonlyMap<string, string>;
   packages: DependencyPlan;
@@ -117,9 +127,9 @@ export function noChanges(
   reason: NonNullable<PreviewResult["reason"]>,
   skipped: string[] = [],
   bases: ComponentChange[] = [],
-  candidateId?: string,
+  candidate?: CandidateReview,
 ) {
-  return { reason, skipped, bases, candidateId };
+  return { reason, skipped, bases, candidate };
 }
 
 export const planInstallation = (

@@ -3,6 +3,7 @@ import type {
   RegistryItemSchema,
   RegistrySourceMeta,
 } from "../registryModel.js";
+import type { ExternalDependency } from "./results.js";
 import type { shadcnVariants } from "../namespaces.js";
 
 // The SDK accepts optional inputs for fields that the decoder supplies by default.
@@ -16,4 +17,9 @@ export type RegistryItem = Omit<typeof RegistryItemSchema.Encoded, "files" | "na
     sourceMeta: Partial<RegistrySourceMeta> & Record<string, unknown>;
   };
 
-export type Registry = { items: RegistryItem[]; source: string; roots?: string[] };
+export type Registry = {
+  items: RegistryItem[];
+  source: string;
+  roots?: string[];
+  externalDependencies?: ExternalDependency[];
+};

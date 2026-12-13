@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
-import { reviewTable, summarizeProject, summarizeUpdate } from "@/review.js";
+import { externalId } from "@/domain/external.js";
+import { reviewTable, summarizeCandidate, summarizeProject, summarizeUpdate } from "@/review.js";
 
 const current = {
   schemaVersion: 1,
@@ -186,4 +187,196 @@ it("keeps checked counts separate from proposed changes and drops any source lab
     expect(summarizeUpdate({ ...current, scope: invalid }).outcome).toBe("not_checked");
     expect(reviewTable([{ ...row, summary: { ...summary, scope: invalid } }]).ok).toBe(false);
   }
+});
+
+const revision = "3".repeat(64);
+const external = (name = "@private/icon", rev: string | null = revision, candidate = digest) => ({
+  id: externalId(candidate, name),
+  name,
+  ...(rev === null
+    ? { status: "retained" }
+    : { status: "resolved", version: "private version", revision: rev }),
+});
+function candidateResult(entries = [external()], candidateId = digest) {
+  const resolved = entries.filter((d) => d.status === "resolved");
+  return {
+    ...current,
+    candidateId,
+    externalDependencies: entries,
+    scope: {
+      components: resolved.length + 1,
+      registries: new Set(resolved.map((d) => d.name.split("/")[0])).size + 1,
+    },
+  };
+}
+const candidateRow = (project: string, input: unknown = candidateResult()) => ({
+  project,
+  owner: "UI",
+  summary: summarizeCandidate(input, healthy),
+});
+
+it("compares the revisions of shared dependencies even when both projects are current", () => {
+  const first = candidateRow("store");
+  const second = candidateRow("dashboard");
+  expect(first.summary).toMatchObject({
+    version: 3,
+    candidateId: digest,
+    outcome: "current",
+    externalDependencies: [{ id: external().id, revision }],
+  });
+  expect(reviewTable([first, second], digest)).toMatchObject({
+    ok: true,
+    current: 2,
+    passedDoctor: 2,
+    external: { shared: 1, different: 0, retained: 0 },
+  });
+  const third = candidateRow("portal", candidateResult([external(undefined, "4".repeat(64))]));
+  const report = reviewTable([first, second, third], digest);
+  expect(report).toMatchObject({
+    ok: false,
+    assessed: 3,
+    current: 3,
+    passedDoctor: 3,
+    external: { shared: 1, different: 1, retained: 0 },
+  });
+  expect(report.differentExternalIds).toEqual([external().id]);
+  expect(report.markdown).toContain("3 awaiting review");
+  expect(report.markdown).toContain("Compare external revisions");
+  expect(report.markdown).toContain(external().id.slice(0, 12));
+  expect(report.markdown).toContain("4".repeat(12));
+  expect(JSON.stringify([first, third, report])).not.toMatch(/private|icon/);
+  const legacy = summarizeProject(candidateResult(), healthy);
+  expect(legacy.version).toBe(2);
+  expect(legacy).not.toHaveProperty("externalDependencies");
+  expect(summarizeUpdate(candidateResult()).version).toBe(1);
+});
+
+it("checks overlaps rather than requiring identical selections or comparing different candidates", () => {
+  const store = candidateRow("store", candidateResult([external(), external("@other/home")]));
+  const docs = candidateRow("docs", candidateResult([external("@private/clock"), external()]));
+  const extra = candidateRow("extra", candidateResult([external("@other/icon", "9".repeat(64))]));
+  expect(reviewTable([store, docs, extra])).toMatchObject({
+    ok: true,
+    external: { shared: 1, different: 0, retained: 0 },
+  });
+  const other = "b".repeat(64);
+  const wrong = candidateRow(
+    "wrong",
+    candidateResult([external(undefined, "f".repeat(64), other)], other),
+  );
+  expect(reviewTable([store, wrong], digest)).toMatchObject({
+    ok: false,
+    assessed: 1,
+    external: { shared: 0, different: 0, retained: 0 },
+  });
+  expect(reviewTable([store, wrong])).toMatchObject({ ok: false, assessed: 0 });
+  expect(reviewTable([store, wrong], digest).markdown).not.toContain("f".repeat(12));
+  const self = candidateRow("native", candidateResult([]));
+  expect(reviewTable([self], digest)).toMatchObject({
+    ok: true,
+    external: { shared: 0, different: 0, retained: 0 },
+  });
+});
+
+it("marks a reached exclusion as unverified, independently of local health", () => {
+  const retained = candidateRow("kept", candidateResult([external(undefined, null)]));
+  const latest = candidateRow("current");
+  const table = reviewTable([retained, latest]);
+  expect(table).toMatchObject({
+    ok: false,
+    current: 2,
+    passedDoctor: 2,
+    external: { shared: 0, different: 0, retained: 1 },
+  });
+  expect(table.markdown).toContain("Check retained items");
+  expect(table.markdown).toContain("1 awaiting review");
+  expect(retained.summary.externalDependencies).toEqual([{ id: external().id, revision: null }]);
+});
+
+it("rejects incomplete or inconsistent candidate exports and mixtures with older artifacts", () => {
+  const version2 = { ...row, summary: summarizeProject(candidateResult(), healthy) };
+  expect(reviewTable([version2], digest, { requireDoctor: true }).ok).toBe(true);
+  const old = reviewTable([version2], digest, { requireExternalRevisions: true });
+  expect(old.ok).toBe(false);
+  expect(old.markdown).toContain("Export a v3 candidate summary");
+  expect(reviewTable([version2, candidateRow("next")], digest)).toMatchObject({
+    ok: false,
+    assessed: 1,
+  });
+  const valid = candidateResult();
+  for (const raw of [
+    current,
+    { ...current, candidateId: digest },
+    { ...valid, scope: undefined },
+    { ...valid, planId: digest },
+    { ...valid, candidateId: undefined },
+    { ...valid, scope: { components: 1, registries: 1 } },
+    { ...valid, externalDependencies: [] },
+    candidateResult([external(), external()]),
+    candidateResult([{ ...external(), id: "a".repeat(64) }]),
+    candidateResult([external("not-qualified")]),
+    candidateResult([external(undefined, "private-token")]),
+    candidateResult([{ ...external(), status: "retained" }]),
+    { ...valid, externalDependencies: [{ ...external(), revision: null }] },
+    {
+      ...valid,
+      externalDependencies: [{ id: external().id, status: "resolved", version: null, revision }],
+    },
+  ]) {
+    const summary = summarizeCandidate(raw, healthy);
+    expect(summary.outcome).toBe("not_checked");
+    expect(JSON.stringify(summary)).not.toContain("private");
+    expect(reviewTable([{ ...row, summary }], digest).ok).toBe(false);
+  }
+  const ok = candidateRow("current").summary;
+  for (const entry of [
+    { ...ok, version: 2 },
+    { ...ok, externalDependencies: undefined },
+    { ...ok, scope: undefined },
+    { ...ok, candidateId: null },
+    { ...ok, externalDependencies: [] },
+    { ...ok, externalDependencies: [...ok.externalDependencies, ...ok.externalDependencies] },
+    { ...ok, externalDependencies: [{ id: "bad", revision }] },
+    { ...ok, externalDependencies: [{ id: external().id, revision: "private-token" }] },
+    { ...ok, doctor: { status: "ok", issues: 1, warnings: 0 } },
+  ]) {
+    const result = reviewTable([{ ...row, summary: entry }], digest, {
+      requireExternalRevisions: true,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.markdown).not.toContain("private");
+  }
+});
+
+it("keeps all extra fields on incoming revision records out of the export", () => {
+  const noisy = {
+    ...external(),
+    endpoint: "https://private.example",
+    file: "private.ts",
+    text: "private source",
+  };
+  const a = external("@team/globe");
+  const one = candidateRow("web", candidateResult([noisy, a])).summary;
+  const two = candidateRow("docs", candidateResult([a, external()])).summary;
+  expect(one).toEqual(two);
+  expect(JSON.stringify(one)).not.toMatch(/private|icon|globe|team|http/);
+  for (const entry of one.externalDependencies)
+    expect(Object.keys(entry).sort()).toEqual(["id", "revision"]);
+});
+
+it("returns every divergent full identifier while keeping the Markdown table short", () => {
+  const keys = Array.from({ length: 6 }, (_, i) => "@private/item-" + i);
+  const a = keys.map((name) => external(name));
+  const b = keys.map((name) => external(name, "3".repeat(63) + "4"));
+  const report = reviewTable([
+    candidateRow("A", candidateResult(a)),
+    candidateRow("B", candidateResult(b)),
+  ]);
+  expect(report.ok).toBe(false);
+  expect(report.external).toEqual({ shared: 6, different: 6, retained: 0 });
+  expect(report.differentExternalIds).toEqual(a.map((d) => d.id).sort());
+  expect(report.markdown).toContain("+3 more");
+  expect(report.markdown).toContain("3".repeat(64));
+  expect(report.markdown).toContain("3".repeat(63) + "4");
+  expect(report.markdown).not.toContain("private");
 });
