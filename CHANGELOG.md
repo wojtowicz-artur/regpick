@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.39.0](https://github.com/wojtowicz-artur/regpick/compare/v0.38.0...v0.39.0) (2026-12-13)
+
+Regpick can now maintain shared CSS variables across components from named shadcn registries. If two components use the same `--radius`, they share a declaration. Removing the last owner deletes it only if Regpick created it and the declaration still matches.
+
+```bash
+npm install --save-dev --save-exact regpick@0.39.0
+npx regpick update --diff
+npx regpick doctor
+```
+
+### Plan a change and control what gets written
+
+- Use the experimental [project API](https://regpick.vercel.app/commands_stories/#plan-a-project-operation) to plan `add`, `update`, `track` and `remove`. Resolve file decisions, review the final plan and pass its reference to `openWriter` from `regpick/write` with explicit project and package permissions.
+- Preview [shared CSS variables](https://regpick.vercel.app/commands_stories/#shared-css-variables) with `--diff`. The shadcn adapter supports a restricted set of `cssVars.light` and `cssVars.dark` values in existing top-level `:root` and `.dark` blocks. Conflicting requirements stop the plan. Arbitrary CSS rules and theme items remain unsupported.
+- Use `evaluateRelease` from `regpick/review` to check approved external revisions for a single project or compare applications by profile. Render the report separately with `renderMarkdown`.
+- Register trusted sources and file transforms with the experimental `regpick/plugin` entry point.
+
+### Upgrading from 0.38.0
+
+Keep your existing lockfile. Upgrade the CLI across the team and in CI before committing CSS variable requirements. Projects with these requirements use lockfile v4. Projects without them use v3 on the next write. Regenerate previously approved update plans using the new v2 digest. Refresh strict JSON validators for the additional preview fields and CSS diagnostics.
+
 ## [0.38.0](https://github.com/wojtowicz-artur/regpick/compare/v0.37.0...v0.38.0) (2026-12-13)
 
 Two projects can pass `doctor` and need no updates while using different code for the same external component. Regpick can now catch that difference before a registry release.

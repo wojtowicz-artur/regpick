@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 20.12.0 or newer. Install [Regpick 0.38.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.38.0)
+Use Node.js 20.12.0 or newer. Install [Regpick 0.39.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.39.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.38.0
+npm install --save-dev --save-exact regpick@0.39.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.38.0/website/public/releases/regpick-0.38.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.38.0/website/public/releases/regpick-0.38.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.39.0/website/public/releases/regpick-0.39.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.39.0/website/public/releases/regpick-0.39.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.38.0/website/public/releases/regpick-0.38.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.39.0/website/public/releases/regpick-0.39.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.38.0`.
+Confirm that `npx regpick --version` prints `0.39.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -50,11 +50,23 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## What's new in 0.38.0
+## What's new in 0.39.0
+
+- [Manage shared CSS variables](#shared-css-variables) in named shadcn registries.
+  Review the declarations and remaining owners before changing a stylesheet.
+- [Plan and apply project operations](#experimental-project-api) with separate
+  reader and writer APIs. Resolve file decisions and approve package commands.
+- Check external registry revisions in a single application or by profile with
+  `regpick/review`. Use `regpick/plugin` to define trusted sources and file transforms.
+
+Upgrade local and CI installations together before committing a v4 lockfile.
+Generate new update plans after upgrading from 0.38.0.
+
+### Compare external revisions
 
 Two apps can check the same `@acme` release, pass `doctor` and both report
 “up to date” while their registries serve different code for `@shared/icon`.
-Regpick now shows which external revisions each app checked. The
+Regpick shows which external revisions each app checked. The
 [CI example](examples/ci/README.md#compare-external-revisions) flags the
 difference even if both copies have the same version.
 
@@ -133,7 +145,7 @@ or environment variables. Authenticated endpoints, URL parameters, conversion
 to JavaScript, RTL and Tailwind prefixes are outside this first version.
 Inspect imports and run the project's own checks before merging any update.
 
-### Shared CSS variables in the development build
+### Shared CSS variables
 
 Named shadcn registries can supply `cssVars.light` and `cssVars.dark` for
 existing `:root` and `.dark` blocks in the project's `tailwind.css` file.
@@ -142,7 +154,7 @@ same value, the preview shows one declaration and both owners. Conflicting
 requirements stop the plan. Removing the last owner deletes only an unchanged
 declaration created by Regpick. Matching pre-existing values stay in place.
 
-This feature requires a build from this branch. Projects with variable claims
+Projects with variable claims
 use lockfile v4. Upgrade the CLI in CI and for all contributors before
 committing that state. See the [examples and limits](website/src/content/docs/COMMANDS_STORIES.md#shared-css-variables).
 
@@ -232,9 +244,9 @@ In a non-interactive terminal, approval still requires `--yes`. A matching ID
 never resolves a conflict. Treat it as an equality check and keep approval
 decisions in your review process.
 
-This branch uses the v2 update digest. It includes conflict decisions and the
+Regpick 0.39.0 uses the v2 update digest. It includes conflict decisions and the
 exact package manager commands. Generate a fresh preview for plans reviewed
-with 0.38.0. The project lockfile format stays the same.
+with 0.38.0. Lockfiles stay at v3 unless a component requires CSS variables.
 
 ### Check an unpublished registry candidate
 
