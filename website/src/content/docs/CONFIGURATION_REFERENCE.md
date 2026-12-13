@@ -194,6 +194,30 @@ when changing the implementation. A change to that version or to the resolved
 claims invalidates a reviewed plan. Types `ResourceDefinition`, `ResourceInput`
 and `ResourceClaim` are available from `regpick/plugin`.
 
+### Test a plugin contract (development branch)
+
+These experimental helpers require a local build of this branch. From the repository root, run `npm run build` and `node examples/plugin-contracts.mjs`. They run trusted plugin code twice with the same input and compare the results. Use fixtures that have no real side effects. These checks do not isolate Node.js code or prove it will behave identically on every input.
+
+```js
+import assert from "node:assert/strict";
+import { testResource } from "regpick/plugin";
+import radius from "./radius.mjs";
+
+const claims = await testResource(radius, { component: "button", value: 8 });
+assert.equal(claims[0].value, 8);
+assert.equal(claims[1].value, "8px");
+```
+
+- `testResource(definition, input)` returns decoded claims. It checks paths, pointers, selectors, values, duplicates and overlapping JSON properties. Use a project preview to check allowed targets and conflicts with existing owners.
+- `testTransform(transform, { component, path, content })` returns the transformed text or `null`. It rejects invalid return types.
+- `testSource(source, { locator, responses })` returns component names after checking the inline items. Map exact URLs to response strings. Without `responses`, the source receives `offline: true`. The host never sends HTTP requests in this test. Use `validate` to check dependencies and the complete registry.
+
+### Review plugin usage (development branch)
+
+Pass an update preview or the project's update `view` to `reviewProvenance` from `regpick/review`. The local report covers every checked component, including current ones. For each versioned plugin, it shows the source, transform or resource operation and declared version. Older previews without provenance return `undefined`.
+
+For CI, export only `summarizeProvenance(view)`. Pass an array of these summaries to `comparePluginVersions`, including `undefined` for missing projects. The result lists incomplete projects by index and shared plugins with different revisions by ID. Use `pluginId(name)` locally to identify the plugin. These fingerprints support comparisons across trusted projects and can reveal common names through guessing. Keep raw previews private.
+
 ## Migrating older examples
 
 Unknown fields cause a config error. Rename older settings as follows.

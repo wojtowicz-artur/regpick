@@ -7,7 +7,7 @@ import type { RegistryItem as ResolvedItem } from "@/domain/models/registry.js";
 import type { RegistryItem } from "@/domain/registryModel.js";
 import type { ResourceDefinition } from "@/sdk/extensions.js";
 
-const decode = S.decodeUnknownSync(
+export const decodeResourceClaims = S.decodeUnknownSync(
   S.NonEmptyArray(
     S.Union([
       S.Struct({ kind: S.Literal("json-property"), ...jsonPropertyFields }),
@@ -42,7 +42,7 @@ export function createResourceResolver(definitions: readonly ResourceDefinition[
             }),
         });
         const claims = yield* Effect.try({
-          try: () => decode(result),
+          try: () => decodeResourceClaims(result),
           catch: () =>
             new RegistryError({
               message: `Resource ${kind} in ${item.name} must resolve to valid JSON properties or CSS variables.`,

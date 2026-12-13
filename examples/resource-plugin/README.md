@@ -50,3 +50,11 @@ cat tokens.json theme.css
 Po usunięciu `button` promień pozostaje równy 12. Po usunięciu `card` oba
 pliki odzyskują pierwotną zawartość. Jeśli ręcznie zmienisz wartość, Regpick
 zachowa lokalną zmianę. Plików z przykładu używa również `npm run test:package`.
+
+## Test kontraktu w wersji rozwojowej
+
+Po zbudowaniu tej gałęzi uruchom w katalogu głównym repozytorium
+`node examples/plugin-contracts.mjs`. Skrypt testuje źródło, transformację
+i definicję promienia. Sprawdza też odrzucenie ujemnego promienia.
+Narzędzia testowe wykonują kod wtyczki dwukrotnie. Używaj zaufanego kodu
+i danych testowych. Wydanie npm 0.44.0 nie zawiera tych narzędzi.

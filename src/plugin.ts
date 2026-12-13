@@ -1,10 +1,19 @@
-import type { FileTransform, ResourceDefinition, SourcePlugin } from "./sdk/extensions.js";
+import type {
+  FileTransform,
+  ResourceDefinition,
+  SourcePlugin,
+  SourceFixture,
+  ResourceInput,
+  ResourceClaim,
+  TransformInput,
+} from "./sdk/extensions.js";
 export type {
   FileTransform,
   ResourceClaim,
   ResourceDefinition,
   ResourceInput,
   SourcePlugin,
+  SourceFixture,
   SourceContext,
   TransformInput,
 } from "./sdk/extensions.js";
@@ -24,4 +33,30 @@ export function defineResource(
   definition: Omit<ResourceDefinition, "apiVersion" | "type">,
 ): ResourceDefinition {
   return { ...definition, type: "resource", apiVersion: 2 };
+}
+
+// Keep validation and the test runner out of the extension initialization path.
+
+/** Experimental. Run a trusted resource resolver twice and check the returned claims. */
+export async function testResource(
+  plugin: ResourceDefinition,
+  input: ResourceInput,
+): Promise<readonly ResourceClaim[]> {
+  return (await import("./pluginTests.js")).checkResource(plugin, input);
+}
+
+/** Experimental. Verify deterministic transform output. A null result keeps the input. */
+export async function testTransform(
+  plugin: FileTransform,
+  input: TransformInput,
+): Promise<string | null> {
+  return (await import("./pluginTests.js")).checkTransform(plugin, input);
+}
+
+/** Experimental. Load a trusted inline source twice with fixture-only HTTP responses. */
+export async function testSource(
+  plugin: SourcePlugin,
+  fixture: SourceFixture,
+): Promise<readonly string[]> {
+  return (await import("./pluginTests.js")).checkSource(plugin, fixture);
 }
