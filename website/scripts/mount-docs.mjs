@@ -1,6 +1,6 @@
 import { cp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 
-const base = "/regpick/docs";
+const base = "/regpick";
 const site = "https://akariworks.dev";
 const output = "worker-dist" + base;
 
