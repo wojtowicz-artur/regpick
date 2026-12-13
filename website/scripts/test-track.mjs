@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { testRevisions } from "./test-revisions.mjs";
 
 const exec = promisify(execFile);
 
@@ -148,6 +149,11 @@ export async function testTrack({ cli, root, dist, version, shadcn }) {
     assert.equal(packed.candidateId, digest);
     assert.equal(packed.planId, undefined);
     assert.deepEqual(packed.components, candidate.components);
+    if (major > 0 || minor >= 38) {
+      assert.deepEqual(candidate.externalDependencies, []);
+      assert.deepEqual(packed.externalDependencies, []);
+      await testRevisions({ cli, root });
+    }
     assert.equal(await read("regpick.lock.json"), lock);
     console.log(
       "Verified the downloadable build, packed digest and read-only review with " + version,

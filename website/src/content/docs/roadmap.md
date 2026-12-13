@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.37.0](/changelog/) checks individual installations in a shadcn build and packages a candidate for review across projects. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.38.0](/changelog/) compares the external items used by projects reviewing the same registry candidate. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Define the public API
 

@@ -119,9 +119,10 @@ It does not load executable project configuration or install packages.
 External items are listed in `build.externalDependencies`. A missing local
 module whose filename matches an external item is reported separately in
 `build.externalImports` for verification. The file contents of other registries
-are outside the candidate digest. Check them in each application with its own
+are outside the candidate digest. [Compare their revisions](/preview/#compare-external-revisions)
+in each project with Regpick 0.38.0 or later. Test the result with your own
 aliases, dependencies, TypeScript compiler and runtime tests. The
-[two-project example](https://github.com/wojtowicz-artur/regpick/tree/v0.37.0/examples/ci#build-one-candidate-for-two-projects)
+[two-project example](https://github.com/wojtowicz-artur/regpick/tree/v0.38.0/examples/ci#build-one-candidate-for-two-projects)
 shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources

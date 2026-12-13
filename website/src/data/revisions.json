@@ -1,0 +1,25 @@
+{
+  "candidateId": "a4b4b694537290b4a16908fa6431b5339631052c39c44a0bb40137d518699259",
+  "id": "6a1ba9d7ef282565786fba53daf73fde9c14ebc6fc33582b8f38783aacd754b2",
+  "revision": "e54f34c0848ec088752dc2ced45fecace68ab09549d33eebb34b6cb33b76539a",
+  "options": [
+    {
+      "mode": "different",
+      "size": 24,
+      "revision": "051d0b00de45e225f7a087c7b97902bff61108dde3923ed7be82a50ca5100c71",
+      "ok": false
+    },
+    {
+      "mode": "same",
+      "size": 16,
+      "revision": "e54f34c0848ec088752dc2ced45fecace68ab09549d33eebb34b6cb33b76539a",
+      "ok": true
+    },
+    {
+      "mode": "retained",
+      "size": null,
+      "revision": null,
+      "ok": false
+    }
+  ]
+}

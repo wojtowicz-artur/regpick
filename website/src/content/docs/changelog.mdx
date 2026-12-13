@@ -1,13 +1,25 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.37.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.38.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.38.0
+
+[Install 0.38.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.38.0) · [Release package](/releases/regpick-0.38.0.tgz) · [SHA-256](/releases/regpick-0.38.0.tgz.sha256) · [Compare with 0.37.0](https://github.com/wojtowicz-artur/regpick/compare/v0.37.0...v0.38.0)
+
+- [Compare the external items](/preview/#compare-external-revisions) used by different projects for the same candidate. The check catches different file contents even if the version stays the same.
+- Identify a flagged item in the local `update --candidate` output. The JSON result includes full IDs, versions and revisions under `externalDependencies`. Reached exclusions appear as `retained`.
+- [Collect version 3 summaries](https://github.com/wojtowicz-artur/regpick/tree/v0.38.0/examples/ci#use-the-review-api) with `regpick/review`. The shared review flags a retained item or a revision mismatch even when every application is current and passes `doctor`.
+
+### Upgrading from 0.37.0
+
+Keep the existing lockfile. Install the same CLI in every project and update strict JSON validators, exporters and collectors together. The candidate fields extend CLI schema version 1. Live registry reviews can keep using `summarizeProject` and version 2 summaries.
+
 ## Regpick 0.37.0
 
-[Install 0.37.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.37.0) · [Release package](/releases/regpick-0.37.0.tgz) · [SHA-256](/releases/regpick-0.37.0.tgz.sha256) · [Compare with 0.36.0](https://github.com/wojtowicz-artur/regpick/compare/v0.36.0...v0.37.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.37.0) · [Release package](/releases/regpick-0.37.0.tgz) · [SHA-256](/releases/regpick-0.37.0.tgz.sha256) · [Compare with 0.36.0](https://github.com/wojtowicz-artur/regpick/compare/v0.36.0...v0.37.0)
 
 - [Check each item in a shadcn build](/registry_format/#check-a-shadcn-build) with its declared local dependencies. See missing imports, suggested dependencies and affected installations.
 - [Select a subset](/registry_format/#review-a-subset) with `--select command`. The selection includes its local dependencies. Use the same options with `pack` to create a reproducible candidate.

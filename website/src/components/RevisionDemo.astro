@@ -1,0 +1,132 @@
+---
+import example from "../data/revisions.json";
+
+const { candidateId, id, revision, options } = example;
+const short = (value: string) => value.slice(0, 12);
+const details = {
+  different: ["Different code", "Both copies say v1.2.0. Compare the mirrors before publishing."],
+  same: ["Same revision", "Both apps checked the same icon. The shared review passes."],
+  retained: ["Item excluded", "Dashboard kept its installed icon. Run the check again without --exclude."],
+} as const;
+---
+
+<fieldset class="revisions not-content" data-pagefind-ignore>
+  <legend>Dashboard’s icon</legend>
+  <div class="choices">
+    {options.map(({ mode, size }, i) => (
+      <label>
+        <input type="radio" name="dashboard-copy" value={mode} checked={i === 0} autocomplete="off" />
+        <span>{size ? size + " px" : "Excluded"}</span>
+      </label>
+    ))}
+  </div>
+  <div class="reference">
+    <span>Candidate <code>{short(candidateId)}</code></span>
+    <span>@shared/icon <code>{short(id)}</code></span>
+  </div>
+  <div aria-live="polite" aria-atomic="true">
+    {options.map((entry) => {
+      const [headline, explanation] = details[entry.mode as keyof typeof details];
+      return (
+        <div class="result" data-mode={entry.mode} data-ok={String(entry.ok)}>
+          {[
+            { project: "Store", size: 16, revision },
+            { project: "Dashboard", ...entry },
+          ].map((item) => (
+            <div class="project">
+              <strong>{item.project}</strong>
+              <span class="sample">
+                <span class="icon" aria-hidden="true">
+                  {item.size ? (
+                    <svg width={item.size} height={item.size} viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 1.3 15.18 8l7.32.96-5.36 5.1 1.35 7.24L12 17.76 5.51 21.3l1.35-7.24-5.36-5.1L8.82 8 12 1.3Z"/>
+                    </svg>
+                  ) : "—"}
+                </span>
+                {item.size ? item.size + " px" : "Kept"}
+              </span>
+              <span class="version">{item.size ? "v1.2.0" : "Excluded"}</span>
+              <span class="revision">{item.revision && <span>Rev </span>}<code>{item.revision ? short(item.revision) : "Not checked"}</code></span>
+            </div>
+          ))}
+          <div class="decision">
+            <strong><span>{entry.ok ? "Pass" : "Review"}</span>{headline}</strong>
+            <p>{explanation}</p>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+</fieldset>
+
+<style>
+  .revisions {
+    container-type: inline-size;
+    color: var(--ink);
+    min-inline-size: 0;
+    margin: 1.75rem 0 1.5rem;
+    padding: 1rem 1.125rem 0;
+    border-radius: 0.875rem;
+    border: 1px solid var(--rule);
+    background-color: var(--soft);
+    font-size: 0.925rem;
+    line-height: 1.5;
+  }
+  .revisions legend { padding-inline: 0.4rem; font-weight: 600; }
+  .choices { display: flex; padding: 0.2rem; background: var(--sl-color-bg); border: 1px solid var(--rule); border-radius: 0.625rem; }
+  .choices label { flex: 1; position: relative; cursor: pointer; min-width: 0; }
+  .choices span {
+    display: block;
+    padding: 0.5rem 0;
+    text-align: center;
+    font-weight: 550;
+    border-radius: 0.4rem;
+  }
+  .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .choices input:checked + span { background: var(--violet-wash); color: var(--command); }
+  .choices label:hover span { color: var(--command); }
+  .choices input:focus-visible + span { outline: 2px solid var(--sl-color-accent); outline-offset: -2px; }
+  .reference { display: flex; gap: 0.25rem 1rem; justify-content: space-between; flex-wrap: wrap; margin-block: 1.15rem 0.55rem; color: var(--muted); font-size: 0.8rem; }
+  .revisions code { font: 0.82rem var(--sl-font-mono); color: inherit; background: transparent; padding: 0; }
+  .result { display: none; }
+  .revisions:has(input[value=different]:checked) [data-mode=different],
+  .revisions:has(input[value=same]:checked) [data-mode=same],
+  .revisions:has(input[value=retained]:checked) [data-mode=retained] { display: block; }
+  .project {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 0.8fr auto;
+    align-items: center;
+    gap: 0.3rem 0.625rem;
+    padding: 0.875rem 0;
+    border-top: 1px solid var(--rule);
+  }
+  .project strong, .decision strong { font-weight: 600; }
+  .sample { display: flex; gap: 0.4rem; align-items: center; }
+  .icon { width: 24px; height: 24px; display: grid; place-items: center; color: var(--command); }
+  .revision > span, .version { color: var(--muted); font-size: 0.82rem; }
+  .decision { padding-block: 1rem 1.15rem; border-top: 1px solid var(--rule); }
+  .decision strong { display: flex; align-items: center; gap: 0.65rem; }
+  .decision span {
+    font-size: 0.8rem;
+    color: light-dark(#904407, #ffbe72);
+    background: light-dark(#ffedce, #392919);
+    border-radius: 0.35rem;
+    padding: 0.15rem 0.5rem;
+  }
+  [data-ok=true] .decision span { color: light-dark(#006244, #6de5b5); background: light-dark(#d5f7ea, #102d26); }
+  .decision p { margin: 0.5rem 0 0; font-size: 0.88rem; }
+  @container (max-width: 27rem) {
+    .choices span { font-size: 0.85rem; }
+    .project { grid-template-columns: 1fr auto; }
+    .revision, .sample { justify-self: end; }
+    .project strong { font-size: 0.875rem; }
+    .reference { flex-direction: column; }
+  }
+  @supports not selector(:has(*)) {
+    .choices { display: none; }
+    .result:first-child { display: block; }
+  }
+  @media (forced-colors: active) {
+    .choices input:checked + span { outline: 2px solid Highlight; }
+  }
+</style>
