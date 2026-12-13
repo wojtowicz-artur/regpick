@@ -90,6 +90,39 @@ Use the optional [TypeScript check](https://github.com/wojtowicz-artur/regpick/t
 
 The [GitHub Actions examples](https://github.com/wojtowicz-artur/regpick/tree/main/examples/ci) use `regpick/review` to share counts and outcomes across projects. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
 
+## Preview two public registries
+
+This example uses pinned revisions of the [shadcn registry template](https://github.com/shadcn-ui/registry-template/tree/906f859db0125965cba71c51da1707c0a4c6d045/public/r) and [Magic UI](https://github.com/magicuidesign/magicui/tree/56da040f33c58a697d7c39bff9ea1d5eb50646d3/apps/www/public/r). Merge the two entries into `registries` in your `components.json`. Keep your existing aliases. For this example, `@/*` points to `./src/*`.
+
+```json frame=none wrap
+{
+  "registries": {
+    "@magicui": "https://raw.githubusercontent.com/magicuidesign/magicui/56da040f33c58a697d7c39bff9ea1d5eb50646d3/apps/www/public/r/{name}.json",
+    "@acme": "https://raw.githubusercontent.com/shadcn-ui/registry-template/906f859db0125965cba71c51da1707c0a4c6d045/public/r/{name}.json"
+  }
+}
+```
+
+```bash frame=none wrap
+npx regpick list @acme
+npx regpick list @magicui
+npx regpick add @acme/example-with-css @magicui/magic-card --diff
+```
+
+The two indexes contain 4 and 258 entries respectively. A listing tells you what the registry offers. Run the preview to see what Regpick can install together in your project.
+
+With the usual aliases, the plan includes `src/components/example-card.tsx`, its adjacent `example-card.css` and `src/components/ui/magic-card.tsx`. Check the proposed `motion` package if it is missing. The CSS here is a separate file. Regpick blocks items that require editing your global stylesheet through `css` or `cssVars`.
+
+### Repeat offline
+
+For this selection, save each built JSON item in its own local registry directory. Use [example-with-css.json](https://raw.githubusercontent.com/shadcn-ui/registry-template/906f859db0125965cba71c51da1707c0a4c6d045/public/r/example-with-css.json) under `r/acme/` and [magic-card.json](https://raw.githubusercontent.com/magicuidesign/magicui/56da040f33c58a697d7c39bff9ea1d5eb50646d3/apps/www/public/r/magic-card.json) under `r/magicui/`. Change the corresponding entries to `./r/acme/{name}.json` and `./r/magicui/{name}.json`. A named preview reads the item files directly. To browse offline, also save each registry’s `registry.json` in its directory.
+
+```bash frame=none wrap
+npx regpick add @acme/example-with-css @magicui/magic-card --offline --diff
+```
+
+A local mirror works even when HTTP responses vary by authorization. Regpick skips those responses when caching. See [offline use](/commands_stories/#work-offline).
+
 ## Check a registry
 
 ```bash frame=none wrap
