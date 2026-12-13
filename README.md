@@ -172,6 +172,18 @@ The read-only result contains the SHA-256 `candidateId` for comparing reports.
 It cannot approve installation. Once published, preview the tracked registry
 again for an actionable `planId`.
 
+### Review updates in CI on main
+
+```bash
+set -o pipefail
+regpick update --merge --check --json | node examples/ci/review.mjs
+```
+
+The [CI examples](examples/ci/README.md) include a read-only GitHub Actions
+job, a candidate check across projects and a six-application demo. The
+`regpick/review` export builds a compact Markdown table from approved summary
+fields. A missing result or an empty project cannot make the check pass.
+
 ## Select updates
 
 ```bash

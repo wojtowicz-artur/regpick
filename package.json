@@ -44,6 +44,10 @@
       "types": "./dist/config.d.mts",
       "default": "./dist/config.mjs"
     },
+    "./review": {
+      "types": "./dist/review.d.mts",
+      "default": "./dist/review.mjs"
+    },
     "./regpick.config.schema.json": "./regpick.config.schema.json",
     "./regpick.registry.schema.json": "./regpick.registry.schema.json",
     "./regpick.result.schema.json": "./regpick.result.schema.json",

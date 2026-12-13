@@ -79,6 +79,8 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
     }
     case "update": {
       const options = parse(update, input);
+      if (options.candidate && !options.registry)
+        throw new ValidationError({ message: "Select a registry for the candidate." });
       const components = [...new Set(options.components)];
       const exclude = [...new Set(options.exclude)];
       validateUpdateSelection(components, exclude, options);

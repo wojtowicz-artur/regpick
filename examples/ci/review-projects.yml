@@ -1,0 +1,70 @@
+name: Check registry candidate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [store, dashboard]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Preview the candidate
+        shell: bash
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          set -o pipefail
+          ./node_modules/.bin/regpick update --cwd "apps/$PROJECT" \
+            --registry @acme --candidate "$GITHUB_WORKSPACE/release.json" \
+            --merge --check --json |
+            node examples/ci/review.mjs --export > "$RUNNER_TEMP/$PROJECT.json"
+      - name: Share counts even when an update is pending
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: regpick-${{ matrix.project }}
+          path: ${{ runner.temp }}/${{ matrix.project }}.json
+          if-no-files-found: warn
+          retention-days: 2
+
+  review:
+    if: always()
+    needs: project
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: regpick-*
+          path: examples/ci/results
+          merge-multiple: true
+      - name: Render every expected project
+        shell: bash
+        run: |
+          candidate_id=$(sha256sum release.json | cut -d ' ' -f 1)
+          node examples/ci/review.mjs --collect examples/ci/projects.json \
+            --candidate-id "$candidate_id" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,28 @@
+name: Regpick update review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      # Keep the reviewed Regpick build and its lockfile in devDependencies.
+      - run: npm ci --ignore-scripts
+      - name: Review upstream changes
+        shell: bash
+        run: |
+          set -o pipefail
+          ./node_modules/.bin/regpick update --merge --check --json |
+            node examples/ci/review.mjs --project "$GITHUB_REPOSITORY" --owner "Design system" >> "$GITHUB_STEP_SUMMARY"

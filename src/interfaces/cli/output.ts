@@ -238,7 +238,13 @@ const showResult = (result: CommandResult) =>
 export const presentCommand = (intent: CommandIntent, result: CommandResult | void) =>
   Effect.gen(function* () {
     if (result) {
-      const failure = failureMessage(result, "check" in intent.flags && !!intent.flags.check);
+      const failure =
+        intent.command === "update" &&
+        intent.flags.candidate &&
+        result.command === "update" &&
+        result.reason === "no_components"
+          ? "The candidate could not be assessed without tracked components."
+          : failureMessage(result, "check" in intent.flags && !!intent.flags.check);
       if ("json" in intent.flags && intent.flags.json) {
         writeJson(commandResult(result));
         return failure ? 1 : 0;

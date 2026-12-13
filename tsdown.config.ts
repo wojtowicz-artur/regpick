@@ -1,7 +1,7 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ["./src/index.ts", "./src/config.ts"],
+  entry: ["./src/index.ts", "./src/config.ts", "./src/review.ts"],
   format: ["esm"],
   target: "node20",
   // Keep the parser in a lazy chunk. Neither library's types are part of the SDK.

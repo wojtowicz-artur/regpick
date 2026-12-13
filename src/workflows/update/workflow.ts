@@ -83,7 +83,7 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
     const lockfile = yield* LockfilePort;
     const { value: previous } = yield* lockfile.read(flags.cwd);
     const filtered = flags.components?.length || flags.registry || flags.exclude?.length;
-    if (!filtered && !Object.keys(previous.components).length) {
+    if ((!filtered || flags.candidate) && !Object.keys(previous.components).length) {
       if (flags.expectPlan) return yield* changedPlan();
       return noChanges("no_components");
     }

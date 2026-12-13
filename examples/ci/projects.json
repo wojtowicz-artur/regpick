@@ -1,0 +1,4 @@
+[
+  { "project": "Store", "owner": "Commerce", "artifact": "results/store.json" },
+  { "project": "Dashboard", "owner": "Platform", "artifact": "results/dashboard.json" }
+]

@@ -100,7 +100,11 @@ async function installPackage() {
     assert.equal(require("regpick/regpick.registry.schema.json").title, "regpick registry");
     assert.equal(require("regpick/regpick.result.schema.json").title, "regpick CLI result v1");
     assert.equal(defineConfig({install:{overwritePolicy:"skip"}}).install.overwritePolicy, "skip");
+    const {summarizeUpdate, reviewTable}=await import("regpick/review");
     const client = createRegpick({ cwd });
+    const check = summarizeUpdate(await client.planUpdate());
+    assert.equal(check.outcome,"untracked");
+    assert.equal(reviewTable([{project:"app",owner:"Design",summary:check}]).ok,false);
     const plan = await client.plan({registry:"registry.json", components:["sample"]});
     assert.equal(plan.status, "preview", JSON.stringify(plan));
     assert.equal(plan.components[0].files.created, 1);
@@ -125,6 +129,9 @@ async function installPackage() {
       const action: string = plan.components[0].files.details[0].action;
       const command: "add" = plan.command;
     }
+    const tracking:RegpickResponse<"track">=await client.planTracking({registry:"ui",components:["button"],from:"HEAD",portable:true});
+    const {reviewTable,summarizeUpdate} = await import("regpick/review");
+    reviewTable([{project:"app",owner:"UI",summary:summarizeUpdate(await client.planUpdate({registry:"@acme",candidate:"candidate.json"}))}]);
     const status = await client.status();
     if (status.status !== "error") {
       const command: "status" = status.command;
