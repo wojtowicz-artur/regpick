@@ -48,7 +48,7 @@ Options:
   --diff                 Preview changes with a unified diff (implies --dry-run)
   --check                Preview updates and exit nonzero if changes are pending
   --json                 JSON for list, validate, status, doctor, cache list and previews
-  --yes                  Skip confirmation prompts where safe
+  --yes                  Skip prompts without authorizing conflicting writes
   -v, --version          Print the installed Regpick version
   --help                 Show this help
 `;

@@ -87,8 +87,8 @@ describe("add plan core", () => {
   });
 
   it("preserves an explicit skip policy unless --overwrite is set", () => {
-    expect(resolveOverwritePolicy({ yes: true }, "skip")).toBe("skip");
-    expect(resolveOverwritePolicy({ yes: true }, "prompt")).toBe("overwrite");
+    expect(resolveOverwritePolicy({}, "skip")).toBe("skip");
+    expect(resolveOverwritePolicy({}, "overwrite")).toBe("overwrite");
     expect(resolveOverwritePolicy({ overwrite: true }, "skip")).toBe("overwrite");
     expect(resolveOverwritePolicy({}, "prompt")).toBe("prompt");
   });

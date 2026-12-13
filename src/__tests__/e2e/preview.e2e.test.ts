@@ -41,6 +41,32 @@ it("previews add without running package commands, recovering or writing", async
   expect(await read(JOURNAL_NAME)).toBe("incomplete");
 });
 
+it("requires explicit replacement consent even with --yes and reports the same conflict in a preview", async () => {
+  const args = ["add", "registry.json", "button", "--yes"];
+  await write("button.ts", "my original file");
+  const { stdout } = await cli(...args, "--dry-run", "--json");
+  expect(JSON.parse(stdout).components[0].files.details[0].action).toBe("conflict");
+  await expect(cli(...args)).rejects.toThrow(/conflict.*button.ts.*--overwrite/);
+  expect(await read("button.ts")).toBe("my original file");
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  const approved = await cli(...args, "--overwrite", "--dry-run", "--json");
+  expect(JSON.parse(approved.stdout).components[0].files.details[0].action).toBe("replace");
+  await cli(...args, "--overwrite");
+  const installed = await read(LOCKFILE_NAME);
+  await write("button.ts", "customized");
+  await manifest("new upstream");
+  await expect(cli(...args)).rejects.toThrow(/conflict.*button.ts/);
+  expect(await read("button.ts")).toBe("customized");
+  expect(await read(LOCKFILE_NAME)).toBe(installed);
+}, 15000);
+
+it("supports a deliberate overwrite policy without changing the default", async () => {
+  await write("button.ts", "customized");
+  await write("regpick.json", JSON.stringify({ install: { overwritePolicy: "overwrite" } }));
+  await cli("add", "registry.json", "button", "--yes");
+  expect(await read("button.ts")).not.toBe("customized");
+});
+
 it("shows unified diffs, exits nonzero for pending changes and preserves state", async () => {
   await cli("add", "registry.json", "button", "--yes");
   await cli("update", "--check");

@@ -157,7 +157,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
       if (!interactive && !yes && !preview.dryRun)
         throw new ValidationError({
           message:
-            "Review add --dry-run, then use --yes for a non-interactive install. The default policy overwrites existing files.",
+            "Review add --dry-run, then use --yes for a non-interactive install. Use --overwrite to replace conflicting files.",
         });
       return { command, source, flags: { cwd, yes, all, overwrite, components, ...preview } };
     }

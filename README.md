@@ -41,6 +41,20 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
+## Changes on main
+
+The commands below describe the checkout built with `npm ci` and `npm run build`.
+Run `node /path/to/regpick/bin/regpick.js --version` to check the build. The
+0.34.0 archive above predates these changes.
+
+- On main, `add --yes` approves prompts and package installs. A conflicting
+  local file stops the whole plan before any file is written. Inspect it with
+  `add --diff`. Use `--overwrite` only after review. An explicit
+  `install.overwritePolicy` of `"overwrite"` or `"skip"` still applies.
+  In 0.34.0, `add --yes` can overwrite an existing file.
+- An empty `status`, `doctor` or `update --check` explains that nothing is
+  tracked. A successful empty check offers no coverage.
+
 ## Inspect changes
 
 ```bash

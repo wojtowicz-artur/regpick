@@ -146,7 +146,7 @@ describe("installation steps", () => {
         plan: buildChangeSet(
           cwd,
           previous,
-          [planComponent("registry.json", item, undefined, mutations, [], "add", false)],
+          [planComponent("registry.json", item, undefined, mutations, [], "add", true)],
           "now",
         ),
         installDependencies: record("deps").pipe(

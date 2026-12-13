@@ -21,7 +21,7 @@ export const planAdd = (intent: AddIntent) =>
     if (!approved.selectedItems.length) return noChanges("no_selection", skipped);
     const changes = yield* prepareChanges(
       "add",
-      flags,
+      { ...flags, overwrite: approved.overwrite },
       installed,
       source,
       approved,

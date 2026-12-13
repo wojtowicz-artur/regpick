@@ -101,7 +101,16 @@ describe("CLI recovery", () => {
       );
       const interrupted = await execa(
         process.execPath,
-        ["--import", "./interrupt.mjs", cli, "add", "registry.json", "button", "--yes"],
+        [
+          "--import",
+          "./interrupt.mjs",
+          cli,
+          "add",
+          "registry.json",
+          "button",
+          "--yes",
+          "--overwrite",
+        ],
         { cwd, reject: false },
       );
       expect(interrupted.exitCode, interrupted.stderr).toBe(86);

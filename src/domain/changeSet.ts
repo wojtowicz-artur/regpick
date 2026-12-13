@@ -94,9 +94,10 @@ export function planComponent(
   const previous = new Map(stored?.files.map((file) => [file.path, file]));
   const files = prepared.map((file): FileChange => {
     const base = previous.get(file.path);
-    // Initial add has already applied the user's existing-file policy.
+    // A non-interactive add needs the same protection as update. Only explicit
+    // consent (including a per-file choice) can replace an untracked file.
     const action =
-      command === "add" && (!base || overwrite)
+      command === "add" && overwrite
         ? file.before.hash === null
           ? "create"
           : "replace"

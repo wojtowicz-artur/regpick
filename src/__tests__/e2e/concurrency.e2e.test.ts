@@ -121,7 +121,7 @@ it.each(["create", "replace", "lockfile"])(
     );
     const child = await execa(
       process.execPath,
-      ["--import", "./editor.mjs", entry, "add", "registry.json", "card", "--yes"],
+      ["--import", "./editor.mjs", entry, "add", "registry.json", "card", "--yes", "--overwrite"],
       { cwd, reject: false },
     );
     expect(child.exitCode, child.stderr).toBe(1);

@@ -29,7 +29,9 @@ describe("installation targets", () => {
     return writeFile(
       path.join(cwd, "registry.json"),
       JSON.stringify({ items: [{ name: "button", files }] }),
-    ).then(() => execa("node", [cli, "add", "registry.json", "button", "--yes"], { cwd }));
+    ).then(() =>
+      execa("node", [cli, "add", "registry.json", "button", "--yes", "--overwrite"], { cwd }),
+    );
   };
   const unchanged = async () => {
     const files = await readdir(cwd);

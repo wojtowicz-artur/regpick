@@ -82,11 +82,10 @@ export const buildInstallPlan = (
   });
 
 export function resolveOverwritePolicy(
-  flags: Pick<AddFlags, "yes" | "overwrite">,
+  flags: Pick<AddFlags, "overwrite">,
   configured: OverwritePolicy,
 ): OverwritePolicy {
-  if (flags.overwrite || (flags.yes && configured === "prompt")) return "overwrite";
-  return configured;
+  return flags.overwrite ? "overwrite" : configured;
 }
 
 export type AddSelection = { roots: RegistryItem[]; installed: InstalledComponents };

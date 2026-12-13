@@ -38,12 +38,14 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags, selectio
       (write) => snapshots.get(write.absoluteTarget)?.hash !== null,
     );
     const policy = resolveOverwritePolicy(flags, config.install.overwritePolicy);
-    const { skipped } = flags.dryRun
-      ? { skipped: policy === "skip" ? conflicts : [] }
-      : yield* prompt.resolveConflicts(conflicts, policy);
+    const review = !flags.dryRun && !flags.yes;
+    const { skipped } = review
+      ? yield* prompt.resolveConflicts(conflicts, policy)
+      : { skipped: policy === "skip" ? conflicts : [] };
+    const overwrite = policy === "overwrite" || (policy === "prompt" && review);
     const approved = yield* excludeSkippedWrites(plan, skipped, selection);
     if (!flags.dryRun && !flags.yes && approved.plannedWrites.length)
       yield* prompt.confirmInstall(approved);
 
-    return { ...approved, skipped, snapshots };
+    return { ...approved, skipped, snapshots, overwrite };
   });
