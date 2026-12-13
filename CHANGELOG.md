@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.44.0](https://github.com/akariworks-dev/regpick/compare/v0.43.0...v0.44.0) (2026-12-13)
+
+A native registry item can now declare a resource such as `acme:radius`. Each application decides how to map that token to a JSON property, a CSS variable or both.
+
+- Register a trusted `defineResource` plugin from `regpick/plugin` and allow its targets with `install.jsonTargets` and `install.cssTargets`.
+- Regpick checks the resolved values for conflicts, tracks shared ownership and preserves local edits. Changing the plugin version invalidates the affected approval.
+- Resource definitions use experimental Plugin API v2. Existing sources and transforms continue to use v1.
+
+Upgrade all consumers and CI jobs before adding `resources` to a registry. Versions through 0.43.0 can silently ignore this field. Plugins run with the permissions of your Node.js process.
+
+[Example](https://github.com/akariworks-dev/regpick/tree/v0.44.0/examples/resource-plugin) · [Configuration](https://regpick.vercel.app/configuration_reference/#resource-definitions)
+
+```bash
+npm install --save-dev --save-exact regpick@0.44.0
+npx regpick doctor
+npx regpick update --diff
+```
+
 ## [0.43.0](https://github.com/akariworks-dev/regpick/compare/v0.42.0...v0.43.0) (2026-12-13)
 
 Regpick now uses explicit operations for setting and removing shared CSS and JSON values. A JSON `null` is a value. Removing the last requirement releases an unchanged property created by Regpick.

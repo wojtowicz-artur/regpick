@@ -121,7 +121,7 @@ They are internal to Regpick.
 
 ### Resource definitions
 
-The development preview adds [resource definitions](/configuration_reference/#resource-definitions)
+Regpick 0.44.0 adds experimental [resource definitions](/configuration_reference/#resource-definitions)
 to `regpick/plugin`. Use a definition for a new registry concept that maps to
 existing JSON properties or CSS variables. For example, a spacing token can
 appear in both formats without adding another writer.

@@ -1,7 +1,7 @@
 # Jeden promień w JSON i CSS
 
-Przykład wymaga wersji rozwojowej Regpick z `defineResource` i Node.js od
-22.13. Wydanie 0.43.0 nie zawiera tej funkcji.
+Przykład wymaga Regpick od wersji 0.44.0 i Node.js od 22.13. Funkcja
+`defineResource` jest eksperymentalna.
 
 Projekt włącza [lokalną wtyczkę](radius.mjs) i wskazuje po jednym dozwolonym
 pliku w [konfiguracji](regpick.config.json). Wtyczka przyjmuje liczbę całkowitą
@@ -11,16 +11,15 @@ sprawdź jego źródło.
 
 ## Uruchom w osobnym katalogu
 
-Po `npm ci` i `npm run build` w katalogu głównym repozytorium wykonaj w Bashu
-poniższe polecenia. Jeśli masz archiwum preview, możesz też skopiować zawartość
-tego przykładu do nowego projektu, zainstalować w nim archiwum i ustawić
-`cli="$PWD/node_modules/regpick/bin/regpick.js"` zamiast używać kodu repozytorium.
+W katalogu głównym repozytorium wykonaj w Bashu poniższe polecenia.
 
 ```bash
-cli="$PWD/bin/regpick.js"
 app=$(mktemp -d)
 cp examples/resource-plugin/* "$app/"
 cd "$app"
+npm init -y
+npm install --save-dev --save-exact regpick@0.44.0
+cli="$PWD/node_modules/regpick/bin/regpick.js"
 node "$cli" validate ./registry.json --offline
 node "$cli" add ./registry.json button card --offline --diff
 node "$cli" add ./registry.json button card --offline --yes

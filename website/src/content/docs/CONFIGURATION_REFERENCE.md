@@ -64,7 +64,7 @@ Components and generic files default to `src/components/ui`, icons to `src/compo
 | `install.overwritePolicy` | `"prompt"` | Ask about existing files on `add`, `"skip"` to keep them or `"overwrite"` to replace them. |
 | `install.packageManager` | `"auto"` | Detect from lockfiles, falling back to npm. Choose `"npm"`, `"pnpm"`, `"yarn"`, `"bun"` or a plugin name. |
 | `install.jsonTargets` | No files | Allow [individual JSON properties](/registry_format/#shared-json-properties) in these existing project files. |
-| `install.cssTargets` | No files | Allow native [resource definitions](#resource-definitions) to manage variables in these existing stylesheets. Development preview. |
+| `install.cssTargets` | No files | Allow native [resource definitions](#resource-definitions) to manage variables in these existing stylesheets. Experimental since 0.44.0. |
 | `install.allowOutsideProject` | `false` | Allow writes beyond the project root, including through linked directories. |
 
 With the default `"prompt"` policy, `add --yes` stops before writing any file if it finds a conflict. The explicit policies `"skip"` and `"overwrite"` still apply. Use `--overwrite` to override a skip policy after reviewing the diff.
@@ -147,7 +147,7 @@ dependencies, which can still be cached by the runtime.
 
 ### Resource definitions
 
-**Development preview.** The `defineResource` helper sets `apiVersion: 2` and
+**Experimental since 0.44.0.** The `defineResource` helper sets `apiVersion: 2` and
 `type: "resource"`. Register it alongside v1 sources and transforms. For a
 [registry declaration](/registry_format/#project-defined-resources) such as
 `acme:radius`, the project decides where that token belongs.

@@ -1,13 +1,27 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.43.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.44.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.44.0
+
+[Install 0.44.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.44.0) · [Release package](/releases/regpick-0.44.0.tgz) · [SHA-256](/releases/regpick-0.44.0.tgz.sha256) · [Compare with 0.43.0](https://github.com/akariworks-dev/regpick/compare/v0.43.0...v0.44.0)
+
+A native registry item can now declare a resource such as `acme:radius`. Each application decides how to map that token to a JSON property, a CSS variable or both.
+
+- Register a trusted `defineResource` plugin from `regpick/plugin` and allow its targets with `install.jsonTargets` and `install.cssTargets`.
+- Regpick checks the resolved values for conflicts, tracks shared ownership and preserves local edits. Changing the plugin version invalidates the affected approval.
+- Resource definitions use experimental Plugin API v2. Existing sources and transforms continue to use v1.
+
+Upgrade all consumers and CI jobs before adding `resources` to a registry. Versions through 0.43.0 can silently ignore this field. Plugins run with the permissions of your Node.js process.
+
+[Configure a resource definition](/configuration_reference/#resource-definitions) · [Declare a resource](/registry_format/#project-defined-resources)
+
 ## Regpick 0.43.0
 
-[Install 0.43.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.43.0) · [Release package](/releases/regpick-0.43.0.tgz) · [SHA-256](/releases/regpick-0.43.0.tgz.sha256) · [Compare with 0.42.0](https://github.com/akariworks-dev/regpick/compare/v0.42.0...v0.43.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.43.0) · [Release package](/releases/regpick-0.43.0.tgz) · [SHA-256](/releases/regpick-0.43.0.tgz.sha256) · [Compare with 0.42.0](https://github.com/akariworks-dev/regpick/compare/v0.42.0...v0.43.0)
 
 The engine uses explicit operations to set and remove shared CSS and JSON values. Setting a JSON property to `null` keeps the property in the document.
 
@@ -128,7 +142,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.43.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.44.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
 3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3, v4 for shared CSS variables or v5 for projects with JSON properties. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.

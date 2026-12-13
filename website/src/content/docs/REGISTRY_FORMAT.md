@@ -131,7 +131,7 @@ module whose filename matches an external item is reported separately in
 are outside the candidate digest. [Compare their revisions](/preview/#compare-external-revisions)
 in each project with Regpick 0.38.0 or later. Test the result with your own
 aliases, dependencies, TypeScript compiler and runtime tests. The
-[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.43.0/examples/ci#build-one-candidate-for-two-projects)
+[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.44.0/examples/ci#build-one-candidate-for-two-projects)
 shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources
@@ -179,7 +179,7 @@ You can also use a top-level array or a single component with `files`.
 | `registryDependencies` | Native catalogs use names in the same registry. Named shadcn sources resolve bare names to `@shadcn` and support qualified names. Missing dependencies and cycles block installation and updates. |
 | `files` | Source files for the component. |
 | `jsonProperties` | [Shared JSON properties](#shared-json-properties) in native registries since 0.42.0. |
-| `resources` | [Project-defined resources](#project-defined-resources) in native registries. Development preview. |
+| `resources` | [Project-defined resources](#project-defined-resources) in native registries. Experimental since 0.44.0. |
 
 Each file needs a `path`. Without inline `content` or a remote `url`, Regpick reads the file relative to the manifest. Set `target` to specify where it goes in the project. You can also [link to a separate component manifest](/how_to/#split-a-registry-into-component-manifests).
 
@@ -196,7 +196,7 @@ Use UTF-8. Invalid byte sequences stop installation or caching. A byte order mar
 
 ## Project-defined resources
 
-**Development preview.** Upgrade every application and CI job before adding
+**Experimental since 0.44.0.** Upgrade every application and CI job before adding
 `resources` to a registry. Versions through 0.43.0 can ignore this field.
 
 ```json
