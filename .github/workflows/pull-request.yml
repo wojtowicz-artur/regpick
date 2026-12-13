@@ -78,6 +78,11 @@ jobs:
           echo "EXTRA_PACKAGE_TESTS=pnpm yarn bun --examples" >> "$GITHUB_ENV"
       - name: Pack, install and test the public CLI and TypeScript API
         run: npm run test:package -- npm ${{ env.EXTRA_PACKAGE_TESTS }}
+      - name: Track and update an actual shadcn installation
+        if: runner.os == 'Linux' && matrix.node == 24
+        run: |
+          npm install --prefix "$RUNNER_TEMP/reference" --ignore-scripts --no-audit --no-fund shadcn@4.24.1
+          node scripts/test-shadcn.mjs "$RUNNER_TEMP/reference/node_modules/shadcn"
 
   docs:
     name: Documentation

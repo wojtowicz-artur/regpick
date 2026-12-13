@@ -71,6 +71,50 @@ it.each(["decline", "edit", "change lockfile"])(
   },
 );
 
+it("picks from the shadcn index before fetching built files and dependencies", async () => {
+  const write = (file: string, data: unknown) =>
+    writeFile(path.join(cwd, file), JSON.stringify(data));
+  await write("components.json", {
+    aliases: { components: "@/components", utils: "@/lib/utils" },
+    registries: { "@acme": "./{name}.json" },
+  });
+  await write("tsconfig.json", { compilerOptions: { paths: { "@/*": ["./src/*"] } } });
+  await write("registry.json", {
+    items: [
+      { name: "unavailable", type: "registry:style", css: { body: { color: "red" } } },
+      { name: "card", type: "registry:ui" },
+    ],
+  });
+  await write("card.json", {
+    name: "card",
+    type: "registry:ui",
+    files: [{ path: "card.tsx", content: "export const card=true" }],
+    registryDependencies: ["@acme/icon"],
+  });
+  await write("icon.json", {
+    name: "icon",
+    type: "registry:ui",
+    files: [{ path: "icon.tsx", content: "export const icon=true" }],
+  });
+  const prompt = createMockPrompt();
+  prompt.selectItems.mockImplementationOnce((items) => {
+    expect(items.map((item) => item.name)).toEqual(["@acme/unavailable", "@acme/card"]);
+    return Effect.succeed([items[1]]);
+  });
+  const result = await Effect.runPromise(
+    commandProgram(parseCliArgs(["add", "@acme", "--offline", "--dry-run", "--cwd", cwd])!).pipe(
+      Effect.provideService(PromptPort, prompt),
+      Effect.provide(createNodeFileSystemLive()),
+    ),
+  );
+  expect(prompt.selectItems).toHaveBeenCalledTimes(1);
+  expect(result).toMatchObject({
+    status: "preview",
+    components: [{ name: "@acme/icon" }, { name: "@acme/card" }],
+  });
+  expect(await readdir(cwd)).not.toContain("src");
+});
+
 it("rechecks package declarations changed during the install prompt before writing", async () => {
   const prompt = createMockPrompt();
   await writeFile(

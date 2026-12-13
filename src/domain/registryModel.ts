@@ -1,5 +1,6 @@
 import { appError, type AppError } from "@/core/errors.js";
 import { Effect, Schema as S } from "effect";
+import { shadcnImports } from "./namespaces.js";
 
 export const RegistryFileSchema = S.Struct({
   path: S.optionalKey(S.String),
@@ -32,6 +33,7 @@ export const RegistrySourceMetaSchema = S.Struct({
   originalSource: S.optionalKey(S.String),
   missingName: S.optionalKey(S.Boolean),
   unsupported: S.optionalKey(S.Array(S.String)),
+  shadcnImports: S.optionalKey(shadcnImports),
   pluginState: S.optionalKey(S.Record(S.String, S.Unknown)),
 });
 

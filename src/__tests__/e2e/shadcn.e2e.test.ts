@@ -153,6 +153,46 @@ it("uses the built files even for --all and can keep a dependency without fetchi
   await expect(cli("update", "card", "--check")).rejects.toThrow(/Cannot read @shadcn\/button/);
 });
 
+it("uses the batch to resolve shorthand imports and keeps them stable on a scoped update", async () => {
+  await write("components.json", { ...config, aliases: { ...config.aliases, ui: "~/blocks/ui" } });
+  const code = [
+    'import { Other } from "@/registry/design/other"',
+    'import { User } from "#registry/design/ui/user"',
+    'import { Card } from "#/components/ui/card"',
+    'import { Thing } from "@/components"',
+    'import { cn } from "cn"',
+  ].join("\n");
+  await write("r/first.json", ui("first", code));
+  await write("r/other.json", ui("other", "export const Other = 1"));
+  const one = await result("add", "@acme/first", "--diff");
+  expect(one.components[0].files.details[0].diff).toContain('from "~/blocks/other"');
+  await cli("add", "@acme/first", "@acme/other", "--yes");
+  const file = await read("src/blocks/ui/first.tsx");
+  expect(file).toBe(
+    [
+      'import { Other } from "~/blocks/ui/other"',
+      'import { User } from "~/blocks/ui/user"',
+      'import { Card } from "~/blocks/ui/card"',
+      'import { Thing } from "~/blocks"',
+      'import { cn } from "cn"',
+    ].join("\n"),
+  );
+  expect(await result("update", "@acme/first", "--check")).toMatchObject({ reason: "no_updates" });
+}, 15000);
+
+it("does not retarget an existing import after a separate installation", async () => {
+  await write("components.json", { ...config, aliases: { ...config.aliases, ui: "~/blocks/ui" } });
+  const code = 'import { Other } from "@/registry/design/other"';
+  await write("r/first.json", ui("first", code));
+  await write("r/other.json", ui("other", "export const Other = 1"));
+  await cli("add", "@acme/first", "--yes");
+  await cli("add", "@acme/other", "--yes");
+  expect(await result("update", "--check")).toMatchObject({ reason: "no_updates" });
+  await write("r/first.json", ui("first", code + "\nexport { Other }"));
+  await cli("update", "--yes");
+  expect(await read("src/blocks/ui/first.tsx")).toContain('from "~/blocks/other"');
+}, 15000);
+
 it("retains explicit registry:file targets in a block", async () => {
   await write("r/banner.json", {
     name: "banner",

@@ -47,6 +47,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       const manifest = yield* registry.loadManifest(source, {
         names: keys.map((key) => lockfile.components[key].name ?? key),
         retained,
+        importsFor: (name) => installed.get(name)?.record.shadcnImports,
         candidate,
       });
       const items = new Map(manifest.items.map((item) => [item.name, item]));

@@ -1,3 +1,10 @@
+import { Schema as S } from "effect";
+
+// Shorthand imports in shadcn can resolve differently for a single item
+// and a batch. Store the chosen alias key, never a path or source text.
+export const shadcnImports = S.Record(S.String, S.Literals(["components", "ui"]));
+export type ShadcnImports = typeof shadcnImports.Type;
+
 // All items in a components.json graph share the same source. The qualified
 // name is part of each record and each dependency edge (including @shadcn).
 export const componentsSource = "components://shadcn";

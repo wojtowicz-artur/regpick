@@ -1,3 +1,4 @@
+import { componentsSource } from "./namespaces.js";
 import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
 import type { JsxSuggestion } from "./models/results.js";
@@ -116,6 +117,7 @@ export function planComponent(
   const detached = (stored?.files ?? []).filter((old) => !paths.has(old.path)).map((f) => f.path);
   const record: ComponentLockItem = {
     ...stored,
+    ...(source === componentsSource && { shadcnImports: item.sourceMeta.shadcnImports }),
     name: item.name,
     source,
     version: item.version ?? stored?.version ?? "0.0.0",

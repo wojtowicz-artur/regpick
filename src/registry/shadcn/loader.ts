@@ -5,7 +5,7 @@ import { normalizeItem } from "@/domain/registryModel.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
 import type { ManifestRequest } from "../port.js";
 import { object, projectSettings, readDocument } from "./config.js";
-import { transformFile } from "./transform.js";
+import { transformFiles } from "./transform.js";
 
 function qualified(name: string, scope?: string) {
   if (isQualified(name)) return name;
@@ -114,7 +114,6 @@ export async function loadNamespacedRegistry(
         try {
           return {
             ...item,
-            files: item.files.map((file) => transformFile(file, layout)),
             registryDependencies: item.registryDependencies.map((dep) => qualified(dep, "@shadcn")),
           };
         } catch (error) {
@@ -137,7 +136,9 @@ export async function loadNamespacedRegistry(
   }
   return {
     source: request.indexOnly ? source : componentsSource,
-    items: [...items.values()],
+    items: layout
+      ? transformFiles([...items.values()], layout, request.importsFor)
+      : [...items.values()],
     roots: [...roots],
   };
 }

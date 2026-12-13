@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { shadcnImports } from "../namespaces.js";
 
 export const LOCKFILE_NAME = "regpick.lock.json";
 export const JOURNAL_NAME = ".regpick-journal.json";
@@ -21,6 +22,7 @@ function stateRecord<const Fields extends S.Struct.Fields>(fields: Fields) {
 const component = stateRecord({
   name: S.optional(S.NonEmptyString),
   portableBases: S.optional(S.Boolean),
+  shadcnImports: S.optional(shadcnImports),
   skippedPaths: S.optional(S.mutable(S.Array(S.NonEmptyString))),
   devDependencies: S.optional(S.mutable(S.Array(S.String))),
   registryDependencies: S.optional(S.mutable(S.Array(S.String))),

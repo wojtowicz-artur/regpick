@@ -1,6 +1,7 @@
 import path from "node:path";
+import { itemPattern, type ShadcnImports } from "@/domain/namespaces.js";
 import { rewriteSpecifiers } from "@/domain/moduleSpecifiers.js";
-import type { RegistryFile } from "@/domain/models/registry.js";
+import type { RegistryFile, RegistryItem } from "@/domain/models/registry.js";
 import { safeRelative, type ShadcnLayout } from "./config.js";
 
 const groups = {
@@ -32,22 +33,34 @@ function resolveTarget(file: RegistryFile, layout: ShadcnLayout) {
   return path.posix.join(layout.directory(group), path.posix.basename(file.path!));
 }
 
-function rewrite(value: string, { aliases }: ShadcnLayout) {
-  if (value === "cn" || value === "@/lib/utils" || /^@\/registry\/[^/]+\/lib\/utils$/.test(value))
+function rewrite(
+  specifier: string,
+  { aliases }: ShadcnLayout,
+  builtIn: boolean,
+  shorthand: (name: string) => "ui" | "components",
+) {
+  const value = specifier.replace(/^#registry(?=\/|$)/, "@/registry").replace(/^#\//, "@/");
+  if (
+    (builtIn && value === "cn") ||
+    value === "@/lib/utils" ||
+    /^@\/registry\/[^/]+\/lib\/utils$/.test(value)
+  )
     return aliases.utils;
+  if (/^@\/registry(?:\/[^/]+)?$/.test(value)) return aliases.components;
   const registry = value.match(/^@\/registry\/[^/]+\/(?:blocks\/[^/]+\/)?(.+)$/);
   let name = registry?.[1] ?? (value.startsWith("@/") ? value.slice(2) : undefined);
-  if (!name) return value;
-  if (name.startsWith("components/ui/")) name = name.slice("components/".length);
+  if (!name) return specifier;
+  if (name === "components/ui" || name.startsWith("components/ui/"))
+    name = name.slice("components/".length);
   for (const key of Object.values(groups)) {
-    if (name.startsWith(key + "/")) return aliases[key] + name.slice(key.length);
+    if (name === key || name.startsWith(key + "/")) return aliases[key] + name.slice(key.length);
   }
-  if (registry && !name.includes("/")) return aliases.ui + "/" + name;
+  if (registry && itemPattern.test(name)) return aliases[shorthand(name)] + "/" + name;
   if (registry) throw new Error("Unsupported registry import " + value + ".");
-  return value;
+  return specifier;
 }
 
-export function transformFile(file: RegistryFile, layout: ShadcnLayout) {
+function prepareFile(file: RegistryFile, layout: ShadcnLayout) {
   if (!file.path || !safeRelative(file.path) || typeof file.content !== "string" || file.url)
     throw new Error(
       "Expected an inline file with path and content. Use a built registry item, not the registry index.",
@@ -57,10 +70,67 @@ export function transformFile(file: RegistryFile, layout: ShadcnLayout) {
     /^(?:\.env(?:\..*)?|\.npmrc|package\.json|components\.json)$/i.test(path.posix.basename(target))
   )
     throw new Error("Unsupported shadcn configuration target " + target + ".");
-  let content = file.content;
-  if (/\.[cm]?[jt]sx?$/i.test(target)) {
-    if (!layout.rsc) content = content.replace(/^(['"])use client\1;?[ \t]*(?:\r?\n\s*|$)/, "");
-    content = rewriteSpecifiers(content, target, (value) => rewrite(value, layout));
+  return { ...file, target, content: file.content };
+}
+
+function withinItem<T>(item: RegistryItem, action: () => T) {
+  try {
+    return action();
+  } catch (error) {
+    throw new Error(
+      "Cannot plan " +
+        item.name +
+        ". " +
+        (error instanceof Error ? error.message : "Check its files."),
+    );
   }
-  return { ...file, target, content };
+}
+
+// Resolve the complete set of targets before transforming any import. Otherwise
+// imports can depend on the order in which the requests happened to finish.
+export function transformFiles(
+  items: RegistryItem[],
+  layout: ShadcnLayout,
+  importsFor?: (name: string) => ShadcnImports | undefined,
+) {
+  const planned = items.map((item) =>
+    withinItem(item, () => ({
+      ...item,
+      files: item.files.map((file) => prepareFile(file, layout)),
+    })),
+  );
+  const targets = new Set(planned.flatMap((item) => item.files.map((file) => file.target)));
+  return planned.map((item) =>
+    withinItem(item, () => {
+      const saved = importsFor?.(item.name);
+      const chosen = new Map<string, "ui" | "components">();
+      const shorthand = (name: string) => {
+        // Preserve the choice on selective updates. A later installation
+        // or a different selection must not silently change the import.
+        const current = saved && Object.hasOwn(saved, name) ? saved[name] : undefined;
+        const prefix = layout.directory("ui") + "/" + name;
+        const sibling =
+          layout.aliases.ui === layout.aliases.components + "/ui" &&
+          [".tsx", ".ts", ".jsx", ".js"].some((extension) => targets.has(prefix + extension));
+        const key = current ?? (sibling ? "ui" : "components");
+        chosen.set(name, key);
+        return key;
+      };
+      const files = item.files.map((file) => {
+        const { target } = file;
+        if (!/\.[cm]?[jt]sx?$/i.test(target)) return file;
+        const source = layout.rsc
+          ? file.content
+          : file.content.replace(/^(['"])use client\1;?[ \t]*(?:\r?\n\s*|$)/, "");
+        const content = rewriteSpecifiers(source, target, (value) =>
+          rewrite(value, layout, item.name.startsWith("@shadcn/"), shorthand),
+        );
+        return { ...file, content };
+      });
+      const sourceMeta = chosen.size
+        ? { ...item.sourceMeta, shadcnImports: Object.fromEntries(chosen) }
+        : item.sourceMeta;
+      return { ...item, files, sourceMeta };
+    }),
+  );
 }

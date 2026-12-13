@@ -7,7 +7,7 @@ import {
   resolveInstallItems,
 } from "@/domain/addPlan.js";
 import type { AddFlags, AddIntent, InstallPlan } from "@/domain/models/index.js";
-import { isQualified } from "@/domain/namespaces.js";
+import { namespacePattern } from "@/domain/namespaces.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -20,15 +20,21 @@ export const loadSelection = (intent: AddIntent) =>
     const prompt = yield* PromptPort;
     const config = yield* ConfigTag;
     const source = resolveRegistrySource(intent.source, config.registry.sources);
-    const manifest = yield* registry.loadManifest(source, { names: intent.flags.components });
+    let names = intent.flags.components;
+    if (namespacePattern.test(source) && !intent.flags.all && !names?.length) {
+      // Let the user pick from the lightweight index. A broken or unsupported
+      // item must not prevent installing a different one from the same catalog.
+      const index = yield* registry.loadManifest(source, { indexOnly: true });
+      const picked = yield* prompt.selectItems(index.items, intent);
+      if (!picked.length) return { source, items: [], roots: [] };
+      names = picked.map((item) => item.name);
+    }
+    const manifest = yield* registry.loadManifest(source, { names });
     const requested = manifest.roots && new Set(manifest.roots);
     const available = requested
       ? manifest.items.filter((item) => requested.has(item.name))
       : manifest.items;
-    const explicit =
-      requested && (intent.flags.all || intent.flags.components?.length || isQualified(source))
-        ? available
-        : yield* selectItemsFromFlags(available, intent.flags);
+    const explicit = requested ? available : yield* selectItemsFromFlags(available, intent.flags);
     const selection = explicit ?? (yield* prompt.selectItems(available, intent));
     const items = yield* resolveInstallItems(selection, manifest);
     return { source: manifest.source, items, roots: selection };

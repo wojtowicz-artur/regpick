@@ -1,7 +1,7 @@
 // Optional interoperability test. Install the reference CLI outside this project
 // so its engine requirements never become Regpick's minimum Node version.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ if (!process.argv[2]) throw new Error("Pass the installed shadcn package directo
 const shadcn = resolve(process.argv[2]);
 const reference = JSON.parse(await readFile(join(shadcn, "package.json"), "utf8"));
 assert.equal(reference.name, "shadcn");
-const regpick = resolve("bin/regpick.js");
+const regpick = resolve(process.argv[3] ?? ".", "bin/regpick.js");
 const root = await mkdtemp(join(tmpdir(), "regpick-interoperability-"));
 const cwd = join(root, "consumer");
 const run = execa({
@@ -103,7 +103,7 @@ try {
   await write(button, customized);
   await write("r/button.json", item(44, 3));
   const pkg = await read("package.json");
-  const args = ["track", "@brand/button", "--from", originalCommit, "--offline"];
+  const args = ["track", "@brand/button", "--from", originalCommit, "--portable", "--offline"];
   const proof = JSON.parse(await cli(...args, "--dry-run", "--json"));
   assert.equal(proof.status, "ready");
   assert.deepEqual(
@@ -112,7 +112,28 @@ try {
   );
   await cli(...args, "--yes");
   assert.equal(await read(button), customized);
-  await cli("update", "button", "--merge", "--yes", "--offline");
+  // Confirm a teammate can verify and apply the same reviewed plan even
+  // after the installer has removed all of its local cache entries.
+  await cli("cache", "clean", "--yes");
+  const sibling = join(root, "review");
+  await cp(cwd, sibling, { recursive: true, filter: (file) => file !== join(cwd, ".git") });
+  const update = ["update", "button", "--merge", "--offline"];
+  const preview = [...update, "--diff", "--json"];
+  const plan = JSON.parse(await cli(...preview));
+  assert.match(plan.planId, /^[0-9a-f]{64}$/);
+  assert.equal(plan.components[0].files.details[0].action, "merge");
+  const other = await execa(process.execPath, [regpick, ...preview], {
+    cwd: sibling,
+    env: { REGPICK_CACHE_DIR: join(root, "empty"), CI: "1" },
+  });
+  assert.deepEqual(JSON.parse(other.stdout), plan);
+  const approved = [...update, "--expect-plan", plan.planId, "--yes"];
+  await write("r/button.json", item(48, 3));
+  await assert.rejects(cli(...approved), /no longer matches --expect-plan/);
+  assert.equal(await read(button), customized);
+  assert.equal(await read(focus), "export const spacing = 2\n");
+  await write("r/button.json", item(44, 3));
+  await cli(...approved);
   assert.equal(await read(button), customized.replace("40", "44"));
   assert.equal(await read(focus), "export const spacing = 3\n");
   assert.equal(await read("package.json"), pkg);
@@ -123,7 +144,7 @@ try {
   console.log(
     "Verified shadcn " +
       reference.version +
-      " install, Git adoption, two-file merge and clean repeat.",
+      " install, Git adoption, portable review, stale plan rejection, two-file merge and clean repeat.",
   );
 } finally {
   await rm(root, { force: true, recursive: true });

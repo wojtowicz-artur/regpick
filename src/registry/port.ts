@@ -1,3 +1,4 @@
+import type { ShadcnImports } from "@/domain/namespaces.js";
 import type { RegistryError } from "@/core/errors.js";
 import type { Registry, RegistryFile, RegistryItem } from "@/domain/models/registry.js";
 import { Context, Effect } from "effect";
@@ -5,6 +6,7 @@ import { Context, Effect } from "effect";
 export type ManifestRequest = {
   names?: readonly string[];
   retained?: ReadonlySet<string>;
+  importsFor?: (name: string) => ShadcnImports | undefined;
   indexOnly?: boolean;
   candidate?: { registry: string; items: ReadonlyMap<string, unknown> };
 };
