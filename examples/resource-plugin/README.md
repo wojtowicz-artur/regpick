@@ -18,7 +18,7 @@ app=$(mktemp -d)
 cp examples/resource-plugin/* "$app/"
 cd "$app"
 npm init -y
-npm install --save-dev --save-exact regpick@0.45.0
+npm install --save-dev --save-exact regpick@0.45.1
 cli="$PWD/node_modules/regpick/bin/regpick.js"
 node "$cli" validate ./registry.json --offline
 node "$cli" add ./registry.json button card --offline --diff

@@ -30,7 +30,7 @@
     "ui-components"
   ],
   "license": "MIT",
-  "author": "",
+  "author": "AKARI Works (https://akariworks.dev/)",
   "bin": {
     "regpick": "bin/regpick.js"
   },
