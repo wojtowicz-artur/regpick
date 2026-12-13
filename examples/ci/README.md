@@ -252,3 +252,45 @@ Regpick can load executable configuration and plugins. Keep secrets out of
 untrusted pull requests. Verify that sharing the counts and the candidate hash
 is appropriate for your projects. A digest identifies bytes and does not
 authenticate the sender.
+
+## Compare plugin versions
+
+This development branch adds optional provenance to update previews, including
+components that are already current. Run the following in each application
+using a local build of this branch.
+
+```js
+import { openProject } from "regpick";
+import { reviewProvenance, summarizeProvenance } from "regpick/review";
+
+const plan = await openProject({ cwd: process.cwd() }).plan({ kind: "update" });
+if (!("view" in plan)) throw new Error("Review the update locally");
+const origins = reviewProvenance(plan.view);
+const artifact = summarizeProvenance(plan.view);
+if (!origins || !artifact) throw new Error("Missing provenance");
+console.log(JSON.stringify(artifact));
+```
+
+Keep `origins` local. It lists registry sources, adapter names, incoming component
+versions and the versioned plugins used during planning. Each transform records
+whether it changed its input. Resource plugins identify their output targets
+without copying values. The report describes this resolution, including
+unchanged components. It cannot reconstruct a plugin removed since installation.
+
+Collect only the redacted artifacts in the same project order as your roster.
+Pass `undefined` for each missing job.
+
+```js
+import { comparePluginVersions, pluginId } from "regpick/review";
+
+const result = comparePluginVersions([webArtifact, adminArtifact]);
+if (result.differentPluginIds.includes(pluginId("acme:radius")))
+  console.error("Check the radius definition in both projects");
+if (!result.ok) throw new Error(JSON.stringify(result));
+```
+
+The comparator matches shared names by SHA-256 and compares plugin type, API
+version and declared version. Missing or invalid artifacts appear in
+`incomplete` by zero-based index. Different plugin sets are allowed. Hashes
+can be guessed for common names. Share them only with trusted reviewers.
+Run this check alongside the existing candidate and doctor checks.

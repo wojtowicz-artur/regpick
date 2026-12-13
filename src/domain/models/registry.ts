@@ -4,7 +4,7 @@ import type {
   RegistrySourceMeta,
 } from "../registryModel.js";
 import type { CssVariable } from "./state.js";
-import type { ExternalDependency } from "./results.js";
+import type { ExternalDependency, PluginUse } from "./results.js";
 import type { shadcnVariants } from "../namespaces.js";
 
 // The SDK accepts optional inputs for fields that the decoder supplies by default.
@@ -18,6 +18,7 @@ export type RegistryItem = Omit<
   Pick<typeof RegistryItemSchema.Type, "type"> & {
     name: string;
     files: RegistryFile[];
+    resourceOrigins?: readonly Extract<PluginUse, { type: "resource" }>[];
     cssVariables?: readonly Omit<CssVariable, "managed">[];
     sourceMeta: Partial<RegistrySourceMeta> & Record<string, unknown>;
   };

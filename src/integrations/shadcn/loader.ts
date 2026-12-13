@@ -83,7 +83,7 @@ export async function loadNamespacedRegistry(
         if (!layout) return item;
         const { cssVars, ...ready } = installableItem(item);
         if (!cssVars) return ready;
-        const path = settings.cssPath();
+        const path = settings.cssPath(!!cssVars.theme);
         return {
           ...ready,
           cssVariables: declarations(cssVars).map((variable) => ({ path, ...variable })),

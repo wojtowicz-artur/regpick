@@ -53,3 +53,36 @@ it("checks both directions of whole-file and fragment collisions", () => {
   for (const index of [indexResources(full, parts), indexResources(parts, full)])
     expect(ownershipConflict(index, locations)?.message).toContain("entire file is owned by theme");
 });
+
+it("rejects duplicated claims from one file owner and aliases across snapshots", () => {
+  const locations = new Map([
+    ["first", "/app/file"],
+    ["alias", "/app/file"],
+  ]);
+  const duplicate = state({
+    card: { installedAt: "", files: [{ path: "first" }, { path: "first" }] },
+  });
+  expect(ownershipConflict(indexResources(duplicate, duplicate), locations)?.message).toContain(
+    "Multiple registry files",
+  );
+  const index = indexResources(state({ card: file("first") }), state({ card: file("alias") }));
+  expect(ownershipConflict(index, locations)?.message).toContain("Multiple resource paths");
+});
+
+it("rejects shared documents reached under two logical names", () => {
+  const alias = {
+    ...tokens,
+    cssVariables: tokens.cssVariables!.map((v) => ({ ...v, path: "alias.css" })),
+  };
+  const locations = new Map([
+    ["globals.css", "/src/globals.css"],
+    ["alias.css", "/src/globals.css"],
+  ]);
+  for (const [before, after] of [
+    [state({ a: tokens }), state({ a: alias })],
+    [state({}), state({ a: tokens, b: alias })],
+  ])
+    expect(ownershipConflict(indexResources(before, after), locations)?.message).toContain(
+      "Multiple resource paths",
+    );
+});

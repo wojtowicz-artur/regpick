@@ -223,7 +223,19 @@ The CLI JSON preview and the project API's `view` expose an optional `cssVariabl
 
 `track` requires matching declarations in the working tree, including when you supply a Git commit for component files. It never writes CSS. If an incoming revision conflicts with a local value, both `--overwrite` and `--merge` stop. Review the declaration manually. A final removal only deletes a declaration created by Regpick whose text still matches the recorded value and formatting.
 
-The adapter accepts simple names without the leading `--` and a restricted set of values such as `8px`, `var(--space)` and `oklch(0.7 0.1 120 / 50%)`. It rejects URLs, injected declarations, duplicate or nested target blocks, linked stylesheets and files already owned as a whole. It does not interpret arbitrary `css` rules, `cssVars.theme`, theme items or CSS in native registry manifests.
+The adapter accepts simple names without the leading `--` and a restricted set of values such as `8px`, `var(--space)` and `oklch(0.7 0.1 120 / 50%)`. It rejects URLs, injected declarations, duplicate or nested target blocks, linked stylesheets and files already owned as a whole. It does not interpret arbitrary `css` rules, theme items or CSS in native registry manifests.
+
+### Tailwind v4 theme tokens (development branch)
+
+Use a build of this branch in every application and CI job before enabling this feature. Regpick 0.44.0 cannot read claims with the new selector or color functions. The lockfile version still follows the types of managed resources.
+
+With `tailwind.config` set to `""` in `components.json`, a shadcn item can include the following map alongside its light and dark tokens.
+
+```json
+{ "cssVars": { "theme": { "color-card": "var(--card)", "radius-card": "8px" } } }
+```
+
+Start with exactly one top-level `@theme {}` or `@theme inline {}` in the configured stylesheet. Regpick preserves the block mode and reports both forms as `@theme`. A native resource plugin can also target `selector: "@theme"` in an allowed stylesheet. Only declarations and comments are supported inside the block. The editor rejects multiple blocks, nested rules and other parameters. Values can use `light-dark()` and `color-mix()` within the existing restricted grammar.
 
 ## Remove components
 

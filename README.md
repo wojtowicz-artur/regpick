@@ -156,6 +156,8 @@ value created by Regpick. Projects with JSON claims use lockfile v5.
 
 Named shadcn registries can supply `cssVars.light` and `cssVars.dark` for
 existing `:root` and `.dark` blocks in the project's `tailwind.css` file.
+The development branch also maps `cssVars.theme` to an existing Tailwind v4
+`@theme` or `@theme inline` block. Upgrade all consumers before using it.
 Preview with `regpick add @acme/button --diff`. If two items require the
 same value, the preview shows one declaration and both owners. Conflicting
 requirements stop the plan. Removing the last owner deletes only an unchanged

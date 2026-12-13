@@ -322,6 +322,9 @@ it("binds the extension version and defers packages only for an offline plan", a
     (await cli("update", "card", "other", "--json", "--diff", "--offline")).stdout,
   );
   expect(preview.planId).not.toBe(plan.ref.planId);
+  expect(preview.provenance[0].plugins).toMatchObject([
+    { type: "file-transform", name: "banner", version: "2", changed: false },
+  ]);
   const writer = openWriter({ cwd, offline: true });
   expect(await writer.apply(plan.ref, consent)).toEqual({ status: "stale" });
   const reviewed = ready(await project.plan(request));

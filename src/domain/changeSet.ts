@@ -1,7 +1,7 @@
 import { componentsSource, type ShadcnTransform } from "./namespaces.js";
 import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
-import type { JsxSuggestion } from "./models/results.js";
+import type { JsxSuggestion, PluginUse } from "./models/results.js";
 import type { MergeIssue } from "./merge.js";
 import type { ComponentLockItem, RegpickLockfile } from "./models/state.js";
 import type { RegistryItem } from "./models/registry.js";
@@ -21,6 +21,7 @@ export type PreparedFile = {
   before: Snapshot;
   shadcnTransform?: ShadcnTransform;
   needsInstallationCommit?: boolean;
+  transforms?: readonly Extract<PluginUse, { type: "file-transform" }>[];
 };
 type FileAction = "create" | "replace" | "preserve" | "sync" | "conflict";
 export type FileChange = PreparedFile & { mergeIssue?: MergeIssue; suggestion?: JsxSuggestion } & (
@@ -34,6 +35,7 @@ export function plannedContent(file: FileChange) {
   return file.action === "merge" ? file.mergedContent : file.content;
 }
 export type ComponentChange = {
+  sourcePlugin?: Extract<PluginUse, { type: "source" }>;
   source: string;
   item: RegistryItem;
   files: FileChange[];

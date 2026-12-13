@@ -231,7 +231,7 @@ async function installPackage() {
     import {createRegpick, defineConfig, type RegpickPlugin, type RegpickConfigInput, type RegpickResult, type RegpickResponse} from "regpick";
     import {openProject} from "regpick";
     import {openWriter} from "regpick/write";
-    import {defineSource, defineTransform, defineResource, type ResourceDefinition, type ResourceClaim, type ResourceInput} from "regpick/plugin";
+    import {testResource, testSource, testTransform, defineSource, defineTransform, defineResource, type ResourceDefinition, type ResourceClaim, type ResourceInput} from "regpick/plugin";
     const resource:ResourceDefinition = defineResource({
       name:"acme:radius",version:"1",
       resolve({value,component}: ResourceInput): ResourceClaim[] {
@@ -242,6 +242,15 @@ async function installPackage() {
       }
     });
     const v2:2=resource.apiVersion;
+    const claims: Promise<readonly ResourceClaim[]> = testResource(resource, {component:"button", value:8});
+    const names: Promise<readonly string[]> = testSource(defineSource({
+      name:"demo",version:"1",scheme:"acme",load:async()=>"[]"
+    }),{locator:"acme://test"});
+    const output: Promise<string|null> = testTransform(defineTransform({
+      name:"demo",version:"1",transform:()=>null
+    }),{component:"button",path:"a.ts",content:""});
+    // @ts-expect-error Resource fixtures require a scalar.
+    testResource(resource,{component:"button",value:[]});
     // @ts-expect-error Definitions cannot create commands.
     const unsafe:ResourceClaim={kind:"command",command:"run"};
     defineConfig({install:{jsonTargets:["tokens.json"],cssTargets:["theme.css"]},plugins:[
@@ -306,6 +315,11 @@ async function installPackage() {
     const tracking:RegpickResponse<"track">=await client.planTracking({registry:"ui",components:["button"],from:"HEAD",portable:true});
     const {reviewTable,summarizeUpdate,summarizeProject,summarizeCandidate} = await import("regpick/review");
     const preview=await client.planUpdate({registry:"@demo",candidate:"release.json"});
+    const {reviewProvenance, summarizeProvenance, comparePluginVersions, pluginId} = await import("regpick/review");
+    for (const component of reviewProvenance(preview) ?? [])
+      for (const plugin of component.plugins) pluginId(plugin.name);
+    const provenance: import("regpick/review").ProvenanceSummary | undefined = summarizeProvenance(preview);
+    comparePluginVersions([provenance]);
     const safe:import("regpick/review").CandidateSummary=summarizeCandidate(preview,await client.doctor());
     const comparison=reviewTable([{project:"web",owner:"Team",summary:safe}],undefined,{requireExternalRevisions:true});
     const count: number|undefined = comparison.external?.different;
@@ -510,6 +524,8 @@ async function testJsonProperties() {
 async function testResourcePlugin() {
   const cwd = path.join(consumer, "resource-plugin");
   await cp("examples/resource-plugin", cwd, { recursive: true });
+  await cp("examples/plugin-contracts.mjs", path.join(consumer, "plugin-contracts.mjs"));
+  await execa(process.execPath, ["plugin-contracts.mjs"], { cwd: consumer });
   const read = (file) => readFile(path.join(cwd, file), "utf8");
   const cli = (...args) => execa(bin, args, { cwd });
   const json = await read("tokens.json");
@@ -522,6 +538,24 @@ async function testResourcePlugin() {
   for (const item of registry.items) item.resources[0].value = 12;
   await writeJson(path.join(cwd, "registry.json"), registry);
   const plan = JSON.parse((await cli("update", "--offline", "--diff", "--json")).stdout);
+  await execa(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import assert from "node:assert/strict";
+    import {reviewProvenance, summarizeProvenance, comparePluginVersions} from "regpick/review";
+    const view=JSON.parse(process.argv[1]);
+    assert.equal(reviewProvenance(view)[0].plugins[0].name,"acme:radius");
+    const artifact=summarizeProvenance(view);
+    assert.equal(artifact.plugins.length,1);
+    assert.equal(comparePluginVersions([artifact,artifact]).ok,true);
+  `,
+      JSON.stringify(plan),
+    ],
+    { cwd },
+  );
   assert.equal(plan.jsonProperties[0].action, "replace");
   assert.equal(plan.cssVariables[0].action, "replace");
   await cli("update", "--offline", "--yes", "--expect-plan", plan.planId);

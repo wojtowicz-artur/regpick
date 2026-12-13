@@ -64,6 +64,11 @@ export const prepareChanges = (
         plannedWrites.map((write) => write.absoluteTarget),
       )).snapshots;
     const byItem = yield* prepareFiles({ ...plan, plannedWrites }, flags.cwd, snapshots, installed);
+    const sources = new Map(
+      (yield* ConfigTag).plugins
+        .filter((plugin) => plugin.type === "source")
+        .map((plugin) => ["source:" + plugin.name, plugin]),
+    );
     const changes: ComponentChange[] = [];
     for (const item of plan.selectedItems) {
       const change = planComponent(
@@ -75,6 +80,14 @@ export const prepareChanges = (
         command === "track" ? "add" : command,
         Boolean(flags.overwrite),
       );
+      const adapter = sources.get(item.sourceMeta.type ?? "");
+      if (adapter && item.sourceMeta.originalSource?.startsWith(adapter.scheme + "://"))
+        change.sourcePlugin = {
+          type: adapter.type,
+          apiVersion: adapter.apiVersion,
+          name: adapter.name,
+          version: adapter.version,
+        };
       // Tracking never converts or writes bases for an existing component.
       if (command === "track" && change.previous) {
         changes.push(change);

@@ -1,3 +1,4 @@
+import { runTransform } from "@/domain/transform.js";
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { PluginError, ValidationError } from "@/core/errors.js";
@@ -71,19 +72,13 @@ export const prepareFiles = (
     for (const [index, { item, relativeTarget, absoluteTarget }] of plan.plannedWrites.entries()) {
       const file = files[index];
       let content = file.content;
+      const applied: NonNullable<PreparedFile["transforms"]>[number][] = [];
       for (const plugin of transforms) {
         const result = yield* Effect.tryPromise({
           try: async () => {
             if (plugin.type === "transform")
               return plugin.transform(content, absoluteTarget, { cwd, config });
-            const value = await plugin.transform({
-              content,
-              path: relativeTarget,
-              component: item.name,
-            });
-            if (value !== null && typeof value !== "string")
-              throw new Error("Invalid transform result.");
-            return value;
+            return runTransform(plugin, { content, path: relativeTarget, component: item.name });
           },
           catch: (cause) =>
             new PluginError({
@@ -94,11 +89,21 @@ export const prepareFiles = (
               cause,
             }),
         });
+        if (plugin.type === "file-transform")
+          applied.push({
+            type: plugin.type,
+            apiVersion: plugin.apiVersion,
+            name: plugin.name,
+            version: plugin.version,
+            path: relativeTarget,
+            changed: result != null && result !== content,
+          });
         if (result != null) content = result;
       }
       const records = filesByItem.get(item.name) ?? [];
       records.push({
         ...file,
+        ...(applied.length && { transforms: applied }),
         id: absoluteTarget,
         path: relativeTarget,
         hash: computeHash(content),

@@ -45,7 +45,7 @@ export type ResourceClaim =
   | {
       readonly kind: "css-variable";
       readonly path: string;
-      readonly selector: ":root" | ".dark";
+      readonly selector: ":root" | ".dark" | "@theme";
       readonly name: string;
       readonly value: string;
     };
@@ -54,4 +54,10 @@ export type ResourceClaim =
 export type ResourceDefinition = Extension<2> & {
   readonly type: "resource";
   resolve(input: ResourceInput): readonly ResourceClaim[] | Promise<readonly ResourceClaim[]>;
+};
+
+export type SourceFixture = {
+  readonly locator: string;
+  /** Exact responses for getText. No requests are sent by the host. */
+  readonly responses?: Readonly<Record<string, string>>;
 };

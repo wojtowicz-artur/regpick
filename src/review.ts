@@ -33,3 +33,11 @@ export function reviewTable(
     }),
   };
 }
+
+export {
+  pluginId,
+  reviewProvenance,
+  summarizeProvenance,
+  comparePluginVersions,
+  type ProvenanceSummary,
+} from "./review/provenance.js";
