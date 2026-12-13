@@ -18,6 +18,7 @@ const options = {
   force: { type: "boolean", short: "f" },
   overwrite: { type: "boolean" },
   "save-base": { type: "boolean" },
+  portable: { type: "boolean" },
   from: { type: "string" },
   merge: { type: "boolean" },
   registry: { type: "string" },
@@ -33,6 +34,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   status: ["json"],
   add: [
     "save-base",
+    "portable",
     "cache",
     "offline",
     "dry-run",
@@ -44,7 +46,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
     "components",
     "json",
   ],
-  track: ["from", "dry-run", "diff", "json", "yes", "offline", "cache"],
+  track: ["portable", "from", "dry-run", "diff", "json", "yes", "offline", "cache"],
   init: ["yes", "force"],
   list: ["cache", "offline", "json"],
   validate: ["cache", "offline", "json"],
@@ -52,6 +54,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   pack: ["force"],
   update: [
     "save-base",
+    "portable",
     "merge",
     "cache",
     "offline",
@@ -104,7 +107,8 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
   const network = { cache: values.cache, offline: values.offline };
   const preview = {
     ...network,
-    saveBase: values["save-base"] || values.merge,
+    saveBase: values["save-base"] || values.merge || values.portable,
+    portable: values.portable,
     json,
     dryRun: values["dry-run"] || values.diff || values.check,
     diff: values.diff,
@@ -159,6 +163,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
           yes,
           json,
           from: values.from,
+          portable: values.portable,
           components: [...new Set(rest)],
           ...network,
           dryRun: preview.dryRun,

@@ -33,6 +33,7 @@ export const previewInstallation = (
         name: item.name,
         source,
         currentVersion: change.previous?.version ?? null,
+        ...(change.record.portableBases && { portableBases: true }),
         availableVersion: item.version ?? null,
         ...(change.registryDependencies && { registryDependencies: change.registryDependencies }),
         files,

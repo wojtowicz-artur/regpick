@@ -48,6 +48,7 @@ Options:
   --exclude=a,b,c        Keep installed components at their current versions (repeatable)
   --overwrite            Replace conflicting files even when configured to skip
   --from=<commit>        Verify existing files at the original installation commit
+  --portable             Save verified registry originals in .regpick/bases for the team
   --save-base            Store registry files for future merges on add or update
   --merge                Merge independent edits during update (implies --save-base)
   --cache                Cache registry responses and revalidate stale entries

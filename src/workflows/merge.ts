@@ -3,6 +3,7 @@ import { computeHash } from "@/core/hash.js";
 import type { ComponentChange, FileChange } from "@/domain/changeSet.js";
 import type { MergeIssue } from "@/domain/merge.js";
 import { createProjectCache } from "@/execution/cache.js";
+import { readPortableBase, writePortableBase } from "@/execution/portableBases.js";
 import { useCache } from "./cache.js";
 import { readPlannedFile } from "./diff.js";
 
@@ -21,26 +22,38 @@ export function describeFile(file: { path: string; mergeIssue?: MergeIssue }) {
 
 // Save only the post-transform registry content corresponding to a tracked
 // hash. Never populate a missing base with the user's working copy.
-export const saveBases = (cwd: string, changes: readonly ComponentChange[]) =>
+export const saveBases = (
+  cwd: string,
+  changes: readonly ComponentChange[],
+  includePrivate = true,
+) =>
   Effect.gen(function* () {
-    const cache = yield* useCache(async () => createProjectCache(cwd));
-    const bases = new Map<string, string>();
+    const portable = new Map<string, string>();
+    const local = new Map<string, string>();
     for (const change of changes) {
+      const entries = change.record.portableBases ? portable : local;
+      if (entries === local && !includePrivate) continue;
       const tracked = new Map(change.record.files.map((file) => [file.path, file.hash]));
       for (const file of change.files)
-        if (tracked.get(file.path) === file.hash) bases.set(file.hash, file.content);
+        if (tracked.get(file.path) === file.hash) entries.set(file.hash, file.content);
     }
-    yield* Effect.forEach(
-      bases,
-      ([hash, content]) => useCache(() => cache.write("base", hash, content)),
-      { concurrency: 8, discard: true },
-    );
-    return bases.size;
+    if (local.size) {
+      const cache = yield* useCache(async () => createProjectCache(cwd));
+      yield* Effect.forEach(
+        local,
+        ([hash, content]) => useCache(() => cache.write("base", hash, content)),
+        { concurrency: 8, discard: true },
+      );
+    }
+    yield* Effect.forEach(portable, ([hash, content]) => writePortableBase(cwd, hash, content), {
+      concurrency: 8,
+      discard: true,
+    });
+    return local.size + portable.size;
   });
 
 export const mergeUpdates = (cwd: string, changes: ComponentChange[]) =>
   Effect.gen(function* () {
-    const cache = yield* useCache(async () => createProjectCache(cwd));
     const result: ComponentChange[] = [];
     for (const change of changes) {
       const previous = new Map(change.previous?.files.map((file) => [file.path, file]));
@@ -56,7 +69,11 @@ export const mergeUpdates = (cwd: string, changes: ComponentChange[]) =>
           continue;
         }
         const hash = old.hash;
-        const base = hash ? yield* useCache(() => cache.read("base", hash)) : undefined;
+        const base = !hash
+          ? undefined
+          : change.previous?.portableBases
+            ? yield* readPortableBase(cwd, hash)
+            : yield* useCache(() => createProjectCache(cwd).read("base", hash));
         if (base === undefined || computeHash(base) !== hash) {
           files.push({ ...file, mergeIssue: "missing_base" });
           continue;

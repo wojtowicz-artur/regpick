@@ -174,7 +174,9 @@
               "type": "string",
               "enum": [
                 "missing_file",
-                "unknown_hash"
+                "unknown_hash",
+                "missing_portable_base",
+                "invalid_portable_base"
               ]
             },
             "component": {
@@ -325,6 +327,9 @@
               "type": "null"
             }
           ]
+        },
+        "portableBases": {
+          "type": "boolean"
         },
         "availableVersion": {
           "anyOf": [

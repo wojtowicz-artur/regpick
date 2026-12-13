@@ -27,7 +27,11 @@ export type ProjectIssue =
       readonly dependency: string;
     }
   | {
-      readonly code: "missing_file" | "unknown_hash";
+      readonly code:
+        | "missing_file"
+        | "unknown_hash"
+        | "missing_portable_base"
+        | "invalid_portable_base";
       readonly component: ComponentId;
       readonly path: string;
     }
@@ -62,6 +66,7 @@ export type PlannedComponent = {
   readonly name: string;
   readonly source: string;
   readonly currentVersion: string | null;
+  readonly portableBases?: boolean;
   readonly availableVersion: string | null;
   readonly registryDependencies?: {
     readonly current: globalThis.ReadonlyArray<string> | null;

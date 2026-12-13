@@ -17,6 +17,7 @@ export type AddFlags = PlanFlags &
     yes?: boolean;
     overwrite?: boolean;
     saveBase?: boolean;
+    portable?: boolean;
     all?: boolean;
     components?: string[];
   };
@@ -29,7 +30,7 @@ export type AddIntent = {
 export type TrackIntent = {
   source: string;
   flags: RegistryFlags &
-    Pick<AddFlags, "dryRun" | "yes" | "components" | "diff"> & { from?: string };
+    Pick<AddFlags, "dryRun" | "yes" | "components" | "diff" | "portable"> & { from?: string };
 };
 
 export type UpdateIntent = {

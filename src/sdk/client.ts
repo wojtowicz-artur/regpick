@@ -20,6 +20,7 @@ export type PlanOptions = {
   readonly registry: string;
   readonly components: readonly string[];
   readonly diff?: boolean;
+  readonly portable?: boolean;
   readonly overwrite?: boolean;
 };
 
@@ -28,6 +29,7 @@ export type TrackingPlanOptions = {
   readonly components: readonly string[];
   readonly from?: string;
   readonly diff?: boolean;
+  readonly portable?: boolean;
 };
 
 export type UpdatePlanOptions = {
@@ -35,6 +37,7 @@ export type UpdatePlanOptions = {
   readonly components?: readonly string[];
   readonly exclude?: readonly string[];
   readonly diff?: boolean;
+  readonly portable?: boolean;
   readonly merge?: boolean;
   readonly overwrite?: boolean;
 };

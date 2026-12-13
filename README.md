@@ -166,6 +166,25 @@ base. Unresolved conflicts still require review. Read the
 [merge guide](website/src/content/docs/COMMANDS_STORIES.md#merge-local-edits)
 for existing installs and cleanup.
 
+### Share merge bases with a team on main
+
+Use `--portable` on `add` or `track`, or enable it for an installed component
+with `regpick update button --portable --diff` followed by
+`regpick update button --portable`. Review the update too, as the same command
+can bring in a newer version. Later updates refresh the portable originals.
+
+The setting is per component. Commit `regpick.lock.json` and
+`.regpick/bases/` together. Add `/.regpick/bases/** -text` to
+`.gitattributes` to preserve exact bytes across operating systems.
+Each filename is the SHA-256 of a **plain-text registry original** after
+transforms. Review the content and its license before sharing it. Use private
+bases for sensitive code. Regpick never copies a local edit into a base.
+
+`cache clean` leaves these files alone. `doctor` checks the stored hashes.
+A missing or altered original cannot silently fall back to another developer's
+cache. Restore it from version control. Old originals are retained across
+updates and removal so other branches can still reference them.
+
 ## Remove components
 
 ```bash

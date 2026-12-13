@@ -19,6 +19,7 @@ import type {
   PlannedWrite,
   RegpickLockfile,
 } from "@/domain/models/index.js";
+import { readPortableBase } from "@/execution/portableBases.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel } from "@/interfaces/terminal.js";
@@ -59,8 +60,9 @@ export const prepareChanges = (
         plannedWrites.map((write) => write.absoluteTarget),
       )).snapshots;
     const byItem = yield* prepareFiles({ ...plan, plannedWrites }, flags.cwd, snapshots);
-    return plan.selectedItems.map((item) =>
-      planComponent(
+    const changes: ComponentChange[] = [];
+    for (const item of plan.selectedItems) {
+      const change = planComponent(
         source,
         item,
         installed.get(item.name)?.record,
@@ -68,8 +70,31 @@ export const prepareChanges = (
         skippedByItem.get(item.name) ?? [],
         command,
         Boolean(flags.overwrite),
-      ),
-    );
+      );
+      if (flags.portable && !change.record.portableBases) {
+        change.record = { ...change.record, portableBases: true };
+        change.changed = true;
+      }
+      if (change.record.portableBases) {
+        for (const file of change.files) {
+          if (
+            /(?:^|[\\/])(?:\.env(?:\..*)?|\.npmrc|\.netrc|[^/\\]*\.(?:pem|key|p12))$/i.test(
+              file.path,
+            ) ||
+            /-----BEGIN (?:\w+ )?PRIVATE KEY-----/.test(file.content)
+          )
+            return yield* new ValidationError({
+              message: "Refusing to store a sensitive portable base for " + file.path + ".",
+            });
+          // Check for directory redirects or corrupt immutable entries during
+          // previews, before the first write in an unattended installation.
+          const current = yield* readPortableBase(flags.cwd, file.hash);
+          if (flags.portable && current === undefined) change.changed = true;
+        }
+      }
+      changes.push(change);
+    }
+    return changes;
   });
 
 export type Installation = {
@@ -150,11 +175,12 @@ export const applyInstallation = (
         yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
     }
     const commands = yield* approveDependencies(packages, flags);
-    if (flags.saveBase) yield* saveBases(cwd, bases);
     if (!isDeepStrictEqual(declarations, yield* readDeclaredPackages(cwd)))
       return yield* new ValidationError({
         message: "Project package declarations changed while planning. Retry the command.",
       });
+    if (flags.saveBase || bases.some((change) => change.record.portableBases))
+      yield* saveBases(cwd, bases, Boolean(flags.saveBase));
     const installDependencies = commands.length
       ? (yield* ExecPort).installPackages(cwd, commands)
       : undefined;

@@ -4,9 +4,12 @@ export const LOCKFILE_NAME = "regpick.lock.json";
 export const JOURNAL_NAME = ".regpick-journal.json";
 
 export const PROJECT_LOCK = ".regpick-lock";
+export const BASE_DIRECTORY = ".regpick/bases";
 
 export function isStatePath(relative: string) {
-  const [first] = relative.split(/[\\/]/);
+  const [first, second] = relative.split(/[\\/]/);
+  if (first.toLowerCase() === ".regpick" && (!second || second.toLowerCase() === "bases"))
+    return true;
   return [JOURNAL_NAME, LOCKFILE_NAME, PROJECT_LOCK].includes(first.toLowerCase());
 }
 
@@ -17,6 +20,7 @@ function stateRecord<const Fields extends S.Struct.Fields>(fields: Fields) {
 
 const component = stateRecord({
   name: S.optional(S.NonEmptyString),
+  portableBases: S.optional(S.Boolean),
   skippedPaths: S.optional(S.mutable(S.Array(S.NonEmptyString))),
   devDependencies: S.optional(S.mutable(S.Array(S.String))),
   registryDependencies: S.optional(S.mutable(S.Array(S.String))),

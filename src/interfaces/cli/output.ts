@@ -75,6 +75,14 @@ const showInspection = (result: InspectionResult) =>
             `Cyclic registry dependency in ${issue.source}: ${issue.cycle.join(" -> ")}`,
           );
           break;
+        case "missing_portable_base":
+        case "invalid_portable_base":
+          yield* prompt.warn(
+            "Missing or invalid portable base for " +
+              issue.path +
+              ". Check .regpick/bases in source control.",
+          );
+          break;
         case "missing_package":
           yield* prompt.warn(`Undeclared package in package.json: ${issue.spec}`);
           break;
@@ -100,6 +108,8 @@ const showPreview = (result: PreviewResult) =>
       yield* prompt.log(
         `${component.name} @ ${component.availableVersion ?? component.currentVersion ?? "0.0.0"} (${component.source})`,
       );
+      if (component.portableBases)
+        yield* prompt.log("  Save verified registry originals in .regpick/bases.");
       if (component.registryDependencies) {
         const { current, planned } = component.registryDependencies;
         const before = current ? current.join(", ") || "none" : "not recorded";

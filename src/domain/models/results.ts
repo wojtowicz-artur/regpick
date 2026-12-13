@@ -43,7 +43,12 @@ const projectIssue = S.Union([
     dependency: text,
   }),
   S.Struct({
-    code: S.Literals(["missing_file", "unknown_hash"]),
+    code: S.Literals([
+      "missing_file",
+      "unknown_hash",
+      "missing_portable_base",
+      "invalid_portable_base",
+    ]),
     component: componentId,
     path: text,
   }),
@@ -84,6 +89,7 @@ const plannedComponent = S.Struct({
   name: text,
   source: text,
   currentVersion: nullable,
+  portableBases: S.optionalKey(S.Boolean),
   availableVersion: nullable,
   registryDependencies: S.optionalKey(
     S.Struct({ current: S.NullOr(S.Array(text)), planned: S.Array(text) }),

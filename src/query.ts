@@ -19,12 +19,17 @@ export type ReadCommand = Query["command"];
 
 const name = S.NonEmptyString.check(S.isTrimmed());
 const names = S.NonEmptyArray(name);
-const preview = { diff: S.optional(S.Boolean), overwrite: S.optional(S.Boolean) };
+const preview = {
+  portable: S.optional(S.Boolean),
+  diff: S.optional(S.Boolean),
+  overwrite: S.optional(S.Boolean),
+};
 const add = S.Struct({ registry: name, components: names, ...preview });
 const tracking = S.Struct({
   registry: name,
   components: names,
   from: S.optional(name),
+  portable: S.optional(S.Boolean),
   diff: S.optional(S.Boolean),
 });
 const removal = S.Struct({ registry: S.optional(name), components: names });
@@ -56,19 +61,19 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
     case "validate":
       return { command, source: parse(name, input), flags };
     case "add": {
-      const { registry, components, diff, overwrite } = parse(add, input);
+      const { registry, components, diff, overwrite, portable } = parse(add, input);
       return {
         command,
         source: registry,
-        flags: { ...flags, components: [...components], diff, overwrite, dryRun: true },
+        flags: { ...flags, components: [...components], diff, overwrite, portable, dryRun: true },
       };
     }
     case "track": {
-      const { registry, components, from, diff } = parse(tracking, input);
+      const { registry, components, from, diff, portable } = parse(tracking, input);
       return {
         command,
         source: registry,
-        flags: { ...flags, components: [...components], from, diff, dryRun: true },
+        flags: { ...flags, components: [...components], from, diff, portable, dryRun: true },
       };
     }
     case "update": {

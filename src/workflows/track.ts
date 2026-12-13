@@ -117,7 +117,7 @@ export const planTracking = (intent: TrackIntent, history?: InstallationHistory)
       status,
       commit: history?.commit ?? null,
       components,
-      bases: "private",
+      bases: flags.portable ? "portable" : "private",
     };
     const next =
       status === "ready"

@@ -5,6 +5,7 @@ import { installedGraph } from "@/domain/registryGraph.js";
 import { planDependencies } from "@/domain/dependencies.js";
 import type { InspectionResult } from "@/domain/models/results.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
+import { readPortableBase } from "@/execution/portableBases.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { readDeclaredPackages } from "./dependencies.js";
@@ -59,6 +60,15 @@ export const inspectProject = (
             component,
             path: file.path,
           });
+        if (command === "doctor" && record.portableBases && file.hash) {
+          const problem = yield* readPortableBase(cwd, file.hash).pipe(
+            Effect.match({
+              onSuccess: (base) => (base === undefined ? ("missing_portable_base" as const) : null),
+              onFailure: () => "invalid_portable_base" as const,
+            }),
+          );
+          if (problem) issues.push({ code: problem, component, path: file.path });
+        }
         files.push({ path: file.path, status });
       }
       for (const file of record.skippedPaths ?? []) files.push({ path: file, status: "skipped" });
