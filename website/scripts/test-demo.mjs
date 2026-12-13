@@ -85,7 +85,7 @@ async function testArchive(archive, root) {
     const expected = archive.slice("regpick-".length, -".tgz".length);
     const version = (await exec(process.execPath, [cli, "--version"], { cwd })).stdout.trim();
     assert.equal(version, expected);
-    await testTrack({ cli, root, dist, shadcn: process.argv[2] });
+    await testTrack({ cli, root, dist, version, shadcn: process.argv[2] });
   }
 }
 

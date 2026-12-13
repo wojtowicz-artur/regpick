@@ -1,11 +1,128 @@
 ---
 title: Registry format
-description: Write a registry.json file, check its components and package a folder of TypeScript files.
+description: Check a shadcn build, pack a release for review or create a registry from TypeScript files.
 ---
 
 A registry lists components and the files each one needs. Regpick reads shadcn-compatible manifests from disk or over HTTP.
 
 Use [`validate ./registry.json --format shadcn`](/preview/#check-a-registry) to check a local document against the shadcn JSON Schema. Use `add --diff` to inspect how a selected item would install. A valid document can request unsupported global changes.
+
+## Check a shadcn build
+
+A complete registry can hide a missing dependency. Suppose `dialog` imports
+`@/components/ui/button` and `command` depends on `dialog`. The catalog lists all
+three items. A user who installs only `command` gets no `button` unless one of
+the installed items declares it.
+
+Build the registry from its source directory. Use the same namespace as the
+applications that consume it.
+
+```bash frame=none wrap
+npx shadcn@4.24.1 build --output public/r
+npx regpick validate public/r --format shadcn --registry @acme
+```
+
+Regpick reads `registry.json` and the built `<name>.json` files in that
+directory. Each component is checked on its own with its declared local
+dependencies. A missing import reports the file and specifier, the affected
+installations and a suggested dependency if just one item provides the file.
+
+In this example, add `"@acme/button"` to the `registryDependencies` array
+on `dialog` in the source registry. Keep its other dependencies. A bare
+`"button"` refers to `@shadcn/button`. Rebuild before checking again.
+
+| Input | What Regpick checks |
+| --- | --- |
+| `validate registry.json --format shadcn` | One JSON document against its schema |
+| `validate public/r --format shadcn` | Each built item with the files and packages declared for that installation |
+| `validate @acme` | All items together in the current project |
+| `add @acme/command --diff` | The proposed installation in a specific project |
+
+Omit `--registry` when the index name already identifies the namespace.
+For example, `acme` or `@acme` selects `@acme`, and `shadcn/ui` selects
+`@shadcn`. Supply a complete index and local built items. Regpick does not
+follow includes, pagination or file URLs in this check.
+
+### Try a built registry
+
+Use [Regpick 0.37.0 or later](/getting-started/) and create an empty
+`sample-r/` folder. Save the [index](/examples/height/registry.json) as
+`sample-r/registry.json` and the [built button](/examples/height/regpick-button.json)
+as `sample-r/regpick-button.json`. These files contain the height update from
+the [tracking walkthrough](/preview/#review-a-candidate). You can run this
+part without installing shadcn.
+
+```bash frame=none wrap
+npx regpick validate sample-r --format shadcn --json
+npx regpick pack sample-r release.json --format shadcn
+```
+
+Expect one checked item, an empty `build.blocked` list and the same SHA-256
+in both results. The index names the registry `demo`, so Regpick uses
+`@demo`. If you tracked the original button in the walkthrough, use
+`--candidate ./release.json` in place of `--candidate ./next.json` to
+preview the merge. Keep `r/` unchanged until you apply the live update.
+
+### Review a subset
+
+```bash frame=none wrap
+npx regpick validate public/r --format shadcn --registry @acme --select command --json
+npx regpick pack public/r release.json --format shadcn --registry @acme --select command
+```
+
+The corrected subset contains `button`, `dialog` and `command`. Each must
+pass independently. Omit `--select command` on both commands for a complete
+review. Check `build.checked` against `build.total` before using a partial
+result. A failed check exits with code 1. Review `build.blocked` and
+`issues[].affected` to see which installations need a fix. Use the SDK to
+read the same result in Node.js.
+
+```ts frame=none wrap
+import { createRegpick } from "regpick"
+
+const client = createRegpick({ cwd: process.cwd() })
+const result = await client.validate("public/r", {
+  format: "shadcn",
+  registry: "@acme",
+  components: ["command"],
+})
+if (result.status === "error") throw new Error(result.error.message)
+if (result.build) console.log(result.build.blocked, result.build.candidateId)
+```
+
+`pack` repeats the checks and writes a single JSON file. Use a fresh path for
+each CI run. A failed check leaves an earlier file in place. Use `--force`
+only to deliberately replace a candidate. The SHA-256 of the resulting bytes
+must match `build.candidateId` for the same inputs and options. The candidate
+contains source code. Share it with the same care as the original registry.
+
+Copy the partial candidate to a project already tracking `@acme/command`.
+Limit the review to the matching item so other installed items are not
+expected in this file.
+
+```bash frame=none wrap
+npx regpick update @acme/command --registry @acme --candidate ./release.json --merge --check --json
+```
+
+This [read-only review](/preview/#review-a-candidate) returns the same
+`candidateId`. It can report different outcomes for different applications.
+After publication, get a fresh [plan to apply](/preview/#apply-a-reviewed-update).
+
+### What still needs a consumer test
+
+The directory check runs offline with a conventional `src/` layout and
+`@/components`, `@/components/ui`, `@/hooks` and `@/lib` aliases. It assumes
+the project supplies `@/lib/utils`. It inspects literal module paths in
+JavaScript and TypeScript, installation targets and declared package ranges.
+It does not load executable project configuration or install packages.
+
+External items are listed in `build.externalDependencies`. A missing local
+module whose filename matches an external item is reported separately in
+`build.externalImports` for verification. The file contents of other registries
+are outside the candidate digest. Check them in each application with its own
+aliases, dependencies, TypeScript compiler and runtime tests. The
+[two-project example](https://github.com/wojtowicz-artur/regpick/tree/v0.37.0/examples/ci#build-one-candidate-for-two-projects)
+shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources
 

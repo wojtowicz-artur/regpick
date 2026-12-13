@@ -3,7 +3,7 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.36.0 for previews]
+:::caution[Use Regpick 0.37.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
@@ -20,8 +20,8 @@ Run `npx regpick --version` to check your local installation. Use `npx regpick t
 | [`doctor`](#preview-changes-and-inspect-the-project) | Find missing files and dependency problems. |
 | [`init`](#initialize-a-project) | Create an optional config file. |
 | [`cache`](#work-offline) | List or clear cached data. |
-| [`validate`](/registry_format/#validate-before-publishing) | Check a registry and its files. |
-| [`pack`](#pack-a-directory) | Make a registry from TypeScript files. |
+| [`validate`](/registry_format/#validate-before-publishing) | Check files and dependencies or [test a shadcn build](/registry_format/#check-a-shadcn-build). |
+| [`pack`](#pack-a-directory) | Make a registry from TypeScript files or pack a checked shadcn candidate. |
 
 ## Browse a registry
 
@@ -88,7 +88,7 @@ If package installation failed after the files and lockfile were saved, both sta
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.36.0/examples/ci) require both checks.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.37.0/examples/ci) require both checks.
 
 See what would change without applying it. Leave out `button` to check everything.
 
@@ -391,7 +391,7 @@ Check `status === "error"` first. Findings such as `issues_found` and
 | Method | Use |
 | --- | --- |
 | `list(registry?)` | List a registry or the first configured source. |
-| `validate(registry)` | Check the manifest, source files and dependency graph. For a local document, pass `{ format: "shadcn" }` as a second argument to check only the shadcn schema. |
+| `validate(registry, options?)` | Check a registry and its dependency graph. With `format: "shadcn"`, pass a file for a schema check or a [build directory](/registry_format/#review-a-subset) to check individual installations. |
 | `status()` | Inspect tracked files and report local modifications. |
 | `doctor()` | Diagnose missing files, package conflicts and pending operations. |
 | `plan({ registry, components })` | Preview an addition, including required components and packages. |
@@ -420,6 +420,17 @@ Configuration scripts and plugins run in the calling process and can perform
 their own I/O, including network requests.
 
 ## Pack a directory
+
+For a directory produced by shadcn, [check the build](/registry_format/#check-a-shadcn-build) and pack the release for review.
+
+```bash frame=none wrap
+npx regpick validate public/r --format shadcn --registry @acme
+npx regpick pack public/r release.json --format shadcn --registry @acme
+```
+
+Add the same `--select command,dialog` to both commands to limit the scope. Without a selection all items must pass. Check the digest in each [consumer preview](/preview/#review-a-candidate).
+
+For a source directory containing TypeScript files, use the original command.
 
 ```bash frame=none wrap
 npx regpick pack ./src/components/ui

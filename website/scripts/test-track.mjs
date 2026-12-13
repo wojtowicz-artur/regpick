@@ -9,7 +9,7 @@ const exec = promisify(execFile);
 
 // Use the two actual downloads in the walkthrough. Optionally install the
 // original with the reference CLI when its directory is supplied in CI.
-export async function testTrack({ cli, root, dist, shadcn }) {
+export async function testTrack({ cli, root, dist, version, shadcn }) {
   const cwd = join(root, "existing");
   const registry = "r/regpick-button.json";
   const name = "@demo/regpick-button";
@@ -97,22 +97,24 @@ export async function testTrack({ cli, root, dist, shadcn }) {
   await regpick(...track, "--yes");
   assert.equal(await read(button), local);
   await download("height", "next.json");
-  const candidate = await regpick(
-    "update",
-    "--registry",
-    "@demo",
-    "--candidate",
-    "./next.json",
-    "--merge",
-    "--check",
-    "--json",
-  ).then(
-    () => assert.fail("Expected a pending update"),
-    (error) => {
-      assert.equal(error.code, 1);
-      return JSON.parse(error.stdout);
-    },
-  );
+  const previewCandidate = (file) =>
+    regpick(
+      "update",
+      "--registry",
+      "@demo",
+      "--candidate",
+      file,
+      "--merge",
+      "--check",
+      "--json",
+    ).then(
+      () => assert.fail("Expected a pending update"),
+      (error) => {
+        assert.equal(error.code, 1);
+        return JSON.parse(error.stdout);
+      },
+    );
+  const candidate = await previewCandidate("./next.json");
   assert.equal(candidate.status, "updates_available");
   assert.equal(
     candidate.candidateId,
@@ -122,6 +124,35 @@ export async function testTrack({ cli, root, dist, shadcn }) {
   );
   assert.equal(candidate.components[0].files.details[0].action, "merge");
   assert.equal(candidate.planId, undefined);
+  const [major, minor] = version.split(".").map(Number);
+  if (major > 0 || minor >= 37) {
+    const lock = await read("regpick.lock.json");
+    await mkdir(join(cwd, "sample-r"));
+    await copyFile(
+      join(dist, "examples/height/registry.json"),
+      join(cwd, "sample-r/registry.json"),
+    );
+    await download("height", "sample-r/regpick-button.json");
+    const result = JSON.parse(
+      await regpick("validate", "sample-r", "--format", "shadcn", "--json"),
+    );
+    assert.equal(result.build.registry, "@demo");
+    assert.equal(result.build.checked, 1);
+    assert.deepEqual(result.build.blocked, []);
+    await regpick("pack", "sample-r", "release.json", "--format", "shadcn");
+    const digest = createHash("sha256")
+      .update(await read("release.json"))
+      .digest("hex");
+    assert.equal(result.build.candidateId, digest);
+    const packed = await previewCandidate("./release.json");
+    assert.equal(packed.candidateId, digest);
+    assert.equal(packed.planId, undefined);
+    assert.deepEqual(packed.components, candidate.components);
+    assert.equal(await read("regpick.lock.json"), lock);
+    console.log(
+      "Verified the downloadable build, packed digest and read-only review with " + version,
+    );
+  }
   assert.equal(await read(button), local);
   await copyFile(join(cwd, "next.json"), join(cwd, registry));
   const update = ["update", name, "--merge"];
