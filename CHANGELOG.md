@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.43.0](https://github.com/wojtowicz-artur/regpick/compare/v0.42.0...v0.43.0) (2026-12-13)
+
+Regpick now uses explicit operations for setting and removing shared CSS and JSON values. A JSON `null` is a value. Removing the last requirement releases an unchanged property created by Regpick.
+
+- The [resource contract tests](https://regpick.vercel.app/architecture/#resource-contract-tests) cover all four resource kinds and a single update that touches all of them. They verify approval, package consent, local edits and recovery after interruption.
+- The packed consumer test checks that a shared JSON null survives until the last owner releases it, then verifies the original bytes.
+- The public CLI, TypeScript entry points, approval format and lockfile versions are unchanged.
+
+### Upgrading from 0.42.0
+
+Keep your configuration and lockfile. Use Node.js 22.13.0 or later. Before enabling [JSON properties](https://regpick.vercel.app/registry_format/#shared-json-properties), upgrade all consumers and CI jobs to a version that supports lockfile v5.
+
+```bash
+npm install --save-dev --save-exact regpick@0.43.0
+npx regpick doctor
+npx regpick update --diff
+```
+
 ## [0.42.0](https://github.com/wojtowicz-artur/regpick/compare/v0.41.0...v0.42.0) (2026-12-13)
 
 Native Regpick registries can now request individual scalar properties in existing JSON data files. For example, two components can share `/theme/radius` in `tokens.json`. The application explicitly allows each file through `install.jsonTargets`.

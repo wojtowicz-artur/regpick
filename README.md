@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.42.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.42.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.43.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.43.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.42.0
+npm install --save-dev --save-exact regpick@0.43.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.42.0/website/public/releases/regpick-0.42.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.42.0/website/public/releases/regpick-0.42.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.42.0/website/public/releases/regpick-0.42.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.43.0/website/public/releases/regpick-0.43.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.42.0`.
+Confirm that `npx regpick --version` prints `0.43.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -50,15 +50,16 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## What's new in 0.42.0
+## What's new in 0.43.0
 
-Two components can share [a JSON property](#shared-json-properties) such as
-`/theme/radius` in an existing data file. The project opts in to each file.
-Review changes with `--diff`. Run `doctor --json` to locate edited properties.
+The engine distinguishes setting a [JSON property](#shared-json-properties)
+to `null` from removing it. CSS and JSON editors now use explicit operations
+for both changes. The [resource contract tests](https://regpick.vercel.app/architecture/#resource-contract-tests)
+cover approvals, local edits and recovery across files, CSS, JSON and packages.
 
-Upgrade every consumer and CI job before enabling `jsonProperties`. Older
-clients ignore this manifest field and cannot read lockfile v5. Keep your
-existing lockfile. Projects without JSON claims keep their current formats.
+Keep your configuration and lockfile when upgrading from 0.42.0. If you are
+enabling JSON properties for the first time, upgrade all consumers and CI
+jobs together. Clients older than 0.42.0 cannot read lockfile v5.
 
 ### Compare external revisions
 
@@ -250,7 +251,7 @@ In a non-interactive terminal, approval still requires `--yes`. A matching ID
 never resolves a conflict. Treat it as an equality check and keep approval
 decisions in your review process.
 
-Regpick 0.42.0 uses the v2 update digest. It includes conflict decisions and the
+Regpick 0.43.0 uses the v2 update digest. It includes conflict decisions and the
 exact package manager commands. Generate a fresh preview for plans reviewed
 with 0.38.0. Lockfiles stay at v3 unless a component requires CSS variables.
 
