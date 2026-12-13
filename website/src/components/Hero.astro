@@ -1,11 +1,10 @@
 ---
 import DefaultHero from "@astrojs/starlight/components/Hero.astro";
-import { Icon } from "@astrojs/starlight/components";
-import RegistryStack from "./RegistryStack.astro";
+import Stack from "./Stack.astro";
 import Terminal from "./Terminal.astro";
 import Features from "./Features.astro";
-import PickerDemo from "./PickerDemo.astro";
-import UpdateDemo from "./UpdateDemo.astro";
+import Examples from "./Examples.astro";
+import "../styles/home.css";
 
 const home = Astro.url.pathname === import.meta.env.BASE_URL;
 const github = "https://github.com/wojtowicz-artur/regpick";
@@ -13,35 +12,31 @@ const github = "https://github.com/wojtowicz-artur/regpick";
 
 {home ? (
   <div class="landing">
-    <section class="intro">
-      <RegistryStack />
-      <h1 id="_top" data-page-title tabindex="-1">
-        You changed the button. <span>So did upstream.</span>
-      </h1>
-      <p>
-        Regpick tracks components you install from shadcn-compatible registries.
-        See which edits can merge and which need your review.
-      </p>
-      <div class="actions">
-        <a class="primary" href="#update-demo">Try an update <Icon name="down-arrow" size="1.15rem" /></a>
-        <a href="/getting-started/">Install Regpick</a>
-      </div>
-      <a class="release" href="/preview/">
-        Installed with shadcn? <span>Track your edits</span>
-        <Icon name="right-arrow" size=".95rem" />
-      </a>
-    </section>
-    <div class="showcase grid-joints">
-      <div class="inner">
-        <UpdateDemo />
-        <Terminal />
-        <div class="columns">
-          <Features />
-          <PickerDemo />
+    <section class="intro wrap">
+      <div>
+        <div class="index mono"><img src="/favicon.svg" width="34" alt=""/> AKARI Elements <span>/</span> <b>02 Rp</b></div>
+        <h1 id="_top" data-page-title tabindex="-1"><img src="/regpick.svg" alt="Regpick"/></h1>
+        <p>Install components from shadcn-compatible registries. Preview updates and keep your local edits.</p>
+        <div class="actions">
+          <a class="start" href="#update-demo">Try an update <span>↓</span></a>
+          <Terminal />
+        </div>
+        <div class="guides">
+          <a href="/getting-started/">Get started →</a>
+          <a href="/preview/">Already using shadcn? Track your edits →</a>
         </div>
       </div>
-    </div>
-    <footer>
+      <figure>
+        <button id="stack" aria-label="Toggle exploded view of the registry" aria-pressed="true"><Stack/></button>
+        <figcaption class="mono"><span>Fig. 02 &nbsp; / &nbsp; Registry stack</span><button id="toggle" aria-controls="stack">[ − ] Collapse</button></figcaption>
+      </figure>
+    </section>
+    <Examples />
+    <section class="wrap questions">
+      <h2>Common questions</h2>
+      <Features />
+    </section>
+    <footer class="wrap">
       <a href="/" class="signature"><img src="/favicon.svg" width="21" height="21" alt="" /> Regpick</a>
       <nav aria-label="Guides">
         <a href="/how_to/#try-a-local-update">Try a local update</a>
@@ -57,143 +52,15 @@ const github = "https://github.com/wojtowicz-artur/regpick";
   </div>
 ) : <DefaultHero {...Astro.props} />}
 
-<style>
-  .intro {
-    text-align: center;
-    position: relative;
-    isolation: isolate;
-    padding: clamp(2.5rem, 6vh, 3.35rem) 1rem clamp(1.7rem, 4.2vh, 2.45rem);
-    background: radial-gradient(ellipse at 50% 12%, color-mix(in srgb, var(--tint) 9%, transparent), transparent 70%);
+
+<script>
+  const stack = document.querySelector<HTMLButtonElement>("#stack");
+  const toggle = document.querySelector<HTMLButtonElement>("#toggle");
+  if (stack && toggle) {
+    for (const button of [stack, toggle]) button.onclick = () => {
+      const joined = stack.classList.toggle("joined");
+      stack.setAttribute("aria-pressed", String(!joined));
+      toggle.textContent = joined ? "[ + ] Expand" : "[ − ] Collapse";
+    };
   }
-  .intro::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background:
-      linear-gradient(to right, var(--rule) 1px, transparent 1px) center top / 48px 48px,
-      linear-gradient(to bottom, var(--rule) 1px, transparent 1px) center top / 48px 48px;
-    mask-image: radial-gradient(ellipse 75% 82% at 50% 0%, #0009, transparent);
-  }
-  h1 {
-    margin-top: 1.85rem;
-    font-size: clamp(2.35rem, 4vw, 3.45rem);
-    font-weight: 550;
-    color: var(--sl-color-white);
-    letter-spacing: -.035em;
-    line-height: 1.1;
-  }
-  h1 span { color: var(--sl-color-accent); }
-  @media (max-width: 62rem) { h1 span { display: block; } }
-  p code { color: var(--command); font-size: .92em; }
-  p {
-    max-width: 39em;
-    color: var(--sl-color-gray-2);
-    font-size: clamp(1.05rem, 1.45vw, 1.235rem);
-    line-height: 1.52;
-    letter-spacing: -.013em;
-    margin: 1rem auto 1.9rem;
-    text-wrap: balance;
-  }
-  a {
-    display: inline-flex;
-    align-items: center;
-    color: inherit;
-    text-decoration: none;
-  }
-  .actions {
-    display: flex;
-    justify-content: center;
-    gap: .85rem;
-  }
-  .actions a {
-    justify-content: center;
-    gap: .6rem;
-    min-height: 2.75rem;
-    width: 10.65rem;
-    font-size: .94rem;
-    font-weight: 510;
-    border-radius: .55rem;
-    border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-    background-color: var(--soft);
-    box-shadow: inset 0 1px 0 #ffffff0b;
-    transition: border-color .18s;
-  }
-  .actions a:hover { border-color: var(--muted); }
-  .actions .primary {
-    background: var(--ink);
-    color: var(--sl-color-bg);
-    font-weight: 560;
-  }
-  .primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--muted)); }
-  .release {
-    margin-top: 1.35rem;
-    gap: .55rem;
-    font-size: .865rem;
-    color: var(--muted);
-    line-height: 1.45;
-  }
-  .release span {
-    font: 500 .78rem var(--sl-font-mono);
-    color: var(--command);
-  }
-  .release:hover { color: var(--sl-color-accent); }
-  .showcase {
-    border-block: 1px solid var(--border);
-    position: relative;
-  }
-  .inner {
-    position: relative;
-    width: min(100% - 6rem, 61rem);
-    margin-inline: auto;
-    border-inline: 1px dashed var(--rule);
-  }
-  .columns {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    border-top: 1px dashed var(--rule);
-  }
-  footer {
-    display: flex;
-    align-items: center;
-    gap: 1.6rem;
-    padding: 1.5rem clamp(1rem, 2vw, 1.75rem);
-    font-size: .86rem;
-    color: var(--muted);
-  }
-  footer nav { display: flex; gap: 1.6rem; }
-  @media (max-width: 71rem) {
-    footer { flex-wrap: wrap; }
-    footer nav { order: 1; width: 100%; gap: .75rem 1.2rem; flex-wrap: wrap; }
-  }
-  .signature {
-    color: var(--ink);
-    gap: .45rem;
-    font-size: 1rem;
-    letter-spacing: -.03em;
-    font-weight: 600;
-    margin-right: auto;
-  }
-  footer a:hover { color: var(--sl-color-accent); }
-  @media (min-width: 50.01rem) and (max-height: 51rem) {
-    .intro { padding-block: 1.75rem 1.6rem; }
-    h1 { margin-top: 1.35rem; }
-    p { margin-block: .8rem 1.4rem; }
-  }
-  @media (max-width: 62rem) {
-    .inner { width: 100%; border: none; }
-  }
-  @media (max-width: 50rem) {
-    .intro { padding: 2.3rem 1rem 1.8rem; }
-    .release { gap: .4rem; font-size: clamp(.72rem, 3.2vw, .85rem); }
-    .release span { font-size: .94em; }
-    h1 { margin-top: 1.4rem; font-size: clamp(1.88rem, 8.6vw, 2.85rem); text-wrap: balance; }
-    h1 span { white-space: nowrap; }
-    p { margin-block: 1rem 1.55rem; max-width: 28rem; }
-    .columns { grid-template-columns: 100%; }
-    .actions { gap: .55rem; }
-    .actions a { width: min(48%, 10rem); font-size: clamp(.77rem, 3.5vw, .93rem); gap: .4rem; }
-    footer { flex-wrap: wrap; gap: .92rem; }
-    footer > a[href="/roadmap/"] { display: none; }
-  }
-</style>
+</script>

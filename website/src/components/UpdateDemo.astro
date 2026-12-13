@@ -4,7 +4,7 @@ const sizes = [["2", "Compact"], ["5", "Roomy"], ["8", "Wide"]];
 const patches = [["height", "Height"], ["padding", "Padding"]];
 ---
 
-<regpick-update id="update-demo" role="region" aria-label="Try a button update" tabindex="-1" data-pagefind-ignore>
+<regpick-update role="region" aria-label="Try a button update" tabindex="-1" data-pagefind-ignore>
   <div class="customize">
     <fieldset>
       <legend>1. Change your padding</legend>
@@ -49,7 +49,8 @@ const patches = [["height", "Height"], ["padding", "Padding"]];
     </div>
     <CopyCommand label="Copy review command"><span class="runner">npx regpick</span> update button --merge --diff</CopyCommand>
     <div class="links">
-      <span>Interactive example</span>
+      <span class="default-link">Interactive example</span>
+      <a class="resolve-link" href="#resolve">Resolve conflict →</a>
       <a href="/getting-started/#review-updates">Run it locally <span aria-hidden="true">→</span></a>
     </div>
   </div>
@@ -106,7 +107,7 @@ const patches = [["height", "Height"], ["padding", "Padding"]];
         reached("started");
         if (changed.has("local-padding") && changed.has("upstream")) reached("compared");
       };
-      this.querySelector<HTMLAnchorElement>(".links a")!.onclick = () => reached("opened_guide");
+      this.querySelector<HTMLAnchorElement>('.links a[href^="/"]')!.onclick = () => reached("opened_guide");
       render();
     }
   }
@@ -123,11 +124,6 @@ const patches = [["height", "Height"], ["padding", "Padding"]];
     color: var(--ink);
     border-bottom: 1px dashed var(--rule);
     scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
-  }
-  :global([data-theme="light"]) regpick-update {
-    --success: #037452;
-    --remove: #ab2736;
-    --warning: #925400;
   }
   .customize, .review {
     display: flex;
@@ -256,6 +252,8 @@ const patches = [["height", "Height"], ["padding", "Padding"]];
     min-height: 4.65rem;
   }
   .runner, .links a { color: var(--command); }
+  .resolve-link, [data-conflict] .default-link { display:none; }
+  [data-conflict] .resolve-link { display:inline; }
   .links a { text-decoration: none; }
   .links a:hover { text-decoration: underline; }
   .review :global(regpick-copy) { justify-content: space-between; font: .81rem/1.55 var(--sl-font-mono); }

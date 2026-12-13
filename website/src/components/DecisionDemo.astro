@@ -1,0 +1,129 @@
+---
+import CopyCommand from "./CopyCommand.astro";
+
+const scenarios = {
+  resolve: {
+    prompt: "Choose how to handle button.tsx",
+    guide: "review-conflicting-files",
+    command: "update button --diff",
+    options: [
+      ["Keep local", "Keep your padding", "Local edits stay on disk. The incoming version becomes the new baseline for future checks."],
+      ["Accept registry", "Use px-4", "Replace this file with the registry copy. Your custom padding is lost."],
+      ["Skip", "Skip this component", "Keep the old baseline and the local file. The same update will appear on your next check."],
+    ],
+  },
+  check: {
+    prompt: "Upstream change",
+    guide: "check-for-updates",
+    command: "update button --merge --check --json",
+    options: [
+      ["None", "Exit 0", "The registry is current. Local edits alone do not count as a pending update."],
+      ["Height", "Exit 1", "The height can merge cleanly, but the update is still pending. The check does not apply it."],
+      ["Padding", "Exit 1", "Both sides changed the padding. Check the file action to distinguish this conflict from a clean merge."],
+    ],
+  },
+  remove: {
+    prompt: "Local button.tsx",
+    guide: "remove-components",
+    command: "remove button --dry-run",
+    options: [
+      ["Unchanged", "delete", "The file matches its recorded hash. Confirming removal would delete the file and its lock record."],
+      ["Edited", "keep_modified", "Your edited file would stay on disk. Regpick would stop tracking it."],
+      ["Missing", "missing", "There is no file to delete. Only the tracking record would be removed."],
+    ],
+  },
+};
+interface Props { kind: keyof typeof scenarios }
+const { kind } = Astro.props;
+const scenario = scenarios[kind];
+const actions = ["", "merge", "conflict"];
+---
+
+<regpick-decision data-kind={kind}>
+  <fieldset>
+    <legend>{scenario.prompt}</legend>
+    <div class="options">
+      {scenario.options.map(([name],i) => (
+        <label><input type="radio" name={kind} value={i} checked={i === 0} autocomplete="off"/><span>{name}</span></label>
+      ))}
+    </div>
+  </fieldset>
+  <div aria-live="polite">
+    {scenario.options.map(([,result,description],i) => (
+      <div class="outcome" hidden={i !== 0}>
+        {kind === "resolve" && (
+          <div class="button-test">
+            <span class="sample" data-registry={i === 1}>Save changes</span>
+            <code>px-<span class="padding">{i === 1 ? 4 : 5}</span> py-2</code>
+          </div>
+        )}
+        {kind === "check" && (
+          <div class="files">
+            <code>status <span>{i ? "updates_available" : "up_to_date"}</span></code>
+            <code>button.tsx <span>{actions[i] || "No action"}</span></code>
+          </div>
+        )}
+        {kind === "remove" && (
+          <div class="files">
+            <code>button.tsx <span>{["− Delete", "✓ Keep", "Absent"][i]}</span></code>
+            <code>Tracking record <span>− Remove</span></code>
+            <code>npm packages <span>✓ Keep</span></code>
+          </div>
+        )}
+        <strong>{result}</strong>
+        <p>{description}</p>
+      </div>
+    ))}
+  </div>
+  <CopyCommand label={"Copy " + kind + " preview command"}><span class="runner">npx regpick</span>{" " + scenario.command}</CopyCommand>
+  <div class="foot">
+    <span>{kind === "resolve" ? "Preview only. Omit --diff to choose in the CLI." : kind === "check" ? "Summary of status and file action" : "Dry run · No deletion"}</span>
+    <a href={"/commands_stories/#" + scenario.guide}>Read guide →</a>
+  </div>
+</regpick-decision>
+
+<script>
+  class RegpickDecision extends HTMLElement {
+    connectedCallback() {
+      const results = this.querySelectorAll<HTMLElement>(".outcome");
+      this.onchange = () => {
+        const input = this.querySelector<HTMLInputElement>("input:checked")!;
+        results.forEach((result, index) => result.hidden = index !== Number(input.value));
+      };
+      if (this.dataset.kind !== "resolve") return;
+      const syncPadding = () => {
+        const size = document.querySelector<HTMLInputElement>('input[name="local-padding"]:checked')!.value;
+        for (const sample of this.querySelectorAll<HTMLElement>(".sample")) {
+          const value = sample.dataset.registry === "true" ? "4" : size;
+          sample.style.paddingInline = Number(value) * 4 + "px";
+          sample.parentElement!.querySelector(".padding")!.textContent = value;
+        }
+      };
+      document.querySelector("regpick-update")!.addEventListener("change", syncPadding);
+      syncPadding();
+    }
+  }
+  customElements.define("regpick-decision", RegpickDecision);
+</script>
+
+<style>
+  regpick-decision {display:block}
+  fieldset {border:0;min-width:0;padding:0;margin:0}
+  legend {font-size:.92rem;padding:0;margin-bottom:.6rem}
+  .options, .button-test, .foot, .files code {display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+  label {flex:1;position:relative}
+  input {position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  label span {display:grid;place-items:center;min-height:3rem;padding:.3rem;border:1px solid var(--border);text-align:center;line-height:1.2;font-size:clamp(.75rem,2vw,.92rem);border-radius:4px}
+  input:checked + span {background:var(--orange);color:#100f0e;border-color:var(--orange);font-weight:650}
+  input:focus-visible + span {outline:2px solid;outline-offset:3px}
+  .outcome {margin:1rem 0;padding:1.25rem;background:var(--soft);border:1px solid var(--rule);border-radius:5px}
+  .button-test,.files {padding-bottom:1.2rem;margin:0 0 1rem;border-bottom:1px solid var(--border);font: .85rem/1.75 var(--sl-font-mono)}
+  .button-test {flex-wrap:wrap}
+  .sample {font:600 .9rem var(--sl-font);padding:10px 20px;background:var(--ink);color:var(--sl-color-bg);border-radius:4px}
+  strong, a, .runner {color:var(--command)}
+  a {white-space:nowrap}
+  p {margin-top:.3rem;font-size:.95rem;line-height:1.5}
+  .foot {font-size:.81rem;flex-wrap:wrap;color:var(--muted);margin-top:.55rem}
+  regpick-decision :global(regpick-copy) {justify-content:space-between;font:.85rem/1.5 var(--sl-font-mono)}
+  @media(max-width:32rem){.outcome{padding:1rem}.files{font-size:.75rem}}
+</style>

@@ -1,0 +1,56 @@
+---
+import UpdateDemo from "./UpdateDemo.astro";
+import PickerDemo from "./PickerDemo.astro";
+import RevisionDemo from "./RevisionDemo.astro";
+import DecisionDemo from "./DecisionDemo.astro";
+import { version } from "../data/release";
+
+const examples = [
+  { id: "update-demo", label: "Update", title: "Keep your edits", intro: "Change the padding, then see what happens when the registry changes the same line.", component: UpdateDemo },
+  { id: "demo", label: "Install", title: "Pick your components", intro: "Choose items from demo.json and preview the files they add to your project.", component: PickerDemo },
+  { id: "resolve", label: "Resolve", title: "Resolve a conflict", intro: "The registry wants px-4. Compare your options before you decide which padding to keep.", kind: "resolve" },
+  { id: "check", label: "Check CI", title: "Would CI pass?", intro: "Your button has local edits and a saved original. Switch the upstream change to see the exit code.", kind: "check" },
+  { id: "compare", label: "Compare", title: "Compare two apps", intro: "Both apps request the same icon. Change the dashboard copy and check whether the revisions match.", component: RevisionDemo },
+  { id: "remove", label: "Remove", title: "What stays on disk?", intro: "Change the state of a tracked button and preview removal. This example assumes no other component needs it.", kind: "remove" },
+] as const;
+---
+
+<section class="examples" aria-label="Interactive examples" data-pagefind-ignore>
+  {examples.map(({id}) => <span class="anchor" id={id}></span>)}
+  <div class="wrap lab">
+    <div class="directory">
+      <div class="mono kicker">Interactive examples</div>
+      <h2>Try Regpick<span>.</span></h2>
+      <nav aria-label="Select example">
+        {examples.map(({id,label}, i) => <a href={"#" + id} aria-controls={"panel-" + id}>
+          <span class="mono">0{i+1}</span>{label}<span aria-hidden="true">→</span>
+        </a>)}
+      </nav>
+    </div>
+    <div class="panels">
+      {examples.map((item, i) => (
+        <article id={"panel-" + item.id} aria-labelledby={"title-" + item.id} hidden={i !== 0}>
+          <h3 id={"title-" + item.id}>{item.title}</h3>
+          <p class="brief">{item.intro}</p>
+          {"component" in item ? <item.component /> : <DecisionDemo kind={item.kind}/>}
+          {item.id === "compare" && <a class="more" href="/preview/#compare-external-revisions">Check external revisions →</a>}
+        </article>
+      ))}
+      <p class="note">Browser simulation · No files are changed. Install <a href="/getting-started/">Regpick {version}</a> before running preview commands.</p>
+    </div>
+  </div>
+</section>
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>(".directory nav a")];
+  function showExample() {
+    const active = links.find(link => link.hash === location.hash) ?? links[0];
+    for (const link of links) {
+      const panel = document.getElementById(link.getAttribute("aria-controls")!)!;
+      panel.hidden = link !== active;
+      if (panel.hidden) link.removeAttribute("aria-current");
+      else link.setAttribute("aria-current", "true");
+    }
+  }
+  window.addEventListener("hashchange", showExample);
+  showExample();
+</script>

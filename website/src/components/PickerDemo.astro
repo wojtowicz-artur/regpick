@@ -3,7 +3,7 @@ import CopyCommand from "./CopyCommand.astro";
 import { items } from "../data/demo.json";
 ---
 
-<regpick-demo id="demo" tabindex="-1" aria-label="Component demo" role="region" data-pagefind-ignore>
+<regpick-demo tabindex="-1" aria-label="Component demo" role="region" data-pagefind-ignore>
   <div class="window">
     <div class="bar">
       <span class="dots" aria-hidden="true"></span>
@@ -104,7 +104,7 @@ import { items } from "../data/demo.json";
   customElements.define("regpick-demo", RegpickDemo);
 
   document.addEventListener("regpick-manager", (event) => {
-    for (const runner of document.querySelectorAll("regpick-demo .runner, regpick-update .runner")) {
+    for (const runner of document.querySelectorAll(".examples .runner")) {
       runner.textContent = (event as CustomEvent<string>).detail;
       runner.dispatchEvent(new Event("command-changed", { bubbles: true }));
     }

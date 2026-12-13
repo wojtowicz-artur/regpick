@@ -1,0 +1,50 @@
+---
+const cells = Array.from({length:9}, (_,i) => {
+  const x = i%3, y = Math.floor(i/3)
+  return {x: 288+(x-y)*68, y: 120+(x+y)*39.26}
+})
+---
+<svg class="drawing" viewBox="0 0 600 490" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <pattern id="grid" width="68" height="39.26" patternUnits="userSpaceOnUse">
+      <path d="M0 0L68 39.26M0 39.26L68 0" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width=".7"/>
+    </pattern>
+    <pattern id="lines" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 0V5" stroke="currentColor" stroke-width="2"/>
+    </pattern>
+    <g id="wafer" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+      <path fill="var(--paper)" d="M-202 0L0 -116.6 202 0 0 116.6Z"/>
+      <path fill="currentColor" d="M-202 0L0 116.6V143L-202 26.4Z"/>
+      <path fill="var(--paper)" d="M202 0L0 116.6V143L202 26.4Z"/>
+      <path fill="url(#lines)" d="M202 0L0 116.6V143L202 26.4Z"/>
+      <path d="M-182 22l30 17.32" stroke="var(--paper)" stroke-width="4"/>
+    </g>
+    <g id="piece" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round">
+      <path d="M-65 0L0 37.53V68L-65 30.47Z" fill="currentColor"/>
+      <path d="M65 0L0 37.53V68L65 30.47Z"/>
+      <path d="M-65 0L0 -37.53 65 0 0 37.53Z"/>
+    </g>
+  </defs>
+  <rect x="4" y="12" width="592" height="466" fill="url(#grid)"/>
+  <path d="M4 3v18M-5 12h18 M596 3v18M587 12h18 M4 469v18M-5 478h18 M596 469v18M587 478h18" stroke="currentColor" stroke-width="1.6"/>
+  <g stroke="currentColor" stroke-dasharray="5 5" fill="none">
+    <path d="M86 200V306M490 200V306M288 324V450"/>
+  </g>
+  <use href="#wafer" x="288" y="306"/>
+  <use href="#wafer" x="288" y="254"/>
+  <path d="M359 198.52V84M489 198.52V84M424 236V121" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 5"/>
+  {cells.slice(0,2).map(cell => <use href="#piece" x={cell.x} y={cell.y} fill="var(--paper)"/>)}
+  <g class="pick">
+    <use href="#piece" x="424" y="84" fill="var(--orange)"/>
+    <g transform="matrix(.26 .15 -.26 .15 424 52)">
+      <path fill="currentColor" d="M7 68 96 17 133 38 87 65 134 92 96 114Z M120 59 158 37 196 59 158 81Z M7 81 96 132 185 81V107L96 158 7 107Z M7 120 96 171 185 120V146L96 197 7 146Z"/>
+    </g>
+  </g>
+  {cells.slice(3).map(cell => <use href="#piece" x={cell.x} y={cell.y} fill="var(--paper)"/>)}
+</svg>
+<style>
+  .drawing{display:block;width:100%;overflow:visible}
+  .pick{transition:transform .55s cubic-bezier(.2,.8,.25,1)}
+  :global(.joined) .pick{transform:translateY(114.52px)}
+  @media(prefers-reduced-motion:reduce){.pick{transition:none}}
+</style>

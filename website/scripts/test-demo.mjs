@@ -42,7 +42,7 @@ async function testArchive(archive, root) {
   const cli = join(cwd, "node_modules/regpick/bin/regpick.js");
   const run = async (...args) =>
     (
-      await exec(process.execPath, [cli, ...args, "--offline"], {
+      await exec(process.execPath, [cli, ...args, ...(args[0] === "remove" ? [] : ["--offline"])], {
         cwd,
         timeout: 30000,
         env: { ...process.env, REGPICK_CACHE_DIR: join(root, "cache"), CI: "1" },
@@ -55,14 +55,31 @@ async function testArchive(archive, root) {
   const source = await readFile(button, "utf8");
   assert.match(source, /px-3 py-2/);
   assert.match(source, /minHeight: 40/);
+  const removeAction = async () => {
+    const plan = JSON.parse(await run("remove", "button", "--dry-run", "--json"));
+    return plan.components[0].files[0].action;
+  };
+  assert.equal(await removeAction(), "delete");
+  await rm(button);
+  assert.equal(await removeAction(), "missing");
   const local = source.replace("px-3", "px-5");
   await writeFile(button, local);
+  assert.equal(await removeAction(), "keep_modified");
+  const check = () => run("update", "button", "--merge", "--check", "--json");
+  assert.equal(JSON.parse(await check()).status, "up_to_date");
   const lock = join(cwd, "regpick.lock.json");
   const initial = await readFile(lock, "utf8");
   const preview = async (archiveName) => {
     await download(archiveName);
     const plan = JSON.parse(await run("update", "button", "--merge", "--diff", "--json"));
     assert.equal(plan.status, "updates_available");
+    await assert.rejects(check(), (error) => {
+      assert.equal(error.code, 1);
+      const pending = JSON.parse(error.stdout);
+      assert.equal(pending.status, "updates_available");
+      assert.equal(pending.components[0].files.details[0].action, plan.components[0].files.details[0].action);
+      return true;
+    });
     assert.equal(await readFile(button, "utf8"), local);
     assert.equal(await readFile(lock, "utf8"), initial);
     return plan.components[0].files.details[0];
