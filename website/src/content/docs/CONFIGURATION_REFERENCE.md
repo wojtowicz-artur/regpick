@@ -194,7 +194,7 @@ when changing the implementation. A change to that version or to the resolved
 claims invalidates a reviewed plan. Types `ResourceDefinition`, `ResourceInput`
 and `ResourceClaim` are available from `regpick/plugin`.
 
-### Test a plugin contract (development branch)
+### Test a plugin contract (0.45.0 preview)
 
 These experimental helpers require a local build of this branch. From the repository root, run `npm run build` and `node examples/plugin-contracts.mjs`. They run trusted plugin code twice with the same input and compare the results. Use fixtures that have no real side effects. These checks do not isolate Node.js code or prove it will behave identically on every input.
 
@@ -212,13 +212,31 @@ assert.equal(claims[1].value, "8px");
 - `testTransform(transform, { component, path, content })` returns the transformed text or `null`. It rejects invalid return types.
 - `testSource(source, { locator, responses })` returns component names after checking the inline items. Map exact URLs to response strings. Without `responses`, the source receives `offline: true`. The host never sends HTTP requests in this test. Use `validate` to check dependencies and the complete registry.
 
-### Review plugin usage (development branch)
+### Review plugin usage (0.45.0 preview)
 
 Request local details with `update --explain --json`, `client.planUpdate({ explain: true })` or `project.plan({ kind: "update" }, { explain: true })`. For projects, keep `explain` in the display options. It does not change the plan ID or become part of a write request.
 
-Pass the resulting update preview or the project's update `view` to `reviewProvenance` from `regpick/review`. The local report covers every checked component, including current ones. For each versioned plugin, it shows the source, transform or resource operation and declared version. Older previews without provenance return `undefined`.
+Pass the resulting update preview or the project's update `view` to `reviewProvenance` from `regpick/review`. The local report covers every checked component, including current ones. For each versioned plugin, it shows the source, transform or resource operation and declared version. A preview without provenance or with inconsistent coverage returns `undefined`. Each shadcn namespace counts as a separate registry, even when both use the same `components.json`.
 
 For CI, export only `summarizeProvenance(view)`. Pass an array of these summaries to `comparePluginVersions`, including `undefined` for missing projects. The result lists incomplete projects by index and shared plugins with different revisions by ID. Use `pluginId(name)` locally to identify the plugin. These fingerprints support comparisons across trusted projects and can reveal common names through guessing. Keep raw previews private.
+
+For example, this check expects reports from two projects in a fixed order. Only plugins used in both projects can produce a version difference. A valid report with no plugins still counts as a report.
+
+```js
+import { comparePluginVersions } from "regpick/review";
+
+export function checkPlugins(web, admin) {
+  const projects = ["web", "admin"];
+  const result = comparePluginVersions([web, admin]);
+  return {
+    ok: result.ok,
+    incomplete: result.incomplete.map((index) => projects[index]),
+    differences: result.differentPluginIds,
+  };
+}
+```
+
+Run `node examples/pilot/plugin-review.mjs` in the built checkout to see how changing one project's plugin version invalidates its approval.
 
 ## Migrating older examples
 

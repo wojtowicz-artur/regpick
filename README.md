@@ -13,6 +13,10 @@ configuration file.
 
 [Getting started](https://regpick.vercel.app/getting-started/) · [Changelog](https://regpick.vercel.app/changelog/)
 
+The [0.45.0 upgrade notes](CHANGELOG.md#upgrading-from-0440-to-0450) cover the
+[development build](#development), including plugin reports and Tailwind v4
+theme tokens. The installation instructions below use the published release.
+
 ## Quick Start
 
 Use Node.js 22.13.0 or newer. Install [Regpick 0.44.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.44.0)

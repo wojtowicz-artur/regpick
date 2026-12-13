@@ -1,9 +1,32 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.44.0, upgrade older lockfiles and browse previous releases.
+description: Explore the 0.45.0 preview, install Regpick 0.44.0 and review upgrade instructions for older projects.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
+
+## Regpick 0.45.0 preview
+
+The [development build](#development-build) includes the changes below. The published package and downloads remain at [0.44.0](#regpick-0440).
+
+- Run `update --explain --diff` to see which plugins ran for each checked component and what would change. This preview leaves the project untouched.
+- [Compare plugin versions](/configuration_reference/#review-plugin-usage-0450-preview) across applications. A missing or inconsistent report makes the comparison incomplete.
+- [Test trusted plugins](/configuration_reference/#test-a-plugin-contract-0450-preview) with fixtures before using them in a project.
+- Manage [Tailwind v4 theme tokens](/commands_stories/#tailwind-v4-theme-tokens-0450-preview) in an existing stylesheet. Regpick preserves the block's inline mode.
+- Regpick rejects duplicate file claims and conflicting paths that resolve to the same target. If a previously accepted plan fails, check registry entries and project aliases for duplicate destinations.
+
+### Trying the preview in a project
+
+Use a clean project copy with its lockfile and portable bases. Build the CLI as described [below](#development-build). From the project directory, point these commands at that checkout.
+
+```bash frame=none wrap
+node /path/to/regpick/bin/regpick.js doctor --json
+node /path/to/regpick/bin/regpick.js update --merge --check --explain --json
+```
+
+Check the JSON status. Pending updates exit with code 1. Keep raw reports private. Plain update previews omit `provenance`. Use the schema and types from the same build when requesting explanations or processing the new `@theme` selector.
+
+Upgrade all contributors and CI before enabling theme tokens or the new color functions. Older clients cannot read the resulting claims. Keep the existing lockfile and review a fresh plan after upgrading. To revert a trial that wrote changes, restore the project files, lockfile, portable bases and package manifests together from your checkpoint before reinstalling the previous version.
 
 ## Regpick 0.44.0
 
@@ -156,7 +179,9 @@ git clone https://github.com/akariworks-dev/regpick.git
 cd regpick
 npm ci
 npm run build
-node bin/regpick.js --help
+node bin/regpick.js update --help
+node examples/plugin-contracts.mjs
+node examples/pilot/plugin-review.mjs
 ```
 
 From your project directory, replace `npx regpick` in the guides with `node /path/to/regpick/bin/regpick.js`, using the actual path to your checkout. The [local update walkthrough](/how_to/#try-a-local-update) shows how to test a merge.

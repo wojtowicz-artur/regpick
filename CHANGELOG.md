@@ -1,5 +1,19 @@
 # Changelog
 
+## Upgrading from 0.44.0 to 0.45.0
+
+Regpick 0.45.0 adds a way to trace an update from its registry through the plugins that produced each change. The minimum runtime remains Node.js 22.13.0.
+
+- Run `regpick update --explain` to see current and pending components, plugin versions and targets. Combine it with `--diff` to inspect edits. All preview flags prevent writes, including when you pass `--yes`.
+- Compare plugin versions across applications with `summarizeProvenance` and `comparePluginVersions` from `regpick/review`. Keep raw previews private. The [two-project example](examples/pilot/plugin-review.mjs) shows how a version change affects approvals.
+- Manage shadcn `cssVars.theme` in a single Tailwind v4 `@theme` or `@theme inline` block. Supported values include restricted forms of `color-mix()` and `light-dark()`.
+- Exercise trusted plugins with `testSource`, `testTransform` and `testResource` from `regpick/plugin`. The [fixtures](examples/plugin-contracts.mjs) run each plugin twice.
+- If a plan reports conflicting owners, check for duplicate file entries and different paths resolving to the same physical target. Correct the registry or target mapping before retrying.
+
+**Upgrade order.** Back up local edits, the lockfile and any portable bases. Upgrade all contributors and CI before enabling theme tokens or the new color functions. Regpick 0.44.0 cannot read those claims. Keep the existing lockfile and regenerate plans before approval.
+
+**JSON consumers.** Default update previews omit plugin metadata. Use the matching result schema and types for `--explain --json` and `@theme`. Code that handles every CSS selector explicitly must handle `@theme` for both block forms. The plugin helpers and reports are experimental.
+
 ## [0.44.0](https://github.com/akariworks-dev/regpick/compare/v0.43.0...v0.44.0) (2026-12-13)
 
 A native registry item can now declare a resource such as `acme:radius`. Each application decides how to map that token to a JSON property, a CSS variable or both.
