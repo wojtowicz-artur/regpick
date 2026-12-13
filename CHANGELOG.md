@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.42.0](https://github.com/wojtowicz-artur/regpick/compare/v0.41.0...v0.42.0) (2026-12-13)
+
+Native Regpick registries can now request individual scalar properties in existing JSON data files. For example, two components can share `/theme/radius` in `tokens.json`. The application explicitly allows each file through `install.jsonTargets`.
+
+- Review property changes with `--diff` and check for local edits with `doctor --json`. A conflicting incoming value stops the operation even with `--overwrite`.
+- Regpick preserves matching pre-existing values and local edits. It removes an unchanged value it created when the last owner releases it.
+- CSS and JSON share ownership rules. Each changed document has one checked write and one recovery backup. An unrelated edit invalidates an approved plan.
+
+### Upgrading from 0.41.0
+
+Upgrade the CLI for every contributor and CI job before enabling `jsonProperties`. Earlier versions ignore the manifest field and cannot read lockfile v5. Keep the existing lockfile. Regpick writes v5 only while a JSON claim exists. Projects without JSON claims keep the existing formats. Node.js 22.13.0 or later is required.
+
+```bash
+npm install --save-dev --save-exact regpick@0.42.0
+npx regpick doctor
+npx regpick update --diff
+```
+
+See the [shared JSON example](https://regpick.vercel.app/registry_format/#shared-json-properties) for target restrictions and supported pointers. This extension supports native manifests, strict JSON objects and existing parent objects. It does not extend the shadcn registry format.
+
 ## [0.41.0](https://github.com/wojtowicz-artur/regpick/compare/v0.40.0...v0.41.0) (2026-12-13)
 
 Regpick now builds a single execution plan for file changes, shared CSS variables and package commands. Approving an update and applying it use the same operations. A file that needs no write still gets checked for changes before commit. Tracking can only check files and record metadata.

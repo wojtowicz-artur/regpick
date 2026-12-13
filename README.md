@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.41.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.41.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.42.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.42.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.41.0
+npm install --save-dev --save-exact regpick@0.42.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.41.0/website/public/releases/regpick-0.41.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.41.0/website/public/releases/regpick-0.41.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.42.0/website/public/releases/regpick-0.42.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.42.0/website/public/releases/regpick-0.42.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.41.0/website/public/releases/regpick-0.41.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.42.0/website/public/releases/regpick-0.42.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.41.0`.
+Confirm that `npx regpick --version` prints `0.42.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -50,16 +50,15 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## What's new in 0.41.0
+## What's new in 0.42.0
 
-The engine builds one execution plan for files, [shared CSS variables](#shared-css-variables)
-and package commands. Approval and execution use the same operations. Regpick
-checks files even when their content needs no change. Tracking can only verify
-files and record metadata.
+Two components can share [a JSON property](#shared-json-properties) such as
+`/theme/radius` in an existing data file. The project opts in to each file.
+Review changes with `--diff`. Run `doctor --json` to locate edited properties.
 
-Upgrade Node.js in development and CI before installing this version. Keep your
-configuration and lockfile. The [project API](#experimental-project-api) and
-`regpick/plugin` entry points are unchanged.
+Upgrade every consumer and CI job before enabling `jsonProperties`. Older
+clients ignore this manifest field and cannot read lockfile v5. Keep your
+existing lockfile. Projects without JSON claims keep their current formats.
 
 ### Compare external revisions
 
@@ -144,13 +143,14 @@ or environment variables. Authenticated endpoints, URL parameters, conversion
 to JavaScript, RTL and Tailwind prefixes are outside this first version.
 Inspect imports and run the project's own checks before merging any update.
 
-### Shared JSON properties in the development preview
+### Shared JSON properties
 
 Native registries can request individual scalar values in existing JSON data
 files. The application must explicitly allow the file in `install.jsonTargets`.
 See the [example and restrictions](website/src/content/docs/REGISTRY_FORMAT.md#shared-json-properties)
-before trying the preview. All consumers need a build that reads lockfile
-version 5. The published 0.41.0 release does not support this extension.
+for supported paths and pointers. Regpick preserves matching pre-existing
+values and local edits. Removing the last owner deletes only an unchanged
+value created by Regpick. Projects with JSON claims use lockfile v5.
 
 ### Shared CSS variables
 
@@ -161,8 +161,7 @@ same value, the preview shows one declaration and both owners. Conflicting
 requirements stop the plan. Removing the last owner deletes only an unchanged
 declaration created by Regpick. Matching pre-existing values stay in place.
 
-Projects with variable claims
-use lockfile v4. Upgrade the CLI in CI and for all contributors before
+Projects with CSS claims use lockfile v4 unless JSON claims require v5. Upgrade the CLI in CI and for all contributors before
 committing that state. See the [examples and limits](website/src/content/docs/COMMANDS_STORIES.md#shared-css-variables).
 
 ### Track files already in your project
@@ -251,7 +250,7 @@ In a non-interactive terminal, approval still requires `--yes`. A matching ID
 never resolves a conflict. Treat it as an equality check and keep approval
 decisions in your review process.
 
-Regpick 0.41.0 uses the v2 update digest. It includes conflict decisions and the
+Regpick 0.42.0 uses the v2 update digest. It includes conflict decisions and the
 exact package manager commands. Generate a fresh preview for plans reviewed
 with 0.38.0. Lockfiles stay at v3 unless a component requires CSS variables.
 

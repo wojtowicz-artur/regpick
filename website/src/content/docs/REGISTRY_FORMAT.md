@@ -178,7 +178,7 @@ You can also use a top-level array or a single component with `files`.
 | `dependencies` and `devDependencies` | Package specs to install with approval. Flags aren’t allowed. |
 | `registryDependencies` | Native catalogs use names in the same registry. Named shadcn sources resolve bare names to `@shadcn` and support qualified names. Missing dependencies and cycles block installation and updates. |
 | `files` | Source files for the component. |
-| `jsonProperties` | [Shared JSON properties](#shared-json-properties) in the development preview. |
+| `jsonProperties` | [Shared JSON properties](#shared-json-properties) in native registries since 0.42.0. |
 
 Each file needs a `path`. Without inline `content` or a remote `url`, Regpick reads the file relative to the manifest. Set `target` to specify where it goes in the project. You can also [link to a separate component manifest](/how_to/#split-a-registry-into-component-manifests).
 
@@ -195,9 +195,9 @@ Use UTF-8. Invalid byte sequences stop installation or caching. A byte order mar
 
 ## Shared JSON properties
 
-**Development preview.** This feature requires a build that supports lockfile
-version 5. Regpick 0.41.0 ignores the new manifest field. Upgrade all consumers
-and CI jobs together before sharing a lockfile that contains JSON properties.
+**Requires Regpick 0.42.0 or later.** Upgrade all consumers and CI jobs
+before enabling this feature. Older clients ignore the manifest field and
+cannot read lockfile v5. Regpick uses v5 only while JSON claims exist.
 
 A native Regpick item can request a single value in an existing JSON data file.
 For example, the application can keep its own theme settings and let two

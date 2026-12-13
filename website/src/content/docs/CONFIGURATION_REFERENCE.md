@@ -63,7 +63,7 @@ Components and generic files default to `src/components/ui`, icons to `src/compo
 | --- | --- | --- |
 | `install.overwritePolicy` | `"prompt"` | Ask about existing files on `add`, `"skip"` to keep them or `"overwrite"` to replace them. |
 | `install.packageManager` | `"auto"` | Detect from lockfiles, falling back to npm. Choose `"npm"`, `"pnpm"`, `"yarn"`, `"bun"` or a plugin name. |
-| `install.jsonTargets` | No files | Development preview. Allow [individual JSON properties](/registry_format/#shared-json-properties) in these existing project files. |
+| `install.jsonTargets` | No files | Allow [individual JSON properties](/registry_format/#shared-json-properties) in these existing project files. |
 | `install.allowOutsideProject` | `false` | Allow writes beyond the project root, including through linked directories. |
 
 With the default `"prompt"` policy, `add --yes` stops before writing any file if it finds a conflict. The explicit policies `"skip"` and `"overwrite"` still apply. Use `--overwrite` to override a skip policy after reviewing the diff.

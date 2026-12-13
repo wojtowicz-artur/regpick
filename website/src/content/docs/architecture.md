@@ -68,7 +68,7 @@ resource index answers who depends on each file, declaration and package.
 For example, updating only `card` may change the shared radius used by
 `button`. Even if `button` is excluded, its requirement still applies.
 
-The internal `Resource` union has four cases in the development preview. Each records previous and
+The internal `Resource` union has four cases. Each records previous and
 proposed requirements with stable lockfile keys, including keys such as
 `button#2` when two registries supply the same name. The index is derived
 in memory. The lockfile remains the only persisted ownership record.
@@ -185,7 +185,7 @@ will need its own evidence for safe adoption, replacement and release before
 it can use this write path. The lifecycle tests live in
 `src/__tests__/e2e/cssVariables.e2e.test.ts`.
 
-## JSON properties in the development preview
+## JSON properties
 
 [Shared JSON properties](/registry_format/#shared-json-properties) use the
 same ownership rules as CSS. The shared policy in `src/engine/members.ts`
