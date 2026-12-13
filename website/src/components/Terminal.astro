@@ -1,13 +1,12 @@
 ---
-import { archive } from "../data/release";
+import { version } from "../data/release";
 import CopyCommand from "./CopyCommand.astro";
 
-const url = new URL(archive, Astro.site);
 const managers = [
   ["npm", "npm i -D ", "npx regpick"],
   ["pnpm", "pnpm add -D ", "pnpm exec regpick"],
-  ["yarn", "yarn add -D regpick@", "yarn regpick"],
-  ["bun", "bun add -d regpick@", "bun run regpick"],
+  ["yarn", "yarn add -D ", "yarn regpick"],
+  ["bun", "bun add -d ", "bun run regpick"],
 ];
 ---
 
@@ -22,7 +21,7 @@ const managers = [
       <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   </label>
-  <CopyCommand label="Copy install command"><span aria-live="polite"><span class="prefix">{managers[0][1]}</span><wbr />{url.origin}<wbr />{url.pathname}</span></CopyCommand>
+  <CopyCommand label="Copy install command"><span aria-live="polite"><span class="prefix">{managers[0][1]}</span><wbr />regpick@{version}</span></CopyCommand>
 </regpick-command>
 
 <script>

@@ -1,3 +1,2 @@
-// The downloadable release can differ from both npm latest and the development branch.
+// Pin the installation command to the release verified on npm.
 export const version = "0.35.0";
-export const archive = `/releases/regpick-${version}.tgz`;
