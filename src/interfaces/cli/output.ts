@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { countLabel } from "../terminal.js";
+import { isQualified, itemPattern } from "@/domain/namespaces.js";
 import { type AppError, ValidationError } from "@/core/errors.js";
 import type { RegpickResult } from "@/sdk/results.generated.js";
 import { commandResult, failureResult } from "../result.js";
@@ -11,6 +12,7 @@ import type {
   RegistryIssue,
   RemovalResult,
   TrackingResult,
+  UpdateScope,
 } from "@/domain/models/results.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { describeDependency } from "@/workflows/dependencies.js";
@@ -31,16 +33,31 @@ function failureMessage(result: CommandResult, check: boolean) {
     return `Found ${countLabel(result.issues.length, "registry issue")}. Review the entries above.`;
   if (result.command === "doctor" && result.issues.length)
     return `Found ${countLabel(result.issues.length, "project issue")}. Review the entries above.`;
-  if (check && result.status === "updates_available")
-    return `Updates available for ${countLabel(result.components.length, "component")}.`;
+  if (check && result.status === "updates_available") {
+    const available = `Updates available for ${countLabel(result.components.length, "component")}.`;
+    const blocked = result.components
+      .flatMap((item) => item.files.details)
+      .filter((file) => file.action === "conflict");
+    const missing = blocked.filter((file) => file.mergeIssue === "missing_base").length;
+    if (missing)
+      return `${available} Update blocked. Missing verified merge bases for ${countLabel(missing, "file")}. Review update --merge --diff.`;
+    if (blocked.length)
+      return `${available} Update blocked by ${countLabel(blocked.length, "file conflict")}. Review update --merge --diff.`;
+    return `${available} Review update --diff before applying changes.`;
+  }
 }
 
-export const showNoChanges = (reason: NonNullable<PreviewResult["reason"]>) =>
+export const showNoChanges = (reason: NonNullable<PreviewResult["reason"]>, scope?: UpdateScope) =>
   Effect.flatMap(PromptPort, (prompt) =>
     prompt.info(
       {
         no_components: "No components tracked. No registry updates were checked.",
-        no_updates: "No updates found.",
+        no_updates:
+          "No updates found." +
+          (scope
+            ? ` Checked ${countLabel(scope.components, "component")} across ${scope.registries} ${scope.registries === 1 ? "registry" : "registries"}.`
+            : "") +
+          " Run regpick doctor separately to check the local project.",
         no_selection: "No components selected.",
       }[reason],
     ),
@@ -103,7 +120,11 @@ const showPreview = (result: PreviewResult) =>
     for (const file of result.skipped) yield* prompt.log(`skip     ${file}`);
     if (result.command === "update" && result.candidateId)
       yield* prompt.info("Read-only registry candidate " + result.candidateId);
-    if (result.reason) return yield* showNoChanges(result.reason);
+    if (result.reason)
+      return yield* showNoChanges(
+        result.reason,
+        result.command === "update" ? result.scope : undefined,
+      );
     if (result.command === "update" && result.planId)
       yield* prompt.info("Plan ID " + result.planId);
     for (const warning of result.warnings) yield* prompt.warn(describeDependency(warning));
@@ -171,19 +192,64 @@ export const showTrackingPlan = (result: TrackingResult) =>
         yield* prompt.log(
           "  " + file.evidence.padEnd(16) + file.path + " (" + file.local + " locally)",
         );
+        if (file.needsInstallationCommit)
+          yield* prompt.warn(
+            '  This file retains "use client" with rsc disabled. Verify it with --from <install-commit>.',
+          );
+        else if (file.shadcnTransform?.useClient === "keep")
+          yield* prompt.log('  Keep the original "use client" directive on updates.');
         if (file.diff !== undefined)
           yield* prompt.log(file.diff ?? "Diff too large. Review this file separately.");
       }
       if (!component.files.length) yield* prompt.warn("No files to verify for this item.");
+      if (component.blockReason === "paths_changed")
+        yield* prompt.warn(
+          "The lock contains skipped or removed paths. Review them with update --diff.",
+        );
+      const bases = component.existingBases;
+      if (bases) {
+        // Only include safe, unambiguous arguments in a copyable command.
+        const selection =
+          isQualified(component.name) || itemPattern.test(component.name)
+            ? " " + component.name
+            : "";
+        yield* prompt.info(
+          `Existing ${bases.storage} bases verified for ${bases.verified}/${bases.total} files. Track leaves them unchanged.`,
+        );
+        if (bases.unreadable)
+          yield* prompt.warn(
+            "Some bases could not be read. Check the cache or restore the original portable files.",
+          );
+        if (bases.storage === "private" && result.bases === "portable")
+          yield* prompt.warn(
+            "To share these bases, preview regpick update" +
+              selection +
+              " --portable --diff. Review any upstream changes too.",
+          );
+        else if (bases.verified < bases.total && !bases.unreadable)
+          yield* prompt.warn(
+            "Missing merge bases. Review regpick update" +
+              selection +
+              (bases.storage === "portable" ? " --portable" : " --save-base") +
+              " --diff.",
+          );
+      }
       const packages = [...component.dependencies, ...component.devDependencies];
       if (packages.length)
         yield* prompt.log("  No package installation for " + packages.join(", "));
     }
-    yield* prompt.info(
-      "Track saves lock records and " +
-        result.bases +
-        " merge bases only. Existing code and package declarations stay unchanged.",
-    );
+    if (result.status === "ready")
+      yield* prompt.info(
+        "Track saves lock records and " +
+          result.bases +
+          " merge bases only for new components. Existing code and package declarations stay unchanged.",
+      );
+    if (result.status === "unverified")
+      yield* prompt.warn(
+        result.commit
+          ? "No files will be tracked. Check the installation commit, paths and matching registry version."
+          : "No files will be tracked. Review track --diff and use --from <install-commit> for edited files.",
+      );
   });
 
 export const showRemovalPlan = (result: RemovalResult) =>

@@ -43,7 +43,7 @@ import { createRegistryService } from "@/registry/service.js";
 import { planAdd } from "@/workflows/add/workflow.js";
 import { manageCache } from "@/workflows/cache.js";
 import { applyInstallation } from "@/workflows/changes.js";
-import { previewInstallation } from "@/workflows/preview.js";
+import { checkedScope, previewInstallation } from "@/workflows/preview.js";
 import { initWorkflow } from "@/workflows/init/workflow.js";
 import { inspectProject } from "@/workflows/inspect.js";
 import { listWorkflow } from "@/workflows/list/workflow.js";
@@ -206,7 +206,7 @@ export function commandProgram(
       const install = planning.pipe(
         Effect.flatMap((pending) => {
           if ("reason" in pending) {
-            const summary = showNoChanges(pending.reason);
+            const summary = showNoChanges(pending.reason, checkedScope(pending.bases));
             if (!intent.flags.saveBase || !pending.bases.length) return summary;
             return Effect.gen(function* () {
               const count = yield* saveBases(cwd, pending.bases);

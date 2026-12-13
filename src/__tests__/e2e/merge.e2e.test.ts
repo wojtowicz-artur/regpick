@@ -238,3 +238,17 @@ it("recovers the customized file when a process exits between merge and lockfile
   await run("update", "--merge", "--yes");
   expect(await read("card.ts")).toBe(merged);
 }, 15000);
+
+it("explains the scope of a clean check and separates pending changes from blocked updates", async () => {
+  await add();
+  const check = () => run("update", "--check");
+  const clean = (await check()).stdout;
+  expect(clean).toContain("Checked 1 component across 1 registry");
+  expect(clean).toContain("regpick doctor");
+  await registry(incoming);
+  await expect(check()).rejects.toThrow(/Updates available/);
+  await write("card.ts", local);
+  await expect(check()).rejects.toThrow(/Update blocked by 1 file conflict/);
+  await expect(run("update", "--merge", "--check")).rejects.toThrow(/Missing verified merge bases/);
+  expect(await read("card.ts")).toBe(local);
+}, 15000);

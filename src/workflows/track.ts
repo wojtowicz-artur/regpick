@@ -2,10 +2,10 @@ import path from "node:path";
 import { Effect } from "effect";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
-import { indexComponents, type ComponentChange } from "@/domain/changeSet.js";
+import type { ComponentChange } from "@/domain/changeSet.js";
 import type { TrackIntent } from "@/domain/models/intent.js";
 import type { TrackingFile, TrackingResult } from "@/domain/models/results.js";
-import { JOURNAL_NAME } from "@/domain/models/state.js";
+import { JOURNAL_NAME, type ComponentLockItem } from "@/domain/models/state.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import type { InstallationHistory } from "@/execution/history.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
@@ -15,7 +15,7 @@ import { countLabel } from "@/interfaces/terminal.js";
 import { loadSelection } from "./add/steps.js";
 import { planInstallation, prepareChanges } from "./changes.js";
 import { fileDiff, readPlannedFile } from "./diff.js";
-import { saveBases } from "./merge.js";
+import { readMergeBase, saveBases } from "./merge.js";
 import { inspectTargets } from "./targets.js";
 
 export const assertNoPendingOperation = (cwd: string) =>
@@ -27,22 +27,58 @@ export const assertNoPendingOperation = (cwd: string) =>
       });
   });
 
+const inspectBases = (cwd: string, existing: ComponentLockItem) =>
+  Effect.gen(function* () {
+    const storage = existing.portableBases ? ("portable" as const) : ("private" as const);
+    const states = yield* Effect.forEach(
+      existing.files,
+      (file) =>
+        readMergeBase(cwd, file.hash, existing.portableBases).pipe(
+          Effect.match({
+            onSuccess: (base) => (base === undefined ? "missing" : "verified"),
+            onFailure: () => "unreadable",
+          }),
+        ),
+      { concurrency: 8 },
+    );
+    return {
+      storage,
+      total: states.length,
+      verified: states.filter((state) => state === "verified").length,
+      unreadable: states.filter((state) => state === "unreadable").length,
+    };
+  });
+
 export const planTracking = (intent: TrackIntent, history?: InstallationHistory) =>
   Effect.gen(function* () {
     const { flags } = intent;
     const { cwd } = flags;
     const config = yield* ConfigTag;
-    const { items, source } = yield* loadSelection(intent);
+    const { items, source, installed, previous } = yield* loadSelection(intent);
     const plan = yield* buildInstallPlan(items, cwd, config);
-    const lock = yield* LockfilePort;
-    const previous = yield* lock.read(cwd);
-    const installed = indexComponents(previous.value, cwd)(source);
     const { snapshots } = yield* inspectTargets(
       cwd,
       plan.plannedWrites.map((write) => write.absoluteTarget),
       Effect.succeed(false),
     );
-    const candidates = yield* prepareChanges("add", flags, installed, source, plan, [], snapshots);
+    if (history)
+      yield* Effect.forEach(
+        plan.plannedWrites.filter(({ item }) => !installed.has(item.name)),
+        ({ relativeTarget, absoluteTarget }) =>
+          Effect.map(history.hash(relativeTarget), (hash) => {
+            snapshots.get(absoluteTarget)!.installationHash = hash;
+          }),
+        { concurrency: 8, discard: true },
+      );
+    const candidates = yield* prepareChanges(
+      "track",
+      flags,
+      installed,
+      source,
+      plan,
+      [],
+      snapshots,
+    );
     const changes: ComponentChange[] = [];
     const components: TrackingResult["components"] = [];
     const fs = yield* FileSystemPort;
@@ -62,7 +98,7 @@ export const planTracking = (intent: TrackIntent, history?: InstallationHistory)
             : file.before.hash === file.hash
               ? "unchanged"
               : "modified";
-        const proof = history && !existing ? yield* history.hash(file.path) : file.before.hash;
+        const proof = history ? file.before.installationHash : file.before.hash;
         const evidence = existing
           ? stored.get(file.path) === file.hash
             ? "already_tracked"
@@ -80,19 +116,26 @@ export const planTracking = (intent: TrackIntent, history?: InstallationHistory)
           path: file.path,
           local,
           evidence,
+          ...(file.shadcnTransform && { shadcnTransform: file.shadcnTransform }),
+          ...(file.needsInstallationCommit && !existing && { needsInstallationCommit: true }),
           ...(flags.diff && local !== "unchanged" && { diff: yield* fileDiff(file) }),
         });
       }
-      const blocked =
-        !files.length ||
-        files.some((file) => ["missing", "not_in_commit", "mismatch"].includes(file.evidence)) ||
-        (existing && (change.detached.length > 0 || existing.skippedPaths?.length));
-      const action = blocked ? "blocked" : existing ? "already_tracked" : "track";
+      const blockReason = !files.length
+        ? "no_files"
+        : existing && (change.detached.length > 0 || existing.skippedPaths?.length)
+          ? "paths_changed"
+          : files.some((file) => ["missing", "not_in_commit", "mismatch"].includes(file.evidence))
+            ? "unverified_files"
+            : undefined;
+      const action = blockReason ? "blocked" : existing ? "already_tracked" : "track";
       components.push({
         source,
         name: item.name,
         files,
         action,
+        ...(blockReason && { blockReason }),
+        ...(existing && { existingBases: yield* inspectBases(cwd, existing) }),
         dependencies: item.dependencies ?? [],
         devDependencies: item.devDependencies ?? [],
         registryDependencies: item.registryDependencies ?? [],

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { computeHash } from "@/core/hash.js";
 import { LOCKFILE_NAME } from "@/domain/models/state.js";
 
 const bin = path.resolve("bin/regpick.js");
@@ -118,6 +119,7 @@ it("separates the catalog from built items and resolves each named dependency on
   ).toEqual(["@shadcn/button", "@acme/icon"]);
   expect(await result("update", "card", "--registry", "@acme", "--check")).toMatchObject({
     status: "up_to_date",
+    scope: { components: 3, registries: 2 },
   });
   await expect(cli("remove", "button", "--yes")).rejects.toThrow(
     /@acme\/card requires @shadcn\/button/,
@@ -140,6 +142,7 @@ it("uses the built files even for --all and can keep a dependency without fetchi
   ).toMatchObject({
     status: "up_to_date",
     reason: "no_updates",
+    scope: { components: 2, registries: 1 },
   });
   await expect(
     cli("update", "card", "--registry", "@acme", "--exclude", "@shadcn/typo", "--check"),
@@ -178,6 +181,9 @@ it("uses the batch to resolve shorthand imports and keeps them stable on a scope
     ].join("\n"),
   );
   expect(await result("update", "@acme/first", "--check")).toMatchObject({ reason: "no_updates" });
+  expect((await result("track", "@acme/first", "--dry-run")).status).toBe("already_tracked");
+  await cli("add", "@acme/first", "--overwrite", "--yes");
+  expect(await read("src/blocks/ui/first.tsx")).toBe(file);
 }, 15000);
 
 it("does not retarget an existing import after a separate installation", async () => {
@@ -290,3 +296,45 @@ it("rejects a name mismatch, an unbuilt item and ambiguous paths", async () => {
   );
   expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
 });
+
+it.each(["cn", "cn@0.5.2"])(
+  "uses %s as declared but keeps pre-0.36 locks on the utils alias",
+  async (spec) => {
+    const button = "src/design/button.tsx";
+    const content =
+      'import { cn } from "cn"\nexport { cn as utils } from "@/lib/utils"\nexport const tone = cn("sm")\n';
+    const manifest = { ...ui("button", content), dependencies: [spec] };
+    await write("new-york-v4/button.json", manifest);
+    await write("package.json", { private: true, dependencies: { cn: "0.5.2" } });
+    await cli("add", "@shadcn/button", "--yes");
+    const expected = content.replace("@/lib/utils", "~/shared/cn");
+    expect(await read(button)).toBe(expected);
+    const lock = JSON.parse(await read(LOCKFILE_NAME));
+    const file = lock.components["@shadcn/button"].files[0];
+    expect(file.shadcnTransform).toEqual({ cn: "declared" });
+    expect((await result("update", "--check")).reason).toBe("no_updates");
+
+    const legacy = expected.replace('from "cn"', 'from "~/shared/cn"');
+    delete file.shadcnTransform;
+    file.hash = computeHash(legacy);
+    await write(LOCKFILE_NAME, lock);
+    const before = await read(LOCKFILE_NAME);
+    for (const local of [
+      legacy,
+      legacy.replace("sm", "lg"),
+      legacy.replace("~/shared/cn", "~/custom"),
+    ]) {
+      await write(button, local);
+      expect((await result("update", "--check", "--merge")).reason).toBe("no_updates");
+      expect((await result("track", "@shadcn/button", "--dry-run")).status).toBe("already_tracked");
+      expect(await read(button)).toBe(local);
+      expect(await read(LOCKFILE_NAME)).toBe(before);
+    }
+    await write(button, legacy);
+    manifest.files[0].content = content.replace("sm", "lg");
+    await write("new-york-v4/button.json", manifest);
+    await cli("update", "--yes");
+    expect(await read(button)).toBe(legacy.replace("sm", "lg"));
+  },
+  20000,
+);

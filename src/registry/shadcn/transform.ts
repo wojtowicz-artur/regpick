@@ -1,6 +1,6 @@
 import path from "node:path";
-import { itemPattern, type ShadcnImports } from "@/domain/namespaces.js";
-import { rewriteSpecifiers } from "@/domain/moduleSpecifiers.js";
+import { itemPattern, shadcnVariants, type ShadcnImports } from "@/domain/namespaces.js";
+import { moduleSpecifiers, rewriteSpecifiers } from "@/domain/moduleSpecifiers.js";
 import type { RegistryFile, RegistryItem } from "@/domain/models/registry.js";
 import { safeRelative, type ShadcnLayout } from "./config.js";
 
@@ -36,12 +36,12 @@ function resolveTarget(file: RegistryFile, layout: ShadcnLayout) {
 function rewrite(
   specifier: string,
   { aliases }: ShadcnLayout,
-  builtIn: boolean,
+  aliasCn: boolean,
   shorthand: (name: string) => "ui" | "components",
 ) {
   const value = specifier.replace(/^#registry(?=\/|$)/, "@/registry").replace(/^#\//, "@/");
   if (
-    (builtIn && value === "cn") ||
+    (aliasCn && value === "cn") ||
     value === "@/lib/utils" ||
     /^@\/registry\/[^/]+\/lib\/utils$/.test(value)
   )
@@ -116,16 +116,25 @@ export function transformFiles(
         chosen.set(name, key);
         return key;
       };
+      const builtIn = item.name.startsWith("@shadcn/");
+      const declaredCn =
+        builtIn && item.dependencies?.some((spec) => spec === "cn" || spec.startsWith("cn@"));
       const files = item.files.map((file) => {
         const { target } = file;
         if (!/\.[cm]?[jt]sx?$/i.test(target)) return file;
-        const source = layout.rsc
-          ? file.content
-          : file.content.replace(/^(['"])use client\1;?[ \t]*(?:\r?\n\s*|$)/, "");
-        const content = rewriteSpecifiers(source, target, (value) =>
-          rewrite(value, layout, item.name.startsWith("@shadcn/"), shorthand),
-        );
-        return { ...file, content };
+        const directive = !layout.rsc
+          ? file.content.match(/^(['"])use client\1;?[ \t]*(?:\r?\n\s*|$)/)?.[0]
+          : undefined;
+        const source = file.content.slice(directive?.length ?? 0);
+        const imports = moduleSpecifiers(source, target);
+        const render = (aliasCn: boolean) =>
+          rewriteSpecifiers(source, imports, (value) => rewrite(value, layout, aliasCn, shorthand));
+        const content = render(builtIn && !declaredCn);
+        // Generate the old form from registry syntax, never by replacing
+        // strings in the installed file or reversing an alias.
+        const legacy =
+          declaredCn && imports.some(({ value }) => value === "cn") ? render(true) : undefined;
+        return { ...file, content, [shadcnVariants]: { builtIn, legacy, directive } };
       });
       const sourceMeta = chosen.size
         ? { ...item.sourceMeta, shadcnImports: Object.fromEntries(chosen) }

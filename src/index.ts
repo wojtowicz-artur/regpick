@@ -5,6 +5,7 @@ import { styleText } from "node:util";
 
 import { runCommand } from "@/bootstrap.js";
 import { type AppError, toAppError } from "@/core/errors.js";
+import { cliUsage } from "@/interfaces/cli/help.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { writeJson, writeJsonError } from "@/interfaces/cli/output.js";
 import { schemaVersion } from "@/interfaces/result.js";
@@ -17,53 +18,6 @@ const separator = args.indexOf("--");
 // plugin console messages off the machine-readable output stream.
 const json = args.slice(0, separator < 0 ? args.length : separator).includes("--json");
 if (json) globalThis.console = new Console(process.stderr);
-
-const usage = `
-Usage:
-  regpick track @namespace/item [--from <commit>] [--dry-run]
-  regpick track <registry> <components...> [--from <commit>]
-  regpick update [components...] [--merge] [--check] [--diff]
-
-Project commands:
-  regpick add @namespace/item [@namespace/item...]   Use components.json
-  regpick add <registry-name-or-url> [components...]
-  regpick remove <component> [components...] [--registry <source>] [--dry-run]
-  regpick status
-  regpick doctor
-  regpick init
-  regpick list [registry-name-or-url]
-  regpick cache list [--json]
-  regpick cache clean [--yes]
-
-Registry authors:
-  regpick validate <file.json> --format shadcn   Check the JSON Schema only
-  regpick validate <registry-name-or-url>        Check installing all items together
-  regpick pack <directory> [manifest.json]
-
-Options:
-  --cwd=<path>           Working directory (default: current directory)
-  --force                Replace an existing config (init) or manifest (pack)
-  --all                  Select all items in add or update
-  --select=a,b,c         Select explicit names for add (alias --components)
-  --registry=<source>    Limit updates or removals to an alias, path or registry URL
-  --exclude=a,b,c        Keep installed components at their current versions (repeatable)
-  --overwrite            Replace conflicting files even when configured to skip
-  --from=<commit>        Verify existing files at the original installation commit
-  --portable             Save verified registry originals in .regpick/bases for the team
-  --save-base            Store registry files for future merges on add or update
-  --candidate=<file>     Preview a local registry release with --registry
-  --expect-plan=<id>     Apply only the reviewed update. Still requires approval.
-  --merge                Merge independent edits during update (implies --save-base)
-  --cache                Cache registry responses and revalidate stale entries
-  --offline              Use local or cached registry data and skip package installs
-  --dry-run              Preview add, track, update or remove without changing the project
-  --diff                 Preview changes with a unified diff (implies --dry-run)
-  --check                Preview updates and exit nonzero if changes are pending
-  --json                 JSON for list, validate, status, doctor, cache list and previews
-  --yes                  Skip prompts without authorizing conflicting writes
-  -v, --version          Print the installed Regpick version
-  --help                 Show this help
-`;
 
 function run() {
   return Effect.gen(function* () {
@@ -97,6 +51,7 @@ function run() {
     }
     const intent = parseCliArgs(args, hasInteractiveTerminal());
     if (!intent) {
+      const usage = cliUsage(args);
       if (json) writeJson({ schemaVersion, status: "help", usage });
       else console.log(usage);
       return;

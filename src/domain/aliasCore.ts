@@ -1,5 +1,5 @@
 import type { RegpickConfig } from "@/domain/models/index.js";
-import { rewriteSpecifiers } from "./moduleSpecifiers.js";
+import { moduleSpecifiers, rewriteSpecifiers } from "./moduleSpecifiers.js";
 
 export function applyAliases(
   content: string,
@@ -12,7 +12,7 @@ export function applyAliases(
     .sort(([a], [b]) => b.length - a.length);
   if (!aliases.length) return content;
 
-  return rewriteSpecifiers(content, file, (value) => {
+  return rewriteSpecifiers(content, moduleSpecifiers(content, file), (value) => {
     const match = aliases.find(([prefix]) => value.startsWith(prefix));
     if (!match) return value;
     const [prefix, replacement] = match;

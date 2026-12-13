@@ -1,5 +1,5 @@
 import { Schema as S } from "effect";
-import { shadcnImports } from "../namespaces.js";
+import { shadcnImports, shadcnTransform } from "../namespaces.js";
 
 export const LOCKFILE_NAME = "regpick.lock.json";
 export const JOURNAL_NAME = ".regpick-journal.json";
@@ -35,6 +35,7 @@ const component = stateRecord({
       stateRecord({
         path: S.NonEmptyString,
         hash: S.optional(S.String),
+        shadcnTransform: S.optional(shadcnTransform),
       }),
     ),
   ),

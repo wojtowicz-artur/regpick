@@ -225,3 +225,190 @@ it("supports a native manifest and rejects a different owner of the same paths",
   );
   expect(await read(LOCKFILE_NAME)).toBe(recorded);
 });
+
+const directive = '"use client"\n\n';
+const external = original.replace("@/lib/utils", "cn");
+
+async function shadcn(rsc: boolean) {
+  await write("components.json", {
+    ...components,
+    registries: { "@shadcn": "r/{name}.json" },
+    rsc,
+  });
+  await write("package.json", { private: true, dependencies: { cn: "0.5.2" } });
+  await write("r/button.json", {
+    name: "button",
+    type: "registry:ui",
+    dependencies: ["cn"],
+    files: [
+      { path: "ui/button.tsx", type: "registry:ui", content: directive + external },
+      { path: "ui/focus.ts", type: "registry:ui", content: directive + border },
+    ],
+  });
+  await write(button, directive + external);
+  await write(focus, rsc ? directive + border : border);
+}
+
+it("only accepts the retained directive from an exact Git original and replays it per file", async () => {
+  await shadcn(false);
+  const args = ["track", "@shadcn/button", "--portable", "--offline"];
+  const dry = await json(...args, "--dry-run");
+  expect(dry).toMatchObject({
+    code: 1,
+    status: "unverified",
+    components: [
+      {
+        blockReason: "unverified_files",
+        files: [
+          { evidence: "mismatch", needsInstallationCommit: true },
+          { evidence: "working_tree" },
+        ],
+      },
+    ],
+  });
+  await expect(cli(...args, "--yes")).rejects.toThrow(/--from/);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  const sha = await saveCommit();
+  const custom = directive + external.replace("indigo", "green");
+  await write(button, custom);
+  const plan = await json(...args, "--from", "HEAD", "--dry-run");
+  expect(plan).toMatchObject({
+    status: "ready",
+    components: [
+      {
+        files: [
+          {
+            evidence: "git",
+            local: "modified",
+            shadcnTransform: { cn: "declared", useClient: "keep" },
+          },
+          { evidence: "git", local: "unchanged" },
+        ],
+      },
+    ],
+  });
+  await cli(...args, "--from", "HEAD", "--yes");
+  expect(await read(button)).toBe(custom);
+  const lock = JSON.parse(await read(LOCKFILE_NAME));
+  const record = lock.components["@shadcn/button"];
+  expect(record.trackedFrom).toBe(sha);
+  expect(record.files[0].shadcnTransform).toEqual({ cn: "declared", useClient: "keep" });
+  expect(record.files[1].shadcnTransform.useClient).toBeUndefined();
+  expect(await read(".regpick/bases/" + record.files[0].hash)).toBe(directive + external);
+  expect(await json("update", "--merge", "--check")).toMatchObject({
+    code: 0,
+    reason: "no_updates",
+  });
+
+  const next = JSON.parse(await read("r/button.json"));
+  next.files.reverse();
+  next.files[0].content = directive + border.replace("1", "3");
+  next.files[1].content = directive + external.replace("40", "48");
+  await write("r/button.json", next);
+  const update = ["update", "@shadcn/button", "--merge", "--offline"];
+  const reviewed = await json(...update, "--diff");
+  expect(reviewed.planId).toMatch(/^[a-f0-9]{64}$/);
+  // A changed transformation invalidates an approval even when the file has no cn import.
+  delete record.files[1].shadcnTransform;
+  await write(LOCKFILE_NAME, lock);
+  await expect(cli(...update, "--expect-plan", reviewed.planId, "--yes")).rejects.toThrow(
+    /no longer matches/,
+  );
+  record.files[1].shadcnTransform = { cn: "declared" };
+  await write(LOCKFILE_NAME, lock);
+  await cli(...update, "--expect-plan", reviewed.planId, "--yes");
+  expect(await read(button)).toBe(custom.replace("40", "48"));
+  expect(await read(focus)).toBe(border.replace("1", "3"));
+  expect(await json(...update, "--check")).toMatchObject({ code: 0, reason: "no_updates" });
+}, 20000);
+
+it("rejects manual import changes and non-matching historical directives", async () => {
+  await shadcn(true);
+  const args = ["track", "@shadcn/button", "--dry-run"];
+  expect(await json(...args)).toMatchObject({ status: "ready" });
+  await write(button, directive + installed);
+  expect(await json(...args)).toMatchObject({ status: "unverified" });
+  await shadcn(false);
+  await write(button, directive + external + "// changed\n");
+  await saveCommit();
+  await write(button, external);
+  expect(await json(...args, "--from", "HEAD")).toMatchObject({
+    status: "unverified",
+    components: [{ files: [{ evidence: "mismatch", local: "unchanged" }, { evidence: "git" }] }],
+  });
+});
+
+it("reports actual private and missing bases without turning an existing track into an update", async () => {
+  const args = ["track", "@team/button"];
+  await cli(...args, "--yes");
+  const lock = await read(LOCKFILE_NAME);
+  const requested = [...args, "--portable", "--dry-run"];
+  expect(await json(...requested)).toMatchObject({
+    status: "already_tracked",
+    bases: "portable",
+    components: [{ existingBases: { storage: "private", verified: 2, total: 2, unreadable: 0 } }],
+  });
+  const output = (await cli(...requested)).stdout;
+  expect(output).toContain("Existing private bases");
+  expect(output).toContain("regpick update @team/button --portable --diff");
+  expect(output).not.toContain("Track saves");
+  await cli("cache", "clean", "--yes");
+  expect((await json(...requested)).components[0].existingBases.verified).toBe(0);
+  await cli(...args, "--portable", "--yes");
+  expect(await read(LOCKFILE_NAME)).toBe(lock);
+  expect(await readdir(cwd)).not.toContain(".regpick");
+  await cli("update", "@team/button", "--portable", "--offline", "--yes");
+  expect((await json(...args, "--dry-run")).components[0].existingBases).toMatchObject({
+    storage: "portable",
+    verified: 2,
+    total: 2,
+  });
+}, 15000);
+
+it("reports missing and corrupt portable originals without attempting to replace them", async () => {
+  const args = ["track", "@team/button"];
+  await cli(...args, "--portable", "--yes");
+  const bases = JSON.parse(await read(LOCKFILE_NAME)).components["@team/button"].files;
+  const preview = [...args, "--dry-run"];
+  expect((await json(...preview)).components[0].existingBases).toEqual({
+    storage: "portable",
+    verified: 2,
+    total: 2,
+    unreadable: 0,
+  });
+  await rm(path.join(cwd, ".regpick/bases", bases[0].hash));
+  await write(".regpick/bases/" + bases[1].hash, "bad");
+  expect((await json(...preview)).components[0].existingBases).toEqual({
+    storage: "portable",
+    verified: 0,
+    total: 2,
+    unreadable: 1,
+  });
+  expect((await json("doctor")).code).toBe(1);
+  expect(await read(".regpick/bases/" + bases[1].hash)).toBe("bad");
+});
+
+it("does not speculate on transforms or run plugins twice to find a matching directive", async () => {
+  await shadcn(false);
+  await saveCommit();
+  await rm(path.join(cwd, "regpick.json"));
+  await write(
+    "regpick.mjs",
+    `
+    const seen = new Set()
+    export default { plugins: [{
+      type: "transform", name: "once", transform(content, file) {
+        if (seen.has(file)) throw Error("Duplicate invocation")
+        seen.add(file)
+        return content
+      }
+    }] }
+  `,
+  );
+  const result = await json("track", "@shadcn/button", "--from", "HEAD", "--dry-run");
+  expect(result).toMatchObject({
+    status: "unverified",
+    components: [{ files: [{ evidence: "mismatch" }, { evidence: "git" }] }],
+  });
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { execa } from "execa";
 
@@ -57,6 +57,93 @@ const item = (size, spacing) => ({
 });
 const button = "src/components/ui/button.tsx";
 const focus = "src/components/ui/focus.ts";
+// Use real shadcn package resolution, backed by local npm workspaces so
+// that even an empty cache can run this fixture without registry access.
+async function checkBuiltIn(config, rsc, names) {
+  const project = join(root, "shadcn-" + rsc + "-" + names[0]);
+  const clone = project + "-clone";
+  const write = async (file, value) => {
+    await mkdir(dirname(join(project, file)), { recursive: true });
+    await writeFile(join(project, file), typeof value === "string" ? value : JSON.stringify(value));
+  };
+  const path = (name) => "src/components/ui/" + name + ".tsx";
+  const text = (cwd, name) => readFile(join(cwd, path(name)), "utf8");
+  const check = (cwd, ...args) =>
+    run(process.execPath, [regpick, ...args, "--offline"], { cwd, reject: false });
+  const dir = (name) => "r/" + name + ".json";
+  const directive = '"use client"\n\n';
+  const content = original.replace("@/lib/utils", "cn");
+  const manifest = (name, value) => ({
+    name,
+    type: "registry:ui",
+    dependencies: ["cn@0.5.2"],
+    files: [{ type: "registry:ui", path: "ui/" + name + ".tsx", content: directive + value }],
+  });
+  const settings = { ...config, rsc };
+  await write("components.json", settings);
+  await write("tsconfig.json", { compilerOptions: { paths: { "@/*": ["./src/*"] } } });
+  await write("src/global.css", '@import "tailwindcss";\n');
+  await write(".gitignore", "node_modules/\n");
+  await write("package.json", {
+    name: "fixture",
+    private: true,
+    workspaces: ["packages/*"],
+    dependencies: { tailwindcss: "^4.1.0", cn: "0.5.2" },
+  });
+  for (const [name, version] of [
+    ["cn", "0.5.2"],
+    ["tailwindcss", "4.1.0"],
+  ])
+    await write("packages/" + name + "/package.json", { name, version, private: true });
+  for (const name of names) await write(dir(name), manifest(name, content));
+  await run(
+    process.execPath,
+    [join(shadcn, reference.bin), "add", ...names.map((name) => "./" + dir(name)), "--yes"],
+    { cwd: project },
+  );
+  const originals = await Promise.all(names.map((name) => text(project, name)));
+  assert.equal(originals[0], (rsc ? directive : "") + content);
+  assert.equal(originals[1], directive + content);
+  await write("components.json", { ...settings, registries: { "@shadcn": "r/{name}.json" } });
+  const track = ["track", "@shadcn", ...names.toReversed(), "--portable"];
+  const dry = await check(project, ...track, "--dry-run", "--json");
+  assert.equal(JSON.parse(dry.stdout).status, rsc ? "ready" : "unverified");
+  if (!rsc) {
+    const blocked = JSON.parse(dry.stdout).components.find((item) => item.action === "blocked");
+    assert.equal(blocked.files[0].needsInstallationCommit, true);
+  }
+  await git("-C", project, "init", "-q");
+  const commit = async (message) => {
+    await git("-C", project, "add", "--", ".");
+    await git("-C", project, "commit", "-qm", message);
+  };
+  await commit("Install the built-in style");
+  const target = names[1];
+  const local = originals[1].replace("indigo", "green");
+  await write(path(target), local);
+  assert.equal((await check(project, ...track, "--yes")).exitCode, 1);
+  const adoption = await check(project, ...track, "--from", "HEAD", "--yes");
+  assert.equal(adoption.exitCode, 0, adoption.stderr);
+  assert.equal(await text(project, target), local);
+  await commit("Record the verified originals");
+  await git("clone", "--no-local", "-q", project, clone);
+  for (const selection of [names, names.toReversed(), [target]]) {
+    const current = await check(clone, "update", ...selection, "--merge", "--check", "--json");
+    assert.equal(current.exitCode, 0, current.stdout);
+    assert.equal(JSON.parse(current.stdout).reason, "no_updates");
+  }
+  await write(dir(target), manifest(target, content.replace("40", "48")));
+  await cp(join(project, dir(target)), join(clone, dir(target)));
+  const args = ["update", target, "--merge"];
+  const plan = JSON.parse((await check(project, ...args, "--diff", "--json")).stdout);
+  assert.equal(plan.components[0].files.details[0].action, "merge");
+  const applied = await check(clone, ...args, "--expect-plan", plan.planId, "--yes");
+  assert.equal(applied.exitCode, 0, applied.stderr);
+  assert.equal(await text(clone, target), local.replace("40", "48"));
+  assert.equal(await text(clone, names[0]), originals[0]);
+  assert.equal((await check(clone, "update", "--check", "--merge")).exitCode, 0);
+}
+
 try {
   await mkdir(join(cwd, "src"), { recursive: true });
   await mkdir(join(cwd, "r"));
@@ -141,10 +228,13 @@ try {
     JSON.parse(await cli("update", "--merge", "--check", "--json", "--offline")).status,
     "up_to_date",
   );
+  await checkBuiltIn(config, true, ["alpha", "bravo"]);
+  await checkBuiltIn(config, false, ["alpha", "bravo"]);
+  await checkBuiltIn(config, false, ["bravo", "alpha"]);
   console.log(
     "Verified shadcn " +
       reference.version +
-      " install, Git adoption, portable review, stale plan rejection, two-file merge and clean repeat.",
+      " install, declared cn, both RSC modes, reversed batches, Git adoption, portable review, stale plan rejection and merges after cloning.",
   );
 } finally {
   await rm(root, { force: true, recursive: true });

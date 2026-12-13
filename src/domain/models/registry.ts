@@ -3,9 +3,12 @@ import type {
   RegistryItemSchema,
   RegistrySourceMeta,
 } from "../registryModel.js";
+import type { shadcnVariants } from "../namespaces.js";
 
 // The SDK accepts optional inputs for fields that the decoder supplies by default.
-export type RegistryFile = typeof RegistryFileSchema.Encoded;
+export type RegistryFile = typeof RegistryFileSchema.Encoded & {
+  [shadcnVariants]?: { builtIn: boolean; legacy?: string; directive?: string };
+};
 export type RegistryItem = Omit<typeof RegistryItemSchema.Encoded, "files" | "name" | "type"> &
   Pick<typeof RegistryItemSchema.Type, "type"> & {
     name: string;

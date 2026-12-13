@@ -30,7 +30,7 @@ import { approveDependencies, describeDependency, readDeclaredPackages } from ".
 import { checkOwnership, inspectInstallTargets } from "./targets.js";
 
 export const prepareChanges = (
-  command: "add" | "update",
+  command: "add" | "update" | "track",
   flags: AddFlags,
   installed: InstalledComponents,
   source: string,
@@ -40,7 +40,7 @@ export const prepareChanges = (
 ) =>
   Effect.gen(function* () {
     const excluded = new Set(
-      command === "add"
+      command !== "update"
         ? skipped
         : plan.plannedWrites.filter(({ item, relativeTarget }) =>
             installed.get(item.name)?.record.skippedPaths?.includes(relativeTarget),
@@ -59,7 +59,7 @@ export const prepareChanges = (
         flags.cwd,
         plannedWrites.map((write) => write.absoluteTarget),
       )).snapshots;
-    const byItem = yield* prepareFiles({ ...plan, plannedWrites }, flags.cwd, snapshots);
+    const byItem = yield* prepareFiles({ ...plan, plannedWrites }, flags.cwd, snapshots, installed);
     const changes: ComponentChange[] = [];
     for (const item of plan.selectedItems) {
       const change = planComponent(
@@ -68,9 +68,14 @@ export const prepareChanges = (
         installed.get(item.name)?.record,
         byItem.get(item.name) ?? [],
         skippedByItem.get(item.name) ?? [],
-        command,
+        command === "track" ? "add" : command,
         Boolean(flags.overwrite),
       );
+      // Tracking never converts or writes bases for an existing component.
+      if (command === "track" && change.previous) {
+        changes.push(change);
+        continue;
+      }
       if (flags.portable && !change.record.portableBases) {
         change.record = { ...change.record, portableBases: true };
         change.changed = true;

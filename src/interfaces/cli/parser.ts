@@ -31,7 +31,8 @@ const options = {
   help: { type: "boolean", short: "h" },
 } as const;
 
-const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof options)[]> = {
+export type OptionName = keyof typeof options;
+export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
   cache: ["json", "yes"],
   doctor: ["json"],
   status: ["json"],
@@ -85,6 +86,11 @@ function parseOptions(args: string[]) {
 
 function isCommand(value: string): value is CommandIntent["command"] {
   return Object.hasOwn(supportedOptions, value);
+}
+
+export function helpCommand(args: string[]) {
+  const [name] = parseOptions(args).positionals;
+  return isCommand(name) ? name : undefined;
 }
 
 export function parseCliArgs(args: string[], interactive = true): CommandIntent | null {

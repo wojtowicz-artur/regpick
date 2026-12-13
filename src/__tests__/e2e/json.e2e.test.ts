@@ -169,12 +169,14 @@ it("distinguishes no updates, pending conflicts, explicit patches and registry e
     status: "up_to_date",
     components: [],
     reason: "no_components",
+    scope: { components: 0, registries: 0 },
   });
   await install();
   expect(await json(check)).toMatchObject({
     status: "up_to_date",
     components: [],
     reason: "no_updates",
+    scope: { components: 1, registries: 1 },
   });
   const original = await read(LOCKFILE_NAME);
   await manifest("1.1.0");
@@ -250,3 +252,21 @@ it.each(
     expect(await readdir(cwd)).toEqual(["registry.json"]);
   },
 );
+
+it("shows only the selected command's flags and safe follow-up previews", async () => {
+  await write("regpick.mjs", 'throw new Error("Help loaded config")');
+  const track = await json(["--cwd", ".", "track", "--help"]);
+  expect(track.usage).toContain("--from <install-commit>");
+  expect(track.usage).toContain("track @shadcn/button --diff");
+  expect(track.usage).not.toContain("--overwrite");
+  expect(track.usage).not.toContain("--candidate");
+  const update = await json(["update", "-h"]);
+  expect(update.usage).toContain("--expect-plan");
+  expect(update.usage).toContain("regpick doctor");
+  expect(update.usage).toContain("--check exits 1");
+  expect(update.usage).not.toContain("--from");
+  const doctor = await json(["doctor", "--help"]);
+  expect(doctor.usage).not.toContain("--diff");
+  expect(doctor.usage).not.toContain("--portable");
+  expect(doctor.usage).toContain("package declarations");
+});

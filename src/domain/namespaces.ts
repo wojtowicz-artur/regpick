@@ -5,6 +5,16 @@ import { Schema as S } from "effect";
 export const shadcnImports = S.Record(S.String, S.Literals(["components", "ui"]));
 export type ShadcnImports = typeof shadcnImports.Type;
 
+// Missing in pre-0.36 locks. Such files keep the original utils alias.
+export const shadcnTransform = S.Struct({
+  cn: S.optionalKey(S.Literal("declared")),
+  useClient: S.optionalKey(S.Literal("keep")),
+});
+export type ShadcnTransform = typeof shadcnTransform.Type;
+
+// Only the built-in adapter can supply these inputs, never a JSON manifest.
+export const shadcnVariants = Symbol("shadcnVariants");
+
 // All items in a components.json graph share the same source. The qualified
 // name is part of each record and each dependency edge (including @shadcn).
 export const componentsSource = "components://shadcn";

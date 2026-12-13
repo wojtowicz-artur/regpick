@@ -52,6 +52,14 @@ export const saveBases = (
     return local.size + portable.size;
   });
 
+export const readMergeBase = (cwd: string, hash: string | undefined, portable = false) =>
+  Effect.gen(function* () {
+    if (!hash) return;
+    if (portable) return yield* readPortableBase(cwd, hash);
+    const base = yield* useCache(() => createProjectCache(cwd).read("base", hash));
+    return base !== undefined && computeHash(base) === hash ? base : undefined;
+  });
+
 export const mergeUpdates = (cwd: string, changes: ComponentChange[], reviewJsx = false) =>
   Effect.gen(function* () {
     const result: ComponentChange[] = [];
@@ -68,13 +76,8 @@ export const mergeUpdates = (cwd: string, changes: ComponentChange[], reviewJsx 
           files.push({ ...file, mergeIssue: !old ? "untracked" : "deleted" });
           continue;
         }
-        const hash = old.hash;
-        const base = !hash
-          ? undefined
-          : change.previous?.portableBases
-            ? yield* readPortableBase(cwd, hash)
-            : yield* useCache(() => createProjectCache(cwd).read("base", hash));
-        if (base === undefined || computeHash(base) !== hash) {
+        const base = yield* readMergeBase(cwd, old.hash, change.previous?.portableBases);
+        if (base === undefined) {
           files.push({ ...file, mergeIssue: "missing_base" });
           continue;
         }

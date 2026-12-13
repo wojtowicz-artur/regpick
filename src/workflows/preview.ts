@@ -1,8 +1,21 @@
 import { Effect } from "effect";
+import type { ComponentChange } from "@/domain/changeSet.js";
+import { componentsSource, namespaceOf } from "@/domain/namespaces.js";
 import type { PlanFlags } from "@/domain/models/intent.js";
 import type { PreviewFile, PreviewResult } from "@/domain/models/results.js";
 import { fileDiff } from "./diff.js";
 import type { Installation, noChanges } from "./changes.js";
+
+// Count namespaces separately even though components.json uses one graph.
+// Keep registry URLs and component names out of the coverage summary.
+export function checkedScope(bases: readonly ComponentChange[]) {
+  const sources = new Set(
+    bases.map(({ source, item }) =>
+      source === componentsSource ? (namespaceOf(item.name) ?? source) : source,
+    ),
+  );
+  return { components: bases.length, registries: sources.size };
+}
 
 export const previewInstallation = (
   command: "add" | "update",
@@ -52,6 +65,7 @@ export const previewInstallation = (
     if (command === "add") return { command, status: "preview", ...data } satisfies PreviewResult;
     return {
       command,
+      scope: checkedScope(pending.bases),
       ...(pending.candidateId && { candidateId: pending.candidateId }),
       ...("planId" in pending && pending.planId && { planId: pending.planId }),
       status: changes.length ? "updates_available" : "up_to_date",

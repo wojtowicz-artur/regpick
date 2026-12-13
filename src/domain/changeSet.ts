@@ -1,4 +1,4 @@
-import { componentsSource } from "./namespaces.js";
+import { componentsSource, type ShadcnTransform } from "./namespaces.js";
 import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
 import type { JsxSuggestion } from "./models/results.js";
@@ -10,13 +10,20 @@ import type {
   RegpickLockfile,
 } from "./models/index.js";
 
-export type Snapshot = { resolved: string; hash: string | null };
+export type Snapshot = {
+  resolved: string;
+  hash: string | null;
+  // Only track --from supplies a proof. Null means missing from the commit.
+  installationHash?: string | null;
+};
 export type PreparedFile = {
   id: string;
   path: string;
   content: string;
   hash: string;
   before: Snapshot;
+  shadcnTransform?: ShadcnTransform;
+  needsInstallationCommit?: boolean;
 };
 type FileAction = "create" | "replace" | "preserve" | "sync" | "conflict";
 export type FileChange = PreparedFile & { mergeIssue?: MergeIssue; suggestion?: JsxSuggestion } & (
@@ -106,10 +113,11 @@ export function planComponent(
         : classifyFile(base, file.before.hash, file.hash, overwrite);
     return { ...file, action };
   });
-  const tracked: ComponentLockItem["files"] = files.map(({ path, hash }) => ({
+  const tracked: ComponentLockItem["files"] = files.map(({ path, hash, shadcnTransform }) => ({
     ...previous.get(path),
     path,
     hash,
+    ...(shadcnTransform && { shadcnTransform }),
   }));
   const skip = new Set(skipped);
   for (const file of stored?.files ?? []) if (skip.has(file.path)) tracked.push(file);

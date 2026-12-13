@@ -152,6 +152,7 @@ export type RegpickResult =
   | {
       readonly schemaVersion: 1;
       readonly command: "update";
+      readonly scope?: { readonly components: number; readonly registries: number };
       readonly status: "up_to_date" | "updates_available";
       readonly candidateId?: string;
       readonly planId?: string;
@@ -174,6 +175,13 @@ export type RegpickResult =
         readonly name: string;
         readonly source: string;
         readonly action: "track" | "already_tracked" | "blocked";
+        readonly blockReason?: "no_files" | "unverified_files" | "paths_changed";
+        readonly existingBases?: {
+          readonly storage: "private" | "portable";
+          readonly total: number;
+          readonly verified: number;
+          readonly unreadable: number;
+        };
         readonly files: globalThis.ReadonlyArray<{
           readonly path: string;
           readonly evidence:
@@ -184,6 +192,8 @@ export type RegpickResult =
             | "not_in_commit"
             | "mismatch";
           readonly local: "unchanged" | "modified" | "missing";
+          readonly shadcnTransform?: { readonly cn?: "declared"; readonly useClient?: "keep" };
+          readonly needsInstallationCommit?: boolean;
           readonly diff?: string | null;
         }>;
         readonly dependencies: globalThis.ReadonlyArray<string>;

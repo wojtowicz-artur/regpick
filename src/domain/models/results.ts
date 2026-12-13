@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { shadcnTransform } from "../namespaces.js";
 
 // The workflows use these types without loading the schema at runtime.
 // npm run schema:generate derives the wire contract from the same shapes.
@@ -124,8 +125,11 @@ export const add = S.Struct({
   status: S.Literal("preview"),
   ...preview,
 });
+export const updateScope = S.Struct({ components: count, registries: count });
+export type UpdateScope = typeof updateScope.Type;
 export const update = S.Struct({
   command: S.Literal("update"),
+  scope: S.optionalKey(updateScope),
   status: S.Literals(["up_to_date", "updates_available"]),
   candidateId: S.optionalKey(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))),
   planId: S.optionalKey(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))),
@@ -166,6 +170,8 @@ const evidence = S.Struct({
     "mismatch",
   ]),
   local: S.Literals(["unchanged", "modified", "missing"]),
+  shadcnTransform: S.optionalKey(shadcnTransform),
+  needsInstallationCommit: S.optionalKey(S.Boolean),
   diff: S.optionalKey(nullable),
 });
 export type TrackingFile = typeof evidence.Type;
@@ -180,6 +186,15 @@ export const tracking = S.Struct({
         name: text,
         source: text,
         action: S.Literals(["track", "already_tracked", "blocked"]),
+        blockReason: S.optionalKey(S.Literals(["no_files", "unverified_files", "paths_changed"])),
+        existingBases: S.optionalKey(
+          S.Struct({
+            storage: S.Literals(["private", "portable"]),
+            total: count,
+            verified: count,
+            unreadable: count,
+          }),
+        ),
         files: S.Array(evidence),
         dependencies: S.Array(text),
         devDependencies: S.Array(text),

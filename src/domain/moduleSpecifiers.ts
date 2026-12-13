@@ -78,12 +78,12 @@ function quote(value: string, delimiter: string) {
 
 export function rewriteSpecifiers(
   content: string,
-  file: string,
+  sources: readonly Specifier[],
   rewrite: (value: string) => string,
 ) {
   let result = "";
   let offset = 0;
-  for (const { start, end, value } of moduleSpecifiers(content, file)) {
+  for (const { start, end, value } of sources) {
     const rewritten = rewrite(value);
     if (rewritten === value) continue;
     result += content.slice(offset, start) + quote(rewritten, content[start]);
