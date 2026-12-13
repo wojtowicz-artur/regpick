@@ -6,6 +6,7 @@ import type { RemoveIntent } from "@/domain/models/intent.js";
 import type { RemovalFile, RemovalResult } from "@/domain/models/results.js";
 import { isStatePath, type ComponentLockItem, type FileBackup } from "@/domain/models/state.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
+import { indexResources } from "@/domain/resources.js";
 import { selectRemoval } from "@/domain/removePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
@@ -93,10 +94,11 @@ export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, str
     const lockfile = yield* LockfilePort;
     const { value: previous, hash: lockHash } = yield* lockfile.read(flags.cwd);
     const { selected, next } = yield* selectRemoval(previous, flags, sources);
-    yield* checkOwnership(flags.cwd, previous, next);
-    const { sheets } = yield* planStylesheets(flags.cwd, previous, next);
+    const resources = indexResources(previous, next);
+    yield* checkOwnership(flags.cwd, resources);
+    const { sheets } = yield* planStylesheets(flags.cwd, resources, next);
     const inspection = yield* inspectRemoval(flags.cwd, selected, sheets);
-    return { previous, next, selected, inspection, lockHash, sheets };
+    return { previous, next, selected, inspection, lockHash, sheets, resources };
   });
 
 export type Removal = Effect.Success<ReturnType<typeof planRemoval>>;

@@ -26,7 +26,9 @@ engine. Only the terminal adapter displays menus.
 | Boundary | Responsibility |
 | --- | --- |
 | `src/engine/review.ts` and `src/domain/updateChanges.ts` | Select active components and apply answers without project I/O. |
-| `src/engine/css.ts` | Group CSS requirements by path, selector and property, then decide ownership and edits from local evidence. |
+| `src/domain/resources.ts` | Index file, CSS variable and package requirements before and after each operation. |
+| `src/engine/ownership.ts` | Check exclusive file ownership and collisions between files and shared declarations. |
+| `src/engine/css.ts` | Decide whether owners agree on a value and which edits the local declaration permits. |
 | `src/integrations/stylesheet.ts` | Locate declarations with PostCSS and apply precise source edits in memory. |
 | `src/engine/tracking.ts` | Classify evidence from file hashes and Git, then produce metadata-only changes for verified components. |
 | `src/domain/removePlan.ts` and `src/project/remove.ts` | Check dependents and identify safe deletions using the current project snapshot. |
@@ -54,6 +56,37 @@ state and recovery format.
 The SDK stops on a pending journal. Ordinary CLI writes can run recovery.
 Tracking never performs recovery automatically. The architecture tests walk imports, including type-only
 edges, and reject terminal dependencies in planning, writing and release review.
+
+## Resource ownership
+
+The component graph answers which components an operation needs. The
+resource index answers who depends on each file, declaration and package.
+For example, updating only `card` may change the shared radius used by
+`button`. Even if `button` is excluded, its requirement still applies.
+
+The internal `Resource` union has three cases. Each records previous and
+proposed requirements with stable lockfile keys, including keys such as
+`button#2` when two registries supply the same name. The index is derived
+in memory. The lockfile remains the only persisted ownership record.
+
+| Resource | Identity | Decision |
+| --- | --- | --- |
+| `file` | Logical target path, checked against the resolved filesystem location | Only one owner can claim the entire file. A single operation cannot transfer it to another component. |
+| `css-variable` | Stylesheet, selector and custom property name | Owners must agree on one value. A whole-file owner blocks fragment edits. |
+| `package` | Package name or standalone source specifier | Resolve the combined version constraints. Runtime requirements take priority over development requirements. Dropping the last requirement leaves the installed package alone. |
+
+The filesystem adapter resolves each distinct path for the ownership check.
+The engine compares those destinations against both snapshots, including
+aliases. The stylesheet planner uses the affected declarations. The package
+planner checks the dependency closure of the selection against every retained
+requirement for those packages. These are separate decisions. Releasing a CSS
+variable does not grant permission to remove the stylesheet or run a package
+manager.
+
+The model stays internal while these policies evolve. A trusted source or
+transform extension supplies input to planning. It cannot grant permissions
+through the resource index. See `src/domain/__tests__/resources.test.ts`
+and `src/engine/__tests__/ownership.test.ts` for boundary cases.
 
 ## Shared declarations
 

@@ -1,0 +1,55 @@
+import { expect, it } from "vitest";
+import { indexResources } from "@/domain/resources.js";
+import type { ComponentLockItem, RegpickLockfile } from "@/domain/models/state.js";
+import { ownershipConflict, resourcePaths } from "../ownership.js";
+
+const state = (components: RegpickLockfile["components"]): RegpickLockfile => ({
+  lockfileVersion: 4,
+  components,
+});
+const file = (path: string): ComponentLockItem => ({ installedAt: "", files: [{ path }] });
+const tokens: ComponentLockItem = {
+  installedAt: "",
+  files: [],
+  cssVariables: [
+    { path: "globals.css", selector: ":root", name: "--gap", value: "1px", managed: true },
+    { path: "globals.css", selector: ".dark", name: "--gap", value: "2px", managed: true },
+  ],
+  dependencies: ["globals.css", "@team/kit"],
+};
+
+it("checks each stylesheet once and keeps package names out of file ownership", () => {
+  const snapshot = state({ a: tokens, b: tokens });
+  const index = indexResources(snapshot, snapshot);
+  expect([...resourcePaths(index)]).toEqual(["globals.css"]);
+  expect(ownershipConflict(index, new Map())).toMatchObject({
+    message: expect.stringContaining("Missing physical destination"),
+  });
+  expect(ownershipConflict(index, new Map([["globals.css", "/src/globals.css"]]))).toBeUndefined();
+});
+
+it("checks physical aliases and refuses a transfer from an owner leaving in the same plan", () => {
+  const locations = new Map([
+    ["first", "/src/file"],
+    ["alias", "/src/file"],
+  ]);
+  const before = state({ button: file("first") });
+  const next = state({ card: file("alias") });
+  expect(ownershipConflict(indexResources(before, next), locations)?.message).toContain(
+    "already owned by button",
+  );
+  expect(
+    ownershipConflict(indexResources(before, state({ button: file("first") })), locations),
+  ).toBeUndefined();
+});
+
+it("checks both directions of whole-file and fragment collisions", () => {
+  const locations = new Map([
+    ["globals.css", "/src/globals.css"],
+    ["alias", "/src/globals.css"],
+  ]);
+  const full = state({ theme: file("alias") });
+  const parts = state({ theme: tokens });
+  for (const index of [indexResources(full, parts), indexResources(parts, full)])
+    expect(ownershipConflict(index, locations)?.message).toContain("entire file is owned by theme");
+});

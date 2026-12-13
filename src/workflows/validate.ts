@@ -10,7 +10,7 @@ import type { RegistryIssue, ValidationResult } from "@/domain/models/results.js
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { cssKey } from "@/engine/css.js";
+import { cssKey } from "@/domain/resources.js";
 import { resolveTargets } from "./targets.js";
 
 // Check the registry as a whole, independently of any packages or components

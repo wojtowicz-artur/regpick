@@ -2,7 +2,8 @@ import { Effect } from "effect";
 import path from "node:path";
 import type { AppError } from "@/core/errors.js";
 import { installedGraph } from "@/domain/registryGraph.js";
-import { planDependencies } from "@/domain/dependencies.js";
+import { indexResources } from "@/domain/resources.js";
+import { planPackageResources } from "@/domain/dependencies.js";
 import type { InspectionResult } from "@/domain/models/results.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { readPortableBase } from "@/execution/portableBases.js";
@@ -35,8 +36,9 @@ export const inspectProject = (
       if (yield* fs.pathExists(path.join(cwd, file)))
         issues.push({ code: "pending_operation", path: file });
     }
-    yield* checkOwnership(cwd, state, state);
-    const { sheets } = yield* planStylesheets(cwd, state, state);
+    const resources = indexResources(state, state);
+    yield* checkOwnership(cwd, resources);
+    const { sheets } = yield* planStylesheets(cwd, resources, state);
     for (const sheet of sheets)
       for (const { path, selector, name, action, owners } of sheet.changes)
         if (action === "keep_modified")
@@ -85,8 +87,8 @@ export const inspectProject = (
       for (const issue of graph.missing)
         issues.push({ code: "missing_registry_dependency", ...issue });
       for (const issue of graph.cycles) issues.push({ code: "dependency_cycle", ...issue });
-      const { packages, conflicts, unverified } = planDependencies(
-        graph.components,
+      const { packages, conflicts, unverified } = planPackageResources(
+        resources.packages,
         yield* readDeclaredPackages(cwd),
       );
       for (const issue of conflicts) issues.push({ code: "dependency_conflict", ...issue });

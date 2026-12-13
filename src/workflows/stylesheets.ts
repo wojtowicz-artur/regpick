@@ -6,7 +6,8 @@ import { decodeUtf8 } from "@/core/text.js";
 import type { Snapshot } from "@/domain/changeSet.js";
 import type { CssVariableChange } from "@/domain/models/results.js";
 import type { RegpickLockfile } from "@/domain/models/state.js";
-import { cssKey, cssResources, decideCss } from "@/engine/css.js";
+import { cssKey, type ResourceIndex } from "@/domain/resources.js";
+import { cssResources, decideCss } from "@/engine/css.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { stylesheet } from "@/integrations/stylesheet.js";
 import { resolveTargets } from "./targets.js";
@@ -38,14 +39,10 @@ export const stylesheetInputs = (sheets: readonly StylesheetPlan[]) =>
     after: content === undefined ? before.hash : computeHash(content),
   }));
 
-export const planStylesheets = (
-  cwd: string,
-  previous: RegpickLockfile,
-  proposed: RegpickLockfile,
-) =>
+export const planStylesheets = (cwd: string, resources: ResourceIndex, proposed: RegpickLockfile) =>
   Effect.gen(function* () {
     const groups = yield* Effect.try({
-      try: () => cssResources(previous, proposed),
+      try: () => cssResources(resources.variables.values()),
       catch: (cause) =>
         cause instanceof ValidationError
           ? cause
@@ -105,7 +102,6 @@ export const planStylesheets = (
         const managed = ownership.get(cssKey(v)) ?? v.managed;
         return managed === v.managed ? v : { ...v, managed };
       });
-      // installedGraph uses record identity to delimit the selected update.
       if (cssVariables.some((v, i) => v !== current[i]))
         next.components[owner] = { ...record, cssVariables };
     }

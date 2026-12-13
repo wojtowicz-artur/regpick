@@ -1,7 +1,8 @@
 import type { PackageExecution } from "@/project/packages.js";
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
-import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
+import { indexResources } from "@/domain/resources.js";
+import { isPackageSpec, planPackageResources } from "@/domain/dependencies.js";
 import { installedGraph } from "@/domain/registryGraph.js";
 import type {
   DependencyIssue,
@@ -139,10 +140,13 @@ export const planInstallation = (
   Effect.gen(function* () {
     const changes = scope.filter((change) => change.changed);
     const files = buildChangeSet(cwd, previous, changes, new Date().toISOString());
-    yield* checkOwnership(cwd, previous, files.next);
-    const { next, sheets } = yield* planStylesheets(cwd, previous, files.next);
+    const resources = indexResources(previous, files.next);
+    yield* checkOwnership(cwd, resources);
+    const { next, sheets } = yield* planStylesheets(cwd, resources, files.next);
     const plan = { ...files, next };
-    const graph = installedGraph(cwd, plan.next, previous);
+    // Reconciled CSS evidence may change on a retained owner. It does not
+    // make that owner a new root of the requested package operation.
+    const graph = installedGraph(cwd, files.next, previous);
     const [cyclic] = graph.cycles;
     if (cyclic)
       return yield* new ValidationError({
@@ -160,10 +164,14 @@ export const planInstallation = (
             message: `Invalid dependency specification in registry for ${record.name}: ${JSON.stringify(spec)}`,
           });
     const declarations = yield* readDeclaredPackages(cwd);
-    const { packages, conflicts, unverified } = planDependencies(graph.components, declarations, {
-      check: graph.required,
-      install: changes.map((change) => change.packages),
-    });
+    const { packages, conflicts, unverified } = planPackageResources(
+      resources.packages,
+      declarations,
+      {
+        check: graph.required,
+        install: changes.map((change) => change.packages),
+      },
+    );
     if (conflicts.length)
       return yield* new ValidationError({
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,

@@ -52,11 +52,9 @@ type Named = ComponentLockItem & { name: string };
 // though mixing their records via --exclude or a skipped file creates a cycle.
 // The proposed lockfile shares unchanged records with the previous one.
 export function installedGraph(cwd: string, state: RegpickLockfile, previous?: RegpickLockfile) {
-  const components: Named[] = [];
   const groups = new Map<string, { source: string; items: Named[]; roots: Named[] }>();
   for (const [key, record] of Object.entries(state.components)) {
     const item = { ...record, name: record.name ?? key };
-    components.push(item);
     if (!record.source) continue;
     const id = registryId(record.source, cwd);
     const group = groups.get(id) ?? { source: record.source, items: [], roots: [] };
@@ -79,5 +77,5 @@ export function installedGraph(cwd: string, state: RegpickLockfile, previous?: R
       });
     for (const item of graph.ordered) required.push(item);
   }
-  return { components, required, cycles, missing };
+  return { required, cycles, missing };
 }
