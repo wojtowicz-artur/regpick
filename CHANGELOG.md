@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.47.0](https://github.com/akariworks-dev/regpick/compare/v0.46.0...v0.47.0) (2026-12-13)
+
+### Features
+
+* check proposed TypeScript changes in memory ([01e08f8](https://github.com/akariworks-dev/regpick/commit/01e08f8663af391d45404830e11c07582f394a82))
+
+### Documentation
+
+* link Regpick 0.46.0 and mirror the verified npm archive ([5b95fda](https://github.com/akariworks-dev/regpick/commit/5b95fdabab95962d719b5bf228e2e6ba25271318))
+* prepare the 0.47.0 typecheck guide ([bc378d4](https://github.com/akariworks-dev/regpick/commit/bc378d44198193cd72862712380a45132338f25a))
+
 ## [0.46.0](https://github.com/akariworks-dev/regpick/compare/v0.45.1...v0.46.0) (2026-12-13)
 
 ### Features
