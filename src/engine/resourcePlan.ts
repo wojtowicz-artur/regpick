@@ -17,6 +17,7 @@ export function planFileResources(
   candidates: readonly FileCandidate[],
 ) {
   const mutations = new Map<FileChange, Write>();
+  const targets = new Set<string>();
   for (const candidate of candidates) {
     const { file } = candidate;
     const resource = resources.get(file.path);
@@ -26,7 +27,12 @@ export function planFileResources(
       return new ValidationError({ message: "Missing file resource for " + file.path + "." });
     const decision = resourceHandlers.file(resource, candidate);
     if (decision instanceof ValidationError) return decision;
-    if (decision.action === "write") mutations.set(file, decision.write);
+    if (decision.action === "write") {
+      if (targets.has(file.before.resolved))
+        return new ValidationError({ message: "Duplicate write for " + file.path + "." });
+      targets.add(file.before.resolved);
+      mutations.set(file, decision.write);
+    }
   }
   return mutations;
 }

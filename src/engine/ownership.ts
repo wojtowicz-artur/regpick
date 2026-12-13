@@ -14,10 +14,25 @@ export function resourcePaths(index: ResourceIndex) {
 // transfer in the same operation or a declaration inside that file is unsafe.
 export function ownershipConflict(index: ResourceIndex, locations: ReadonlyMap<string, string>) {
   const owners = new Map<string, string>();
+  // The execution plan groups edits by logical path. Two aliases would
+  // otherwise produce separate snapshots and writes to the same document.
+  const paths = new Map<string, string>();
+  function checkPath(resolved: string, path: string) {
+    const other = paths.get(resolved);
+    if (other !== undefined && other !== path)
+      return new ValidationError({
+        message: `Multiple resource paths target the same file: ${other} and ${path}.`,
+      });
+    paths.set(resolved, path);
+  }
   for (const file of index.files.values()) {
     const resolved = locations.get(file.path);
     if (!resolved) return unresolved(file.path);
     for (const claims of [file.previous, file.next]) {
+      if (claims.length > 1)
+        return new ValidationError({
+          message: "Multiple registry files target the same path: " + file.path,
+        });
       for (const { owner: key } of claims) {
         const owner = owners.get(resolved);
         if (owner !== undefined && owner !== key)
@@ -27,6 +42,8 @@ export function ownershipConflict(index: ResourceIndex, locations: ReadonlyMap<s
         owners.set(resolved, key);
       }
     }
+    const collision = checkPath(resolved, file.path);
+    if (collision) return collision;
   }
   for (const members of [index.variables, index.properties]) {
     for (const member of members.values()) {
@@ -38,6 +55,8 @@ export function ownershipConflict(index: ResourceIndex, locations: ReadonlyMap<s
           message: `Cannot manage ${label} in ${member.path}. The entire file is owned by ${owners.get(resolved)}.`,
         });
       }
+      const collision = checkPath(resolved, member.path);
+      if (collision) return collision;
     }
   }
 }

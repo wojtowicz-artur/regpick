@@ -45,7 +45,7 @@ export type ResourceClaim =
   | {
       readonly kind: "css-variable";
       readonly path: string;
-      readonly selector: ":root" | ".dark";
+      readonly selector: ":root" | ".dark" | "@theme";
       readonly name: string;
       readonly value: string;
     };

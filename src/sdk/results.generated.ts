@@ -75,7 +75,7 @@ export type CssVariableChange = {
     | "preserve";
   readonly owners: globalThis.ReadonlyArray<string>;
   readonly diff?: string;
-  readonly selector: ":root" | ".dark";
+  readonly selector: ":root" | ".dark" | "@theme";
   readonly name: string;
 };
 
@@ -161,7 +161,7 @@ export type PluginUse =
         | {
             readonly kind: "css-variable";
             readonly path: string;
-            readonly selector: string;
+            readonly selector: ":root" | ".dark" | "@theme";
             readonly name: string;
           };
     };

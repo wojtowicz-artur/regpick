@@ -1,4 +1,4 @@
-import { parse, type Declaration, type Rule } from "postcss";
+import { parse, type AtRule, type Declaration, type Rule } from "postcss";
 import { ValidationError } from "@/core/errors.js";
 import type { CssVariable } from "@/domain/models/state.js";
 import type { LocalDeclaration } from "@/engine/css.js";
@@ -18,7 +18,23 @@ export function stylesheet(path: string, input: string) {
   const root = parse(text, { from: undefined });
   const edits: Edit[] = [];
   const blocks = new Map<Selector, ReturnType<typeof find>>();
-  function find(selector: Selector) {
+  function themeBlock() {
+    const matches: AtRule[] = [];
+    root.walkAtRules((rule) => {
+      if (rule.name.includes("\\")) throw invalid("@theme");
+      if (rule.name.toLowerCase() === "theme") matches.push(rule);
+    });
+    const [rule] = matches;
+    if (
+      matches.length !== 1 ||
+      rule.name !== "theme" ||
+      !rule.nodes ||
+      (rule.params !== "" && rule.params !== "inline")
+    )
+      throw invalid("@theme");
+    return rule;
+  }
+  function selectorBlock(selector: Selector) {
     const matches: Rule[] = [];
     root.walkRules((rule) => {
       if (rule.selector.includes("\\")) throw invalid(selector);
@@ -30,10 +46,14 @@ export function stylesheet(path: string, input: string) {
         matches.push(rule);
     });
     const [rule] = matches;
+    if (matches.length !== 1 || rule.selector !== selector) throw invalid(selector);
+    return rule;
+  }
+  function find(selector: Selector) {
+    const rule = selector === "@theme" ? themeBlock() : selectorBlock(selector);
     if (
-      matches.length !== 1 ||
       rule.parent !== root ||
-      rule.selector !== selector ||
+      !rule.nodes ||
       rule.nodes.some((node) => node.type !== "decl" && node.type !== "comment")
     )
       throw invalid(selector);

@@ -150,7 +150,11 @@ export async function projectSettings(ctx: AdapterContext) {
     const src = directory("components").startsWith("src/");
     return { aliases, directory, src, rsc: config.rsc !== false };
   };
-  const cssPath = () => {
+  const cssPath = (theme = false) => {
+    if (theme && tailwind.config !== "")
+      throw new Error(
+        "cssVars.theme requires Tailwind v4 with an empty tailwind.config in components.json.",
+      );
     const css = tailwind.css;
     if (
       typeof css !== "string" ||

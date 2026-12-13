@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { cssSelector } from "../cssVariables.js";
 import { shadcnTransform } from "../namespaces.js";
 
 // The workflows use these types without loading the schema at runtime.
@@ -144,7 +145,7 @@ const sharedChange = {
 export type MemberAction = typeof sharedChange.action.Type;
 const cssVariable = S.Struct({
   ...sharedChange,
-  selector: S.Literals([":root", ".dark"]),
+  selector: cssSelector,
   name: text,
 }).annotate({ identifier: "CssVariableChange" });
 const jsonProperty = S.Struct({
@@ -202,7 +203,7 @@ const pluginUse = S.Union([
     apiVersion: S.Literal(2),
     target: S.Union([
       S.Struct({ kind: S.Literal("json-property"), path: text, pointer: text }),
-      S.Struct({ kind: S.Literal("css-variable"), path: text, selector: text, name: text }),
+      S.Struct({ kind: S.Literal("css-variable"), path: text, selector: cssSelector, name: text }),
     ]),
   }),
 ]).annotate({ identifier: "PluginUse" });

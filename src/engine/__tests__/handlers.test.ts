@@ -148,3 +148,11 @@ it("distinguishes JSON null from deletion and preserves matching pre-existing pr
     action: "keep_modified",
   });
 });
+
+it("never authorizes two writes for one physical target", () => {
+  expect(
+    planFileResources(added.files, [candidate, { ...candidate, file: { ...file } }]),
+  ).toMatchObject({
+    message: expect.stringContaining("Duplicate write"),
+  });
+});

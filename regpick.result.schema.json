@@ -359,7 +359,8 @@
           "type": "string",
           "enum": [
             ":root",
-            ".dark"
+            ".dark",
+            "@theme"
           ]
         },
         "name": {
@@ -741,7 +742,12 @@
                       "type": "string"
                     },
                     "selector": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        ":root",
+                        ".dark",
+                        "@theme"
+                      ]
                     },
                     "name": {
                       "type": "string"

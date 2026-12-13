@@ -6,7 +6,7 @@ import { isQualified, itemPattern } from "@/domain/namespaces.js";
 
 export type ShadcnItem = RegistryItem & { cssVars?: CssVars };
 
-// Only this integration understands light/dark and can bind those tokens
+// Only this integration understands light/dark/theme and can bind those tokens
 // to a project stylesheet. Native manifests keep their fail-closed behavior.
 export function normalizeShadcnItem(raw: Record<string, unknown>, name: string) {
   const { cssVars: input, ...fields } = raw;

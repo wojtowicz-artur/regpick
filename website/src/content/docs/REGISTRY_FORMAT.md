@@ -48,7 +48,7 @@ follow includes, pagination or file URLs in this check.
 The shadcn build check compares `cssVars` in the index with the built item.
 It reports conflicting values for one selector and variable within each
 installation graph. `validate @acme` checks the combined catalog. Packing
-preserves the supported `light` and `dark` maps in the release candidate.
+preserves the supported `light` and `dark` maps in the release candidate. Development builds also preserve the Tailwind v4 `theme` map.
 Use [the consumer preview](/commands_stories/#shared-css-variables) to check
 the actual stylesheet, local values and other installed owners.
 

@@ -496,3 +496,106 @@ it("keeps unrelated CSS owners outside a selective package check", async () => {
   expect(await read(sheet)).toContain("--gap: 1rem;");
   expect(await read(sheet)).toContain("--radius: 8px;");
 });
+
+const v4 = { ...config, tailwind: { ...config.tailwind, config: "" } };
+const themed = (name: string, value = "var(--radius)") => ({
+  ...item(name),
+  cssVars: {
+    ...item(name).cssVars,
+    theme: {
+      "radius-card": value,
+      "color-card": "color-mix(in oklab, red 20%, light-dark(white, black))",
+    },
+  },
+});
+
+it.each(["@theme", "@theme inline"])(
+  "shares, updates and removes %s tokens in the same document",
+  async (block) => {
+    const initial = original + block + " {\r\n  /* keep */\r\n  --spacing: 2rem;\r\n}\r\n";
+    await write(sheet, initial);
+    await write("components.json", v4);
+    for (const name of ["button", "card"]) await write("r/" + name + ".json", themed(name));
+    const add = await commit("add", "button", "card");
+    expect(add.cssVariables).toContainEqual(
+      expect.objectContaining({
+        selector: "@theme",
+        name: "--radius-card",
+        action: "create",
+        owners: ["@acme/button", "@acme/card"],
+      }),
+    );
+    expect((await read(sheet)).match(/--radius-card:/g)).toHaveLength(1);
+    expect(await read(sheet)).toContain(
+      "--color-card: color-mix(in oklab, red 20%, light-dark(white, black));",
+    );
+    for (const name of ["button", "card"]) await write("r/" + name + ".json", themed(name, "12px"));
+    expect(await plan("update", "card")).toMatchObject({ status: "error" });
+    await commit("update", "button", "card");
+    await commit("remove", "button");
+    expect(await read(sheet)).toContain("--radius-card: 12px;");
+    await commit("remove", "card");
+    expect(await read(sheet)).toBe(initial);
+  },
+);
+
+it.each([
+  "",
+  "@theme;",
+  "@theme {} @theme inline {}",
+  "@layer base { @theme {} }",
+  "@theme static {}",
+  "@theme { @keyframes pulse {} }",
+  "@theme { --radius-card:1px; --radius-card:1px; }",
+])("refuses ambiguous or unsupported theme block %s", async (css) => {
+  await write("components.json", v4);
+  await write(sheet, original + css);
+  await write("r/button.json", themed("button"));
+  expect(await plan("add", "button")).toMatchObject({ status: "error" });
+  expect(await read(sheet)).toBe(original + css);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("requires v4 and preserves local theme edits when the last owner leaves", async () => {
+  await write(sheet, original + "@theme {}");
+  await write("r/button.json", themed("button"));
+  expect(await plan("add", "button")).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("Tailwind v4") },
+  });
+  await write("components.json", v4);
+  await commit("add", "button");
+  await write(sheet, (await read(sheet)).replace("var(--radius)", "2px"));
+  await commit("remove", "button");
+  expect(await read(sheet)).toContain("--radius-card: 2px;");
+});
+
+it("retains theme tokens in a packed candidate and rejects mixed unsafe functions", async () => {
+  await write("components.json", v4);
+  await write(sheet, original + "@theme inline {}");
+  await commit("add", "button");
+  const release = themed("button");
+  await write("r/button.json", release);
+  await write("r/registry.json", {
+    name: "acme",
+    homepage: "https://example.org",
+    items: [release],
+  });
+  const packed = await run("pack", "r", "--format", "shadcn");
+  expect(packed.exitCode, packed.stderr).toBe(0);
+  expect(JSON.parse(await read("release.json")).items[0].cssVars).toEqual(release.cssVars);
+  const preview = await openProject(options()).previewCandidate({
+    candidate: "release.json",
+    registry,
+    diff: true,
+  });
+  expect(preview).toMatchObject({
+    status: "updates_available",
+    cssVariables: expect.arrayContaining([
+      expect.objectContaining({ selector: "@theme", name: "--color-card", action: "create" }),
+    ]),
+  });
+  await write("r/button.json", themed("button", "color-mix(in srgb, red, url(private))"));
+  expect(await plan("update", "button")).toMatchObject({ status: "error" });
+  expect(await read(sheet)).not.toContain("--radius-card");
+});
