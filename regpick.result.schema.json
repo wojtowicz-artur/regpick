@@ -462,6 +462,29 @@
             "code": {
               "type": "string",
               "enum": [
+                "schema_violation"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "path",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
                 "missing_registry_dependency"
               ]
             },
@@ -1080,6 +1103,19 @@
           "type": "string",
           "enum": [
             "validate"
+          ]
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "shadcn"
+          ]
+        },
+        "schema": {
+          "type": "string",
+          "enum": [
+            "registry",
+            "registry-item"
           ]
         },
         "status": {

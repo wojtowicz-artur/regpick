@@ -19,6 +19,10 @@ export type ReadCommand = Query["command"];
 
 const name = S.NonEmptyString.check(S.isTrimmed());
 const names = S.NonEmptyArray(name);
+const validation = S.Struct({
+  registry: name,
+  options: S.Struct({ format: S.optional(S.Literal("shadcn")) }),
+});
 const preview = {
   portable: S.optional(S.Boolean),
   diff: S.optional(S.Boolean),
@@ -59,8 +63,10 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
       return { command, flags: { cwd, json: true } };
     case "list":
       return { command, source: input === undefined ? undefined : parse(name, input), flags };
-    case "validate":
-      return { command, source: parse(name, input), flags };
+    case "validate": {
+      const { registry, options } = parse(validation, input);
+      return { command, source: registry, flags: { ...flags, format: options.format } };
+    }
     case "add": {
       const { registry, components, diff, overwrite, portable } = parse(add, input);
       return {

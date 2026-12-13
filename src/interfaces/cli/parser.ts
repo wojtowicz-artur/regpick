@@ -23,6 +23,7 @@ const options = {
   merge: { type: "boolean" },
   "expect-plan": { type: "string" },
   candidate: { type: "string" },
+  format: { type: "string" },
   registry: { type: "string" },
   exclude: { type: "string", multiple: true },
   select: { type: "string" },
@@ -51,7 +52,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
   track: ["portable", "from", "dry-run", "diff", "json", "yes", "offline", "cache"],
   init: ["yes", "force"],
   list: ["cache", "offline", "json"],
-  validate: ["cache", "offline", "json"],
+  validate: ["cache", "offline", "format", "json"],
   remove: ["registry", "yes", "dry-run", "json"],
   pack: ["force"],
   update: [
@@ -149,6 +150,14 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     case "validate":
       if (!source?.trim() || rest.length)
         throw new ValidationError({ message: "Expected validate <registry-name-or-url>." });
+      if (values.format !== undefined) {
+        if (values.format !== "shadcn" || values.cache)
+          throw new ValidationError({
+            message:
+              "Use validate <file.json> --format shadcn for local schema checks without --cache.",
+          });
+        return { command, source, flags: { cwd, json, format: "shadcn", offline: true } };
+      }
       return { command, source, flags: { cwd, json, ...network } };
     case "track": {
       if (!source || (!isQualified(source) && !rest.length) || rest.some((name) => !name.trim()))

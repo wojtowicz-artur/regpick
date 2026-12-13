@@ -28,7 +28,7 @@
   "license": "MIT",
   "author": "",
   "bin": {
-    "regpick": "./bin/regpick.js"
+    "regpick": "bin/regpick.js"
   },
   "files": [
     "dist",
@@ -78,6 +78,7 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
+    "ajv": "^8.20.0",
     "ansi-regex": "^6.6.0",
     "diff": "^9.0.0",
     "execa": "^9.6.1",
@@ -96,7 +97,6 @@
     "@types/node": "^24.19.5",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^4.1.12",
-    "ajv": "^8.20.0",
     "effect": "^4.2.1",
     "husky": "^9.1.7",
     "oxfmt": "^0.82.0",

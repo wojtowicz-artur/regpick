@@ -9,7 +9,9 @@ function sourceGraph() {
   const edges = new Map<string, string[]>();
   for (const name of readdirSync("src", { recursive: true, encoding: "utf8" })) {
     const file = name.split(path.sep).join("/");
-    if (!file.endsWith(".ts") || file.includes("__tests__/")) continue;
+    if (file.includes("__tests__/")) continue;
+    if (file.endsWith(".json")) edges.set(file, []);
+    if (!file.endsWith(".ts")) continue;
     const source = readFileSync(path.join("src", file), "utf8");
     const imports = ts.preProcessFile(source, true, true).importedFiles;
     const local = imports.flatMap(({ fileName }) => {

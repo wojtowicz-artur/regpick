@@ -264,6 +264,26 @@ Run `validate` to check file availability, dependency cycles, destination collis
 and package compatibility before publishing. See the
 [registry guide](website/src/content/docs/REGISTRY_FORMAT.md).
 
+### Check the shadcn file format on main
+
+```bash
+regpick validate ./registry.json --format shadcn
+regpick validate ./public/r/button.json --format shadcn --json
+regpick validate @acme
+```
+
+The first two commands check one local JSON document against the
+[shadcn registry and item schemas](https://github.com/shadcn-ui/ui/tree/a3ba5d44947e53034ac124f728e20b3b5b20e53f/apps/v4/public/schema)
+bundled with this build. They ignore executable project configuration,
+`include` references and remote schema URLs. A catalog with `items` or
+`include` uses the registry schema. Other documents use the item schema.
+Use `client.validate("registry.json", { format: "shadcn" })` from Node.js.
+
+The third command checks whether Regpick can plan the entire named registry
+together in this project. Valid shadcn items can still require unsupported
+global changes or incompatible versions of the same dependency. To test a
+specific selection, run `regpick add @acme/button --diff`.
+
 ## Work offline
 
 ```bash

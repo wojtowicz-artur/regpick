@@ -134,6 +134,7 @@ export const update = S.Struct({
 export type PreviewResult = typeof add.Type | typeof update.Type;
 
 const registryIssue = S.Union([
+  S.Struct({ code: S.Literal("schema_violation"), path: text, message: text }),
   S.Struct({ code: S.Literal("missing_registry_dependency"), component: text, dependency: text }),
   S.Struct({ code: S.Literals(["dependency_cycle", "invalid_target"]), message: text }),
   S.Struct({ code: S.Literal("invalid_name"), index: count }),
@@ -144,6 +145,8 @@ const registryIssue = S.Union([
 export type RegistryIssue = typeof registryIssue.Type;
 export const validation = S.Struct({
   command: S.Literal("validate"),
+  format: S.optionalKey(S.Literal("shadcn")),
+  schema: S.optionalKey(S.Literals(["registry", "registry-item"])),
   status: findings,
   source: text,
   componentCount: count,

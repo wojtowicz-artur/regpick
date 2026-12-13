@@ -12,6 +12,10 @@ export default defineConfig({
       to: "dist/licenses/effect",
     },
     {
+      from: ["src/registry/shadcn/schema/LICENSE.md"],
+      to: "dist/licenses/shadcn",
+    },
+    {
       from: ["node_modules/@babel/parser/LICENSE"],
       to: "dist/licenses/babel-parser",
     },

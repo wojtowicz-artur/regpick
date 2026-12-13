@@ -54,6 +54,10 @@ async function installPackage() {
     await readFile(path.join(installed, "dist/licenses/babel-parser/LICENSE"), "utf8"),
     /Copyright/,
   );
+  assert.match(
+    await readFile(path.join(installed, "dist/licenses/shadcn/LICENSE.md"), "utf8"),
+    /Copyright .*shadcn/,
+  );
   for (const notice of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) {
     assert.ok(
       (await readFile(path.join(installed, "dist/licenses/effect", notice), "utf8")).length,
@@ -75,9 +79,15 @@ async function installPackage() {
   await writeJson(path.join(consumer, "card.json"), {
     name: "card",
     type: "registry:ui",
-    files: [{ path: "ui/card.tsx", content: 'import { cn } from "@/lib/utils"' }],
+    files: [
+      { path: "ui/card.tsx", type: "registry:ui", content: 'import { cn } from "@/lib/utils"' },
+    ],
   });
   const before = await readdir(consumer);
+  const schema = await execa(bin, ["validate", "card.json", "--format", "shadcn", "--json"], {
+    cwd: consumer,
+  });
+  assert.equal(JSON.parse(schema.stdout).status, "ok");
   const named = await execa(bin, ["add", "@demo/card", "--offline", "--diff", "--json"], {
     cwd: consumer,
   });
@@ -132,6 +142,8 @@ async function installPackage() {
     const tracking:RegpickResponse<"track">=await client.planTracking({registry:"ui",components:["button"],from:"HEAD",portable:true});
     const {reviewTable,summarizeUpdate} = await import("regpick/review");
     reviewTable([{project:"app",owner:"UI",summary:summarizeUpdate(await client.planUpdate({registry:"@acme",candidate:"candidate.json"}))}]);
+    const validation=await client.validate("card.json",{format:"shadcn"});
+    if (validation.status !== "error") console.log(validation.schema);
     const status = await client.status();
     if (status.status !== "error") {
       const command: "status" = status.command;

@@ -143,6 +143,8 @@ function describeMissingDependency(name: string, component: string) {
 
 function describeRegistryIssue(issue: RegistryIssue) {
   switch (issue.code) {
+    case "schema_violation":
+      return issue.path + " " + issue.message;
     case "invalid_name":
       return `Missing component name or title at items[${issue.index}].`;
     case "missing_registry_dependency":
@@ -222,7 +224,14 @@ const showResult = (result: CommandResult) =>
           `Checked ${result.source} (${countLabel(result.componentCount, "component")}, ${countLabel(result.fileCount, "file")})`,
         );
         for (const issue of result.issues) yield* prompt.warn(describeRegistryIssue(issue));
-        if (!result.issues.length) yield* prompt.success("Registry checks passed.");
+        if (result.format === "shadcn") {
+          yield* prompt.info(
+            "Checked the shadcn " +
+              result.schema +
+              " JSON Schema only. No includes, dependencies or install targets were resolved.",
+          );
+          if (!result.issues.length) yield* prompt.success("Schema check passed.");
+        } else if (!result.issues.length) yield* prompt.success("Registry checks passed.");
         return;
       }
       case "list": {

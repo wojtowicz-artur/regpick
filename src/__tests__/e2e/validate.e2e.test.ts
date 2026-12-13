@@ -29,6 +29,103 @@ beforeEach(async () => {
   return () => rm(cwd, { force: true, recursive: true });
 });
 
+it("separates the published shadcn JSON Schema from installing a whole registry", async () => {
+  const item = (name: string, version: string) => ({
+    name,
+    type: "registry:ui",
+    dependencies: ["react@" + version],
+    files: [{ path: name + ".tsx", type: "registry:ui", content: "export const ok=true" }],
+  });
+  await json("registry.json", {
+    name: "test",
+    homepage: "https://example.org",
+    items: [item("legacy", "18"), item("new", "19")],
+  });
+  const schema = await run("registry.json", "--format", "shadcn", "--json");
+  expect(schema.exitCode).toBe(0);
+  expect(readResult(schema.stdout)).toMatchObject({
+    command: "validate",
+    status: "ok",
+    format: "shadcn",
+    schema: "registry",
+    componentCount: 2,
+    fileCount: 2,
+    issues: [],
+  });
+  expect(await validate(1)).toMatchObject({
+    status: "issues_found",
+    issues: [{ code: "dependency_conflict" }],
+  });
+  await json("item.json", { ...item("button", "19"), cssVars: { light: { primary: "red" } } });
+  const result = await run("item.json", "--format=shadcn");
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("registry-item JSON Schema only");
+  expect(result.stdout).not.toContain("Registry checks passed");
+});
+
+it("checks one local document without loading configuration, includes or schema URLs", async () => {
+  await write("regpick.mjs", 'throw new Error("never execute")');
+  await json("registry.json", {
+    $schema: "https://example.org/private.json",
+    include: ["absent.json"],
+    items: [
+      {
+        name: "card",
+        type: "registry:component",
+        files: [{ path: "missing.tsx", type: "registry:component" }],
+      },
+    ],
+  });
+  const original = await readdir(cwd);
+  expect((await run("registry.json", "--format", "shadcn", "--offline")).exitCode).toBe(0);
+  for (const [source, ...args] of [
+    ["https://example.org/key.json", "--format", "shadcn"],
+    ["@acme", "--format", "shadcn"],
+    ["registry.json", "--format", "invalid"],
+    ["registry.json", "--format", "shadcn", "--cache"],
+  ]) {
+    const result = await run(source, ...args, "--json");
+    expect(result.exitCode).toBe(1);
+    expect(readResult(result.stdout)).toMatchObject({
+      status: "error",
+      error: { code: "ValidationError" },
+    });
+  }
+  expect(await readdir(cwd)).toEqual(original);
+}, 15000);
+
+it("reports schema paths without exposing document data or environment keys", async () => {
+  await json("registry.json", {
+    items: [
+      {
+        name: "config",
+        type: "registry:file",
+        files: [{ type: "registry:file", path: "example", content: "PRIVATE_TEXT" }],
+        envVars: { PRIVATE_KEY: { token: "PRIVATE_TOKEN" } },
+      },
+    ],
+  });
+  const result = await run("registry.json", "--format", "shadcn", "--json");
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout + result.stderr).not.toContain("PRIVATE");
+  expect(readResult(result.stdout)).toMatchObject({
+    status: "issues_found",
+    format: "shadcn",
+    issues: expect.arrayContaining([
+      expect.objectContaining({
+        code: "schema_violation",
+        path: "/items/0/files/0",
+        message: expect.stringContaining("target"),
+      }),
+      expect.objectContaining({ code: "schema_violation", path: "/items/0/envVars" }),
+    ]),
+  });
+  await write("registry.json", '{"name":PRIVATE_TOKEN}');
+  const broken = await run("registry.json", "--format", "shadcn", "--json");
+  expect(broken.exitCode).toBe(1);
+  expect(broken.stdout + broken.stderr).not.toContain("PRIVATE");
+});
+
 it("checks aliases, references and packages without using project state, transforms or installs", async () => {
   await mkdir(path.join(cwd, "catalog"));
   await json("catalog/registry.json", {

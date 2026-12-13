@@ -63,6 +63,24 @@ beforeEach(async () => {
   };
 });
 
+it("uses the same shadcn schema for SDK and CLI checks without resolving project aliases", async () => {
+  await write(
+    "card.json",
+    JSON.stringify({ name: "card", type: "registry:ui", registryDependencies: ["button"] }),
+  );
+  const checked = await compare(client.validate("card.json", { format: "shadcn" }), [
+    "validate",
+    "card.json",
+    "--format",
+    "shadcn",
+  ]);
+  expect(checked).toMatchObject({ command: "validate", status: "ok", schema: "registry-item" });
+  expect(await client.validate("card.json", { format: "custom" } as never)).toMatchObject({
+    status: "error",
+    error: { code: "ValidationError" },
+  });
+});
+
 it("matches registry and add previews without recovery, installation or state changes", async () => {
   await manifest("private code", ["react@18"]);
   await write(JOURNAL_NAME, "pending");

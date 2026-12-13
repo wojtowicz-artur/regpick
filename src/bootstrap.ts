@@ -53,6 +53,7 @@ import { recoverPending } from "@/workflows/recover.js";
 import { applyRemoval, planRemoval } from "@/workflows/remove.js";
 import { planTracking, applyTracking, assertNoPendingOperation } from "@/workflows/track.js";
 import { planUpdate } from "@/workflows/update/workflow.js";
+import { validateRegistryFormat } from "@/workflows/validateFormat.js";
 import { validateRegistry } from "@/workflows/validate.js";
 
 function registryLayer(
@@ -145,6 +146,7 @@ export function commandProgram(
     case "list":
       return listWorkflow(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
     case "validate":
+      if (intent.flags.format === "shadcn") return validateRegistryFormat(intent);
       return validateRegistry(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
     case "track": {
       const planning = Effect.gen(function* () {

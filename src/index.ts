@@ -36,7 +36,8 @@ Project commands:
   regpick cache clean [--yes]
 
 Registry authors:
-  regpick validate <registry-name-or-url>
+  regpick validate <file.json> --format shadcn   Check the JSON Schema only
+  regpick validate <registry-name-or-url>        Check installing all items together
   regpick pack <directory> [manifest.json]
 
 Options:

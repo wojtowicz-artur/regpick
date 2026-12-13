@@ -91,6 +91,7 @@ export type PlannedComponent = {
 };
 
 export type RegistryIssue =
+  | { readonly code: "schema_violation"; readonly path: string; readonly message: string }
   | {
       readonly code: "missing_registry_dependency";
       readonly component: string;
@@ -193,6 +194,8 @@ export type RegpickResult =
   | {
       readonly schemaVersion: 1;
       readonly command: "validate";
+      readonly format?: "shadcn";
+      readonly schema?: "registry" | "registry-item";
       readonly status: "ok" | "issues_found";
       readonly source: string;
       readonly componentCount: number;

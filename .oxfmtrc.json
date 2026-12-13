@@ -2,6 +2,7 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "ignorePatterns": [
     "dist",
+    "src/registry/shadcn/schema",
     "node_modules",
     "regpick-lock.json",
     "CHANGELOG.md",

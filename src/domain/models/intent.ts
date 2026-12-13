@@ -65,7 +65,7 @@ export type ListIntent = {
 
 export type ValidateIntent = {
   source: string;
-  flags: RegistryFlags;
+  flags: RegistryFlags & { format?: "shadcn" };
 };
 
 export type CacheIntent = {

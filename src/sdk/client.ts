@@ -52,7 +52,10 @@ export type RemovalPlanOptions = {
 /** Read-only operations. Check result.status before accessing command-specific fields. */
 export interface RegpickClient {
   list(registry?: string): Promise<RegpickResponse<"list">>;
-  validate(registry: string): Promise<RegpickResponse<"validate">>;
+  validate(
+    registry: string,
+    options?: { readonly format?: "shadcn" },
+  ): Promise<RegpickResponse<"validate">>;
   status(): Promise<RegpickResponse<"status">>;
   doctor(): Promise<RegpickResponse<"doctor">>;
   plan(options: PlanOptions): Promise<RegpickResponse<"add">>;
