@@ -46,6 +46,7 @@ it("keeps resource planning independent of filesystem, network and process adapt
       );
     for (const target of graph.get(file) ?? []) visit(target);
   }
+  visit("engine/handlers.ts");
   visit("engine/resourcePlan.ts");
   visit("engine/executionPlan.ts");
   visit("engine/ownership.ts");

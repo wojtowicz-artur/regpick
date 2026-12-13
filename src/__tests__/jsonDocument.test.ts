@@ -11,14 +11,14 @@ it("handles every combination of keeping, replacing and dropping adjacent member
       const action = Math.floor(pattern / 3 ** i) % 3;
       const member = editor.lookup("/" + key);
       if (action === 1) {
-        member.write(null);
+        member.remove();
         delete expected[key];
       } else if (action === 2) {
-        member.write("null");
+        member.set("null");
         expected[key] = null;
       }
     }
-    editor.lookup("/added").write('"new"');
+    editor.lookup("/added").set('"new"');
     expect(JSON.parse(editor.render())).toEqual({ ...expected, added: "new" });
   }
 });
@@ -28,13 +28,13 @@ it.each(["{}", "{ }", "{\r\n    }", '{\n  "value" : 1e+07\n}'])(
   (original) => {
     const before = '\uFEFF{\r\n  "outer": ' + original + ',\r\n  "untouched":"\\u0041"\r\n}\r\n';
     const create = jsonDocument("tokens.json", before);
-    create.lookup("/outer/a").write("true");
-    create.lookup("/outer/b").write("false");
-    create.lookup("/extra").write('"hello"');
+    create.lookup("/outer/a").set("true");
+    create.lookup("/outer/b").set("false");
+    create.lookup("/extra").set('"hello"');
     const added = create.render();
     expect(added).toContain('"untouched":"\\u0041"');
     const remove = jsonDocument("tokens.json", added);
-    for (const pointer of ["/outer/b", "/extra", "/outer/a"]) remove.lookup(pointer).write(null);
+    for (const pointer of ["/outer/b", "/extra", "/outer/a"]) remove.lookup(pointer).remove();
     expect(remove.render()).toBe(before);
   },
 );

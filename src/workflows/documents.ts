@@ -12,7 +12,7 @@ import {
   type ResourceIndex,
 } from "@/domain/resources.js";
 import type { DocumentTarget } from "@/engine/executionPlan.js";
-import { groupMembers } from "@/engine/members.js";
+import { groupMembers, type MemberDecision } from "@/engine/members.js";
 import { resourceHandlers } from "@/engine/handlers.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { stylesheet } from "@/integrations/stylesheet.js";
@@ -48,23 +48,32 @@ function editDocument(
   ownership: Map<string, boolean>,
 ) {
   // Bind each handler to its own parser and identity. The host owns the
-  // editing loop and only calls write when the policy requested a mutation.
-  function applyMembers<R, Evidence>(
+  // editing loop and only mutates a member on an explicit handler decision.
+  function applyMembers<R extends VariableResource | PropertyResource, Evidence>(
     members: readonly R[],
     key: (member: R) => string,
-    lookup: (member: R) => { local: Evidence; write: (raw: string | null) => void },
-    decide: (
-      member: R,
-      local: Evidence,
-    ) => { change: Change; managed: boolean; write?: string | null } | ValidationError,
+    lookup: (member: R) => { local: Evidence; set: (raw: string) => void; remove: () => void },
+    decide: (member: R, local: Evidence) => MemberDecision | ValidationError,
   ) {
     return members.map((member) => {
       const target = lookup(member);
       const decision = decide(member, target.local);
       if (decision instanceof ValidationError) throw decision;
       ownership.set(key(member), decision.managed);
-      if (decision.write !== undefined) target.write(decision.write);
-      return decision.change;
+      if (decision.action === "delete") target.remove();
+      else if (decision.action === "create" || decision.action === "replace")
+        target.set(decision.content);
+      // Only public review fields leave the host. Never spread an engine
+      // decision into a result: it can carry the full serialized value.
+      const change = {
+        path: member.path,
+        action: decision.action,
+        owners: decision.owners,
+        ...("diff" in decision && { diff: decision.diff }),
+      };
+      return member.kind === "json-property"
+        ? { ...change, pointer: member.pointer }
+        : { ...change, selector: member.selector, name: member.name };
     });
   }
   if (group.resource === "stylesheet") {

@@ -71,20 +71,20 @@ export function stylesheet(path: string, input: string) {
       important: !!node.important,
       raw: text.slice(start, end),
     };
+    const prefix = node?.raws.before ?? "";
+    function replace(content: string, offset: number) {
+      if (!/^\s*$/.test(prefix)) throw invalid(selector + " " + name);
+      edits.push({ start: offset, end: end!, text: content });
+    }
     return {
       local,
-      write(value: string | null) {
-        if (!node) {
-          if (value) block.insert.text += block.indent + value;
-          return;
-        }
-        const prefix = node.raws.before ?? "";
-        if (!/^\s*$/.test(prefix)) throw invalid(selector + " " + name);
-        edits.push({
-          start: start! - (value === null ? prefix.length : 0),
-          end: end!,
-          text: value ?? "",
-        });
+      set(content: string) {
+        if (node) replace(content, start!);
+        else block.insert.text += block.indent + content;
+      },
+      remove() {
+        if (!node) throw invalid(selector + " " + name);
+        replace("", start! - prefix.length);
       },
     };
   }

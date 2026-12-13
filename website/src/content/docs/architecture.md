@@ -124,8 +124,31 @@ To introduce another resource, define its identity and claims in
 `src/domain/resources.ts`, add its evidence and decision to the handler table
 and test the policy in isolation. Then connect the host to the relevant
 project operations. If a new operation writes data, cover approval, replay,
-local edits and recovery before enabling it. The contract tests are in
-`src/engine/__tests__/handlers.test.ts`.
+local edits and recovery before enabling it.
+
+### Resource contract tests
+
+Run `npm test -- resourceContract` to exercise the handler table and a mixed
+project. The two suites require a fixture for every kind in the `Resource`
+union, so the type checker flags a missing case when a new kind is added.
+
+- `src/engine/__tests__/resourceContract.test.ts` replays five transitions
+  for each handler. It checks the decision and verifies that the resource
+  and evidence stay unchanged, including maps and sets.
+- `src/__tests__/e2e/resourceContract.e2e.test.ts` combines a shadcn file
+  and CSS declaration with a native JSON property and package requirement.
+  Changing any reviewed input invalidates the entire operation. Declining
+  packages leaves all four targets untouched. A local package manager
+  records the files and lockfile it sees so the test can check commit order.
+
+The recovery test interrupts an offline update after replacing the lockfile.
+It compares the restored project files byte for byte and checks every field
+of the decoded lockfile. Serializing the lockfile can change key order. Package
+manager side effects remain outside the scope of automatic recovery.
+
+The format-specific handler tests live in `src/engine/__tests__/handlers.test.ts`.
+The packed consumer test also checks that a JSON null survives until the
+final owner releases it.
 
 ## Execution plans
 
@@ -199,8 +222,13 @@ The host checks `install.jsonTargets` before reading the requested document.
 checks for duplicate keys and combines adjacent deletions. The project
 writer receives one checked replacement per document. The approval digest
 includes the original and proposed hashes, so even an edit to an unrelated
-property invalidates an approval. A JSON null serializes to the string
-`"null"` in the edit. The editor uses a separate null instruction for deletion.
+property invalidates an approval.
+
+CSS and JSON handlers return the same internal `MemberDecision` type. Only
+`create` and `replace` carry serialized content. The host calls `set("null")`
+for a JSON null and `remove()` for an explicit deletion. Other actions leave
+the document unchanged. The public review projects only the location, action,
+owners and an optional diff. The writer never receives raw handler decisions.
 
 Lockfile version 5 records JSON claims and also accepts CSS claims. Releasing
 the last JSON claim returns to version 4 if CSS claims remain, otherwise

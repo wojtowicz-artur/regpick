@@ -88,10 +88,10 @@ it("reconciles CSS ownership without mutating retained component records", () =>
   const proposal = state({ ...installed.components, other });
   const resource = added.variables.get(cssKey(variable))!;
   const create = resourceHandlers["css-variable"](resource, undefined);
-  expect(create).toMatchObject({ managed: true, write: "--gap: 1rem;" });
+  expect(create).toMatchObject({ managed: true, content: "--gap: 1rem;" });
   const local = { value: "1rem", raw: "--gap: 1rem;", important: false };
   const existing = resourceHandlers["css-variable"](resource, local);
-  expect(existing).toMatchObject({ managed: false, change: { action: "keep_existing" } });
+  expect(existing).toMatchObject({ managed: false, action: "keep_existing" });
   expect(resourceHandlers["css-variable"](resource, { ...local, important: true })).toBeInstanceOf(
     ValidationError,
   );
@@ -135,17 +135,16 @@ it("distinguishes JSON null from deletion and preserves matching pre-existing pr
   const local = { raw: "null", value: null };
   expect(decide(add, undefined)).toMatchObject({
     managed: true,
-    write: "null",
-    change: { action: "create" },
+    content: "null",
+    action: "create",
   });
-  expect(decide(add, local)).toMatchObject({ managed: false, change: { action: "keep_existing" } });
+  expect(decide(add, local)).toMatchObject({ managed: false, action: "keep_existing" });
   expect(decide(remove, local)).toMatchObject({
     managed: false,
-    write: null,
-    change: { action: "delete" },
+    action: "delete",
   });
   expect(decide(remove, { raw: "0", value: 0 })).toMatchObject({
     managed: false,
-    change: { action: "keep_modified" },
+    action: "keep_modified",
   });
 });

@@ -134,7 +134,13 @@ it.each(Object.entries(targets))(
 it("plans without writes, binds all four decisions and checks package consent before committing", async () => {
   const before = await snapshot();
   const first = await plan(true);
-  expect((await plan()).ref).toEqual(first.ref);
+  const plain = await plan();
+  expect(plain.ref).toEqual(first.ref);
+  for (const member of [...(plain.view.jsonProperties ?? []), ...(plain.view.cssVariables ?? [])]) {
+    expect(member).not.toHaveProperty("content");
+    expect(member).not.toHaveProperty("managed");
+    expect(member).not.toHaveProperty("diff");
+  }
   expect(JSON.stringify(first)).not.toContain("local data");
   expect(summarizeUpdate(first.view)).toMatchObject({
     writes: 3,
@@ -188,7 +194,11 @@ it("recovers every project target together after interruption before package rec
   expect(
     journal.backups.map((b: { path: string }) => b.path.split(path.sep).join("/")).sort(),
   ).toEqual([targets.file, targets["json-property"], targets["css-variable"]].sort());
-  expect(await read(targets.package)).toBe(before.contents.package);
+  const interruptedState = await snapshot();
+  for (const kind of ["file", "css-variable", "json-property"])
+    expect(interruptedState.contents[kind]).not.toBe(before.contents[kind]);
+  expect(JSON.parse(interruptedState.lock)).not.toEqual(JSON.parse(before.lock));
+  expect(interruptedState.contents.package).toBe(before.contents.package);
   expect(await readdir(cwd)).not.toContain("calls");
   await execa(process.execPath, [bin, "init", "--yes"], { cwd });
   const restored = await snapshot();

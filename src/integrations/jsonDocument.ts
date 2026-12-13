@@ -44,20 +44,22 @@ export function jsonDocument(path: string, input: string) {
     const local = node && { raw: text.slice(node.offset, end(node)), value: node.value as unknown };
     return {
       local,
-      write(raw: string | null) {
+      remove() {
+        if (!node || !parent)
+          throw new ValidationError({ message: `Missing JSON property at ${path} ${pointer}.` });
+        parents.add(parent);
+        removed.add(node.parent!);
+      },
+      set(raw: string) {
         if (parent?.type !== "object")
           throw new ValidationError({
             message: `Missing parent object for ${path} ${pointer}. Create it before installing.`,
           });
-        if (node && raw !== null) {
+        if (node) {
           edits.push({ offset: node.offset, length: node.length, content: raw });
           return;
         }
         parents.add(parent);
-        if (raw === null) {
-          if (node) removed.add(node.parent!);
-          return;
-        }
         const entries = additions.get(parent) ?? [];
         entries.push(JSON.stringify(key) + ": " + raw);
         additions.set(parent, entries);

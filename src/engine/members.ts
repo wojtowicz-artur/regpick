@@ -63,22 +63,28 @@ export function groupMembers<R extends Member>(resources: Iterable<R>) {
 }
 
 type Evidence = { raw: string; matchesOld: boolean; matchesNext: boolean };
-type Decision = {
-  action: MemberAction;
-  owners: string[];
-  managed: boolean;
-  write?: string | null;
-  diff?: string;
-};
+// The action determines the only permitted edit. A write always carries
+// serialized content (including the string "null"). Deleting a member never
+// grants permission to delete its containing document.
+type Retained = Exclude<MemberAction, "create" | "replace" | "delete">;
+export type MemberDecision = { readonly owners: readonly string[] } & (
+  | { readonly action: Retained; readonly managed: boolean }
+  | {
+      readonly action: "create" | "replace";
+      readonly managed: true;
+      readonly content: string;
+      readonly diff: string;
+    }
+  | { readonly action: "delete"; readonly managed: false; readonly diff: string }
+);
 
 // Editors supply semantic equality and the exact source representation.
 // Only an intact member created by Regpick can be replaced or deleted.
-// Here null means deletion. A JSON null value is the source string "null".
 export function decideMember(
   resource: Member,
   local: Evidence | undefined,
   render: (value: ReturnType<typeof requirement>["value"]) => string,
-): Decision | undefined {
+): MemberDecision | undefined {
   const { previous, next } = resource;
   const owners = next.map((c) => c.owner).sort();
   const former = new Set(previous.map((c) => c.owner));
@@ -86,27 +92,34 @@ export function decideMember(
   const old = previous.length ? requirement(previous[0]) : undefined;
   const incoming = next.length ? requirement(next[0]) : undefined;
   const managed = old?.managed ?? false;
-  const intact = old?.managed && local?.raw === render(old.value);
-  const result = (action: Decision["action"], owned = managed, write?: string | null): Decision => {
-    const diff =
-      write === undefined
-        ? undefined
-        : [...(local ? ["- " + local.raw] : []), ...(write ? ["+ " + write] : [])].join("\n");
-    return { action, owners, managed: owned, write, ...(diff && { diff }) };
-  };
-
+  const intact = old?.managed && local && local.raw === render(old.value);
+  const keep = (action: Retained, owned = managed): MemberDecision => ({
+    action,
+    owners,
+    managed: owned,
+  });
   if (!incoming) {
-    if (intact) return result("delete", false, null);
-    return result(managed ? "keep_modified" : "keep_existing", false);
+    if (intact) return { action: "delete", owners, managed: false, diff: "- " + local.raw };
+    return keep(managed ? "keep_modified" : "keep_existing", false);
   }
-  if (!old && !local) return result("create", true, render(incoming.value));
+  if (!old && !local) {
+    const content = render(incoming.value);
+    return { action: "create", owners, managed: true, content, diff: "+ " + content };
+  }
   if (old && old.value === incoming.value && !added) {
-    if (!local?.matchesOld || (managed && !intact)) return result("keep_modified");
-    return result(next.length < previous.length ? "release" : "preserve");
+    if (!local?.matchesOld || (managed && !intact)) return keep("keep_modified");
+    return keep(next.length < previous.length ? "release" : "preserve");
   }
-  if (local?.matchesNext) return intact ? result("share") : result("keep_existing", false);
-  if (intact) return result("replace", true, render(incoming.value));
-  return undefined;
+  if (local?.matchesNext) return intact ? keep("share") : keep("keep_existing", false);
+  if (!intact) return undefined;
+  const content = render(incoming.value);
+  return {
+    action: "replace",
+    owners,
+    managed: true,
+    content,
+    diff: "- " + local.raw + "\n+ " + content,
+  };
 }
 
 // Keys use different tuple lengths for CSS and JSON. Preserve record identity

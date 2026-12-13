@@ -232,7 +232,7 @@ async function installPackage() {
     import {openProject} from "regpick";
     import {openWriter} from "regpick/write";
     import {defineSource, defineTransform} from "regpick/plugin";
-    defineConfig({plugins:[
+    defineConfig({install:{jsonTargets:["tokens.json"]},plugins:[
       defineSource({name:"local",version:"1",scheme:"acme",load: async (id,ctx) => ctx.getText(id)}),
       defineTransform({name:"mark",version:"1",transform:({content,path})=>path.endsWith(".ts")?content:null})
     ]});
@@ -240,6 +240,11 @@ async function installPackage() {
     const writer = openWriter();
     const update = await reader.plan({kind:"update",components:["button"]});
     if (update.status === "ready") {
+      for (const property of update.view.jsonProperties ?? []) {
+        const pointer: string = property.pointer;
+        // @ts-expect-error The public review never exposes private edit content.
+        property.content;
+      }
       const receipt = await writer.apply(update.ref,{project:true,packages:"deny"});
       if (receipt.status === "applied") console.log(receipt.planId);
       // @ts-expect-error The reader has no write permission.
@@ -449,6 +454,45 @@ async function testProjectApi() {
   console.log("Verified project planning and writes for add, update, track and remove.");
 }
 
+// Run against the installed package, including npm latest after publication.
+// Verify that a JSON null is a value and only the last owner can release it.
+async function testJsonProperties() {
+  const cwd = path.join(consumer, "properties");
+  await mkdir(cwd);
+  const target = path.join(cwd, "tokens.json");
+  const original = '{"theme":{"local": 1.00}}\r\n';
+  await writeFile(target, original);
+  await writeJson(path.join(cwd, "regpick.config.json"), {
+    install: { jsonTargets: ["tokens.json"] },
+  });
+  await writeJson(path.join(cwd, "registry.json"), {
+    items: ["button", "card"].map((name) => ({
+      name,
+      files: [],
+      jsonProperties: [{ path: "tokens.json", pointer: "/theme/radius", value: null }],
+    })),
+  });
+  const cli = (...args) => execa(bin, args, { cwd });
+  const args = ["add", "./registry.json", "button", "card", "--offline"];
+  const view = JSON.parse((await cli(...args, "--diff", "--json")).stdout);
+  assert.equal(view.jsonProperties.length, 1);
+  assert.equal(view.jsonProperties[0].diff, "+ null");
+  assert.deepEqual(view.jsonProperties[0].owners, ["button", "card"]);
+  assert.equal(await readFile(target, "utf8"), original);
+  await cli(...args, "--yes");
+  const added = await readFile(target, "utf8");
+  assert.equal(JSON.parse(added).theme.radius, null);
+  assert.equal(
+    JSON.parse(await readFile(path.join(cwd, "regpick.lock.json"), "utf8")).lockfileVersion,
+    5,
+  );
+  await cli("remove", "card", "--yes");
+  assert.equal(await readFile(target, "utf8"), added);
+  await cli("remove", "button", "--yes");
+  assert.equal(await readFile(target, "utf8"), original);
+  console.log("Verified JSON null, sharing, lockfile v5 and byte-for-byte restoration.");
+}
+
 async function testManager(manager) {
   assert(Object.hasOwn(lockfiles, manager), `Unknown package manager: ${manager}`);
   const cwd = path.join(temp, manager);
@@ -640,6 +684,7 @@ async function testExamples(label, sources) {
 try {
   await installPackage();
   await testProjectApi();
+  await testJsonProperties();
   await testPortableRegistry();
   await testPackedImports();
   for (const manager of managers) await testManager(manager);
