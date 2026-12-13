@@ -101,7 +101,7 @@ node /path/to/regpick/bin/regpick.js update --explain
 
 The preview labels each checked component as current or pending and lists its registry adapter, plugin versions and API versions. A file transform reports whether it changed its input. A resource plugin lists the JSON pointers and CSS variables it resolved. A target can already be current. Check the planned actions below the explanation to see which files would change.
 
-The explanation uses shadcn namespaces or short registry identifiers. Treat the output as local project information. Add `--diff` for patches or `--check` to exit with code 1 on pending updates. With `--json`, the regular preview contains `provenance` and may include private source locations.
+The explanation uses shadcn namespaces or short registry identifiers. Treat the output as local project information. Add `--diff` for patches or `--check` to exit with code 1 on pending updates. Use `update --explain --json` to include `provenance` in JSON. The field can include private source locations for current components too. Ordinary JSON previews omit it so existing 0.44.0 validators can still read results for the same features. Use the schema bundled with your build when requesting explanations or using `@theme`.
 
 Even with `--yes`, this command only previews the update. Omit all preview flags, including `--explain`, when applying a reviewed plan with `--expect-plan`.
 

@@ -58,6 +58,12 @@ it("uses the CLI plan, including merge bases, without taking a write lock for pr
     (await cli("update", "card", "other", "--merge", "--json", "--diff")).stdout,
   );
   expect(first.ref.planId).toBe(preview.planId);
+  expect(preview).not.toHaveProperty("provenance");
+  const detailed = ready(await project.plan(intent, { diff: true, explain: true }));
+  expect(detailed.ref).toEqual(first.ref);
+  expect(detailed.view.provenance).toHaveLength(2);
+  const invalid = { ...intent, explain: true };
+  expect(await project.plan(invalid)).toMatchObject({ status: "error" });
   expect(ready(await project.plan(intent, { diff: true })).view).toEqual(preview);
   expect(project).not.toHaveProperty("apply");
   const writer = openWriter({ cwd });
@@ -319,7 +325,7 @@ it("binds the extension version and defers packages only for an offline plan", a
   expect(plan.execution).toEqual({ kind: "offline", commands: [] });
   await config("2");
   const preview = JSON.parse(
-    (await cli("update", "card", "other", "--json", "--diff", "--offline")).stdout,
+    (await cli("update", "card", "other", "--json", "--diff", "--offline", "--explain")).stdout,
   );
   expect(preview.planId).not.toBe(plan.ref.planId);
   expect(preview.provenance[0].plugins).toMatchObject([

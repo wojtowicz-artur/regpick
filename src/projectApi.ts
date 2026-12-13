@@ -66,7 +66,11 @@ export function readUpdatePreview(
     if ((candidateRequired && !request.candidate) || (request.candidate && !request.registry))
       throw new ValidationError({ message: "A candidate and registry are required." });
     const options = installationInput(context, request, request.diff);
-    return previewUpdate({ ...options, candidate: request.candidate }).pipe(
+    return previewUpdate({
+      ...options,
+      candidate: request.candidate,
+      explain: request.explain,
+    }).pipe(
       Effect.provide(registryLayer(context, context.signal)),
       Effect.provideService(LockfilePort, LockfileService),
       Effect.map((preview) => {

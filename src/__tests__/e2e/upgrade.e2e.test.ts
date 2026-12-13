@@ -1,0 +1,112 @@
+import { execa } from "execa";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { expect, it, onTestFinished } from "vitest";
+import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import { interruptAfter } from "../helpers/interrupt.js";
+import { readResult } from "../helpers/jsonResult.js";
+
+const bin = path.resolve("bin/regpick.js");
+const original = "start\nbody\nend\n";
+const incoming = "new\nbody\nend\n";
+const registry = "registry.json";
+const target = "src/button.ts";
+const item = (name: string, target: string, content: string) => ({
+  name,
+  files: [{ path: name + ".ts", target, content }],
+});
+
+// Locks recorded by the released CLIs with add registry.json button --yes --offline.
+// 0.34 includes a dependency. 0.35 also ran add alt.json button --yes --offline.
+it.each(["0.22.0", "0.34.0", "0.35.0"])(
+  "upgrades %s without losing edits, registry identity or recovery state",
+  async (version) => {
+    const root = await mkdtemp(path.join(tmpdir(), "regpick-upgrade-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const cwd = path.join(root, "app");
+    const graph = version === "0.34.0";
+    const duplicate = version === "0.35.0";
+    const options = {
+      cwd,
+      reject: false,
+      env: { REGPICK_CACHE_DIR: path.join(root, "cache") },
+    } as const;
+    const run = (...args: string[]) => execa(process.execPath, [bin, ...args], options);
+    const read = (file: string) => readFile(path.join(cwd, file), "utf8");
+    const write = (file: string, value: string) => writeFile(path.join(cwd, file), value);
+    const update = ["update", "--registry", registry, "--offline"];
+    const preview = async (code: number) => {
+      const result = await run(...update, "--merge", "--check", "--json");
+      expect(result.exitCode, result.stderr + result.stdout).toBe(code);
+      return readResult(result.stdout);
+    };
+    await mkdir(path.join(cwd, "src"), { recursive: true });
+    const lock = await readFile(
+      path.resolve("src/__tests__/fixtures/lock-" + version + ".json"),
+      "utf8",
+    );
+    await write(LOCKFILE_NAME, lock);
+    const button = item("button", target, incoming);
+    const icon = item("icon", "src/icon.ts", "icon\n");
+    if (duplicate) {
+      await mkdir(path.join(cwd, "alt"));
+      await write("alt/button.ts", original);
+      await write(
+        "alt.json",
+        JSON.stringify({ items: [item("button", "alt/button.ts", incoming)] }),
+      );
+    }
+    await write(target, "my edit\n");
+    if (graph) {
+      await write("src/icon.ts", "icon\n");
+      const parent = { ...button, registryDependencies: ["icon"] };
+      await write(registry, JSON.stringify({ items: [parent] }));
+      expect(await preview(1)).toMatchObject({
+        status: "error",
+        error: { message: expect.stringContaining("icon") },
+      });
+      await write(registry, JSON.stringify({ items: [parent, icon] }));
+    } else await write(registry, JSON.stringify({ items: [button] }));
+
+    expect(await preview(1)).toMatchObject({
+      status: "updates_available",
+      components: [
+        { files: { details: [{ action: "conflict", path: target, mergeIssue: "missing_base" }] } },
+      ],
+    });
+    expect(await read(target)).toBe("my edit\n");
+    expect(await read(LOCKFILE_NAME)).toBe(lock);
+    expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+
+    // Restore the original to exercise an approved update without overriding an edit.
+    await write(target, original);
+    await write("interrupt.mjs", interruptAfter(LOCKFILE_NAME));
+    const interrupted = await execa(
+      process.execPath,
+      ["--import", "./interrupt.mjs", bin, ...update, "--yes"],
+      options,
+    );
+    expect(interrupted.exitCode, interrupted.stderr).toBe(86);
+    expect(await read(target)).toBe(incoming);
+    expect(await readdir(cwd)).toContain(JOURNAL_NAME);
+    const recovered = await run("init", "--yes");
+    expect(recovered.exitCode, recovered.stderr).toBe(0);
+    expect(await read(target)).toBe(original);
+    expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual(JSON.parse(lock));
+    expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+
+    const plan = await preview(1);
+    expect(plan.planId).toMatch(/^[a-f0-9]{64}$/);
+    const applied = await run(...update, "--yes", "--merge", "--expect-plan", plan.planId);
+    expect(applied.exitCode, applied.stderr).toBe(0);
+    const migrated = await read(LOCKFILE_NAME);
+    expect(await preview(0)).toMatchObject({ status: "up_to_date", reason: "no_updates" });
+    expect((await run(...update, "--merge", "--yes")).exitCode).toBe(0);
+    expect(await read(LOCKFILE_NAME)).toBe(migrated);
+    expect(await read(target)).toBe(incoming);
+    if (graph) expect(await read("src/icon.ts")).toBe("icon\n");
+    if (duplicate) expect(await read("alt/button.ts")).toBe(original);
+  },
+  20000,
+);

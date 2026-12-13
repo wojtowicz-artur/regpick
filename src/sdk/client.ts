@@ -33,6 +33,8 @@ export type TrackingPlanOptions = {
 };
 
 export type UpdatePlanOptions = {
+  /** Include local component origins and plugin metadata in the preview. */
+  readonly explain?: boolean;
   /** Local inline JSON artifact for the selected registry. Preview only. */
   readonly candidate?: string;
   readonly registry?: string;

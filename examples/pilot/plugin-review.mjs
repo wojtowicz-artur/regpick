@@ -38,7 +38,8 @@ try {
   const web = await prepare(root, "web");
   const admin = await prepare(root, "admin");
   const apps = [web, admin];
-  const review = () => Promise.all(apps.map(({ reader }) => reader.plan({ kind: "update" })));
+  const review = () =>
+    Promise.all(apps.map(({ reader }) => reader.plan({ kind: "update" }, { explain: true })));
   const before = await review();
   assert.ok(before.every((p) => p.status === "ready"));
   assert.equal(comparePluginVersions(before.map((p) => summarizeProvenance(p.view))).ok, true);

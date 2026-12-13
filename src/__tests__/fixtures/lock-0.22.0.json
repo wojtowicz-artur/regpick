@@ -1,0 +1,17 @@
+{
+  "lockfileVersion": 2,
+  "components": {
+    "button": {
+      "version": "0.0.0",
+      "installedAt": "2026-12-13T19:30:25.599Z",
+      "source": "registry.json",
+      "dependencies": [],
+      "files": [
+        {
+          "path": "src/button.ts",
+          "hash": "ca1fd930056e20032d3351c7d97fe4c14b344cf5b2739d475afa366c0e0dfaa8"
+        }
+      ]
+    }
+  }
+}

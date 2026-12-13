@@ -311,7 +311,9 @@ it("combines an inline v2 definition and a v1 source in a trusted project config
   const result = await cli("add", "acme://catalog", "button", "--offline", "--yes");
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(await read(json)).theme.radius).toBe(6);
-  const preview = JSON.parse((await cli("update", "--offline", "--diff", "--json")).stdout);
+  const preview = JSON.parse(
+    (await cli("update", "--offline", "--diff", "--explain", "--json")).stdout,
+  );
   expect(preview.provenance[0].plugins).toMatchObject([
     { type: "source", name: "catalog", version: "1", apiVersion: 1 },
     { type: "resource", name: "acme:radius" },
@@ -343,7 +345,7 @@ it("reports resource origins for current and changed components without exportin
     await import("@/review.js");
   await apply(ready(await plan("add", "button", "card")).ref);
   const preview = async () =>
-    JSON.parse((await cli("update", "--offline", "--diff", "--json")).stdout);
+    JSON.parse((await cli("update", "--offline", "--diff", "--explain", "--json")).stdout);
   const current = await preview();
   const local = reviewProvenance(current);
   expect(local).toHaveLength(2);
@@ -405,7 +407,9 @@ it("explains current and pending updates without applying or changing the JSON p
   const plain = await cli("update", "--dry-run", "--offline", "--json");
   const explained = await cli("update", "--explain", "--offline", "--json");
   expect(explained.exitCode).toBe(0);
-  expect(JSON.parse(explained.stdout)).toEqual(JSON.parse(plain.stdout));
+  const { provenance, ...view } = JSON.parse(explained.stdout);
+  expect(provenance).toHaveLength(2);
+  expect(view).toEqual(JSON.parse(plain.stdout));
   expect(pending.stdout).toContain(JSON.parse(plain.stdout).planId);
   const check = await cli("update", "--explain", "--check", "--diff", "--offline");
   expect(check.exitCode).toBe(1);

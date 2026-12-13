@@ -8,7 +8,7 @@ import type {
   UpdatePlanOptions,
 } from "./client.js";
 
-export type UpdateRequest = Omit<UpdatePlanOptions, "diff" | "candidate"> & {
+export type UpdateRequest = Omit<UpdatePlanOptions, "diff" | "explain" | "candidate"> & {
   readonly kind: "update";
   readonly saveBase?: boolean;
   readonly candidate?: never;
@@ -83,7 +83,11 @@ export type UpdatePlan = ProjectPlan<"update">;
 export type AddPlan = ProjectPlan<"add">;
 export type TrackPlan = ProjectPlan<"track">;
 export type RemovePlan = ProjectPlan<"remove">;
-type Display = { readonly diff?: boolean };
+type Display = {
+  readonly diff?: boolean;
+  /** Include component origins for updates. Never part of the approval. */
+  readonly explain?: boolean;
+};
 export interface Project extends Pick<RegpickClient, "status" | "doctor" | "list" | "validate"> {
   plan<K extends Kind>(
     request: Requests[K] & { readonly kind: K },

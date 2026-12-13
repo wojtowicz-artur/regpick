@@ -108,6 +108,10 @@ it("uses the CLI's snapshots, filters, saved bases and removal safeguards", asyn
   await execa(process.execPath, [bin, "add", "ui", "toolbar", "--yes", "--save-base"], { cwd });
   const clean = await compare(client.planUpdate(), ["update", "--check"]);
   expect(clean.status).toBe("up_to_date");
+  expect(clean).not.toHaveProperty("provenance");
+  expect(
+    await compare(client.planUpdate({ explain: true }), ["update", "--explain"]),
+  ).toMatchObject({ provenance: expect.any(Array) });
   const lock = await read(LOCKFILE_NAME);
   const customized = "custom\nbody\nend\n";
   await write("button.ts", customized);

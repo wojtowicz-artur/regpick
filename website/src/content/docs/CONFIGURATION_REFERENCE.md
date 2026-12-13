@@ -214,7 +214,9 @@ assert.equal(claims[1].value, "8px");
 
 ### Review plugin usage (development branch)
 
-Pass an update preview or the project's update `view` to `reviewProvenance` from `regpick/review`. The local report covers every checked component, including current ones. For each versioned plugin, it shows the source, transform or resource operation and declared version. Older previews without provenance return `undefined`.
+Request local details with `update --explain --json`, `client.planUpdate({ explain: true })` or `project.plan({ kind: "update" }, { explain: true })`. For projects, keep `explain` in the display options. It does not change the plan ID or become part of a write request.
+
+Pass the resulting update preview or the project's update `view` to `reviewProvenance` from `regpick/review`. The local report covers every checked component, including current ones. For each versioned plugin, it shows the source, transform or resource operation and declared version. Older previews without provenance return `undefined`.
 
 For CI, export only `summarizeProvenance(view)`. Pass an array of these summaries to `comparePluginVersions`, including `undefined` for missing projects. The result lists incomplete projects by index and shared plugins with different revisions by ID. Use `pluginId(name)` locally to identify the plugin. These fingerprints support comparisons across trusted projects and can reveal common names through guessing. Keep raw previews private.
 

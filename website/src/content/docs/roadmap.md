@@ -7,15 +7,37 @@ description: How Regpick will evaluate API stability, migration safety and docum
 
 ## Define the public API
 
-Document which [CLI options](/commands_stories/), exit codes, JSON fields, configuration keys and Node.js exports will remain compatible throughout 1.x. Mark experimental features explicitly. Define a deprecation policy and explain how breaking changes will be announced.
+The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental interfaces may change before 1.0.
 
-**Ready when** a project using the documented TypeScript API still compiles against the candidate package and existing scripts can read its JSON output. Include error results in the compatibility tests.
+| Surface | Proposed compatibility commitment |
+| --- | --- |
+| [CLI](/commands_stories/) | Keep documented commands, long options and exit codes. Preserve preview behavior for `--dry-run`, `--diff` and `update --check`. Human-readable labels and help text can change. |
+| [JSON results](/commands_stories/#read-json-in-scripts) | Preserve the meaning and types of `schemaVersion`, `command`, `status`, existing command fields, `error.code` and documented error details. Scripts should branch on codes, never on message text. |
+| [Configuration](/configuration_reference/) | Preserve the documented meanings and defaults of `registry.sources`, `registry.preferManifestTarget`, `resolve.targets`, `resolve.aliases`, `install.packageManager`, `install.overwritePolicy`, `install.jsonTargets` and `install.allowOutsideProject`. |
+| [TypeScript client](/commands_stories/#plan-from-nodejs) | Keep `defineConfig`, `createRegpick`, their documented option types, read methods and result discriminants. Import through package exports. Internal filenames and bundle names can change. |
+| Review | Preserve `summarizeUpdate`, `summarizeProject`, `summarizeCandidate`, `evaluateRelease`, `renderMarkdown` and `reviewTable` from `regpick/review`. Version summary formats separately from CLI results. |
+
+**Experimental** features include `openProject`, `regpick/write`, `regpick/plugin`, resource declarations, `install.cssTargets` and the development build's plugin reports and `--explain`. Plan IDs are opaque. Recompute a plan after upgrading, then review it before approving a write.
+
+**Proposed deprecation policy for 1.x** — Announce a replacement in the changelog and mark deprecated TypeScript declarations with `@deprecated`. Keep the old form working through the rest of the major version. Document the migration before removing it in a new major. A breaking change to default JSON results also requires a new schema version. Diagnostics must keep JSON stdout machine-readable.
+
+### Check a package against 0.44.0
+
+From the repository root, run `npm ci`, `npm run build` and `npm run test:package` with Node.js 24 and `tar`. The package test compiles the same TypeScript consumer against each package independently. It creates a project with 0.44.0, then passes current, pending and invalid update results from the candidate CLI through both schemas and both consumers.
+
+The 0.44.0 schema rejects unknown fields. Default previews omit plugin provenance. For `--explain --json` or the new Tailwind `@theme` selector, use the matching development schema and types. Code that exhaustively checks CSS selectors needs to handle `@theme` before adopting that build.
 
 ## Verify upgrades and recovery
 
-Keep sample projects from 0.22.0, 0.34.0 and 0.35.0 with local edits, missing registry dependencies and repeated component names. Test preview, update, conflict handling and recovery after an interrupted write on each supported platform.
+The development test suite uses lockfiles produced by 0.22.0, 0.34.0 and 0.35.0. It covers edited files, a missing registry dependency, same-name components from different registries, an interrupted write and a repeated update. Run `npm test -- src/__tests__/e2e/upgrade.e2e.test.ts` to repeat these scenarios. The release checklist still requires verification on each supported platform.
 
-**Ready when** the upgrade tests preserve user edits, previews leave project files untouched and running an update twice produces no further changes. Record the supported Node.js and package manager versions alongside the results.
+### Upgrade an existing project
+
+1. Save a clean checkpoint or a complete backup, including local edits, `regpick.lock.json`, any portable bases, package manifests and package manager lockfiles. Pause other writers. If a journal is present, [check the interrupted operation](/commands_stories/) first.
+2. [Install the chosen release](/getting-started/) and confirm it with `npm ls regpick --depth=0`. **Never rely on preview flags in 0.22.0.** That release can ignore them and write files.
+3. Run `npx regpick doctor --json` and `npx regpick update --merge --check --json` separately. In CI, capture both outputs even on exit 1. Resolve missing dependencies and check file conflicts locally with `npx regpick update --merge --diff`. Use `--registry` when names repeat.
+4. Apply the reviewed plan with the same selection and merge options. The next successful lockfile write can upgrade older records to v3, v4 for CSS claims or v5 for JSON claims. Run the project tests and repeat the preview. Commit the lockfile with the project changes.
+5. If verification fails, stop writes and preserve the failed copy for diagnosis. Restore the entire checkpoint in a separate directory, including the previous CLI version and matching lockfiles. Reinstall dependencies from the restored package manager lockfile and verify the project before resuming work.
 
 ## Test the documentation
 

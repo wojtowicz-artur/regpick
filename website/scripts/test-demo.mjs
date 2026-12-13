@@ -4,15 +4,22 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import { testTrack } from "./test-track.mjs";
 
 const exec = promisify(execFile);
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const releases = join(dist, "releases");
-const archives = (await readdir(releases)).filter((file) => file.endsWith(".tgz"));
+const { values, positionals } = parseArgs({
+  options: { archive: { type: "string" } },
+  allowPositionals: true,
+});
+const candidate = values.archive && resolve(values.archive);
+const archives = candidate
+  ? [basename(candidate)]
+  : (await readdir(releases)).filter((file) => file.endsWith(".tgz"));
 assert.ok(archives.length, "Run the documentation build first.");
 
 async function testArchive(archive, root) {
@@ -35,7 +42,7 @@ async function testArchive(archive, root) {
       "--ignore-scripts",
       "--no-audit",
       "--no-fund",
-      join(releases, archive),
+      candidate || join(releases, archive),
     ],
     { cwd, timeout: 120000 },
   );
@@ -77,7 +84,10 @@ async function testArchive(archive, root) {
       assert.equal(error.code, 1);
       const pending = JSON.parse(error.stdout);
       assert.equal(pending.status, "updates_available");
-      assert.equal(pending.components[0].files.details[0].action, plan.components[0].files.details[0].action);
+      assert.equal(
+        pending.components[0].files.details[0].action,
+        plan.components[0].files.details[0].action,
+      );
       return true;
     });
     assert.equal(await readFile(button, "utf8"), local);
@@ -102,8 +112,48 @@ async function testArchive(archive, root) {
     const expected = archive.slice("regpick-".length, -".tgz".length);
     const version = (await exec(process.execPath, [cli, "--version"], { cwd })).stdout.trim();
     assert.equal(version, expected);
-    await testTrack({ cli, root, dist, version, shadcn: process.argv[2] });
+    if (candidate) await testLocalMerge({ root, cli });
+    await testTrack({ cli, root, dist, version, shadcn: positionals[0] });
   }
+}
+
+// Use the guide's own snippets so edits to the example are exercised too.
+async function testLocalMerge({ root, cli }) {
+  const guide = await readFile(new URL("../src/content/docs/HOW_TO.md", import.meta.url), "utf8");
+  const section = guide.split("## Try a local update")[1].split("\n## ")[0];
+  const manifest = section.match(/```json\r?\n([\s\S]*?)```/)?.[1];
+  const source = section.match(/```ts\r?\n([\s\S]*?)```/)?.[1];
+  assert.ok(manifest && source, "Expected the local registry and label example");
+  const cwd = join(root, "local");
+  const upstream = join(cwd, "catalog/label.ts");
+  const target = join(cwd, "src/label.ts");
+  const run = (...args) =>
+    exec(process.execPath, [cli, ...args, "--offline"], {
+      cwd,
+      timeout: 30000,
+      env: { ...process.env, CI: "1", REGPICK_CACHE_DIR: join(root, "local-cache") },
+    });
+  await mkdir(join(cwd, "catalog"), { recursive: true });
+  await writeFile(join(cwd, "catalog/registry.json"), manifest);
+  await writeFile(upstream, source);
+  await run("validate", "./catalog");
+  await run("add", "./catalog", "label", "--diff");
+  assert.ok(!(await readdir(cwd)).includes("src"));
+  await run("add", "./catalog", "label", "--save-base", "--yes");
+  const local = source.replace('"Item"', '"Task"');
+  const trim = (text) => text.replace("+ value;", "+ value.trim();");
+  assert.notEqual(local, source);
+  assert.notEqual(trim(source), source);
+  await writeFile(target, local);
+  await writeFile(upstream, trim(source));
+  const update = ["update", "label", "--merge"];
+  const { stdout } = await run(...update, "--diff", "--json");
+  assert.equal(JSON.parse(stdout).components[0].files.details[0].action, "merge");
+  assert.equal(await readFile(target, "utf8"), local);
+  await run(...update, "--yes");
+  assert.equal(await readFile(target, "utf8"), trim(local));
+  await run("update", "label", "--check");
+  console.log("Verified the local label merge from HOW_TO.md.");
 }
 
 for (const archive of archives) {

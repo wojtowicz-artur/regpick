@@ -16,10 +16,11 @@ const update = S.Struct({
   kind: S.Literal("update"),
   saveBase: S.optionalKey(S.Boolean),
 });
+const display = S.Struct({ diff: S.optionalKey(S.Boolean), explain: S.optionalKey(S.Boolean) });
 export const previewRequest = S.Struct({
   ...fields,
   candidate: S.optionalKey(name),
-  diff: S.optionalKey(S.Boolean),
+  ...display.fields,
 });
 const answer = S.Struct({
   id: digest,
@@ -49,7 +50,6 @@ const request = S.Union([install, track, remove]);
 export type Operation = typeof request.Type;
 const replay = S.Struct({ version: S.Literal(1), request: install, answers: S.Array(answer) });
 export const reference = S.Struct({ ...replay.fields, request, planId: digest });
-const display = S.Struct({ diff: S.optionalKey(S.Boolean) });
 export const planInput = S.Union([
   S.Struct({ request, display }),
   S.Struct({

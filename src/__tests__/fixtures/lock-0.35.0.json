@@ -1,0 +1,37 @@
+{
+  "lockfileVersion": 3,
+  "components": {
+    "button": {
+      "name": "button",
+      "skippedPaths": [],
+      "devDependencies": [],
+      "registryDependencies": [],
+      "version": "0.0.0",
+      "installedAt": "2026-12-13T19:30:26.120Z",
+      "source": "registry.json",
+      "dependencies": [],
+      "files": [
+        {
+          "path": "src/button.ts",
+          "hash": "ca1fd930056e20032d3351c7d97fe4c14b344cf5b2739d475afa366c0e0dfaa8"
+        }
+      ]
+    },
+    "button#2": {
+      "name": "button",
+      "source": "alt.json",
+      "version": "0.0.0",
+      "installedAt": "2026-12-13T19:30:34.298Z",
+      "files": [
+        {
+          "path": "alt/button.ts",
+          "hash": "ca1fd930056e20032d3351c7d97fe4c14b344cf5b2739d475afa366c0e0dfaa8"
+        }
+      ],
+      "skippedPaths": [],
+      "dependencies": [],
+      "devDependencies": [],
+      "registryDependencies": []
+    }
+  }
+}

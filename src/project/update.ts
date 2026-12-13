@@ -113,7 +113,7 @@ export const loadUpdate = (flags: UpdateInput) =>
     };
   });
 
-export const previewUpdate = (input: UpdateInput) =>
+export const previewUpdate = (input: UpdateInput & { explain?: boolean }) =>
   Effect.gen(function* () {
     const session = yield* loadUpdate(input);
     const pending =

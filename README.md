@@ -503,7 +503,9 @@ npm run list -- ./examples/simple-utils-registry/registry.json
 After building from source, run `node bin/regpick.js update --explain --cwd /path/to/project`
 to see which components are current or pending, which plugins ran and which
 targets they handled. This is a preview, even with `--yes`. Add `--diff` to see
-patches. The [two-project example](examples/pilot/plugin-review.mjs) demonstrates
+patches. Use `update --explain --json` to include local plugin metadata in
+JSON. Default previews keep the previous result shape.
+The [two-project example](examples/pilot/plugin-review.mjs) demonstrates
 how plugin versions affect approvals. Both features require the development
 build and are unavailable in npm 0.44.0.
 
@@ -511,6 +513,10 @@ The test setup runs type checking, linting and the build before the unit and end
 Use `npm run test:integration` to run the end-to-end CLI tests on their own.
 After `npm run build`, use `npm run test:package` to pack the CLI, install it in
 a temporary consumer project, check its public types and run it with npm.
+This test also uses `tar` to unpack the verified 0.44.0 archive from
+`website/public/releases/`. It compiles [one consumer](scripts/consumer-0.44.mts)
+against each package separately and checks current, pending and error results
+against both JSON schemas. See the [compatibility and migration notes](website/src/content/docs/roadmap.md).
 Use `npm run test:package -- npm pnpm yarn bun` with those tools on your PATH
 to exercise automatic detection and installation of local fixture packages.
 Add `--examples` to install both [example registries](examples/README.md) and
@@ -538,6 +544,16 @@ checksum under `dist-preview/`. Supply a different output directory with
 tags unchanged. Check the actual archive with
 `npm run test:package -- --archive ./dist-preview/regpick-VERSION.tgz`,
 using the generated filename.
+
+To run the website walkthroughs with the same private archive, build the
+website and pass an absolute path to the archive. This tests the getting
+started demo, the local merge in `HOW_TO.md` and Git tracking in temporary
+projects.
+
+```bash
+npm run docs:build
+npm run test:demo --prefix website -- --archive /absolute/path/to/regpick-VERSION.tgz
+```
 
 The release workflow on `main` uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
 In the npm settings for `regpick`, authorize the GitHub Actions publisher
