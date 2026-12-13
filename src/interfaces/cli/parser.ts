@@ -12,6 +12,7 @@ const options = {
   "dry-run": { type: "boolean" },
   diff: { type: "boolean" },
   check: { type: "boolean" },
+  bases: { type: "boolean" },
   typecheck: { type: "boolean" },
   tsconfig: { type: "string" },
   explain: { type: "boolean" },
@@ -43,7 +44,7 @@ const previewFlags = updatePreviews.map((name) => "--" + name).join(", ");
 
 export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
   cache: ["json", "yes"],
-  doctor: ["json"],
+  doctor: ["bases", "json"],
   status: ["json"],
   add: [
     "save-base",
@@ -60,7 +61,7 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
     "components",
     "json",
   ],
-  track: ["portable", "from", ...filePreviews, "json", "yes", "offline", "cache"],
+  track: ["bases", "portable", "from", ...filePreviews, "json", "yes", "offline", "cache"],
   init: ["yes", "force"],
   list: ["cache", "offline", "json"],
   validate: ["cache", "offline", "format", "registry", "select", "components", "json"],
@@ -150,7 +151,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     saveBase: values["save-base"] || values.merge || values.portable,
     portable: values.portable,
     json,
-    dryRun: updatePreviews.some((name) => values[name]) || undefined,
+    dryRun: values.bases || updatePreviews.some((name) => values[name]) || undefined,
     diff: values.diff,
     check: values.check,
     typecheck: values.tsconfig ?? values.typecheck,
@@ -174,7 +175,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     case "doctor":
       if (source !== undefined)
         throw new ValidationError({ message: `Run ${command} without arguments.` });
-      return { command, flags: { cwd, json } };
+      return { command, flags: { cwd, json, ...(values.bases && { bases: true }) } };
     case "init":
       if (source !== undefined)
         throw new ValidationError({ message: "Use init --cwd to select a project directory." });
@@ -222,6 +223,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
           yes,
           json,
           from: values.from,
+          bases: values.bases,
           portable: values.portable,
           components: [...new Set(rest)],
           ...network,

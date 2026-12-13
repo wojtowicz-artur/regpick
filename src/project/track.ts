@@ -5,7 +5,6 @@ import { buildInstallPlan } from "@/domain/addPlan.js";
 import type { ComponentChange } from "@/domain/changeSet.js";
 import type { TrackIntent } from "@/domain/models/intent.js";
 import type { TrackingFile, TrackingResult } from "@/domain/models/results.js";
-import { type ComponentLockItem } from "@/domain/models/state.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import type { InstallationHistory } from "@/execution/history.js";
 import { trackingExecution } from "@/engine/executionPlan.js";
@@ -16,30 +15,8 @@ import { loadSelection } from "./selection.js";
 import { planInstallation, prepareChanges } from "@/workflows/changes.js";
 import { documentView } from "@/workflows/documents.js";
 import { fileDiff } from "@/workflows/diff.js";
-import { readMergeBase } from "@/workflows/merge.js";
+import { inspectBases } from "@/workflows/bases.js";
 import { inspectTargets } from "@/workflows/targets.js";
-
-const inspectBases = (cwd: string, existing: ComponentLockItem) =>
-  Effect.gen(function* () {
-    const storage = existing.portableBases ? ("portable" as const) : ("private" as const);
-    const states = yield* Effect.forEach(
-      existing.files,
-      (file) =>
-        readMergeBase(cwd, file.hash, existing.portableBases).pipe(
-          Effect.match({
-            onSuccess: (base) => (base === undefined ? "missing" : "verified"),
-            onFailure: () => "unreadable",
-          }),
-        ),
-      { concurrency: 8 },
-    );
-    return {
-      storage,
-      total: states.length,
-      verified: states.filter((state) => state === "verified").length,
-      unreadable: states.filter((state) => state === "unreadable").length,
-    };
-  });
 
 export const planTracking = (intent: TrackIntent, history?: InstallationHistory) =>
   Effect.gen(function* () {
@@ -98,7 +75,7 @@ export const planTracking = (intent: TrackIntent, history?: InstallationHistory)
         files,
         action,
         ...(blockReason && { blockReason }),
-        ...(existing && { existingBases: yield* inspectBases(cwd, existing) }),
+        ...(existing && { existingBases: yield* inspectBases(cwd, existing, flags.bases) }),
         dependencies: item.dependencies ?? [],
         devDependencies: item.devDependencies ?? [],
         registryDependencies: item.registryDependencies ?? [],

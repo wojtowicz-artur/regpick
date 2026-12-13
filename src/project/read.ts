@@ -34,12 +34,13 @@ export const trackingForProject = (intent: TrackIntent, signal?: AbortSignal) =>
 
 export function inspectForProject(
   intent: Extract<CommandIntent, { command: "status" | "doctor" }>,
+  signal?: AbortSignal,
 ) {
   const { cwd } = intent.flags;
   const access = readConfig(cwd).pipe(
     Effect.map(({ config }) => config.install.allowOutsideProject),
   );
-  return inspectProject(cwd, intent.command, access);
+  return inspectProject(cwd, intent.command, access, intent.flags.bases, signal);
 }
 
 export const validateForProject = (intent: ValidateIntent, signal?: AbortSignal) =>

@@ -3,6 +3,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
+import { BASE_DIRECTORY, LOCKFILE_NAME } from "@/domain/models/state.js";
 import { computeHash } from "@/core/hash.js";
 import { decodeUtf8, parseJsonText } from "@/core/text.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
@@ -11,7 +12,7 @@ const run = promisify(execFile);
 
 // Resolve the revision once. All subsequent requests use immutable object IDs.
 // No checkout, filters, shell interpolation, submodules or historical plugins.
-async function openTree(cwd: string, revision: string, signal?: AbortSignal) {
+async function openTree(cwd: string, revision: string, signal?: AbortSignal, paths = ["."]) {
   const git = async (...args: string[]) => {
     const { stdout } = await run(
       "git",
@@ -41,7 +42,9 @@ async function openTree(cwd: string, revision: string, signal?: AbortSignal) {
   // ls-tree uses the caller's directory as the scope and prints relative
   // paths, including when a workspace is nested in a larger repository.
   const entries = new Map<string, string>();
-  for (const row of decodeUtf8(await git("ls-tree", "-r", "-z", commit, "--", ".")).split("\0")) {
+  for (const row of decodeUtf8(await git("ls-tree", "-r", "-z", commit, "--", ...paths)).split(
+    "\0",
+  )) {
     if (!row) continue;
     const tab = row.indexOf("\t");
     const [mode, kind, oid] = row.slice(0, tab).split(" ");
@@ -94,6 +97,13 @@ async function openTree(cwd: string, revision: string, signal?: AbortSignal) {
 }
 
 export type InstallationHistory = Awaited<ReturnType<typeof openTree>>;
+
+// Inspect only the two paths a teammate needs for the base report. A missing
+// repository or unavailable history must never imply that the files match.
+export const baseHistory = (cwd: string, signal?: AbortSignal) =>
+  Effect.tryPromise(() => openTree(cwd, "HEAD", signal, [LOCKFILE_NAME, BASE_DIRECTORY])).pipe(
+    Effect.orElseSucceed(() => undefined),
+  );
 
 export const installationHistory = (cwd: string, revision?: string, signal?: AbortSignal) =>
   revision === undefined

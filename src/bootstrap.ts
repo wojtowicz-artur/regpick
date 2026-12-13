@@ -66,7 +66,9 @@ export function commandProgram(
       return manageCache(intent, createProjectCache(cwd));
     case "status":
     case "doctor":
-      return inspectForProject(intent).pipe(Effect.provideService(LockfilePort, LockfileService));
+      return inspectForProject(intent, signal).pipe(
+        Effect.provideService(LockfilePort, LockfileService),
+      );
     case "init":
       return withWriteServices(
         cwd,

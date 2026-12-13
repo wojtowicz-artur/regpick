@@ -314,7 +314,11 @@ async function installPackage() {
       const action: string = plan.components[0].files.details[0].action;
       const command: "add" = plan.command;
     }
-    const tracking:RegpickResponse<"track">=await client.planTracking({registry:"ui",components:["button"],from:"HEAD",portable:true});
+    const tracking:RegpickResponse<"track">=await client.planTracking({registry:"ui",components:["button"],from:"HEAD",portable:true,bases:true});
+    const inspection = await client.doctor({bases:true});
+    if (inspection.status !== "error") {
+      const ready: boolean | undefined = inspection.mergeBases?.ready;
+    }
     const {reviewTable,summarizeUpdate,summarizeProject,summarizeCandidate} = await import("regpick/review");
     const preview=await client.planUpdate({registry:"@demo",candidate:"release.json"});
     const {reviewProvenance, summarizeProvenance, comparePluginVersions, pluginId} = await import("regpick/review");
@@ -673,6 +677,11 @@ async function testPortableRegistry() {
   await cli("update", "--registry", "catalog", "--yes");
   assert.equal(await readFile(path.join(cwd, "src/ui/button.ts"), "utf8"), "second");
   assert.deepEqual(Object.keys((await readJson(lock)).components), ["button"]);
+  const report = JSON.parse((await cli("doctor", "--bases", "--json")).stdout);
+  assert.equal(report.mergeBases.total, 2);
+  assert.equal(report.mergeBases.ready, false);
+  assert.equal(report.components[0].mergeBases.storage, "private");
+  assert.equal(report.components[0].mergeBases.files.length, 2);
 }
 
 // Both operations load the optional parser chunk from the installed tarball.

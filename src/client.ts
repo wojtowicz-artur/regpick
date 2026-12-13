@@ -28,7 +28,7 @@ export function createRegpick(options: RegpickOptions = {}): RegpickClient {
     validate: (registry, options = {}) =>
       read("validate", { registry, options: captureInput(options) }),
     status: () => read("status"),
-    doctor: () => read("doctor"),
+    doctor: (options = {}) => read("doctor", options),
     plan: (input) => read("add", input),
     planTracking: (input) => read("track", input),
     planUpdate: async (input = {}) => {

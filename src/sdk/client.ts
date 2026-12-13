@@ -29,6 +29,8 @@ export type PlanOptions = TypecheckOptions & {
 };
 
 export type TrackingPlanOptions = {
+  /** Include per-file verification of bases for already tracked components. */
+  readonly bases?: boolean;
   readonly registry: string;
   readonly components: readonly string[];
   readonly from?: string;
@@ -67,7 +69,8 @@ export interface RegpickClient {
     },
   ): Promise<RegpickResponse<"validate">>;
   status(): Promise<RegpickResponse<"status">>;
-  doctor(): Promise<RegpickResponse<"doctor">>;
+  /** Inspect local merge bases and their availability at Git HEAD on request. */
+  doctor(options?: { readonly bases?: boolean }): Promise<RegpickResponse<"doctor">>;
   plan(options: PlanOptions): Promise<RegpickResponse<"add">>;
   planTracking(options: TrackingPlanOptions): Promise<RegpickResponse<"track">>;
   planUpdate(options?: UpdatePlanOptions): Promise<RegpickResponse<"update">>;

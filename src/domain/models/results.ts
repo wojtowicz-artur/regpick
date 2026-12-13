@@ -70,12 +70,39 @@ const projectIssue = S.Union([
   S.Struct({ code: S.Literal("missing_package"), spec: text }),
   conflict,
 ]).annotate({ identifier: "ProjectIssue" });
+const revisionState = S.Literals(["matches", "missing", "different", "unavailable"]);
+export type RevisionState = typeof revisionState.Type;
+const baseFile = S.Struct({
+  path: text,
+  status: S.Literals(["verified", "missing", "unreadable", "unknown_hash"]),
+  head: S.optionalKey(revisionState),
+});
+const baseReport = S.Struct({
+  storage: S.Literals(["private", "portable"]),
+  total: count,
+  verified: count,
+  unreadable: count,
+  files: S.optionalKey(S.Array(baseFile)),
+}).annotate({ identifier: "BaseReport" });
+export type BaseReport = typeof baseReport.Type;
 const inspectedFile = S.Struct({
   path: text,
   status: S.Literals(["clean", "modified", "missing", "unknown", "skipped"]),
 });
 export const inspection = S.Struct({
   command: S.Literals(["status", "doctor"]),
+  mergeBases: S.optionalKey(
+    S.Struct({
+      total: count,
+      verified: count,
+      portable: count,
+      committed: count,
+      skipped: count,
+      commit: nullable,
+      lockfile: revisionState,
+      ready: S.Boolean,
+    }),
+  ),
   status: findings,
   components: S.mutable(
     S.Array(
@@ -83,6 +110,7 @@ export const inspection = S.Struct({
         ...component,
         version: nullable,
         files: S.mutable(S.Array(inspectedFile)),
+        mergeBases: S.optionalKey(baseReport),
       }),
     ),
   ),
@@ -329,14 +357,7 @@ export const tracking = S.Struct({
         source: text,
         action: S.Literals(["track", "already_tracked", "blocked"]),
         blockReason: S.optionalKey(S.Literals(["no_files", "unverified_files", "paths_changed"])),
-        existingBases: S.optionalKey(
-          S.Struct({
-            storage: S.Literals(["private", "portable"]),
-            total: count,
-            verified: count,
-            unreadable: count,
-          }),
-        ),
+        existingBases: S.optionalKey(baseReport),
         files: S.Array(evidence),
         dependencies: S.Array(text),
         devDependencies: S.Array(text),

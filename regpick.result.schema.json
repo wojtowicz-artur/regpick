@@ -2,6 +2,74 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "regpick CLI result v1",
   "$defs": {
+    "BaseReport": {
+      "type": "object",
+      "properties": {
+        "storage": {
+          "type": "string",
+          "enum": [
+            "private",
+            "portable"
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "verified": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "unreadable": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "missing",
+                  "unreadable",
+                  "unknown_hash"
+                ]
+              },
+              "head": {
+                "type": "string",
+                "enum": [
+                  "matches",
+                  "missing",
+                  "different",
+                  "unavailable"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "storage",
+        "total",
+        "verified",
+        "unreadable"
+      ],
+      "additionalProperties": false
+    },
     "ComponentId": {
       "type": "object",
       "properties": {
@@ -1252,6 +1320,69 @@
             "doctor"
           ]
         },
+        "mergeBases": {
+          "type": "object",
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "verified": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "portable": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "committed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "skipped": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "commit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lockfile": {
+              "type": "string",
+              "enum": [
+                "matches",
+                "missing",
+                "different",
+                "unavailable"
+              ]
+            },
+            "ready": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "total",
+            "verified",
+            "portable",
+            "committed",
+            "skipped",
+            "commit",
+            "lockfile",
+            "ready"
+          ],
+          "additionalProperties": false
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -1312,6 +1443,9 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "mergeBases": {
+                "$ref": "#/$defs/BaseReport"
               }
             },
             "required": [
@@ -1657,38 +1791,7 @@
                 ]
               },
               "existingBases": {
-                "type": "object",
-                "properties": {
-                  "storage": {
-                    "type": "string",
-                    "enum": [
-                      "private",
-                      "portable"
-                    ]
-                  },
-                  "total": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "verified": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "unreadable": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "storage",
-                  "total",
-                  "verified",
-                  "unreadable"
-                ],
-                "additionalProperties": false
+                "$ref": "#/$defs/BaseReport"
               },
               "files": {
                 "type": "array",

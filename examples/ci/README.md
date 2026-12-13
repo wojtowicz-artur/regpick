@@ -51,6 +51,29 @@ the returned plan ID only after reading the changes. A shared review omits
 source names, file paths, registry URLs, patch text, package specs, plan IDs
 and raw errors. Never share the raw CLI JSON as a summary.
 
+## Check merge bases in a clone
+
+With a development build that supports `doctor --bases`, run this after
+checking out a commit in a clean consumer. Use this extra gate for projects
+that share all tracked originals in Git. Private storage is a valid choice
+for other projects and leaves the normal doctor exit code unchanged.
+
+```bash
+node --input-type=module <<'JS'
+import { createRegpick } from "regpick";
+const result = await createRegpick({ offline: true }).doctor({ bases: true });
+if (result.status !== "ok" || result.mergeBases?.ready !== true) {
+  console.error("Check project health and portable originals with regpick doctor --bases.");
+  process.exitCode = 1;
+}
+JS
+```
+
+Only `doctor({ bases: true })` requests the extra Git check. Run
+`planTracking({ registry: "ui", components: ["button"], bases: true })`
+for local details in `components[].existingBases.files`. Keep raw results
+in the consumer. They can identify local paths, private sources and commits.
+
 ## Check proposed TypeScript in memory
 
 ### Built-in preview in Regpick 0.47.0 and later

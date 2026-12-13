@@ -20,7 +20,7 @@ export type AddRequest = Omit<PlanOptions, "diff" | "typecheck"> & {
   readonly kind: "add";
   readonly saveBase?: boolean;
 };
-export type TrackRequest = Omit<TrackingPlanOptions, "diff"> & { readonly kind: "track" };
+export type TrackRequest = Omit<TrackingPlanOptions, "diff" | "bases"> & { readonly kind: "track" };
 export type RemoveRequest = RemovalPlanOptions & { readonly kind: "remove" };
 type Requests = {
   add: AddRequest;

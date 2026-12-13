@@ -45,7 +45,9 @@ const preview = {
   overwrite: S.optional(S.Boolean),
 };
 const add = S.Struct({ registry: name, components: names, ...preview });
+const inspection = S.Struct({ bases: S.optional(S.Boolean) });
 const tracking = S.Struct({
+  ...inspection.fields,
   registry: name,
   components: names,
   from: S.optional(name),
@@ -66,8 +68,9 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
   const flags = { cwd, json: true, offline };
   switch (command) {
     case "status":
-    case "doctor":
       return { command, flags: { cwd, json: true } };
+    case "doctor":
+      return { command, flags: { cwd, json: true, ...parse(inspection, input) } };
     case "list":
       return { command, source: input === undefined ? undefined : parse(name, input), flags };
     case "validate": {
@@ -95,11 +98,11 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
       };
     }
     case "track": {
-      const { registry, components, from, diff, portable } = parse(tracking, input);
+      const { registry, components, from, diff, portable, bases } = parse(tracking, input);
       return {
         command,
         source: registry,
-        flags: { ...flags, components: [...components], from, diff, portable, dryRun: true },
+        flags: { ...flags, components: [...components], from, diff, portable, bases, dryRun: true },
       };
     }
     case "remove": {
@@ -119,7 +122,7 @@ function readOnly(
   switch (intent.command) {
     case "status":
     case "doctor":
-      return inspectForProject(intent);
+      return inspectForProject(intent, signal);
     case "validate":
       return validateForProject(intent, signal);
     case "list":

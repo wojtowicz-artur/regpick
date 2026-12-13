@@ -406,6 +406,35 @@ A missing or altered original cannot silently fall back to another developer's
 cache. Restore it from version control. Old originals are retained across
 updates and removal so other branches can still reference them.
 
+### Check whether a teammate can recover merge bases
+
+In a development build that lists `--bases` in `doctor --help`, run these
+read-only checks before editing a shared component.
+
+```bash
+regpick doctor --bases --json
+regpick track @acme/button --bases --offline
+```
+
+`doctor` checks each tracked file against its configured storage. It compares
+the lockfile and portable originals with the exact bytes in one local Git
+commit, `HEAD`. Staging files alone leaves the previous commit in effect.
+`mergeBases.ready` requires at least one tracked file, no skipped paths, all
+originals verified in portable storage and a matching copy of each original
+and the lockfile in that commit. Private bases can work locally while this
+flag is false. Git availability, the commit ID and per-file evidence appear
+in the report. Push the commit and check the receiving clone separately.
+
+`track --bases` implies a preview even with `--yes`. It shows which existing
+originals could be verified without changing their storage. Only `doctor`
+compares the bases with `HEAD`. The usual `track --from` still checks the
+installation commit for newly tracked files.
+
+Use the bundled schema when requesting these details. Without `--bases`
+the JSON shape is unchanged. For [CI](examples/ci/README.md#check-merge-bases-in-a-clone),
+check both the normal doctor status and `mergeBases.ready`. A successful
+base check cannot guarantee a conflict-free merge.
+
 ## Remove components
 
 ```bash

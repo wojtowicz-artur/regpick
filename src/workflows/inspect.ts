@@ -6,7 +6,8 @@ import { fileStatus } from "@/engine/files.js";
 import { planPackageResources } from "@/engine/resourcePlan.js";
 import type { InspectionResult } from "@/domain/models/results.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
-import { readPortableBase } from "@/execution/portableBases.js";
+import { baseHistory } from "@/execution/history.js";
+import { inspectBases, summarizeBases } from "./bases.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { readDeclaredPackages } from "./dependencies.js";
@@ -17,13 +18,17 @@ export const inspectProject = (
   cwd: string,
   command: "status" | "doctor",
   readExternalAccess: Effect.Effect<boolean, AppError>,
+  bases = false,
+  signal?: AbortSignal,
 ) =>
   Effect.gen(function* () {
     // A project-local inspection needs no executable configuration or plugin modules.
     const allowOutside = yield* Effect.cached(readExternalAccess);
     const fs = yield* FileSystemPort;
     const lockfile = yield* LockfilePort;
-    const { value: state } = yield* lockfile.read(cwd);
+    const { value: state, hash } = yield* lockfile.read(cwd);
+    const revision =
+      command === "doctor" && bases ? { history: yield* baseHistory(cwd, signal) } : undefined;
     const result: InspectionResult = {
       command,
       status: "ok",
@@ -61,7 +66,11 @@ export const inspectProject = (
       const component = { name: record.name ?? key, source: record.source ?? null };
       if (!record.source) issues.push({ code: "missing_source", component });
       const files: InspectionResult["components"][number]["files"] = [];
-      for (const file of record.files) {
+      const report =
+        command === "doctor" && (revision || record.portableBases)
+          ? yield* inspectBases(cwd, record, true, revision)
+          : undefined;
+      for (const [index, file] of record.files.entries()) {
         const current = snapshots.get(file.path)!.hash;
         const status = fileStatus(file.hash, current);
         if (status === "missing" || status === "unknown")
@@ -71,18 +80,23 @@ export const inspectProject = (
             path: file.path,
           });
         if (command === "doctor" && record.portableBases && file.hash) {
-          const problem = yield* readPortableBase(cwd, file.hash).pipe(
-            Effect.match({
-              onSuccess: (base) => (base === undefined ? ("missing_portable_base" as const) : null),
-              onFailure: () => "invalid_portable_base" as const,
-            }),
-          );
-          if (problem) issues.push({ code: problem, component, path: file.path });
+          const state = report?.files?.[index].status;
+          if (state !== "verified")
+            issues.push({
+              code: state === "missing" ? "missing_portable_base" : "invalid_portable_base",
+              component,
+              path: file.path,
+            });
         }
         files.push({ path: file.path, status });
       }
       for (const file of record.skippedPaths ?? []) files.push({ path: file, status: "skipped" });
-      result.components.push({ ...component, version: record.version ?? null, files });
+      result.components.push({
+        ...component,
+        version: record.version ?? null,
+        files,
+        ...(revision && report && { mergeBases: report }),
+      });
     }
     if (command === "doctor") {
       const graph = installedGraph(cwd, state);
@@ -98,5 +112,11 @@ export const inspectProject = (
       for (const spec of [...packages.dependencies, ...packages.devDependencies])
         issues.push({ code: "missing_package", spec });
     }
-    return issues.length ? { ...result, status: "issues_found" as const } : result;
+    return {
+      ...result,
+      ...(issues.length && { status: "issues_found" as const }),
+      ...(revision && {
+        mergeBases: yield* summarizeBases(result.components, revision.history, hash),
+      }),
+    };
   });

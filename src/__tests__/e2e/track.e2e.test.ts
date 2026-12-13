@@ -412,3 +412,157 @@ it("does not speculate on transforms or run plugins twice to find a matching dir
   });
   expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
 });
+
+it("previews per-file private bases without saving new records or claiming portability", async () => {
+  const args = ["track", "@team/button", "--bases", "--yes"];
+  await write("package.json", { dependencies: { clsx: "2.1.1" } });
+  expect(await json(...args)).toMatchObject({ code: 0, status: "ready" });
+  await expect(read(LOCKFILE_NAME)).rejects.toMatchObject({ code: "ENOENT" });
+  await cli("track", "@team/button", "--yes");
+  const originalLock = await read(LOCKFILE_NAME);
+  const files = [
+    { path: button, status: "verified" },
+    { path: focus, status: "verified" },
+  ];
+  expect((await json(...args, "--portable")).components[0].existingBases).toEqual({
+    storage: "private",
+    total: 2,
+    verified: 2,
+    unreadable: 0,
+    files,
+  });
+  const result = await json("doctor", "--bases");
+  expect(result).toMatchObject({
+    code: 0,
+    status: "ok",
+    mergeBases: {
+      ready: false,
+      total: 2,
+      verified: 2,
+      portable: 0,
+      committed: 0,
+      commit: null,
+      lockfile: "unavailable",
+    },
+    components: [{ mergeBases: { storage: "private", files } }],
+  });
+  expect(JSON.stringify(result)).not.toContain(cache);
+  expect((await cli("doctor", "--bases")).stdout).toContain("update --portable --diff");
+  await cli("cache", "clean", "--yes");
+  const missing = await json("doctor", "--bases");
+  expect(missing.mergeBases.verified).toBe(0);
+  expect(missing.components[0].mergeBases.files[0].status).toBe("missing");
+  expect(await read(LOCKFILE_NAME)).toBe(originalLock);
+  await expect(read(".regpick/bases/" + computeHash(installed))).rejects.toMatchObject({
+    code: "ENOENT",
+  });
+}, 20000);
+
+it("verifies the exact portable originals and lockfile in HEAD, including in a fresh clone", async () => {
+  await write("package.json", { dependencies: { clsx: "2.1.1" } });
+  await saveCommit();
+  await cli("track", "@team/button", "--portable", "--yes");
+  const inspect = () => json("doctor", "--bases");
+  const ordinary = await json("doctor");
+  expect(ordinary).not.toHaveProperty("mergeBases");
+  expect(ordinary.components[0]).not.toHaveProperty("mergeBases");
+  expect((await inspect()).mergeBases).toMatchObject({
+    ready: false,
+    total: 2,
+    verified: 2,
+    portable: 2,
+    committed: 0,
+    lockfile: "missing",
+  });
+  await git("add", "--", LOCKFILE_NAME, ".regpick/bases");
+  expect((await inspect()).mergeBases.ready).toBe(false);
+  await git("commit", "-qm", "share originals");
+  const commit = await git("rev-parse", "HEAD");
+  const { code, ...view } = await inspect();
+  expect(code).toBe(0);
+  expect(view.mergeBases).toEqual({
+    ready: true,
+    commit,
+    lockfile: "matches",
+    total: 2,
+    verified: 2,
+    portable: 2,
+    committed: 2,
+    skipped: 0,
+  });
+  expect(view.components[0].mergeBases.files).toEqual([
+    { path: button, status: "verified", head: "matches" },
+    { path: focus, status: "verified", head: "matches" },
+  ]);
+  const sdk = createRegpick({ cwd, offline: true });
+  expect(await sdk.doctor({ bases: true })).toEqual(view);
+  expect(await sdk.doctor({ bases: false })).not.toHaveProperty("mergeBases");
+  expect(
+    await sdk.planTracking({ registry: "@team", components: ["button"], bases: true }),
+  ).toMatchObject({
+    components: [
+      {
+        existingBases: {
+          files: [
+            { path: button, status: "verified" },
+            { path: focus, status: "verified" },
+          ],
+        },
+      },
+    ],
+  });
+  const clone = path.join(root, "clone");
+  await git("clone", "-q", "--no-local", root, clone);
+  const other = createRegpick({ cwd: path.join(clone, "nested app"), offline: true });
+  expect(await other.doctor({ bases: true })).toMatchObject({ mergeBases: view.mergeBases });
+  const lock = await read(LOCKFILE_NAME);
+  await write(LOCKFILE_NAME, lock + "\n");
+  expect((await inspect()).mergeBases).toMatchObject({ ready: false, lockfile: "different" });
+  await write(LOCKFILE_NAME, lock);
+  const base = ".regpick/bases/" + computeHash(installed);
+  await write(base, "tampered");
+  const bad = await inspect();
+  expect(bad).toMatchObject({ code: 1, mergeBases: { ready: false, verified: 1, committed: 2 } });
+  expect(bad.components[0].mergeBases.files[0]).toMatchObject({
+    status: "unreadable",
+    head: "matches",
+  });
+  await git("add", "--", base);
+  await git("commit", "-qm", "wrong original");
+  await write(base, installed);
+  const before = await git("status", "--porcelain");
+  const different = await inspect();
+  expect(different.mergeBases).toMatchObject({ ready: false, portable: 2, committed: 1 });
+  expect(different.components[0].mergeBases.files[0].head).toBe("different");
+  expect(await git("status", "--porcelain")).toEqual(before);
+  expect(await read(base)).toBe(installed);
+}, 30000);
+
+it("never marks an empty, skipped or unverifiable set of originals as ready", async () => {
+  const inspect = () => json("doctor", "--bases");
+  expect((await inspect()).mergeBases).toMatchObject({ total: 0, ready: false });
+  await write("package.json", { dependencies: { clsx: "2.1.1" } });
+  await cli("track", "@team/button", "--yes", "--portable");
+  const lock = JSON.parse(await read(LOCKFILE_NAME));
+  const item = lock.components["@team/button"];
+  item.skippedPaths = ["src/old.ts"];
+  await write(LOCKFILE_NAME, lock);
+  await saveCommit();
+  expect((await inspect()).mergeBases).toMatchObject({
+    ready: false,
+    skipped: 1,
+    committed: 2,
+    lockfile: "matches",
+  });
+  delete item.skippedPaths;
+  delete item.files[0].hash;
+  await write(LOCKFILE_NAME, lock);
+  await git("add", LOCKFILE_NAME);
+  await git("commit", "-qm", "legacy lock");
+  const legacy = await inspect();
+  expect(legacy).toMatchObject({
+    code: 1,
+    mergeBases: { ready: false, verified: 1, lockfile: "matches" },
+  });
+  expect(legacy.components[0].mergeBases.files[0].status).toBe("unknown_hash");
+}, 15000);

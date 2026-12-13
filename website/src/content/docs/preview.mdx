@@ -68,6 +68,27 @@ Regpick verifies the entire Git blob against the matching registry version. It r
 
 If a component is already tracked, `existingBases` reports its storage and the counts of verified and unreadable originals. The top-level `bases` setting applies to new records. Use [the portable update preview](#share-a-review) to prepare existing records for a team.
 
+### Check merge bases in another checkout
+
+In a development build that lists `--bases` in `doctor --help`, check the local installation and its Git history before starting a shared update.
+
+```bash frame=none wrap
+regpick doctor --bases --json
+regpick track @demo/regpick-button --bases --offline
+```
+
+For team use, check that `status` is `ok` and `mergeBases.ready` is true. The report counts tracked files. A ready report requires at least one file and no skipped paths. Each portable original must verify locally and match the same Git commit as the lockfile. Regpick reads the local `HEAD`. It does not check remote branches. After pushing, repeat this check in the receiving checkout.
+
+| Finding | What to do |
+| --- | --- |
+| A private base is verified | It is usable on this machine. Review `update --portable --diff` and check whether you can share the original. |
+| A portable base is missing or unreadable | Restore the exact file from a trusted copy. Check its checksum and permissions. |
+| The original hash is unknown | Recover the lock record from the installation revision. |
+| A file or the lockfile differs from HEAD | Review and commit the matching lockfile and portable originals together. |
+| Git history is unavailable | Check that Git can read a commit in this checkout. Repeat the check where the project is versioned. |
+
+The ordinary doctor exit code covers project health. A private base or an uncommitted file alone leaves that code unchanged. The optional `track --bases` preview lists the local state of each existing original. It never writes a record, even with `--yes`.
+
 ## Review a candidate
 
 For a complete registry, [pack a checked build](/registry_format/#review-a-subset) and use the same JSON file in each application. The local walkthrough below uses one inline item.

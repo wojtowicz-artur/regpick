@@ -7,6 +7,7 @@ import type { RegpickResult } from "@/sdk/results.generated.js";
 import { commandResult, failureResult } from "../result.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
 import type {
+  BaseReport,
   CommandResult,
   CssVariableChange,
   JsonPropertyChange,
@@ -71,18 +72,68 @@ export const showNoChanges = (reason: NonNullable<PreviewResult["reason"]>, scop
     ),
   );
 
+const showBases = (report: BaseReport) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    for (const file of report.files ?? []) {
+      const head = file.head ? " · HEAD " + file.head : "";
+      yield* prompt.log(
+        `  ${terminalLabel(file.path)} · ${report.storage} base ${file.status}${head}`,
+      );
+      if (file.status === "unknown_hash")
+        yield* prompt.warn("  Recover the lock record with the verified installation hash.");
+      else if (file.status === "unreadable")
+        yield* prompt.warn(
+          report.storage === "portable"
+            ? "  Check .regpick/bases for redirects or corruption. Restore the verified original."
+            : "  Check access permissions on the private Regpick cache.",
+        );
+      else if (file.status === "missing")
+        yield* prompt.warn(
+          report.storage === "portable"
+            ? "  Restore the matching original in .regpick/bases from a trusted checkout."
+            : "  Recover the original cache or review regpick update --portable --diff before editing.",
+        );
+    }
+  });
+
 const showInspection = (result: InspectionResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     if (!result.components.length)
       yield* prompt.info("No components tracked. Existing files are outside this check.");
-    for (const { name, version, source, files } of result.components) {
+    for (const { name, version, source, files, mergeBases } of result.components) {
       yield* prompt.log(
         `${name} @ ${version ?? "unknown"} (${source ?? "missing registry source"})`,
       );
       for (const file of files) {
         if (result.command === "status" || file.status !== "clean")
           yield* prompt.log(`  ${file.status.padEnd(10)} ${file.path}`);
+      }
+      if (mergeBases) yield* showBases(mergeBases);
+    }
+    const report = result.mergeBases;
+    if (report) {
+      yield* prompt.info(
+        `Merge bases verified locally ${report.verified}/${report.total} · portable ${report.portable} · matching HEAD ${report.committed} · skipped ${report.skipped}.`,
+      );
+      if (report.ready)
+        yield* prompt.success("Portable bases and lockfile match Git HEAD " + report.commit + ".");
+      else {
+        yield* prompt.warn("Portable merge bases are not confirmed for another checkout.");
+        if (!report.commit)
+          yield* prompt.info("Check Git availability and run again in a repository with a commit.");
+        if (report.skipped) yield* prompt.info("Review skipped paths with regpick update --diff.");
+        if (
+          result.components.some((c) => c.mergeBases?.storage === "private" && c.mergeBases.total)
+        )
+          yield* prompt.info(
+            "Review regpick update --portable --diff before sharing private originals.",
+          );
+        if (report.commit && (report.lockfile !== "matches" || report.committed < report.portable))
+          yield* prompt.info(
+            `Lockfile at HEAD: ${report.lockfile}. Review regpick.lock.json and .regpick/bases together before committing.`,
+          );
       }
     }
     for (const issue of result.issues) {
@@ -128,7 +179,12 @@ const showInspection = (result: InspectionResult) =>
       }
     }
     for (const warning of result.warnings) yield* prompt.warn(describeDependency(warning));
-    if (result.command === "doctor" && result.components.length && !result.issues.length)
+    if (
+      result.command === "doctor" &&
+      result.components.length &&
+      !result.issues.length &&
+      (!report || report.ready)
+    )
       yield* prompt.success("Project checks passed.");
   });
 
@@ -281,6 +337,18 @@ export const showTrackingPlan = (result: TrackingResult) =>
         yield* prompt.log(
           "  " + file.evidence.padEnd(16) + file.path + " (" + file.local + " locally)",
         );
+        if (file.evidence === "not_in_commit")
+          yield* prompt.warn("  Choose a --from commit that contains this path.");
+        else if (file.evidence === "missing")
+          yield* prompt.warn("  Restore the missing working file before tracking.");
+        else if (file.evidence === "mismatch")
+          yield* prompt.warn(
+            component.existingBases
+              ? "  Review the existing installation with regpick update --diff."
+              : result.commit
+                ? "  Check the registry version and aliases used at installation."
+                : "  Use --from <install-commit> to verify the original before local edits.",
+          );
         if (file.needsInstallationCommit)
           yield* prompt.warn(
             '  This file retains "use client" with rsc disabled. Verify it with --from <install-commit>.',
@@ -297,6 +365,7 @@ export const showTrackingPlan = (result: TrackingResult) =>
         );
       const bases = component.existingBases;
       if (bases) {
+        if (bases.files) yield* showBases(bases);
         // Only include safe, unambiguous arguments in a copyable command.
         const selection =
           isQualified(component.name) || itemPattern.test(component.name)

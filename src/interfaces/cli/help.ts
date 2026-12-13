@@ -38,7 +38,7 @@ For a reviewed plan, repeat the selection and options with --expect-plan <id> in
   ],
   status: [["status"], "Compare tracked files with recorded hashes without fetching a registry."],
   doctor: [
-    ["doctor"],
+    ["doctor [--bases]"],
     "Check local files, portable bases and package declarations. Issues exit 1. Check upstream changes separately with regpick update --check",
   ],
   init: [["init"], "Create a Regpick project configuration in the working directory."],
@@ -96,6 +96,8 @@ const options: Record<OptionName, string> = {
     "--typecheck            Preview with the project's trusted TypeScript compiler. No writes.",
   tsconfig:
     "--tsconfig=<path>      Select a project config for --typecheck (default tsconfig.json)",
+  bases:
+    "--bases                Inspect stored originals per file. Doctor also compares Git HEAD. Preview only.",
   check: "--check                Preview updates and exit nonzero for pending changes",
   json: "--json                 Return JSON. Write commands require a preview.",
   yes: "--yes                  Skip prompts without authorizing conflicting writes",
