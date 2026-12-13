@@ -813,6 +813,9 @@
             "updates_available"
           ]
         },
+        "planId": {
+          "type": "string"
+        },
         "components": {
           "type": "array",
           "items": {

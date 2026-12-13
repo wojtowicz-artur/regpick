@@ -50,6 +50,7 @@ Options:
   --from=<commit>        Verify existing files at the original installation commit
   --portable             Save verified registry originals in .regpick/bases for the team
   --save-base            Store registry files for future merges on add or update
+  --expect-plan=<id>     Apply only the reviewed update. Still requires approval.
   --merge                Merge independent edits during update (implies --save-base)
   --cache                Cache registry responses and revalidate stale entries
   --offline              Use local or cached registry data and skip package installs

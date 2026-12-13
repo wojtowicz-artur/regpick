@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
-import { RegistryError, ValidationError } from "@/core/errors.js";
+import { RegistryError, ValidationError, UserCancelled } from "@/core/errors.js";
 import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
 import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
 import type { RegpickLockfile, UpdateIntent } from "@/domain/models/index.js";
@@ -12,6 +12,7 @@ import { PromptPort } from "@/interfaces/prompt/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { noChanges, planInstallation, prepareChanges } from "../changes.js";
 import { mergeUpdates } from "../merge.js";
+import { updatePlanId, changedPlan } from "./approval.js";
 import { reviewUpdateConflicts } from "./conflicts.js";
 
 const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) =>
@@ -66,15 +67,19 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
     const { value: previous } = yield* lockfile.read(flags.cwd);
     const filtered = flags.components?.length || flags.registry || flags.exclude?.length;
     if (!filtered && !Object.keys(previous.components).length) {
+      if (flags.expectPlan) return yield* changedPlan();
       return noChanges("no_components");
     }
 
     const { candidates, selectedRoots } = yield* detectUpdates(previous, flags);
     const updates = candidates.filter((change) => change.changed);
-    if (!updates.length) return noChanges("no_updates", [], candidates);
+    if (!updates.length) {
+      if (flags.expectPlan) return yield* changedPlan();
+      return noChanges("no_updates", [], candidates);
+    }
 
     const prompt = yield* PromptPort;
-    const review = !flags.dryRun && !flags.all && !flags.yes;
+    const review = !flags.dryRun && !flags.all && !flags.yes && !flags.expectPlan;
     let roots = selectedRoots;
     if (!filtered && review) {
       if (!prompt.interactive)
@@ -94,5 +99,19 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
     if (review && prompt.interactive && !flags.overwrite)
       approved = yield* reviewUpdateConflicts(candidates, roots, approved);
     if (!approved.some((change) => change.changed)) return noChanges("no_selection", [], approved);
-    return yield* planInstallation(flags.cwd, previous, approved);
+    const pending = yield* planInstallation(flags.cwd, previous, approved);
+    if (!flags.dryRun && !flags.expectPlan) return pending;
+    const planId = yield* updatePlanId(flags, pending);
+    if (flags.expectPlan) {
+      if (planId !== flags.expectPlan) return yield* changedPlan();
+      if (
+        !flags.yes &&
+        !(yield* prompt.confirm({
+          message: "Apply reviewed plan " + planId + "?",
+          initialValue: false,
+        }))
+      )
+        return yield* new UserCancelled({ message: "Update cancelled." });
+    }
+    return { ...pending, planId };
   });

@@ -21,6 +21,7 @@ const options = {
   portable: { type: "boolean" },
   from: { type: "string" },
   merge: { type: "boolean" },
+  "expect-plan": { type: "string" },
   registry: { type: "string" },
   exclude: { type: "string", multiple: true },
   select: { type: "string" },
@@ -56,6 +57,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
     "save-base",
     "portable",
     "merge",
+    "expect-plan",
     "cache",
     "offline",
     "dry-run",
@@ -221,6 +223,23 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
         throw new ValidationError({ message: "Expected component names for --exclude." });
       const exclude = [...new Set(values.exclude?.flatMap(parseSelectedNames))];
       validateUpdateSelection(components, exclude, values);
+      const expectPlan = values["expect-plan"];
+      if (expectPlan !== undefined) {
+        if (!/^[a-f0-9]{64}$/.test(expectPlan))
+          throw new ValidationError({
+            message: "Expected a 64-character lowercase SHA-256 identifier for --expect-plan.",
+          });
+        if (preview.dryRun)
+          throw new ValidationError({
+            message:
+              "Use --expect-plan when applying a reviewed update, without --diff, --check or --dry-run.",
+          });
+        if (!interactive && !yes)
+          throw new ValidationError({
+            message:
+              "Use --yes to approve a reviewed update in a non-interactive terminal. --expect-plan only checks the plan.",
+          });
+      }
       return {
         command,
         flags: {
@@ -229,6 +248,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
           all,
           overwrite,
           merge: values.merge,
+          expectPlan,
           components,
           registry: values.registry,
           exclude,

@@ -220,7 +220,12 @@ export function commandProgram(
       );
       return withWriteServices(
         cwd,
-        Effect.andThen(recoverPending(cwd), install).pipe(Effect.provide(registry)),
+        Effect.andThen(
+          intent.command === "update" && intent.flags.expectPlan
+            ? assertNoPendingOperation(cwd)
+            : recoverPending(cwd),
+          install,
+        ).pipe(Effect.provide(registry)),
       );
     }
   }

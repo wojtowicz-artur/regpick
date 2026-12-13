@@ -23,8 +23,7 @@ export const assertNoPendingOperation = (cwd: string) =>
     const fs = yield* FileSystemPort;
     if (yield* fs.pathExists(path.join(cwd, JOURNAL_NAME)))
       return yield* new ValidationError({
-        message:
-          "Resolve the pending operation before tracking. Track will not recover or modify project files.",
+        message: "Resolve the pending operation before tracking files or applying a reviewed plan.",
       });
   });
 

@@ -51,6 +51,7 @@ export const previewInstallation = (
     if (command === "add") return { command, status: "preview", ...data } satisfies PreviewResult;
     return {
       command,
+      ...("planId" in pending && pending.planId && { planId: pending.planId }),
       status: changes.length ? "updates_available" : "up_to_date",
       ...data,
     } satisfies PreviewResult;

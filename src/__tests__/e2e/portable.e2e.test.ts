@@ -76,7 +76,8 @@ it("merges from a second checkout after cache cleanup and shares only verified u
   cwd = destination;
   expect(await check()).toEqual(first);
   expect((await git("status", "--porcelain")).stdout).toBe("");
-  await cli("update", "card", "--merge", "--yes");
+  expect(first.planId).toMatch(/^[a-f0-9]{64}$/);
+  await cli("update", "card", "--merge", "--expect-plan", first.planId, "--yes");
   expect(await read("card.ts")).toBe(local.replace("14", "16"));
   expect(await read(basePath(incoming))).toBe(incoming);
   expect(await readdir(path.join(cwd, BASE_DIRECTORY))).toHaveLength(2);

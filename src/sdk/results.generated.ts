@@ -142,6 +142,7 @@ export type RegpickResult =
       readonly schemaVersion: 1;
       readonly command: "update";
       readonly status: "up_to_date" | "updates_available";
+      readonly planId?: string;
       readonly components: globalThis.ReadonlyArray<PlannedComponent>;
       readonly skipped: globalThis.ReadonlyArray<string>;
       readonly packages: {

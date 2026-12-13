@@ -102,6 +102,8 @@ const showPreview = (result: PreviewResult) =>
     const prompt = yield* PromptPort;
     for (const file of result.skipped) yield* prompt.log(`skip     ${file}`);
     if (result.reason) return yield* showNoChanges(result.reason);
+    if (result.command === "update" && result.planId)
+      yield* prompt.info("Plan ID " + result.planId);
     for (const warning of result.warnings) yield* prompt.warn(describeDependency(warning));
     yield* prompt.info("Preview only. No project files or dependencies will be changed.");
     for (const component of result.components) {

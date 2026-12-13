@@ -141,6 +141,21 @@ Run `update` in a terminal to compare conflicting files and choose which edits
 to keep. Unattended updates stop on conflicts unless you pass `--overwrite`.
 See the [command guide](website/src/content/docs/COMMANDS_STORIES.md).
 
+### Apply the plan you reviewed on main
+
+```bash
+regpick update button --merge --check --diff --json
+regpick update button --merge --expect-plan <reviewed-plan-id>
+```
+
+Copy `planId` from the reviewed result. Keep the same component selection,
+registry, exclusions, merge and base options. The CLI recomputes the plan under
+the project lock and rejects changes to the inputs or file operations, including
+an update that has disappeared. Preview-only options do not affect the ID.
+In a non-interactive terminal, approval still requires `--yes`. A matching ID
+never resolves a conflict. Treat it as an equality check and keep approval
+decisions in your review process.
+
 ## Select updates
 
 ```bash

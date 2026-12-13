@@ -99,6 +99,7 @@ export const prepareChanges = (
 
 export type Installation = {
   plan: ChangeSet;
+  planId?: string;
   bases: ComponentChange[];
   declarations: ReadonlyMap<string, string>;
   packages: DependencyPlan;
@@ -175,6 +176,16 @@ export const applyInstallation = (
         yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
     }
     const commands = yield* approveDependencies(packages, flags);
+    if (
+      "expectPlan" in flags &&
+      flags.expectPlan &&
+      !flags.offline &&
+      (packages.dependencies.length || packages.devDependencies.length) &&
+      !commands.length
+    )
+      return yield* new ValidationError({
+        message: "The reviewed plan requires package installation. Nothing was applied.",
+      });
     if (!isDeepStrictEqual(declarations, yield* readDeclaredPackages(cwd)))
       return yield* new ValidationError({
         message: "Project package declarations changed while planning. Retry the command.",

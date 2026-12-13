@@ -34,7 +34,7 @@ export type TrackIntent = {
 };
 
 export type UpdateIntent = {
-  flags: AddFlags & { registry?: string; exclude?: string[]; merge?: boolean };
+  flags: AddFlags & { registry?: string; exclude?: string[]; merge?: boolean; expectPlan?: string };
 };
 
 export type RemoveIntent = {

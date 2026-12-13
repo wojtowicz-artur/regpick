@@ -116,6 +116,7 @@ export const add = S.Struct({
 export const update = S.Struct({
   command: S.Literal("update"),
   status: S.Literals(["up_to_date", "updates_available"]),
+  planId: S.optionalKey(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))),
   ...preview,
 });
 export type PreviewResult = typeof add.Type | typeof update.Type;
