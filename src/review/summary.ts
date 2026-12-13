@@ -132,6 +132,21 @@ export function summarizeUpdate(input: unknown): ReviewSummary {
     return empty("failed");
   }
   if (!validUpdate(input)) return empty("not_checked");
+  if (input.typecheck?.status === "failed") return empty("failed");
+  if (input.typecheck?.status === "incomplete") return empty("not_checked");
+  if (input.typecheck?.status === "no_changes" && input.reason !== "no_updates")
+    return empty("not_checked");
+  if (
+    input.typecheck?.status === "passed" &&
+    (input.status !== "updates_available" ||
+      !input.typecheck.checkedFiles ||
+      input.typecheck.diagnosticCount ||
+      input.typecheck.diagnostics.length ||
+      input.skipped.length ||
+      input.packages.dependencies.length ||
+      input.packages.devDependencies.length)
+  )
+    return empty("not_checked");
   if ((input.candidateId && input.planId) || (input.externalDependencies && !input.candidateId))
     return empty("not_checked");
   if (!consistentScope(input.scope, input.components.length, input.reason === "no_updates"))

@@ -8,12 +8,15 @@ import type {
   UpdatePlanOptions,
 } from "./client.js";
 
-export type UpdateRequest = Omit<UpdatePlanOptions, "diff" | "explain" | "candidate"> & {
+export type UpdateRequest = Omit<
+  UpdatePlanOptions,
+  "diff" | "typecheck" | "explain" | "candidate"
+> & {
   readonly kind: "update";
   readonly saveBase?: boolean;
   readonly candidate?: never;
 };
-export type AddRequest = Omit<PlanOptions, "diff"> & {
+export type AddRequest = Omit<PlanOptions, "diff" | "typecheck"> & {
   readonly kind: "add";
   readonly saveBase?: boolean;
 };

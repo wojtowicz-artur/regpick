@@ -12,6 +12,8 @@ const options = {
   "dry-run": { type: "boolean" },
   diff: { type: "boolean" },
   check: { type: "boolean" },
+  typecheck: { type: "boolean" },
+  tsconfig: { type: "string" },
   explain: { type: "boolean" },
   cwd: { type: "string" },
   yes: { type: "boolean", short: "y" },
@@ -36,7 +38,7 @@ export type OptionName = keyof typeof options;
 
 const basicPreview = ["dry-run"] as const;
 const filePreviews = [...basicPreview, "diff"] as const;
-export const updatePreviews = [...filePreviews, "check", "explain"] as const;
+export const updatePreviews = [...filePreviews, "check", "explain", "typecheck"] as const;
 const previewFlags = updatePreviews.map((name) => "--" + name).join(", ");
 
 export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
@@ -49,6 +51,8 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
     "cache",
     "offline",
     ...filePreviews,
+    "typecheck",
+    "tsconfig",
     "yes",
     "all",
     "overwrite",
@@ -71,6 +75,7 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
     "cache",
     "offline",
     ...updatePreviews,
+    "tsconfig",
     "yes",
     "all",
     "overwrite",
@@ -137,6 +142,8 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
         message: "Use --select name[,name] with a built directory and --format shadcn.",
       });
   }
+  if (values.tsconfig && !values.typecheck)
+    throw new ValidationError({ message: "Use --tsconfig with --typecheck to preview changes." });
   const network = { cache: values.cache, offline: values.offline };
   const preview = {
     ...network,
@@ -146,6 +153,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     dryRun: updatePreviews.some((name) => values[name]) || undefined,
     diff: values.diff,
     check: values.check,
+    typecheck: values.tsconfig ?? values.typecheck,
   };
   if (
     json &&

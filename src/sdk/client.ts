@@ -16,7 +16,11 @@ export interface RegpickOptions {
   readonly signal?: AbortSignal;
 }
 
-export type PlanOptions = {
+type TypecheckOptions = {
+  /** Preview only. Use true for tsconfig.json or supply a project-relative config path. Loads the project's trusted TypeScript. */
+  readonly typecheck?: boolean | string;
+};
+export type PlanOptions = TypecheckOptions & {
   readonly registry: string;
   readonly components: readonly string[];
   readonly diff?: boolean;
@@ -32,7 +36,7 @@ export type TrackingPlanOptions = {
   readonly portable?: boolean;
 };
 
-export type UpdatePlanOptions = {
+export type UpdatePlanOptions = TypecheckOptions & {
   /** Include local component origins and plugin metadata in the preview. */
   readonly explain?: boolean;
   /** Local inline JSON artifact for the selected registry. Preview only. */

@@ -327,6 +327,103 @@
       ],
       "additionalProperties": false
     },
+    "TypecheckResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "no_changes"
+              ]
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "incomplete"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "passed",
+                "failed"
+              ]
+            },
+            "checkedFiles": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "diagnosticCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "file": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "column": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "checkedFiles",
+            "diagnosticCount",
+            "diagnostics"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "CssVariableChange": {
       "type": "object",
       "properties": {
@@ -1270,6 +1367,9 @@
             "preview"
           ]
         },
+        "typecheck": {
+          "$ref": "#/$defs/TypecheckResult"
+        },
         "cssVariables": {
           "type": "array",
           "items": {
@@ -1401,6 +1501,9 @@
         },
         "planId": {
           "type": "string"
+        },
+        "typecheck": {
+          "$ref": "#/$defs/TypecheckResult"
         },
         "cssVariables": {
           "type": "array",

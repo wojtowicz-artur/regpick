@@ -9,6 +9,7 @@ import {
 } from "./project/read.js";
 import { registryLayer } from "./registryLayer.js";
 import { listWorkflow } from "./workflows/list/workflow.js";
+import { typecheckOption } from "./project/contract.js";
 import { loadAdd, finishAdd } from "./project/add.js";
 import { previewInstallation } from "./workflows/preview.js";
 import { ValidationError, type AppError } from "./core/errors.js";
@@ -38,6 +39,7 @@ const validation = S.Struct({
   }),
 });
 const preview = {
+  typecheck: S.optional(typecheckOption),
   portable: S.optional(S.Boolean),
   diff: S.optional(S.Boolean),
   overwrite: S.optional(S.Boolean),
@@ -77,11 +79,19 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
       return { command, source: registry, flags: { ...flags, ...options } };
     }
     case "add": {
-      const { registry, components, diff, overwrite, portable } = parse(add, input);
+      const { registry, components, diff, overwrite, portable, typecheck } = parse(add, input);
       return {
         command,
         source: registry,
-        flags: { ...flags, components: [...components], diff, overwrite, portable, dryRun: true },
+        flags: {
+          ...flags,
+          components: [...components],
+          diff,
+          overwrite,
+          portable,
+          typecheck,
+          dryRun: true,
+        },
       };
     }
     case "track": {

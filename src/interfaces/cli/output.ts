@@ -30,6 +30,11 @@ export function writeJsonError(error: AppError) {
 }
 
 function failureMessage(result: CommandResult, check: boolean) {
+  if (result.command === "add" || result.command === "update") {
+    if (result.typecheck?.status === "failed") return "The proposed project has TypeScript errors.";
+    if (result.typecheck?.status === "incomplete")
+      return "TypeScript check incomplete. " + result.typecheck.reason;
+  }
   if (result.command === "track" && result.status === "unverified")
     return "Could not verify every original. Supply the installation commit and matching registry files.";
   if (result.command === "validate" && result.issues.length)
@@ -150,6 +155,20 @@ export const showDocumentChanges = ({
 const showPreview = (result: PreviewResult, explain: boolean) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
+    const types = result.typecheck;
+    if (types?.status === "no_changes")
+      yield* prompt.info("TypeScript check skipped. No changes proposed.");
+    if (types?.status === "passed" || types?.status === "failed") {
+      yield* prompt.info(
+        `TypeScript check ${types.status}. Proposed files checked in memory: ${types.checkedFiles}. Diagnostics: ${types.diagnosticCount}.`,
+      );
+      for (const d of types.diagnostics)
+        yield* prompt.warn(
+          (d.file ? terminalLabel(d.file) + ":" + d.line + ":" + d.column + " " : "") +
+            "TS" +
+            d.code,
+        );
+    }
     if (explain && result.command === "update" && result.provenance?.length) {
       yield* prompt.log(explainOrigins(result.provenance));
     }

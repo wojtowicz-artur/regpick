@@ -62,6 +62,21 @@ export type DependencyIssue = {
   readonly reason: "incompatible" | "ambiguous" | "unverified";
 };
 
+export type TypecheckResult =
+  | { readonly status: "no_changes" }
+  | { readonly status: "incomplete"; readonly reason: string }
+  | {
+      readonly status: "passed" | "failed";
+      readonly checkedFiles: number;
+      readonly diagnosticCount: number;
+      readonly diagnostics: globalThis.ReadonlyArray<{
+        readonly code: number;
+        readonly file?: string;
+        readonly line?: number;
+        readonly column?: number;
+      }>;
+    };
+
 export type CssVariableChange = {
   readonly path: string;
   readonly action:
@@ -252,6 +267,7 @@ export type RegpickResult =
       readonly schemaVersion: 1;
       readonly command: "add";
       readonly status: "preview";
+      readonly typecheck?: TypecheckResult;
       readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
       readonly jsonProperties?: globalThis.ReadonlyArray<JsonPropertyChange>;
       readonly components: globalThis.ReadonlyArray<PlannedComponent>;
@@ -272,6 +288,7 @@ export type RegpickResult =
       readonly candidateId?: string;
       readonly externalDependencies?: globalThis.ReadonlyArray<ExternalDependency>;
       readonly planId?: string;
+      readonly typecheck?: TypecheckResult;
       readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
       readonly jsonProperties?: globalThis.ReadonlyArray<JsonPropertyChange>;
       readonly components: globalThis.ReadonlyArray<PlannedComponent>;

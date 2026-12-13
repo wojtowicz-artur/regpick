@@ -21,6 +21,7 @@ Existing records stay unchanged. To share their bases, preview regpick update --
   regpick update --explain
   regpick update --merge --diff
   regpick update --merge --check --json
+  regpick update --merge --typecheck --tsconfig tsconfig.app.json
 --check exits 1 for any pending update. A successful --diff can still contain conflicts.
 Run regpick doctor separately to check the local project.
 Compare a candidate and the external revisions used by each project with
@@ -91,6 +92,10 @@ const options: Record<OptionName, string> = {
   "dry-run": "--dry-run              Preview without changing the project",
   diff: "--diff                 Preview changes with a unified diff (implies --dry-run)",
   explain: "--explain              Preview component origins, plugin versions and targets",
+  typecheck:
+    "--typecheck            Preview with the project's trusted TypeScript compiler. No writes.",
+  tsconfig:
+    "--tsconfig=<path>      Select a project config for --typecheck (default tsconfig.json)",
   check: "--check                Preview updates and exit nonzero for pending changes",
   json: "--json                 Return JSON. Write commands require a preview.",
   yes: "--yes                  Skip prompts without authorizing conflicting writes",

@@ -53,10 +53,54 @@ and raw errors. Never share the raw CLI JSON as a summary.
 
 ## Check proposed TypeScript in memory
 
+### Built-in preview in development builds
+
+Check that `regpick update --help` lists `--typecheck`. Run only in trusted
+projects. This option loads the project's installed TypeScript compiler as
+executable code. It reads the configured project and overlays the proposed
+TypeScript writes in memory, including merged code and newly created files.
+It does not need a diff, install dependencies, emit files or run build scripts.
+
+```bash
+regpick add @acme/button --typecheck --json
+regpick update --registry @acme --candidate ./release.json --merge \
+  --typecheck --tsconfig tsconfig.app.json --json
+```
+
+Use `typecheck: true` for `tsconfig.json` or `typecheck: "tsconfig.app.json"`
+in `createRegpick().plan()`, `createRegpick().planUpdate()` or
+`openProject().previewCandidate()`. Choose a project-relative config.
+Read the normal result status first, then inspect `result.typecheck.status`.
+Use the JSON schema shipped with the same build. Omitting the option keeps
+the previous output shape.
+
+| Status | Meaning |
+| --- | --- |
+| `passed` | No diagnostics in the proposed project. CSS is ignored. |
+| `failed` | TypeScript reported diagnostics, including any pre-existing errors. |
+| `incomplete` | The check could not cover the plan. Read `reason` and resolve the blocker. |
+| `no_changes` | Tracked components are current. No compilation ran. |
+
+Both `failed` and `incomplete` exit 1 and withhold the update plan ID.
+`--check` also exits 1 for pending updates even when types pass.
+`regpick/review` treats failed checks as `failed` and incomplete checks as
+`not_checked`. A successful check leaves any plan ID unchanged. The ID
+does not attest to compiler results. Repeat the check after changing
+project files or dependencies and keep your usual build and tests.
+
+Use one config without project references. Conflicts, skipped files, pending
+package installs, JSON edits, non-TypeScript writes other than CSS, or a plan
+without TypeScript writes can make the check incomplete. `checkedFiles` counts
+proposed TypeScript writes. `diagnosticCount` covers the entire program. At
+most 20 codes and available project-relative locations appear in `diagnostics`.
+Keep the raw preview local, especially when using `--diff` or `--explain`.
+
+### Standalone script for existing releases
+
 The optional [typecheck.mjs](typecheck.mjs) script checks a fresh
 `--diff --json` preview in the consuming project. It can catch undeclared
 imports and changes that break existing callers, including after a merge.
-The CLI alone checks the registry declarations and planned file operations.
+Regpick 0.46.0 checks local imports before writing and can use this script for compiler diagnostics.
 
 Copy the script to `examples/ci/` in a trusted project with Regpick 0.35.0 or later.
 Use the project's TypeScript version (tested with 6.0.3). Declare the script's

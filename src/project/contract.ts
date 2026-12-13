@@ -17,7 +17,9 @@ const update = S.Struct({
   saveBase: S.optionalKey(S.Boolean),
 });
 const display = S.Struct({ diff: S.optionalKey(S.Boolean), explain: S.optionalKey(S.Boolean) });
+export const typecheckOption = S.Union([S.Boolean, name]);
 export const previewRequest = S.Struct({
+  typecheck: S.optionalKey(typecheckOption),
   ...fields,
   candidate: S.optionalKey(name),
   ...display.fields,

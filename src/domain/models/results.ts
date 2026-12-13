@@ -159,7 +159,26 @@ const documentChanges = {
   jsonProperties: S.optionalKey(S.Array(jsonProperty)),
 };
 
+const diagnostic = S.Struct({
+  code: count,
+  file: S.optionalKey(text),
+  line: S.optionalKey(count),
+  column: S.optionalKey(count),
+});
+const typecheck = S.Union([
+  S.Struct({ status: S.Literal("no_changes") }),
+  S.Struct({ status: S.Literal("incomplete"), reason: text }),
+  S.Struct({
+    status: S.Literals(["passed", "failed"]),
+    checkedFiles: count,
+    diagnosticCount: count,
+    diagnostics: S.Array(diagnostic),
+  }),
+]).annotate({ identifier: "TypecheckResult" });
+export type TypecheckResult = typeof typecheck.Type;
+
 const preview = {
+  typecheck: S.optionalKey(typecheck),
   ...documentChanges,
   components: S.mutable(S.Array(plannedComponent)),
   skipped: S.Array(text),

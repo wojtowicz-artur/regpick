@@ -3,6 +3,7 @@ export type PlanFlags = {
   dryRun?: boolean;
   diff?: boolean;
   check?: boolean;
+  typecheck?: boolean | string;
 };
 
 export type RegistryFlags = {

@@ -58,7 +58,11 @@ export const previewInstallation = (
             warnings: [],
           }
         : { packages: pending.packages, warnings: pending.warnings };
+    const typecheck = flags.typecheck
+      ? (yield* Effect.promise(() => import("./typecheck.js"))).checkTypes(pending, flags.typecheck)
+      : undefined;
     const data = {
+      ...(typecheck && { typecheck }),
       components,
       skipped: pending.skipped,
       ...summary,
@@ -85,7 +89,9 @@ export const previewInstallation = (
         })),
       }),
       ...pending.candidate,
-      ...("planId" in pending && pending.planId && { planId: pending.planId }),
+      ...((!typecheck || typecheck.status === "passed") &&
+        "planId" in pending &&
+        pending.planId && { planId: pending.planId }),
       status: changes.length ? "updates_available" : "up_to_date",
       ...data,
     } satisfies PreviewResult;

@@ -125,7 +125,7 @@ describe("CLI arguments", () => {
     }
   });
 
-  it.each(["--dry-run", "--diff", "--check", "--explain"])(
+  it.each(["--dry-run", "--diff", "--check", "--explain", "--typecheck"])(
     "keeps %s read-only for candidates and reviewed plans",
     (flag) => {
       expect(cliUsage(["update", "--help"])).toContain("[" + flag + "]");
@@ -138,6 +138,18 @@ describe("CLI arguments", () => {
       ).toThrow(flag);
     },
   );
+
+  it("only accepts compiler options on explicit read-only previews", () => {
+    const add = ["add", "ui", "button"];
+    expect(parseCliArgs([...add, "--typecheck", "--json", "--yes"], false)).toMatchObject({
+      flags: { dryRun: true, typecheck: true },
+    });
+    expect(parseCliArgs(["update", "--tsconfig", "app.json", "--typecheck"], false)).toMatchObject({
+      flags: { dryRun: true, typecheck: "app.json" },
+    });
+    expect(() => parseCliArgs([...add, "--tsconfig", "app.json"])).toThrow(/--typecheck/);
+    expect(() => parseCliArgs(["track", "ui", "button", "--typecheck"])).toThrow(/Unsupported/);
+  });
 
   it("accepts explanations only as update previews", () => {
     expect(

@@ -1,7 +1,15 @@
 // End-to-end tests for the optional, local TypeScript check over real previews.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -40,12 +48,40 @@ function check(plan, status, message) {
   assert.equal(result.status, status, result.stdout + result.stderr);
   assert.match(result.stdout + result.stderr, message);
 }
+function builtIn(args, status, expected) {
+  const before = snapshot();
+  const result = spawnSync(
+    process.execPath,
+    [
+      resolve("bin/regpick.js"),
+      ...args,
+      "--offline",
+      "--typecheck",
+      "--tsconfig",
+      "tsconfig.app.json",
+      "--json",
+    ],
+    run,
+  );
+  assert.ifError(result.error);
+  assert.deepEqual(snapshot(), before);
+  assert.equal(result.status, status, result.stdout + result.stderr);
+  const plan = JSON.parse(result.stdout);
+  assert.equal(plan.typecheck?.status, expected, result.stdout);
+  return plan;
+}
 const button = "export const tone = 'default'\n\nexport const size = 40\n";
 const item = (content) => ({
   name: "button",
   files: [{ path: "button.ts", target: "src/button.ts", content }],
 });
 try {
+  mkdirSync(join(root, "node_modules"));
+  symlinkSync(
+    resolve("node_modules/typescript"),
+    join(root, "node_modules/typescript"),
+    "junction",
+  );
   write("tsconfig.app.json", {
     compilerOptions: {
       target: "es2022",
@@ -74,6 +110,7 @@ try {
   const widget = item("export { ScrollArea } from '@/ui/scroll-area'\r\n");
   write("catalog.json", widget);
   const add = ["add", "catalog.json", "button"];
+  assert.equal(builtIn(add, 1, "failed").typecheck.diagnostics[0].code, 2307);
   check(preview(...add), 1, /TS2307.*scroll-area/);
   widget.files.push({
     path: "scroll-area.ts",
@@ -82,7 +119,24 @@ try {
   });
   write("catalog.json", widget);
   const complete = preview(...add);
+  assert.equal(builtIn([...add, "--yes"], 0, "passed").typecheck.checkedFiles, 2);
   check(complete, 0, /checked in memory: 2/);
+  write("catalog.json", {
+    ...widget,
+    files: [
+      ...widget.files,
+      { path: "button.css", target: "src/button.css", content: ".button {}" },
+    ],
+  });
+  assert.equal(builtIn(add, 0, "passed").typecheck.checkedFiles, 2);
+  write("regpick.config.json", { install: { jsonTargets: ["theme.json"] } });
+  write("theme.json", { theme: {} });
+  write("catalog.json", {
+    ...widget,
+    jsonProperties: [{ path: "theme.json", pointer: "/theme/radius", value: 8 }],
+  });
+  assert.match(builtIn(add, 1, "incomplete").typecheck.reason, /JSON/);
+  write("catalog.json", widget);
   check(JSON.parse(cli(...add, "--dry-run", "--json")), 2, /patch is unavailable/);
   check(
     { ...complete, packages: { dependencies: ["react"], devDependencies: [] } },
@@ -105,10 +159,15 @@ try {
   write("next.json", item(button.replace("40", "44")));
   const merge = preview(...candidate);
   assert.equal(merge.components[0].files.details[0].action, "merge");
+  builtIn(candidate, 0, "passed");
   check(merge, 0, /checked in memory: 1/);
   write("next.json", item(button.replace("40", "48")));
+  const failed = builtIn(candidate, 1, "failed");
+  assert.equal(failed.typecheck.diagnostics[0].code, 2322);
+  assert.equal(failed.typecheck.diagnostics[0].file, "src/consumer.ts");
   check(preview(...candidate), 1, /TS2322/);
   write("next.json", item(button.replace("default", "upstream")));
+  builtIn(candidate, 1, "incomplete");
   check(preview(...candidate), 2, /conflicts/);
   write("src/button.ts", button.replace("40", "34"));
   check(merge, 2, /match/);

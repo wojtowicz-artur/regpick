@@ -192,6 +192,19 @@ The first update may record missing dependency information even when files haven
 
 </details>
 
+### Check proposed TypeScript changes
+
+Regpick 0.46.0 supports the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.46.0/examples/ci#check-proposed-typescript-in-memory). In a development build that lists `--typecheck` in `update --help`, you can check changes directly.
+
+```bash frame=none wrap
+regpick add ./catalog button --typecheck
+regpick update --merge --typecheck --tsconfig tsconfig.app.json --json
+```
+
+Use this option only in trusted projects. It loads the project's installed TypeScript and checks existing callers against the planned files in memory, including merged edits. It always previews, even with `--yes`. The default is `tsconfig.json`. Choose one project-relative config without project references.
+
+Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Existing errors count. CSS is ignored. Run the application build and tests separately.
+
 ## Shared CSS variables
 
 :::caution[Use Regpick 0.39.0 or later for shared variables]

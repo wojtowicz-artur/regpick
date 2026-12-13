@@ -70,6 +70,7 @@ export function readUpdatePreview(
       ...options,
       candidate: request.candidate,
       explain: request.explain,
+      typecheck: request.typecheck,
     }).pipe(
       Effect.provide(registryLayer(context, context.signal)),
       Effect.provideService(LockfilePort, LockfileService),

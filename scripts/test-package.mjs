@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execa } from "execa";
@@ -695,6 +695,25 @@ export const load = () => import(/* lazy */ '@/ui/modal');
   await assert.rejects(readFile(path.join(cwd, "regpick.lock.json")), { code: "ENOENT" });
   await mkdir(path.join(cwd, "src/components/ui/components"), { recursive: true });
   await writeFile(path.join(cwd, "src/components/ui/components/modal.ts"), "export {}");
+  await writeJson(path.join(cwd, "tsconfig.json"), {
+    compilerOptions: {
+      target: "es2022",
+      module: "esnext",
+      moduleResolution: "bundler",
+      skipLibCheck: true,
+      types: [],
+    },
+    include: ["src"],
+  });
+  await mkdir(path.join(cwd, "node_modules"));
+  await symlink(
+    path.resolve("node_modules/typescript"),
+    path.join(cwd, "node_modules/typescript"),
+    "junction",
+  );
+  const checked = await cli("add", "source", "card", "--typecheck", "--yes", "--json");
+  assert.equal(JSON.parse(checked.stdout).typecheck.status, "passed");
+  await assert.rejects(readFile(path.join(cwd, "src/components/ui/card.tsx")), { code: "ENOENT" });
   await cli("add", "source", "card", "--yes");
   const installed = await readFile(path.join(cwd, "src/components/ui/card.tsx"), "utf8");
   assert.equal(installed, source.replace("@/ui/modal", "./components/modal"));
