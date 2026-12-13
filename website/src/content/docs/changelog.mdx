@@ -1,13 +1,24 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.40.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.41.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.41.0
+
+[Install 0.41.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.41.0) · [Release package](/releases/regpick-0.41.0.tgz) · [SHA-256](/releases/regpick-0.41.0.tgz.sha256) · [Compare with 0.40.0](https://github.com/wojtowicz-artur/regpick/compare/v0.40.0...v0.41.0)
+
+**Node.js 22.13.0 or later is required.** Upgrade development machines and CI before installing this release. Use the latest Node.js 24 LTS patch when possible. If you still need Node.js 20, pin Regpick 0.40.0 temporarily.
+
+- An [execution plan](/architecture/#execution-plans) records file checks, writes, explicit deletions and approved package commands.
+- Regpick checks the reviewed contents again before writing, including files that need no edits. Tracking can only verify source files and record metadata.
+
+Keep your configuration and lockfile. The CLI options, public TypeScript entry points and v2 update digest are unchanged.
+
 ## Regpick 0.40.0
 
-[Install 0.40.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.40.0) · [Release package](/releases/regpick-0.40.0.tgz) · [SHA-256](/releases/regpick-0.40.0.tgz.sha256) · [Compare with 0.39.0](https://github.com/wojtowicz-artur/regpick/compare/v0.39.0...v0.40.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.40.0) · [Release package](/releases/regpick-0.40.0.tgz) · [SHA-256](/releases/regpick-0.40.0.tgz.sha256) · [Compare with 0.39.0](https://github.com/wojtowicz-artur/regpick/compare/v0.39.0...v0.40.0)
 
 - [Resource handlers](/architecture/#resource-handlers) check files, shared CSS variables and package requirements against the same ownership index.
 - Approval and execution use the same planned writes, including the contents of a three-way merge.
@@ -94,7 +105,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.40.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.41.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
 3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3, or v4 for shared CSS variables. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
