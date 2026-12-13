@@ -96,3 +96,5 @@ jobs:
           cache-dependency-path: website/package-lock.json
       - run: npm ci --prefix website
       - run: npm run docs:build
+      - name: Replay the update demo with the downloadable packages
+        run: npm run test:demo --prefix website

@@ -15,7 +15,7 @@ import { items } from "../data/demo.json";
       </button>
     </div>
     <div class="body">
-      <CopyCommand label="Copy add command"><span class="runner">npx regpick</span> add <a href="/demo.json" download title="Download the demo registry">./demo.json</a><span class="selection"></span></CopyCommand>
+      <CopyCommand label="Copy add command"><span class="runner">npx regpick</span> add <a href="/demo.json" download title="Download the demo registry">./demo.json</a><span class="selection"></span> --save-base</CopyCommand>
       <form autocomplete="off">
         <fieldset>
           <legend>What do you need?</legend>
@@ -37,6 +37,7 @@ import { items } from "../data/demo.json";
           {items.map(({files}) => <li><span>src/components/ui/<wbr />{files[0].path}</span></li>)}
         </ul>
         <p>Also needs <span>react</span> and <span>@types/react</span>.</p>
+        <p>The CLI stores the original in your user cache for future merges. <a class="try-update" href="#update-demo">Review a button update</a></p>
         <div class="controls">
           <a href="/demo.json" download>Download demo.json</a>
           <button type="button">Back</button>
@@ -87,6 +88,7 @@ import { items } from "../data/demo.json";
         event.preventDefault();
         if (submit.disabled) return;
         rows.forEach((row, i) => row.hidden = !boxes[i].checked);
+        preview.querySelector<HTMLElement>(".try-update")!.hidden = !boxes[0].checked;
         form.hidden = true;
         preview.hidden = false;
         preview.querySelector("h2")!.focus({preventScroll: true});
@@ -102,8 +104,7 @@ import { items } from "../data/demo.json";
   customElements.define("regpick-demo", RegpickDemo);
 
   document.addEventListener("regpick-manager", (event) => {
-    const runner = document.querySelector("regpick-demo .runner");
-    if (runner) {
+    for (const runner of document.querySelectorAll("regpick-demo .runner, regpick-update .runner")) {
       runner.textContent = (event as CustomEvent<string>).detail;
       runner.dispatchEvent(new Event("command-changed", { bubbles: true }));
     }

@@ -9,7 +9,7 @@
       "files": [
         {
           "path": "button.tsx",
-          "content": "import type { ComponentProps } from 'react';\n\nexport function Button(props: ComponentProps<'button'>) {\n  return <button type=\"button\" {...props} />;\n}\n"
+          "content": "import type { ComponentProps } from 'react';\n\nexport function Button(props: ComponentProps<'button'>) {\n  return (\n    <button\n      className=\"px-3 py-2\"\n      type=\"button\"\n      style={{ minHeight: 40 }}\n      {...props}\n    />\n  );\n}\n"
         }
       ]
     },

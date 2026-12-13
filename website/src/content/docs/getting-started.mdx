@@ -1,9 +1,9 @@
 ---
 title: Getting started
-description: Preview the demo button, install it, then edit the source in your project.
+description: Install a demo button and try an update that preserves your padding. See what happens when two edits overlap.
 ---
 
-Regpick copies source files into your project. Start with [the demo button](/#demo).
+Try [the interactive update](/#update-demo) or follow along in a new project. You’ll edit a button and review two different changes to the same component.
 
 ## Install Regpick 0.34.0
 
@@ -34,20 +34,48 @@ npx regpick add ./demo.json button --dry-run
 
 In a fresh project, you’ll see `src/components/ui/button.tsx`, `react` and `@types/react`. The preview leaves your project untouched.
 
-To add the button, run this and confirm the changes.
+Save the original so Regpick can compare both edits with the same starting point.
 
 ```bash frame=none wrap
-npx regpick add ./demo.json button
+npx regpick add ./demo.json button --save-base
 ```
 
-Edit `src/components/ui/button.tsx` like any other file. Keep `regpick.lock.json` in version control so Regpick can track what you installed.
+`--save-base` keeps the registry code in your user cache for this project. Clearing that cache removes the original. Commit `regpick.lock.json` with your code.
 
 ## Review updates
 
+In `src/components/ui/button.tsx`, change `px-3` to `px-5` and save. This changes the button’s horizontal padding. Leave `minHeight` at 40.
+
+### Keep your padding
+
+Replace the **demo project’s** `demo.json` with the <a href="/demo-height.json" download="demo.json">height update</a>. Keep the exact filename and location. Run the preview.
+
 ```bash frame=none wrap
-npx regpick update button --diff
+npx regpick update button --merge --diff
 ```
 
-Expect `No updates found.` until `demo.json` changes. [Try a local update](/how_to/#try-a-local-update) to see how Regpick handles your edits.
+The proposed merge increases `minHeight` from 40 to 44. Your `px-5` stays. The preview leaves the file untouched, so you can try the other change first.
+
+### See a conflict
+
+Replace `demo.json` with the <a href="/demo-padding.json" download="demo.json">padding update</a> and repeat the preview.
+
+```bash frame=none wrap
+npx regpick update button --merge --diff
+```
+
+The registry now proposes `px-4` on the same line you changed. Regpick flags a conflict. The file still contains `px-5`.
+
+### Apply the height update
+
+Put the <a href="/demo-height.json" download="demo.json">height update</a> back in `demo.json`. Check the preview again before applying it.
+
+```bash frame=none wrap
+npx regpick update button --merge --diff
+npx regpick update button --merge
+npx regpick update button --check
+```
+
+Open `button.tsx` to confirm that `px-5` and `minHeight: 44` are both present. The last command should report no updates. See [how merges work](/commands_stories/#merge-local-edits) for existing projects.
 
 [Install a TypeScript utility without React](/how_to/#install-a-utility-without-react)
