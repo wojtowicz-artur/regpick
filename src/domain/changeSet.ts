@@ -19,6 +19,7 @@ export type PreparedFile = {
   content: string;
   hash: string;
   before: Snapshot;
+  resolveAlias?: (value: string) => string | undefined;
   shadcnTransform?: ShadcnTransform;
   needsInstallationCommit?: boolean;
   transforms?: readonly Extract<PluginUse, { type: "file-transform" }>[];

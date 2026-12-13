@@ -54,7 +54,8 @@ For a reviewed plan, repeat the selection and options with --expect-plan <id> in
     ],
     `After shadcn build, check each item with its declared local dependencies.
   regpick validate public/r --format shadcn --registry @acme --json
-A single JSON file gets a schema check only. Without --format the entire registry is checked together.`,
+With --format shadcn, a single JSON file gets a schema check only.
+Native validation also checks relative imports for each component and its dependencies.`,
   ],
   pack: [
     [
@@ -63,7 +64,8 @@ A single JSON file gets a schema check only. Without --format the entire registr
     ],
     `Pack the checked output of shadcn build for review with update --candidate.
   regpick pack public/r release.json --format shadcn --registry @acme
-Without --format, build a registry manifest from TS and TSX source files.`,
+Without --format, build a registry manifest from TS and TSX source files.
+Literal relative imports of sibling modules populate registryDependencies.`,
   ],
 };
 

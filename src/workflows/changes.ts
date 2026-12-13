@@ -29,6 +29,7 @@ import type {
 import { readPortableBase } from "@/execution/portableBases.js";
 import type { DocumentPlan } from "./documents.js";
 import { prepareResources } from "./resources.js";
+import { verifyImports } from "./verifyImports.js";
 import { prepareFiles } from "./files.js";
 import { describeDependency, readDeclaredPackages } from "./dependencies.js";
 import { inspectInstallTargets } from "./targets.js";
@@ -188,6 +189,7 @@ export const planInstallation = (
           return yield* new ValidationError({
             message: `Invalid dependency specification in registry for ${record.name}: ${JSON.stringify(spec)}`,
           });
+    yield* verifyImports(plan);
     const declarations = yield* readDeclaredPackages(cwd);
     const { packages, conflicts, unverified } = planPackageResources(
       resources.packages,

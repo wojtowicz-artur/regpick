@@ -402,7 +402,19 @@ Use the [registry schema](regpick.registry.schema.json) for editor hints.
 For a root-level `registry.json` in a project with Regpick installed, add
 `"$schema": "./node_modules/regpick/regpick.registry.schema.json"` to the manifest.
 Run `validate` to check file availability, dependency cycles, destination collisions
-and package compatibility before publishing. See the
+and package compatibility before publishing.
+
+For a native TS/TSX directory, `regpick pack ./ui` infers sibling dependencies.
+When `dialog.ts` imports `./button` and the directory contains `button.ts`,
+installing `dialog` also installs `button`. Repack existing sources or add
+`"registryDependencies": ["button"]` manually. Native `validate` checks
+relative imports against the files reachable from each component.
+
+Before writing, `add` and `update` check literal relative module imports and
+recognized shadcn aliases in the proposed code. A project file can satisfy an
+import without becoming managed. A missing module blocks the write, even with
+`--overwrite`. Run your own type checks for exports, other aliases and bundler
+resolution. See the
 [registry guide](website/src/content/docs/REGISTRY_FORMAT.md).
 
 ### Check a shadcn build

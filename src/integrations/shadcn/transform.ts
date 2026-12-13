@@ -140,7 +140,11 @@ export function transformFiles(
         // strings in the installed file or reversing an alias.
         const legacy =
           declaredCn && imports.some(({ value }) => value === "cn") ? render(true) : undefined;
-        return { ...file, content, [shadcnVariants]: { builtIn, legacy, directive } };
+        return {
+          ...file,
+          content,
+          [shadcnVariants]: { builtIn, legacy, directive, resolveAlias: layout.resolveAlias },
+        };
       });
       const sourceMeta = chosen.size
         ? { ...item.sourceMeta, shadcnImports: Object.fromEntries(chosen) }

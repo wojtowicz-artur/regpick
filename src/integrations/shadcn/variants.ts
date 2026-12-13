@@ -37,6 +37,7 @@ export function materializeVariant({
   return {
     content,
     before,
+    ...(variants?.resolveAlias && { resolveAlias: variants.resolveAlias }),
     ...(shadcnTransform && { shadcnTransform }),
     ...(needsInstallationCommit && { needsInstallationCommit: true }),
   };

@@ -691,6 +691,10 @@ export const load = () => import(/* lazy */ '@/ui/modal');
   await writeJson(path.join(cwd, "regpick.json"), {
     resolve: { aliases: { "@/": "./", "@/ui/": "./components/" } },
   });
+  await assert.rejects(cli("add", "source", "card", "--yes"), /Missing local import.*modal/);
+  await assert.rejects(readFile(path.join(cwd, "regpick.lock.json")), { code: "ENOENT" });
+  await mkdir(path.join(cwd, "src/components/ui/components"), { recursive: true });
+  await writeFile(path.join(cwd, "src/components/ui/components/modal.ts"), "export {}");
   await cli("add", "source", "card", "--yes");
   const installed = await readFile(path.join(cwd, "src/components/ui/card.tsx"), "utf8");
   assert.equal(installed, source.replace("@/ui/modal", "./components/modal"));

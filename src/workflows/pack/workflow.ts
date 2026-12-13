@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import path from "node:path";
+import { registryGraph } from "@/domain/registryGraph.js";
 import { ValidationError } from "@/core/errors.js";
 import { decodeUtf8 } from "@/core/text.js";
 import type { PackIntent } from "@/domain/models/intent.js";
@@ -36,6 +37,7 @@ export const packWorkflow = ({ flags, source, output }: PackIntent) =>
 
     const names = new Set<string>();
     const items = [];
+    const siblings = new Map<string, string>();
     const files = (yield* fs.readdir(sourcePath)).filter((file) => /\.tsx?$/.test(file)).sort();
     const { buildRegistryItemFromFile } = yield* Effect.promise(
       () => import("@/domain/packCore.js"),
@@ -43,29 +45,39 @@ export const packWorkflow = ({ flags, source, output }: PackIntent) =>
     for (const file of files) {
       const fullPath = path.join(sourcePath, file);
       if (!(yield* fs.stat(fullPath)).isFile()) continue;
+      const name = path.basename(file, path.extname(file));
+      if (names.has(name))
+        return yield* new ValidationError({
+          message: `Multiple source files share the component name "${name}".`,
+        });
+      names.add(name);
+      siblings.set(file, name);
+    }
+    for (const file of siblings.keys()) {
+      const fullPath = path.join(sourcePath, file);
       const rawContent = yield* fs.readFile(fullPath);
       const content = yield* Effect.try({
         try: () => decodeUtf8(rawContent),
         catch: () => new ValidationError({ message: `Expected valid UTF-8 text in ${fullPath}.` }),
       });
       const item = yield* Effect.try({
-        try: () => buildRegistryItemFromFile({ path: fullPath, content, manifestDir }),
+        try: () => buildRegistryItemFromFile({ path: fullPath, content, manifestDir }, siblings),
         catch: (cause) =>
           new ValidationError({
             message: `Cannot read imports in ${fullPath}: ${String(cause)}`,
             cause,
           }),
       });
-      if (names.has(item.name)) {
-        return yield* new ValidationError({
-          message: `Multiple source files share the component name "${item.name}".`,
-        });
-      }
-      names.add(item.name);
       items.push(item);
     }
     if (!items.length)
       return yield* new ValidationError({ message: "No .ts or .tsx files found to pack." });
+
+    const { cycle } = registryGraph(items, items);
+    if (cycle)
+      return yield* new ValidationError({
+        message: "Cyclic registry dependency detected: " + cycle.join(" -> "),
+      });
 
     yield* fs.ensureDir(manifestDir);
     yield* fs.writeJson(

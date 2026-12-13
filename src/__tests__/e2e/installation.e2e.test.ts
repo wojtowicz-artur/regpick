@@ -1,5 +1,5 @@
 import { execa } from "execa";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -36,6 +36,8 @@ describe("installation and update", () => {
   beforeEach(async () => {
     cwd = await mkdtemp(path.join(tmpdir(), "regpick-install-"));
     await writeRegistry("initial");
+    await mkdir(path.join(cwd, "ui"));
+    await writeFile(path.join(cwd, "ui/util.ts"), "export const x = 1");
     await writeFile(
       path.join(cwd, "regpick.mjs"),
       `

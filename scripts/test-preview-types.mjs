@@ -1,7 +1,7 @@
 // End-to-end tests for the optional, local TypeScript check over real previews.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -59,6 +59,18 @@ try {
     },
     include: ["src"],
   });
+  // Keep the author's sources outside the consumer tsconfig include glob.
+  // Request only the dependent component so a missing edge cannot go unnoticed.
+  mkdirSync(join(cwd, "registry"));
+  write("registry/button.ts", "export const Button = 1");
+  write("registry/dialog.ts", 'import { Button } from "./button"\nexport const Dialog = Button');
+  execFileSync(
+    process.execPath,
+    [resolve("bin/regpick.js"), "pack", "registry", "native.json"],
+    run,
+  );
+  check(preview("add", "native.json", "dialog"), 0, /checked in memory: 2/);
+
   const widget = item("export { ScrollArea } from '@/ui/scroll-area'\r\n");
   write("catalog.json", widget);
   const add = ["add", "catalog.json", "button"];

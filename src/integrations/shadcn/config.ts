@@ -148,7 +148,14 @@ export async function projectSettings(ctx: AdapterContext) {
     }
     const directory = (key: keyof typeof aliases) => expand(aliases[key]);
     const src = directory("components").startsWith("src/");
-    return { aliases, directory, src, rsc: config.rsc !== false };
+    // Only aliases owned by this adapter are meaningful here. The utils
+    // helper is supplied by the host just as in shadcn build validation.
+    function resolveAlias(value: string) {
+      if (value === aliases.utils || !safeRelative(value) || /[?#]/.test(value.slice(1))) return;
+      if (!Object.values(aliases).some((prefix) => value.startsWith(prefix + "/"))) return;
+      return expand(value);
+    }
+    return { aliases, directory, src, rsc: config.rsc !== false, resolveAlias };
   };
   const cssPath = (theme = false) => {
     if (theme && tailwind.config !== "")

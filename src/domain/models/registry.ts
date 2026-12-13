@@ -9,7 +9,12 @@ import type { shadcnVariants } from "../namespaces.js";
 
 // The SDK accepts optional inputs for fields that the decoder supplies by default.
 export type RegistryFile = typeof RegistryFileSchema.Encoded & {
-  [shadcnVariants]?: { builtIn: boolean; legacy?: string; directive?: string };
+  [shadcnVariants]?: {
+    resolveAlias?: (value: string) => string | undefined;
+    builtIn: boolean;
+    legacy?: string;
+    directive?: string;
+  };
 };
 export type RegistryItem = Omit<
   typeof RegistryItemSchema.Encoded,

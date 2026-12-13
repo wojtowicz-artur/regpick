@@ -378,3 +378,34 @@ it("reads remote files relative to the referenced manifest and diagnoses HTTP er
     server.closeAllConnections();
   }
 });
+
+it("validates relative imports against each component's reachable output files", async () => {
+  const item = (name: string, content: string, registryDependencies: string[] = []) => ({
+    name,
+    registryDependencies,
+    files: [{ target: "src/" + name + ".ts", content }],
+  });
+  const button = item("button", "export const Button=1");
+  const middle = item("middle", "", ["button"]);
+  const dialog = item("dialog", 'export {Button} from "./button.js"');
+  const command = item("command", "", ["dialog"]);
+  const complete = item("complete", "", ["dialog", "button"]);
+  await mkdir(path.join(cwd, "src"));
+  await write("src/button.ts", "export const Button=2");
+  await json("registry.json", [button, middle, dialog, command, complete]);
+  expect(await validate(1)).toMatchObject({
+    issues: [
+      {
+        code: "missing_import",
+        specifier: "./button.js",
+        file: "src/dialog.ts",
+        dependency: "button",
+        component: "dialog",
+        affected: ["command", "dialog"],
+      },
+    ],
+  });
+  dialog.registryDependencies.push("middle");
+  await json("registry.json", [button, middle, dialog, command, complete]);
+  expect(await validate(0)).toMatchObject({ issues: [] });
+});

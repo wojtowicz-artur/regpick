@@ -32,6 +32,70 @@ describe("portable registry manifests", () => {
     return () => rm(root, { force: true, recursive: true });
   });
 
+  it("packs a standalone transitive component with literal local imports", async () => {
+    await writeFile(
+      path.join(publisher, source, "dialog.ts"),
+      'export {Button} from "./button.js"\nexport type T=typeof import("./button")',
+    );
+    await writeFile(
+      path.join(publisher, source, "command.ts"),
+      'export const load=()=>import("./dialog")',
+    );
+    await run(publisher, "pack", source, "release.json");
+    const manifest = path.join(publisher, "release.json");
+    const data = JSON.parse(await readFile(manifest, "utf8"));
+    expect(data.items).toMatchObject([
+      { name: "button", registryDependencies: [] },
+      { name: "command", registryDependencies: ["dialog"] },
+      { name: "dialog", registryDependencies: ["button"] },
+    ]);
+    await run(publisher, "validate", manifest);
+    await run(consumer, "add", manifest, "command", "--yes", "--offline");
+    expect(await readFile(path.join(consumer, "src/components/ui/button.tsx"), "utf8")).toBe(
+      button,
+    );
+    expect(await readFile(path.join(consumer, "src/components/ui/dialog.ts"), "utf8")).toContain(
+      "./button.js",
+    );
+  }, 15000);
+
+  it("leaves a previous manifest intact when a sibling is missing or cyclic", async () => {
+    const manifest = path.join(publisher, source, "registry.json");
+    await writeFile(manifest, "original");
+    await writeFile(path.join(publisher, source, "dialog.ts"), 'export * from "./absent"');
+    await expect(run(publisher, "pack", source, "--force")).rejects.toThrow(/dialog.ts.*absent/);
+    await writeFile(path.join(publisher, source, "dialog.ts"), 'export * from "./button"');
+    await writeFile(path.join(publisher, source, "button.tsx"), 'export * from "./dialog"');
+    await expect(run(publisher, "pack", source, "--force")).rejects.toThrow(
+      /button -> dialog -> button/,
+    );
+    expect(await readFile(manifest, "utf8")).toBe("original");
+  });
+
+  it("rejects a missing target even with overwrite, while accepting a project helper", async () => {
+    const manifest = path.join(publisher, "registry.json");
+    await writeFile(
+      manifest,
+      JSON.stringify({
+        name: "dialog",
+        files: [{ target: "src/dialog.ts", content: 'export * from "./button.js"' }],
+      }),
+    );
+    const add = (...args: string[]) =>
+      run(consumer, "add", manifest, "dialog", "--offline", "--yes", ...args);
+    await expect(add("--overwrite")).rejects.toThrow(/dialog.ts.*button.js/);
+    await expect(readFile(path.join(consumer, "regpick.lock.json"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    await mkdir(path.join(consumer, "src"));
+    await writeFile(path.join(consumer, "src/button.ts"), "export const button=1");
+    await add();
+    const lock = JSON.parse(await readFile(path.join(consumer, "regpick.lock.json"), "utf8"));
+    expect(lock.components.dialog.files.map((file: { path: string }) => file.path)).toEqual([
+      "src/dialog.ts",
+    ]);
+  });
+
   it.each(["default", "custom"] as const)(
     "packs, lists, installs and updates from a %s location",
     async (location) => {
@@ -85,6 +149,10 @@ export const load = () => import(/* lazy */ '@/ui/modal');
         resolve: { aliases: { "@/": "./", "@/ui/": "./lib/" } },
       }),
     );
+    const ui = path.join(consumer, "src/components/ui");
+    await mkdir(path.join(ui, "lib"), { recursive: true });
+    for (const local of ["setup.ts", "lib/modal.ts", "lib/sheet.ts"])
+      await writeFile(path.join(ui, local), "export {}");
     await run(consumer, "add", manifest, "button", "--save-base", "--yes");
     const target = path.join(consumer, "src/components/ui/button.tsx");
     const transformed = original.replace("@/setup", "./setup").replace("@/ui/", "./lib/");

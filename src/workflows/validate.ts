@@ -4,6 +4,8 @@ import {
   hasComponentName,
   resolveRegistryDependencies,
 } from "@/domain/addPlan.js";
+import { isModule } from "@/domain/localImports.js";
+import type { PlannedWrite } from "@/domain/models/plan.js";
 import { isPackageSpec } from "@/domain/dependencies.js";
 import { planDependencies } from "@/engine/resourcePlan.js";
 import type { ValidateIntent } from "@/domain/models/intent.js";
@@ -56,7 +58,7 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
       issues.push({ code: "dependency_cycle", message: graph.failure.message });
 
     const targets = yield* buildInstallPlan(items, cwd, config).pipe(
-      Effect.flatMap(({ plannedWrites }) =>
+      Effect.tap(({ plannedWrites }) =>
         resolveTargets(
           cwd,
           [...plannedWrites.map((write) => write.absoluteTarget), ...documents],
@@ -72,12 +74,34 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
     for (const issue of conflicts) issues.push({ code: "dependency_conflict", ...issue });
 
     const files = items.flatMap((item) => item.files.map((file, index) => ({ item, file, index })));
+    const plan = Result.isSuccess(targets) ? targets.success : undefined;
+    const writes = new Map(plan?.plannedWrites.map((write) => [write.sourceFile, write]));
+    const { relativeImports, registryImportIssues } = yield* Effect.promise(
+      () => import("@/domain/registryImports.js"),
+    );
+    const imports = new Map<PlannedWrite, ReturnType<typeof relativeImports>>();
     const failures = yield* Effect.forEach(
       files,
       ({ item, file, index }) =>
         registry.loadFileContent(file, item).pipe(
           Effect.match({
-            onSuccess: () => null,
+            onSuccess: (content): RegistryIssue | null => {
+              const write = writes.get(file);
+              if (!write || !isModule(write.relativeTarget)) return null;
+              try {
+                const values = relativeImports(content, write.relativeTarget);
+                if (values.length) imports.set(write, values);
+                return null;
+              } catch {
+                return {
+                  code: "invalid_module",
+                  component: item.name,
+                  file: write.relativeTarget,
+                  affected: [item.name],
+                  message: "Cannot parse module imports.",
+                };
+              }
+            },
             onFailure: (error): RegistryIssue => ({
               code: "unreadable_file",
               component: item.name,
@@ -89,6 +113,8 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
       { concurrency: 8 },
     );
     for (const failure of failures) if (failure) issues.push(failure);
+    if (plan && Result.isSuccess(graph) && !graph.success.missingDependencies.length)
+      issues.push(...registryImportIssues(plan, imports));
 
     return {
       command: "validate",

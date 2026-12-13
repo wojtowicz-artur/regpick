@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractDependencies } from "../packCore.js";
+import { buildRegistryItemFromFile, extractDependencies } from "../packCore.js";
 
 describe("package detection in packed components", () => {
   it("collects each external package once and preserves scopes", () => {
@@ -64,5 +64,36 @@ describe("package detection in packed components", () => {
         "index.ts",
       ),
     ).toEqual(["package-one", "types", "@org/util"]);
+  });
+});
+
+describe("packed sibling imports", () => {
+  const pack = (content: string) =>
+    buildRegistryItemFromFile(
+      { path: "ui/dialog.ts", manifestDir: "ui", content },
+      new Map([
+        ["dialog.ts", "dialog"],
+        ["button.tsx", "button"],
+        ["menu.client.ts", "menu.client"],
+      ]),
+    );
+
+  it("keeps local edges distinct from packages, host aliases, assets and computed paths", () => {
+    const result = pack(`
+      // import './unrelated'
+      import './theme.css'
+      import "@/lib/utils"
+      import type { Button } from './button'
+      export { menu } from './menu.client'
+      const lazy = import('./button.js')
+      const dynamic = import('./' + name)
+      const api = require('@acme/api/client')
+    `);
+    expect(result.registryDependencies).toEqual(["button", "menu.client"]);
+    expect(result.dependencies).toEqual(["@acme/api"]);
+  });
+
+  it("never substitutes a same-named sibling for a file outside the packed directory", () => {
+    expect(() => pack('export * from "../button"')).toThrow(/No packed file/);
   });
 });

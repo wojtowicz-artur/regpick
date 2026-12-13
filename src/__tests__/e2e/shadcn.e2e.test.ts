@@ -158,6 +158,11 @@ it("uses the built files even for --all and can keep a dependency without fetchi
 
 it("uses the batch to resolve shorthand imports and keeps them stable on a scoped update", async () => {
   await write("components.json", { ...config, aliases: { ...config.aliases, ui: "~/blocks/ui" } });
+  // The shorthand resolves to the local component until the UI item joins the batch.
+  await mkdir(path.join(cwd, "src/blocks/ui"), { recursive: true });
+  await write("src/blocks/other.ts", "export const Other = 0");
+  await write("src/blocks/ui/user.ts", "export const User = 0");
+  await write("src/blocks/ui/card.ts", "export const Card = 0");
   const code = [
     'import { Other } from "@/registry/design/other"',
     'import { User } from "#registry/design/ui/user"',
@@ -188,6 +193,9 @@ it("uses the batch to resolve shorthand imports and keeps them stable on a scope
 
 it("does not retarget an existing import after a separate installation", async () => {
   await write("components.json", { ...config, aliases: { ...config.aliases, ui: "~/blocks/ui" } });
+  // The shorthand resolves to the local component until the UI item joins the batch.
+  await mkdir(path.join(cwd, "src/blocks/ui"), { recursive: true });
+  await write("src/blocks/other.ts", "export const Other = 0");
   const code = 'import { Other } from "@/registry/design/other"';
   await write("r/first.json", ui("first", code));
   await write("r/other.json", ui("other", "export const Other = 1"));
@@ -338,3 +346,38 @@ it.each(["cn", "cn@0.5.2"])(
   },
   20000,
 );
+
+it("checks UI imports against the planned files and the consumer, including on replay", async () => {
+  const code = 'import { Button } from "@/registry/design/ui/button"\nexport const Dialog = Button';
+  const dialog = ui("dialog", code);
+  await write("r/dialog.json", dialog);
+  await write("r/command.json", {
+    ...ui("command", "export const Command = 1"),
+    registryDependencies: ["@acme/dialog"],
+  });
+  await expect(cli("add", "@acme/command", "--dry-run")).rejects.toThrow(
+    /dialog.tsx.*~\/design\/button/,
+  );
+  await expect(cli("add", "@acme/dialog", "--yes")).rejects.toThrow(/registryDependencies/);
+  await expect(read(LOCKFILE_NAME)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(read("src/design/dialog.tsx")).rejects.toMatchObject({ code: "ENOENT" });
+
+  await mkdir(path.join(cwd, "src/design/button"), { recursive: true });
+  const local = "src/design/button/index.ts";
+  await write(local, "export const Button = 2");
+  await cli("add", "@acme/dialog", "--yes");
+  expect(await read(local)).toBe("export const Button = 2");
+  const original = await read("src/design/dialog.tsx");
+  await write("r/dialog.json", ui("dialog", code + "\n// revision"));
+  const plan = await result("update", "--dry-run");
+  expect(plan.planId).toBeTruthy();
+  await rm(path.join(cwd, local));
+  await expect(cli("update", "--expect-plan", plan.planId, "--yes")).rejects.toThrow(/button/);
+  expect(await read("src/design/dialog.tsx")).toBe(original);
+  await write("r/dialog.json", {
+    ...ui("dialog", code + "\n// revision"),
+    registryDependencies: ["button"],
+  });
+  await cli("update", "--yes");
+  expect(await read("src/design/button.tsx")).toContain("export const Button");
+}, 20000);

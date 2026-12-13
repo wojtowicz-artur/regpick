@@ -315,6 +315,12 @@ npx regpick validate ./catalog
 
 Regpick reads the source files and checks whether all components can be installed together. It catches missing dependencies, cycles, duplicate names, output collisions and incompatible package ranges.
 
+For native manifests, validation checks each module's literal relative imports
+against its destination and the files supplied by that component and its
+transitive dependencies. A file in the author's working tree cannot fill a
+gap in the published registry. A `missing_import` issue reports the specifier,
+the affected components and a suggested dependency when the provider is unique.
+
 Validation uses the project’s config, registry adapters and path resolvers. It skips transforms, installs and recovery. It ignores the project’s lockfile and package declarations and doesn’t query npm.
 
 For CI, run `npx regpick validate ./catalog --json`.
@@ -345,6 +351,34 @@ dependencies from imports, re-exports, type references and direct `require()` an
 `import()` calls with quoted paths. It ignores comments, JSX text and computed
 paths. A file the parser cannot read stops the command before the manifest changes.
 
+For example, given `button.tsx` and a `dialog.ts` that re-exports a symbol
+from `./button`, packing adds `"registryDependencies": ["button"]` to
+`dialog`. The same rule handles a `./button.js` specifier backed by
+TypeScript. Repeated imports create one dependency. Packing stops before
+replacing the manifest if a relative code import has no matching sibling,
+has multiple possible providers or introduces a dependency cycle. Move
+the required code into the packed directory or create a manifest by hand.
+
 Review the detected packages before publishing. The parser cannot resolve custom
 path aliases, infer versions or distinguish a local function named `require` from
 the CommonJS loader. Add any dependencies that are only loaded at runtime.
+
+## Import checks before writing
+
+During `add` and `update`, Regpick checks proposed JS and TS writes after
+transformations and merging. A literal relative import can resolve to
+another planned file or to a regular project file, including an index
+module. Named shadcn items also use the project’s mapped component,
+UI, hook and library aliases. The configured utils helper is assumed to
+be supplied by the app. A local provider keeps its existing ownership.
+Regpick repeats the check when rebuilding a reviewed plan.
+
+If a provider is missing, fix the registry dependencies or supply the local
+module, then preview again. `--overwrite` cannot resolve a missing import.
+Existing files without proposed writes are outside this check. A successful
+`doctor` or `update --check` alone does not establish that the project compiles.
+
+Computed specifiers, package exports, custom bundler aliases, asset loaders
+and exported symbol types require the project's own checks. Use the
+[TypeScript preview example](https://github.com/akariworks-dev/regpick/blob/main/examples/ci/typecheck.mjs)
+to check compatible plans in memory.

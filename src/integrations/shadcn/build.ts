@@ -1,3 +1,4 @@
+import { missingImport, moduleCandidates, relativeModule } from "@/domain/localImports.js";
 import { declarations } from "./cssVars.js";
 import { posix } from "node:path";
 import { isPackageSpec } from "@/domain/dependencies.js";
@@ -23,6 +24,7 @@ const layout: ShadcnLayout = {
   aliases,
   src: true,
   rsc: true,
+  resolveAlias: () => undefined,
   directory: (key) => "src/" + aliases[key].slice(2),
 };
 
@@ -90,26 +92,12 @@ function prepare(entry: BuildEntry) {
   return { name, item, files, problems, registryDependencies: item?.registryDependencies ?? [] };
 }
 
-const extensions = [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".d.ts"];
-function candidates(file: string) {
-  const stem = file.replace(/\.(?:jsx?|[cm]js)$/, "");
-  if (stem !== file) {
-    const suffixes = file.endsWith(".mjs")
-      ? [".mts"]
-      : file.endsWith(".cjs")
-        ? [".cts"]
-        : [".ts", ".tsx", ".jsx"];
-    return [file, ...suffixes.map((extension) => stem + extension)];
-  }
-  return [file, ...extensions.flatMap((ext) => [file + ext, file + "/index" + ext])];
-}
-
 function localTarget(specifier: string, from: string, targets: ReadonlySet<string>) {
   const value = rewriteImport(specifier, layout, false, (name) =>
     shorthandGroup(name, layout, targets),
   );
-  if (value.startsWith("./") || value.startsWith("../"))
-    return posix.join(posix.dirname(from), value);
+  const relative = relativeModule(from, value);
+  if (relative) return relative;
   if (/^@\/(?:components|lib|hooks)(?:\/|$)/.test(value)) return posix.join("src", value.slice(2));
 }
 
@@ -130,7 +118,7 @@ function checkImport(
     return { code: "invalid_module", component, file, message: "Unsupported registry import." };
   }
   if (!local || local === "src/lib/utils") return;
-  const paths = candidates(local);
+  const paths = moduleCandidates(local);
   if (paths.some((p) => scope.targets.has(p))) return;
 
   // A matching external item is a possible provider, not proof. Report that
@@ -141,23 +129,9 @@ function checkImport(
   // Registry shorthand can change from components to ui once the missing
   // item is included. Only use the complete catalog to suggest a repair.
   const global = localTarget(specifier, file, catalog.targets);
-  if (global && global !== local) paths.push(...candidates(global));
+  if (global && global !== local) paths.push(...moduleCandidates(global));
   const providers = new Set(paths.flatMap((p) => [...(catalog.owners.get(p) ?? [])]));
-  if (providers.size > 1)
-    return {
-      ...ref,
-      code: "ambiguous_import",
-      message: "Multiple possible providers: " + [...providers].join(", ") + ".",
-    };
-  const [dependency] = providers;
-  return {
-    ...ref,
-    code: "missing_import",
-    ...(dependency && { dependency }),
-    message: dependency
-      ? "Add " + dependency + " to registryDependencies of " + component + "."
-      : "No file provides this import. Check the target or declare the missing registry dependency.",
-  };
+  return missingImport(ref, providers);
 }
 
 type Prepared = ReturnType<typeof prepare>;
