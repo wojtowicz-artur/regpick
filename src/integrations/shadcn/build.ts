@@ -1,6 +1,7 @@
 import { declarations } from "./cssVars.js";
 import { posix } from "node:path";
-import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
+import { isPackageSpec } from "@/domain/dependencies.js";
+import { planDependencies } from "@/engine/resourcePlan.js";
 import type { BuildIssue } from "@/domain/models/results.js";
 import { isStatePath } from "@/domain/models/state.js";
 import { moduleSpecifiers } from "@/domain/moduleSpecifiers.js";

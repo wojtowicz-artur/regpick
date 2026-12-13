@@ -1,5 +1,5 @@
-import type { VariableResource } from "@/domain/resources.js";
-import type { CssVariable } from "@/domain/models/state.js";
+import { cssKey, type VariableResource } from "@/domain/resources.js";
+import type { CssVariable, RegpickLockfile } from "@/domain/models/state.js";
 import type { CssVariableChange } from "@/domain/models/results.js";
 import { ValidationError } from "@/core/errors.js";
 
@@ -45,7 +45,10 @@ export function cssResources(resources: Iterable<VariableResource>) {
   return groups;
 }
 
-export function decideCss(resource: VariableResource, local?: LocalDeclaration): CssDecision {
+export function decideCss(
+  resource: VariableResource,
+  local?: LocalDeclaration,
+): CssDecision | ValidationError {
   const { path, selector, name, previous, next } = resource;
   const owners = next.map((c) => c.owner).sort();
   const former = new Set(previous.map((c) => c.owner));
@@ -86,7 +89,7 @@ export function decideCss(resource: VariableResource, local?: LocalDeclaration):
     return intact ? result("share") : result("keep_existing", false);
   }
   if (intact) return result("replace", true, declaration(incoming));
-  throw new ValidationError({
+  return new ValidationError({
     message:
       "Local CSS conflicts with cssVars at " +
       path +
@@ -96,4 +99,22 @@ export function decideCss(resource: VariableResource, local?: LocalDeclaration):
       name +
       ". Review the declaration before retrying. --overwrite does not replace local CSS.",
   });
+}
+
+// Preserve record identity for untouched owners so CSS bookkeeping cannot
+// expand a selective update or overwrite the snapshot used for recovery.
+export function reconcileCss(proposed: RegpickLockfile, ownership: ReadonlyMap<string, boolean>) {
+  if (!ownership.size) return proposed;
+  const next = { ...proposed, components: { ...proposed.components } };
+  for (const [owner, record] of Object.entries(proposed.components)) {
+    const current = record.cssVariables;
+    if (!current?.length) continue;
+    const cssVariables = current.map((v) => {
+      const managed = ownership.get(cssKey(v)) ?? v.managed;
+      return managed === v.managed ? v : { ...v, managed };
+    });
+    if (cssVariables.some((v, i) => v !== current[i]))
+      next.components[owner] = { ...record, cssVariables };
+  }
+  return next;
 }

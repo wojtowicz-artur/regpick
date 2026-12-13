@@ -7,6 +7,7 @@ import { expect, it } from "vitest";
 // to the schema that validates those plugins.
 function sourceGraph() {
   const edges = new Map<string, string[]>();
+  const external = new Map<string, string[]>();
   for (const name of readdirSync("src", { recursive: true, encoding: "utf8" })) {
     const file = name.split(path.sep).join("/");
     if (file.includes("__tests__/")) continue;
@@ -14,6 +15,12 @@ function sourceGraph() {
     if (!file.endsWith(".ts")) continue;
     const source = readFileSync(path.join("src", file), "utf8");
     const imports = ts.preProcessFile(source, true, true).importedFiles;
+    external.set(
+      file,
+      imports
+        .map(({ fileName }) => fileName)
+        .filter((name) => !name.startsWith("@/") && !name.startsWith(".")),
+    );
     const local = imports.flatMap(({ fileName }) => {
       if (!fileName.startsWith("@/") && !fileName.startsWith(".")) return [];
       const target = fileName.startsWith("@/")
@@ -23,10 +30,25 @@ function sourceGraph() {
     });
     edges.set(file, local);
   }
-  return edges;
+  return { graph: edges, external };
 }
 
-const graph = sourceGraph();
+const { graph, external } = sourceGraph();
+
+it("keeps resource planning independent of filesystem, network and process adapters", () => {
+  const seen = new Set<string>();
+  function visit(file: string) {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const name of external.get(file) ?? [])
+      expect(name, file).not.toMatch(
+        /^(?:(?:node:)?(?:fs|child_process|http|https|net|tls|worker_threads)|execa|undici)(?:\/|$)/,
+      );
+    for (const target of graph.get(file) ?? []) visit(target);
+  }
+  visit("engine/resourcePlan.ts");
+  visit("engine/ownership.ts");
+});
 
 it("keeps the SDK independent and the domain free of adapters", () => {
   const allowed: Record<string, string[]> = {

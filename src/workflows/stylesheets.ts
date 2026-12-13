@@ -5,9 +5,9 @@ import { computeHash } from "@/core/hash.js";
 import { decodeUtf8 } from "@/core/text.js";
 import type { Snapshot } from "@/domain/changeSet.js";
 import type { CssVariableChange } from "@/domain/models/results.js";
-import type { RegpickLockfile } from "@/domain/models/state.js";
 import { cssKey, type ResourceIndex } from "@/domain/resources.js";
-import { cssResources, decideCss } from "@/engine/css.js";
+import { cssResources } from "@/engine/css.js";
+import { resourceHandlers } from "@/engine/handlers.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { stylesheet } from "@/integrations/stylesheet.js";
 import { resolveTargets } from "./targets.js";
@@ -39,24 +39,24 @@ export const stylesheetInputs = (sheets: readonly StylesheetPlan[]) =>
     after: content === undefined ? before.hash : computeHash(content),
   }));
 
-export const planStylesheets = (cwd: string, resources: ResourceIndex, proposed: RegpickLockfile) =>
+export const planStylesheets = (cwd: string, variables: ResourceIndex["variables"]) =>
   Effect.gen(function* () {
     const groups = yield* Effect.try({
-      try: () => cssResources(resources.variables.values()),
+      try: () => cssResources(variables.values()),
       catch: (cause) =>
         cause instanceof ValidationError
           ? cause
           : new ValidationError({ message: "Invalid cssVars claims." }),
     });
     const sheets: StylesheetPlan[] = [];
-    if (!groups.size) return { next: proposed, sheets };
+    const ownership = new Map<string, boolean>();
+    if (!groups.size) return { ownership, sheets };
     const fs = yield* FileSystemPort;
     const { root, destinations } = yield* resolveTargets(
       cwd,
       [...groups.keys()],
       Effect.succeed(false),
     );
-    const ownership = new Map<string, boolean>();
     for (const { id: relative, resolved, exists } of destinations) {
       if (!exists || resolved !== path.resolve(root, relative))
         return yield* new ValidationError({
@@ -70,7 +70,9 @@ export const planStylesheets = (cwd: string, resources: ResourceIndex, proposed:
           const changes: CssVariableChange[] = [];
           for (const resource of groups.get(relative)!) {
             const target = editor.lookup(resource.selector, resource.name);
-            const { change, managed, write } = decideCss(resource, target.local);
+            const decision = resourceHandlers["css-variable"](resource, target.local);
+            if (decision instanceof ValidationError) throw decision;
+            const { change, managed, write } = decision;
             ownership.set(cssKey(resource), managed);
             changes.push(change);
             if (write !== undefined) target.write(write);
@@ -93,17 +95,5 @@ export const planStylesheets = (cwd: string, resources: ResourceIndex, proposed:
       });
       sheets.push(plan);
     }
-    // Preserve the immutable pre-image used for replay, recovery and lock checks.
-    const next = { ...proposed, components: { ...proposed.components } };
-    for (const [owner, record] of Object.entries(proposed.components)) {
-      const current = record.cssVariables;
-      if (!current?.length) continue;
-      const cssVariables = current.map((v) => {
-        const managed = ownership.get(cssKey(v)) ?? v.managed;
-        return managed === v.managed ? v : { ...v, managed };
-      });
-      if (cssVariables.some((v, i) => v !== current[i]))
-        next.components[owner] = { ...record, cssVariables };
-    }
-    return { next, sheets };
+    return { ownership, sheets };
   });

@@ -2,7 +2,7 @@ import path from "node:path";
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
-import { plannedContent, type Snapshot } from "@/domain/changeSet.js";
+import type { Snapshot } from "@/domain/changeSet.js";
 import { componentsSource } from "@/domain/namespaces.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
@@ -102,17 +102,18 @@ export const installationPlanId = (
       // These records precede buildChangeSet's generated installation timestamp.
       record: change.record,
       detached: change.detached,
-      files: change.files.map((file) => ({
-        path: file.path,
-        target: path.relative(root, file.before.resolved).split(path.sep).join("/"),
-        action: file.action,
-        issue: file.mergeIssue,
-        before: file.before.hash,
-        incoming: file.hash,
-        after: ["create", "replace", "merge"].includes(file.action)
-          ? computeHash(plannedContent(file))
-          : file.before.hash,
-      })),
+      files: change.files.map((file) => {
+        const mutation = plan.mutations.get(file);
+        return {
+          path: file.path,
+          target: path.relative(root, file.before.resolved).split(path.sep).join("/"),
+          action: file.action,
+          issue: file.mergeIssue,
+          before: file.before.hash,
+          incoming: file.hash,
+          after: mutation ? computeHash(mutation.content) : file.before.hash,
+        };
+      }),
     }));
     return fingerprint({
       format: operation.kind === "add" ? "regpick.add.v1" : "regpick.update.v2",

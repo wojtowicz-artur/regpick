@@ -2,16 +2,16 @@ import { Effect } from "effect";
 import path from "node:path";
 import type { AppError } from "@/core/errors.js";
 import { installedGraph } from "@/domain/registryGraph.js";
-import { indexResources } from "@/domain/resources.js";
-import { planPackageResources } from "@/domain/dependencies.js";
+import { fileStatus } from "@/engine/files.js";
+import { planPackageResources } from "@/engine/resourcePlan.js";
 import type { InspectionResult } from "@/domain/models/results.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { readPortableBase } from "@/execution/portableBases.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { readDeclaredPackages } from "./dependencies.js";
-import { planStylesheets } from "./stylesheets.js";
-import { checkOwnership, inspectTargets } from "./targets.js";
+import { prepareResources } from "./resources.js";
+import { inspectTargets } from "./targets.js";
 
 export const inspectProject = (
   cwd: string,
@@ -36,9 +36,7 @@ export const inspectProject = (
       if (yield* fs.pathExists(path.join(cwd, file)))
         issues.push({ code: "pending_operation", path: file });
     }
-    const resources = indexResources(state, state);
-    yield* checkOwnership(cwd, resources);
-    const { sheets } = yield* planStylesheets(cwd, resources, state);
+    const { resources, sheets } = yield* prepareResources(cwd, state, state);
     for (const sheet of sheets)
       for (const { path, selector, name, action, owners } of sheet.changes)
         if (action === "keep_modified")
@@ -54,14 +52,7 @@ export const inspectProject = (
       const files: InspectionResult["components"][number]["files"] = [];
       for (const file of record.files) {
         const current = snapshots.get(file.path)!.hash;
-        const status =
-          current === null
-            ? "missing"
-            : !file.hash
-              ? "unknown"
-              : current === file.hash
-                ? "clean"
-                : "modified";
+        const status = fileStatus(file.hash, current);
         if (status === "missing" || status === "unknown")
           issues.push({
             code: status === "missing" ? "missing_file" : "unknown_hash",

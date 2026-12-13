@@ -6,16 +6,22 @@ import type { RemoveIntent } from "@/domain/models/intent.js";
 import type { RemovalFile, RemovalResult } from "@/domain/models/results.js";
 import { isStatePath, type ComponentLockItem, type FileBackup } from "@/domain/models/state.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
-import { indexResources } from "@/domain/resources.js";
+import type { ResourceIndex } from "@/domain/resources.js";
 import { selectRemoval } from "@/domain/removePlan.js";
+import { planFileRemoval } from "@/engine/resourcePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { planStylesheets, cssView, type StylesheetPlan } from "@/workflows/stylesheets.js";
-import { checkOwnership } from "@/workflows/targets.js";
+import { cssView, type StylesheetPlan } from "@/workflows/stylesheets.js";
+import { prepareResources } from "@/workflows/resources.js";
 
 type Selected = [string, ComponentLockItem][];
 
-export const inspectRemoval = (cwd: string, selected: Selected, sheets: StylesheetPlan[]) =>
+export const inspectRemoval = (
+  cwd: string,
+  selected: Selected,
+  sheets: StylesheetPlan[],
+  indexed: ResourceIndex["files"],
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const { resolved: root } = yield* fs.inspectPath(cwd);
@@ -53,21 +59,30 @@ export const inspectRemoval = (cwd: string, selected: Selected, sheets: Styleshe
           (target.exists && !target.regular)
         )
           action = "keep_unsafe";
-        else if (!target.exists) action = "missing";
-        else if (!file.hash) action = "keep_unknown";
         else {
-          snapshot.hash = computeHash(yield* fs.readFile(target.resolved));
-          if (snapshot.hash !== file.hash) {
-            files.push({ path: file.path, action: "keep_modified" });
-            continue;
-          }
-          if (paths.has(target.resolved))
-            return yield* new ValidationError({
-              message: `Duplicate removal target: ${file.path}`,
+          if (target.exists && file.hash)
+            snapshot.hash = computeHash(yield* fs.readFile(target.resolved));
+          const decision = planFileRemoval(
+            indexed,
+            file.path,
+            key,
+            target.exists ? snapshot.hash : null,
+          );
+          if (decision instanceof ValidationError) return yield* decision;
+          action = decision.action;
+          if (decision.action === "delete") {
+            if (paths.has(target.resolved))
+              return yield* new ValidationError({
+                message: `Duplicate removal target: ${file.path}`,
+              });
+            paths.add(target.resolved);
+            backups.push({
+              path: relative,
+              before: decision.before,
+              after: null,
+              mode: target.mode,
             });
-          paths.add(target.resolved);
-          action = "delete";
-          backups.push({ path: relative, before: file.hash, after: null, mode: target.mode });
+          }
         }
         files.push({ path: file.path, action });
       }
@@ -93,11 +108,9 @@ export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, str
   Effect.gen(function* () {
     const lockfile = yield* LockfilePort;
     const { value: previous, hash: lockHash } = yield* lockfile.read(flags.cwd);
-    const { selected, next } = yield* selectRemoval(previous, flags, sources);
-    const resources = indexResources(previous, next);
-    yield* checkOwnership(flags.cwd, resources);
-    const { sheets } = yield* planStylesheets(flags.cwd, resources, next);
-    const inspection = yield* inspectRemoval(flags.cwd, selected, sheets);
+    const { selected, next: proposed } = yield* selectRemoval(previous, flags, sources);
+    const { resources, sheets, next } = yield* prepareResources(flags.cwd, previous, proposed);
+    const inspection = yield* inspectRemoval(flags.cwd, selected, sheets, resources.files);
     return { previous, next, selected, inspection, lockHash, sheets, resources };
   });
 

@@ -19,7 +19,12 @@ export const writeRemoval = (cwd: string, pending: Removal) =>
         message: "Project lockfile changed while planning. Retry remove.",
       });
     yield* checkOwnership(cwd, pending.resources);
-    if (!isDeepStrictEqual(inspection, yield* inspectRemoval(cwd, selected, sheets)))
+    if (
+      !isDeepStrictEqual(
+        inspection,
+        yield* inspectRemoval(cwd, selected, sheets, pending.resources.files),
+      )
+    )
       return yield* new ValidationError({
         message: "Removal targets changed while planning. Retry the command.",
       });

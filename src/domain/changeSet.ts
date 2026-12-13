@@ -203,7 +203,7 @@ export function buildChangeSet(
     ...previous,
     components: { ...previous.components },
   };
-  const mutations: Write[] = [];
+  const candidates: FileCandidate[] = [];
   const bySource = indexComponents(previous, cwd);
   for (const change of changes) {
     const name = change.item.name;
@@ -221,15 +221,20 @@ export function buildChangeSet(
       configurable: true,
       writable: true,
     });
-    for (const file of change.files)
-      if (file.action === "create" || file.action === "replace" || file.action === "merge")
-        mutations.push({ id: file.id, content: plannedContent(file) });
+    for (const file of change.files) candidates.push({ operation: "install", owner: key, file });
   }
-  return { cwd, previous, next: withResourceVersion(next), changes, mutations };
+  return { cwd, previous, next: withResourceVersion(next), changes, candidates };
 }
 export function withResourceVersion(state: RegpickLockfile): RegpickLockfile {
   // A v3 writer must never silently discard the obligations of a shared owner.
   const shared = Object.values(state.components).some((record) => record.cssVariables?.length);
   return { ...state, lockfileVersion: shared ? 4 : 3 };
 }
-export type ChangeSet = ReturnType<typeof buildChangeSet>;
+export type FileCandidate = {
+  readonly operation: "install";
+  readonly owner: string;
+  readonly file: FileChange;
+};
+export type ChangeSet = Omit<ReturnType<typeof buildChangeSet>, "candidates"> & {
+  mutations: ReadonlyMap<FileChange, Write>;
+};

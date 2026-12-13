@@ -7,7 +7,8 @@ import { createMockPrompt } from "@/__tests__/helpers/integration.js";
 import { computeHash } from "@/core/hash.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { FileSystemError, InstallError, UserCancelled } from "@/core/errors.js";
-import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
+import { planComponent } from "@/domain/changeSet.js";
+import { planInstallation } from "../changes.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import type {
@@ -140,16 +141,15 @@ describe("installation steps", () => {
       });
     const fail = Effect.fail(new FileSystemError({ message: "write failed" }));
     const entries: JournalEntry[] = [];
+    const change = planComponent("registry.json", item, undefined, mutations, [], "add", true);
+    const { plan, sheets } = await Effect.runPromise(
+      planInstallation(cwd, previous, [change]).pipe(Effect.provide(createNodeFileSystemLive())),
+    );
     const result = await Effect.runPromise(
       commitChanges({
         command: "add",
-        sheets: [],
-        plan: buildChangeSet(
-          cwd,
-          previous,
-          [planComponent("registry.json", item, undefined, mutations, [], "add", true)],
-          "now",
-        ),
+        sheets,
+        plan,
         installDependencies: record("deps").pipe(
           Effect.andThen(
             scenario === "deps failure"

@@ -103,7 +103,7 @@ export const commitChanges = ({
       yield* inspectInstallTargets(
         cwd,
         all.map((file) => file.id),
-        [...mutations, ...stylesheetWrites(sheets)],
+        [...mutations.values(), ...stylesheetWrites(sheets)],
       );
     for (const file of all) {
       if (!isDeepStrictEqual(file.before, snapshots.get(file.id)))

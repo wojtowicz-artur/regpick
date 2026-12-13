@@ -4,7 +4,8 @@ import {
   hasComponentName,
   resolveRegistryDependencies,
 } from "@/domain/addPlan.js";
-import { isPackageSpec, planDependencies } from "@/domain/dependencies.js";
+import { isPackageSpec } from "@/domain/dependencies.js";
+import { planDependencies } from "@/engine/resourcePlan.js";
 import type { ValidateIntent } from "@/domain/models/intent.js";
 import type { RegistryIssue, ValidationResult } from "@/domain/models/results.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";

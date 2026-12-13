@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { cssKey, indexResources, type Resource } from "../resources.js";
 import type { ComponentLockItem, CssVariable, RegpickLockfile } from "../models/state.js";
-import { planPackageResources } from "../dependencies.js";
+import { planPackageResources } from "@/engine/resourcePlan.js";
 import { cssResources } from "@/engine/css.js";
 
 const variable: CssVariable = {

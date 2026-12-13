@@ -8,7 +8,7 @@ import {
   resolveRegistryDependencies,
 } from "@/domain/addPlan.js";
 import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
-import { planDependencies } from "@/domain/dependencies.js";
+import { planDependencies } from "@/engine/resourcePlan.js";
 import type {
   RegpickLockfile,
   RegistryItem,

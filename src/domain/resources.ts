@@ -56,6 +56,7 @@ export function parseSpec(spec: string) {
 type Side = "previous" | "next";
 type PackageOwner = Partial<DependencyPlan> & { name?: string; source?: string };
 type Entry = readonly [string, PackageOwner];
+export type ComponentPackages = PackageOwner & { name: string };
 
 function collectPackages(
   resources: Map<string, Building<PackageResource>>,
@@ -90,7 +91,7 @@ function collectPackages(
 // A registry validation has no previous installation. Keep the same grouping
 // and order as a consumer plan without inventing file or lockfile evidence.
 export function registryPackages(
-  components: readonly (PackageOwner & { name: string })[],
+  components: readonly ComponentPackages[],
 ): ReadonlyMap<string, PackageResource> {
   const resources = new Map<string, Building<PackageResource>>();
   collectPackages(

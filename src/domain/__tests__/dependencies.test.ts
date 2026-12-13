@@ -1,6 +1,6 @@
 import { Range, satisfies } from "semver";
 import { expect, it } from "vitest";
-import { planDependencies } from "../dependencies.js";
+import { planDependencies } from "@/engine/resourcePlan.js";
 import { intersectRanges } from "../versionRanges.js";
 
 it("keeps the first occurrence and prefers runtime packages across components", () => {

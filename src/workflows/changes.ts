@@ -1,8 +1,8 @@
 import type { PackageExecution } from "@/project/packages.js";
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
-import { indexResources } from "@/domain/resources.js";
-import { isPackageSpec, planPackageResources } from "@/domain/dependencies.js";
+import { isPackageSpec } from "@/domain/dependencies.js";
+import { planFileResources, planPackageResources } from "@/engine/resourcePlan.js";
 import { installedGraph } from "@/domain/registryGraph.js";
 import type {
   DependencyIssue,
@@ -26,10 +26,11 @@ import type {
   RegpickLockfile,
 } from "@/domain/models/index.js";
 import { readPortableBase } from "@/execution/portableBases.js";
-import { planStylesheets, type StylesheetPlan } from "./stylesheets.js";
+import type { StylesheetPlan } from "./stylesheets.js";
+import { prepareResources } from "./resources.js";
 import { prepareFiles } from "./files.js";
 import { describeDependency, readDeclaredPackages } from "./dependencies.js";
-import { checkOwnership, inspectInstallTargets } from "./targets.js";
+import { inspectInstallTargets } from "./targets.js";
 
 export const prepareChanges = (
   command: "add" | "update" | "track",
@@ -139,11 +140,16 @@ export const planInstallation = (
 ) =>
   Effect.gen(function* () {
     const changes = scope.filter((change) => change.changed);
-    const files = buildChangeSet(cwd, previous, changes, new Date().toISOString());
-    const resources = indexResources(previous, files.next);
-    yield* checkOwnership(cwd, resources);
-    const { next, sheets } = yield* planStylesheets(cwd, resources, files.next);
-    const plan = { ...files, next };
+    const { candidates, ...files } = buildChangeSet(
+      cwd,
+      previous,
+      changes,
+      new Date().toISOString(),
+    );
+    const { resources, next, sheets } = yield* prepareResources(cwd, previous, files.next);
+    const mutations = planFileResources(resources.files, candidates);
+    if (mutations instanceof ValidationError) return yield* mutations;
+    const plan: ChangeSet = { ...files, next, mutations };
     // Reconciled CSS evidence may change on a retained owner. It does not
     // make that owner a new root of the requested package operation.
     const graph = installedGraph(cwd, files.next, previous);

@@ -2,10 +2,9 @@ import path from "node:path";
 import { Range } from "semver";
 import type { DependencyPlan } from "./models/plan.js";
 import type { DependencyIssue } from "./models/results.js";
-import { parseSpec, registryPackages, type PackageResource } from "./resources.js";
+import { parseSpec, type PackageResource } from "./resources.js";
 import { intersectRanges } from "./versionRanges.js";
 
-type ComponentPackages = Partial<DependencyPlan> & { name: string; source?: string };
 type Requirement = DependencyIssue["requirements"][number];
 
 // A manifest may supply package specs, never package manager flags.
@@ -60,51 +59,57 @@ function packageNames(plans: Iterable<Partial<DependencyPlan>>) {
   return names;
 }
 
-// Check every affected package against the whole proposed lockfile. Only
-// newly requested packages may trigger an install during an update.
-export function planDependencies(
-  components: readonly ComponentPackages[],
-  declared: ReadonlyMap<string, string>,
-  selection?: PackageSelection,
-) {
-  return planPackageResources(registryPackages(components), declared, selection);
-}
-
-type PackageSelection = {
+export type PackageSelection = {
   check: Iterable<Partial<DependencyPlan>>;
   install: readonly DependencyPlan[];
 };
 
-export function planPackageResources(
-  resources: ReadonlyMap<string, PackageResource>,
+export type PackageContext = {
+  readonly declared: ReadonlyMap<string, string>;
+  readonly sources: ReadonlySet<string>;
+  readonly checked?: ReadonlySet<string>;
+  readonly requested?: ReadonlySet<string>;
+};
+
+// Resolve the selection and source aliases once, even for large dependency graphs.
+export function packageContext(
   declared: ReadonlyMap<string, string>,
   selection?: PackageSelection,
-) {
-  const checked = selection && packageNames(selection.check);
-  const requested = selection && packageNames(selection.install);
-  const sources = new Set(Array.from(declared.values(), sourceKey));
-  const packages: DependencyPlan = { dependencies: [], devDependencies: [] };
-  const conflicts: DependencyIssue[] = [];
-  const unverified: DependencyIssue[] = [];
-  for (const { name, next } of resources.values()) {
-    // Releasing the last requirement never grants permission to uninstall.
-    if (!next.length || (checked && !checked.has(name))) continue;
-    const source = next[0].version === undefined && sourceKey(name);
-    if (source && sources.has(source)) continue;
-    const kind = next[0].section;
-    const requirements = next.map(({ component, source, version }) => ({
-      component,
-      source,
-      version,
-    }));
-    const current = declared.get(name);
-    const { version, reason } = resolveVersion(requirements, current);
-    if (reason) {
-      const issues = reason === "unverified" ? unverified : conflicts;
-      issues.push({ package: name, declared: current, requirements, reason });
-    } else if (current === undefined && (!requested || requested.has(name))) {
-      packages[kind].push(version ? name + "@" + version : name);
-    }
-  }
-  return { packages, conflicts, unverified };
+): PackageContext {
+  return {
+    declared,
+    sources: new Set(Array.from(declared.values(), sourceKey).filter((key) => key !== undefined)),
+    checked: selection && packageNames(selection.check),
+    requested: selection && packageNames(selection.install),
+  };
+}
+
+export type PackageDecision =
+  | { action: "keep" }
+  | { action: "install"; section: keyof DependencyPlan; spec: string }
+  | { action: "issue"; issue: DependencyIssue };
+
+export function decidePackage(
+  { name, next }: PackageResource,
+  { checked, requested, sources, declared }: PackageContext,
+): PackageDecision {
+  // Releasing the last requirement never grants permission to uninstall.
+  if (!next.length || (checked && !checked.has(name))) return { action: "keep" };
+  const source = next[0].version === undefined && sourceKey(name);
+  if (source && sources.has(source)) return { action: "keep" };
+  const requirements = next.map(({ component, source, version }) => ({
+    component,
+    source,
+    version,
+  }));
+  const current = declared.get(name);
+  const { version, reason } = resolveVersion(requirements, current);
+  if (reason)
+    return { action: "issue", issue: { package: name, declared: current, requirements, reason } };
+  if (current !== undefined || (requested && !requested.has(name))) return { action: "keep" };
+  return {
+    action: "install",
+    section: next[0].section,
+    spec: version ? name + "@" + version : name,
+  };
 }

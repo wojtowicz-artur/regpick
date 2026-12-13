@@ -27,6 +27,9 @@ engine. Only the terminal adapter displays menus.
 | --- | --- |
 | `src/engine/review.ts` and `src/domain/updateChanges.ts` | Select active components and apply answers without project I/O. |
 | `src/domain/resources.ts` | Index file, CSS variable and package requirements before and after each operation. |
+| `src/workflows/resources.ts` | Prepare the same index and ownership checks for project operations, status and doctor. |
+| `src/engine/handlers.ts` | Bind each resource kind to its typed input and decision. |
+| `src/engine/resourcePlan.ts` | Collect reviewed file writes, check removals and combine package decisions in request order. |
 | `src/engine/ownership.ts` | Check exclusive file ownership and collisions between files and shared declarations. |
 | `src/engine/css.ts` | Decide whether owners agree on a value and which edits the local declaration permits. |
 | `src/integrations/stylesheet.ts` | Locate declarations with PostCSS and apply precise source edits in memory. |
@@ -87,6 +90,39 @@ The model stays internal while these policies evolve. A trusted source or
 transform extension supplies input to planning. It cannot grant permissions
 through the resource index. See `src/domain/__tests__/resources.test.ts`
 and `src/engine/__tests__/ownership.test.ts` for boundary cases.
+
+## Resource handlers
+
+A `ResourceHandler` is a synchronous function inside the engine. It takes one
+indexed resource and the evidence collected by the host. The static table in
+`src/engine/handlers.ts` covers every member of the `Resource` union. TypeScript
+checks that the evidence and decision match the resource kind.
+
+| Handler | Evidence | Possible decisions |
+| --- | --- | --- |
+| `file` | Reviewed file action and owner, or an explicit removal request with the current hash | Write the reviewed bytes, preserve the file, report a missing file or delete an intact file after its final owner leaves. |
+| `css-variable` | Local declaration, including its original spelling and priority, or evidence that it is absent | Keep, share, insert, replace or release a declaration, or report a conflict. |
+| `package` | Declared versions, normalized sources and the sets of packages to check and install | Keep the current declaration, request an installation or report a version issue. |
+
+For a merged file the handler checks the incoming hash against the proposed
+owner and returns the merged content. Approval hashes the same write that the
+writer will consume. The lockfile keeps the upstream hash for the next merge.
+An update that drops a file from the registry cannot request deletion. On
+`remove`, the host verifies the physical path and repeats the inspection before
+committing. A local edit invalidates an earlier deletion approval.
+
+The host resolves paths, validates ownership across resources, groups CSS
+claims before reading stylesheets and prepares package commands. It retains
+control of permissions, journaling and recovery. Handlers receive data only.
+They are internal to Regpick. The experimental `regpick/plugin` entry point
+continues to support trusted sources and transforms.
+
+To introduce another resource, define its identity and claims in
+`src/domain/resources.ts`, add its evidence and decision to the handler table
+and test the policy in isolation. Then connect the host to the relevant
+project operations. If a new operation writes data, cover approval, replay,
+local edits and recovery before enabling it. The contract tests are in
+`src/engine/__tests__/handlers.test.ts`.
 
 ## Shared declarations
 
