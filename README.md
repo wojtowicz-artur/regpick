@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 20.12.0 or newer. Install [Regpick 0.36.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.36.0)
+Use Node.js 20.12.0 or newer. Install [Regpick 0.37.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.37.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.36.0
+npm install --save-dev --save-exact regpick@0.37.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.36.0/website/public/releases/regpick-0.36.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.36.0/website/public/releases/regpick-0.36.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.37.0/website/public/releases/regpick-0.37.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.37.0/website/public/releases/regpick-0.37.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.36.0/website/public/releases/regpick-0.36.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.37.0/website/public/releases/regpick-0.37.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.36.0`.
+Confirm that `npx regpick --version` prints `0.37.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -50,19 +50,28 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## What's new in 0.36.0
+## What's new in 0.37.0
 
-Follow [the tracking walkthrough](https://regpick.vercel.app/preview/) to
-adopt a component you installed with shadcn and review an upstream update.
+A registry can build successfully while an individual component still imports
+a file the installer never gets. Check the directory produced by shadcn, then
+send the same candidate to each project that uses the registry.
+
+```bash
+npx shadcn@4.24.1 build --output public/r
+npx regpick validate public/r --format shadcn --registry @acme
+npx regpick pack public/r release.json --format shadcn --registry @acme
+```
+
+If `dialog` imports `button` without declaring it, Regpick identifies the
+missing dependency and affected items such as `command`. Add `"@acme/button"`
+to `dialog.registryDependencies` in the source registry and rebuild. Run
+the [read-only review](#check-an-unpublished-registry-candidate) in each
+consumer before publishing. See the [two-project example](examples/ci/README.md#build-one-candidate-for-two-projects).
+
+You can also [track existing shadcn components](https://regpick.vercel.app/preview/).
+Keep your lockfile and pin the same version in CI and locally. Versions before
+0.36.0 may suggest unnecessary changes to files first tracked with 0.36.0.
 Use `npx regpick` to run a local installation in the examples below.
-
-- Keep declared `cn` imports on new `@shadcn` installations. Use `track --from`
-  to verify files where shadcn retained `"use client"` with RSC disabled.
-- Review local project issues alongside upstream changes in the [CI examples](examples/ci/README.md).
-  Run `regpick track --help` or `regpick update --help` for focused examples.
-- Existing lock records keep their import rules. Pin the same CLI version in CI
-  and on developer machines. Older versions can propose spurious changes for
-  files first tracked with 0.36.0.
 
 ### Before applying changes
 
@@ -317,6 +326,36 @@ For a root-level `registry.json` in a project with Regpick installed, add
 Run `validate` to check file availability, dependency cycles, destination collisions
 and package compatibility before publishing. See the
 [registry guide](website/src/content/docs/REGISTRY_FORMAT.md).
+
+### Check a shadcn build
+
+```bash
+regpick validate public/r --format shadcn --registry @acme --select command --json
+regpick pack public/r release.json --format shadcn --registry @acme --select command
+```
+
+Use a complete local directory containing `registry.json` and built
+`<name>.json` files. Omit `--select` to check the whole build. A selection
+includes its declared local dependencies. Each included item must work on its
+own. A bare dependency such as `button` means `@shadcn/button`. Qualify
+dependencies from your own registry with its namespace.
+
+The check uses a standard `src/` layout, the usual shadcn aliases and a
+project-provided `@/lib/utils`. It follows literal local imports, checks
+file targets and compares declared package ranges. It reads no executable
+project config and makes no network requests. Inspect `build.blocked` and
+`issues[].affected` in the JSON report. Review `build.externalDependencies`
+and `build.externalImports` in a consumer with its own aliases and packages.
+Run TypeScript and your normal application tests there.
+
+On success, `build.candidateId` is the SHA-256 of the bytes that `pack` will
+write for the same inputs. `pack` checks again before writing and requires
+`--force` to replace a candidate. For a partial candidate, limit the consumer
+review to the matching tracked item, e.g. `regpick update @acme/command
+--registry @acme --candidate ./release.json --merge --check --json`.
+
+From Node.js use `client.validate("public/r", { format: "shadcn",
+registry: "@acme", components: ["command"] })`. Omit `components` for all items.
 
 ### Check the shadcn file format
 

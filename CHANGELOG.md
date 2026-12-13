@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.37.0](https://github.com/wojtowicz-artur/regpick/compare/v0.36.0...v0.37.0) (2026-12-13)
+
+Registry authors can now catch missing local imports before publishing and check the same build in multiple applications.
+
+### Check each installation
+
+- Run `regpick validate public/r --format shadcn --registry @acme` after `shadcn build`. Regpick checks each item with its declared local dependencies, identifies affected components and suggests a provider when there is a single match.
+- Use `--select command,dialog` to check a subset and its dependencies. The JSON report includes the checked count, blocked items, external references and the candidate SHA-256 on success. Node.js clients can pass `format`, `registry` and `components` to `validate`.
+- The offline check uses a conventional `src/` layout. External registries, custom aliases, installed packages and TypeScript still need a consumer check.
+
+### Review one release across projects
+
+- `regpick pack public/r release.json --format shadcn --registry @acme` repeats the checks and writes a deterministic, self-contained catalog for the selected namespace. A failed check leaves any previous candidate untouched.
+- Run `regpick update --registry @acme --candidate ./release.json --merge --check --json` in each consumer. The new catalog records the expected namespace. Other registries still resolve in each project. The [two-project example](https://github.com/wojtowicz-artur/regpick/tree/v0.37.0/examples/ci#build-one-candidate-for-two-projects) shows why the same candidate can merge in one application and conflict in another.
+
+### Upgrade from 0.36.0
+
+Keep your existing lockfile. A single JSON file with `--format shadcn` still gets a schema check. `validate @acme`, ordinary `pack` and older inline candidates keep their existing behavior. The new build fields extend CLI JSON schema version 1.
+
 ## [0.36.0](https://github.com/wojtowicz-artur/regpick/compare/v0.35.0...v0.36.0) (2026-12-13)
 
 Regpick 0.36.0 improves adoption of shadcn components and separates upstream changes from local project issues in CI.
