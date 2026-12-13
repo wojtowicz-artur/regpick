@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.46.0](https://github.com/akariworks-dev/regpick/compare/v0.45.1...v0.46.0) (2026-12-13)
+
+### Features
+
+* infer sibling dependencies and verify local imports before writes ([5bb5de2](https://github.com/akariworks-dev/regpick/commit/5bb5de20a9c2b8c7bc3e0e287e9b8b05608516f1))
+
+### Documentation
+
+* link Regpick 0.45.1 and mirror the verified npm archive ([af2d1a4](https://github.com/akariworks-dev/regpick/commit/af2d1a450c42e2c51670cf957bea5fb739f555dd))
+
 ## [0.45.1](https://github.com/akariworks-dev/regpick/compare/v0.45.0...v0.45.1) (2026-12-13)
 
 ### Bug Fixes
