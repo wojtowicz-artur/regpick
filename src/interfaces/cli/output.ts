@@ -1,5 +1,6 @@
 import { Effect } from "effect";
-import { countLabel } from "../terminal.js";
+import { explainOrigins, registryLabel } from "./explain.js";
+import { countLabel, terminalLabel } from "../terminal.js";
 import { isQualified, itemPattern } from "@/domain/namespaces.js";
 import { type AppError, ValidationError } from "@/core/errors.js";
 import type { RegpickResult } from "@/sdk/results.generated.js";
@@ -146,9 +147,12 @@ export const showDocumentChanges = ({
     }
   });
 
-const showPreview = (result: PreviewResult) =>
+const showPreview = (result: PreviewResult, explain: boolean) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
+    if (explain && result.command === "update" && result.provenance?.length) {
+      yield* prompt.log(explainOrigins(result.provenance));
+    }
     yield* showDocumentChanges(result);
     for (const file of result.skipped) yield* prompt.log(`skip     ${file}`);
     if (result.command === "update" && result.candidateId) {
@@ -175,9 +179,17 @@ const showPreview = (result: PreviewResult) =>
     for (const warning of result.warnings) yield* prompt.warn(describeDependency(warning));
     yield* prompt.info("Preview only. No project files or dependencies will be changed.");
     for (const component of result.components) {
-      yield* prompt.log(
-        `${component.name} @ ${component.availableVersion ?? component.currentVersion ?? "0.0.0"} (${component.source})`,
-      );
+      if (
+        explain &&
+        !component.files.details.length &&
+        !component.portableBases &&
+        !component.registryDependencies
+      )
+        continue;
+      const source = explain ? registryLabel(component.source, component.name) : component.source;
+      const version =
+        component.availableVersion ?? component.currentVersion ?? (explain ? "unknown" : "0.0.0");
+      yield* prompt.log(terminalLabel(`${component.name} @ ${version} (${source})`));
       if (component.portableBases)
         yield* prompt.log("  Save verified registry originals in .regpick/bases.");
       if (component.registryDependencies) {
@@ -322,7 +334,7 @@ export const showRemovalPlan = (result: RemovalResult) =>
     yield* prompt.info("Packages and unselected components will stay installed.");
   });
 
-const showResult = (result: CommandResult) =>
+const showResult = (result: CommandResult, explain: boolean) =>
   Effect.gen(function* () {
     switch (result.command) {
       case "cache": {
@@ -406,7 +418,7 @@ const showResult = (result: CommandResult) =>
         return yield* showInspection(result);
       case "add":
       case "update":
-        return yield* showPreview(result);
+        return yield* showPreview(result, explain);
     }
   });
 
@@ -424,7 +436,7 @@ export const presentCommand = (intent: CommandIntent, result: CommandResult | vo
         writeJson(commandResult(result));
         return failure ? 1 : 0;
       }
-      yield* showResult(result);
+      yield* showResult(result, intent.command === "update" && !!intent.flags.explain);
       if (failure) return yield* new ValidationError({ message: failure });
     }
     const prompt = yield* PromptPort;

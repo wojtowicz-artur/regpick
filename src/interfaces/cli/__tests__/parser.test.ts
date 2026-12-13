@@ -1,7 +1,8 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "@/core/errors.js";
-import { parseCliArgs } from "../parser.js";
+import { cliUsage } from "../help.js";
+import { parseCliArgs, supportedOptions } from "../parser.js";
 
 describe("CLI arguments", () => {
   it("normalizes the working directory and accepts the documented selection forms", () => {
@@ -109,6 +110,32 @@ describe("CLI arguments", () => {
         json: true,
       },
     });
+  });
+
+  it("lists each command once in the overview and keeps its options in local help", () => {
+    const overview = cliUsage(["--help"]);
+    expect(overview).not.toContain("--expect-plan");
+    for (const [command, options] of Object.entries(supportedOptions)) {
+      expect(
+        overview.split("\n").filter((line) => line.startsWith("  " + command + " ")),
+      ).toHaveLength(1);
+      const help = cliUsage([command, "--help"]);
+      for (const option of options) expect(help).toContain("--" + option);
+      expect(help.includes("--explain")).toBe(command === "update");
+    }
+  });
+
+  it("accepts explanations only as update previews, including candidates", () => {
+    expect(
+      parseCliArgs(
+        ["update", "--candidate", "release.json", "--registry", "@acme", "--explain"],
+        false,
+      ),
+    ).toMatchObject({ flags: { dryRun: true, explain: true, candidate: "release.json" } });
+    expect(() =>
+      parseCliArgs(["update", "--explain", "--expect-plan", "a".repeat(64), "--yes"]),
+    ).toThrow(/--explain/);
+    expect(() => parseCliArgs(["add", "ui", "button", "--explain"])).toThrow(/Unsupported option/);
   });
 
   it("only removes explicit component names and permits JSON previews", () => {

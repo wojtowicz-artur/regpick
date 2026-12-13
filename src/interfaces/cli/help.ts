@@ -16,8 +16,9 @@ A mismatch blocks the whole group and exits 1. Review the matching registry vers
 Existing records stay unchanged. To share their bases, preview regpick update --portable --diff`,
   ],
   update: [
-    ["update [components...] [--merge] [--check] [--diff]"],
+    ["update [components...] [--merge] [--check] [--diff] [--explain]"],
     `Review incoming changes and conflicts before applying an update.
+  regpick update --explain
   regpick update --merge --diff
   regpick update --merge --check --json
 --check exits 1 for any pending update. A successful --diff can still contain conflicts.
@@ -87,31 +88,66 @@ const options: Record<OptionName, string> = {
   offline: "--offline              Use local or cached data and skip package installs",
   "dry-run": "--dry-run              Preview without changing the project",
   diff: "--diff                 Preview changes with a unified diff (implies --dry-run)",
+  explain: "--explain              Preview component origins, plugin versions and targets",
   check: "--check                Preview updates and exit nonzero for pending changes",
   json: "--json                 Return JSON. Write commands require a preview.",
   yes: "--yes                  Skip prompts without authorizing conflicting writes",
   help: "--help                 Show help for the selected command",
 };
 
+const groups: Record<string, Partial<Record<Command, string>>> = {
+  Project: {
+    init: "Create a configuration file",
+    list: "Browse a registry",
+    add: "Install components and dependencies",
+    track: "Record originals for existing files",
+    remove: "Remove tracked components",
+  },
+  Review: {
+    status: "Compare local files with recorded hashes",
+    doctor: "Check project health and dependencies",
+    update: "Review or apply upstream changes",
+  },
+  Maintenance: {
+    validate: "Check a registry or shadcn build",
+    pack: "Build a registry manifest or review candidate",
+    cache: "Inspect or clear the project cache",
+  },
+};
+
 export function cliUsage(args: string[]) {
   const command = helpCommand(args);
-  const names = command ? [command] : (Object.keys(commands) as Command[]);
-  const lines = names.flatMap((name) => commands[name][0].map((example) => "  regpick " + example));
-  const keys: readonly OptionName[] = command
-    ? ["cwd", ...supportedOptions[command], "help"]
-    : (Object.keys(options) as OptionName[]);
+  if (!command)
+    return [
+      "Usage: regpick <command> [options]",
+      ...Object.entries(groups).flatMap(([title, entries]) => [
+        "",
+        title,
+        ...Object.entries(entries).map(
+          ([name, description]) => "  " + name.padEnd(12) + description,
+        ),
+      ]),
+      "",
+      "Try a preview",
+      "  regpick add @shadcn/button --diff",
+      "  regpick update --explain",
+      "  regpick update --check --json",
+      "",
+      "Use --cwd=<path> to select a project and --version to check the CLI.",
+      "Run regpick <command> --help for examples and supported options.",
+    ].join("\n");
+
+  const [examples, description] = commands[command];
+  const keys: OptionName[] = ["cwd", ...supportedOptions[command], "help"];
   return [
     "",
     "Usage:",
-    ...lines,
+    ...examples.map((example) => "  regpick " + example),
     "",
-    command
-      ? commands[command][1]
-      : "Run regpick <command> --help for examples and supported options.",
+    description,
     "",
     "Options:",
     ...keys.map((key) => "  " + options[key]),
-    ...(!command ? ["  -v, --version          Print the installed Regpick version"] : []),
     "",
   ].join("\n");
 }

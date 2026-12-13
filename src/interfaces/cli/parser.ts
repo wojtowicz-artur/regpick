@@ -12,6 +12,7 @@ const options = {
   "dry-run": { type: "boolean" },
   diff: { type: "boolean" },
   check: { type: "boolean" },
+  explain: { type: "boolean" },
   cwd: { type: "string" },
   yes: { type: "boolean", short: "y" },
   all: { type: "boolean", short: "a" },
@@ -67,6 +68,7 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
     "dry-run",
     "diff",
     "check",
+    "explain",
     "yes",
     "all",
     "overwrite",
@@ -139,7 +141,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     saveBase: values["save-base"] || values.merge || values.portable,
     portable: values.portable,
     json,
-    dryRun: values["dry-run"] || values.diff || values.check,
+    dryRun: values["dry-run"] || values.diff || values.check || values.explain,
     diff: values.diff,
     check: values.check,
   };
@@ -282,7 +284,8 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
       validateUpdateSelection(components, exclude, values);
       if (values.candidate && (!preview.dryRun || !values.registry))
         throw new ValidationError({
-          message: "Use --candidate with --registry and a read-only --diff, --check or --dry-run.",
+          message:
+            "Use --candidate with --registry and a read-only --diff, --explain, --check or --dry-run.",
         });
       const expectPlan = values["expect-plan"];
       if (expectPlan !== undefined) {
@@ -293,7 +296,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
         if (preview.dryRun)
           throw new ValidationError({
             message:
-              "Use --expect-plan when applying a reviewed update, without --diff, --check or --dry-run.",
+              "Use --expect-plan when applying a reviewed update, without --diff, --explain, --check or --dry-run.",
           });
         if (!interactive && !yes)
           throw new ValidationError({
@@ -309,6 +312,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
           all,
           overwrite,
           merge: values.merge,
+          explain: values.explain,
           expectPlan,
           candidate: values.candidate,
           components,

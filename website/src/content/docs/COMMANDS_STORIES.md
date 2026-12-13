@@ -90,6 +90,23 @@ If package installation failed after the files and lockfile were saved, both sta
 
 Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.44.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
+<details>
+<summary>Explain the origin of an update (development build)</summary>
+
+With a [development build](/changelog/#development-build), run the following from the project directory. Replace the path with your checkout. The npm 0.44.0 release does not support `--explain`.
+
+```bash frame=none wrap
+node /path/to/regpick/bin/regpick.js update --explain
+```
+
+The preview labels each checked component as current or pending and lists its registry adapter, plugin versions and API versions. A file transform reports whether it changed its input. A resource plugin lists the JSON pointers and CSS variables it resolved. A target can already be current. Check the planned actions below the explanation to see which files would change.
+
+The explanation uses shadcn namespaces or short registry identifiers. Treat the output as local project information. Add `--diff` for patches or `--check` to exit with code 1 on pending updates. With `--json`, the regular preview contains `provenance` and may include private source locations.
+
+Even with `--yes`, this command only previews the update. Omit all preview flags, including `--explain`, when applying a reviewed plan with `--expect-plan`.
+
+</details>
+
 See what would change without applying it. Leave out `button` to check everything.
 
 ```bash frame=none wrap

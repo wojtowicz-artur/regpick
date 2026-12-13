@@ -384,3 +384,31 @@ it("reports resource origins for current and changed components without exportin
   ).toMatchObject({ ok: false, incomplete: [1, 2] });
   expect(comparePluginVersions([]).ok).toBe(false);
 });
+
+it("explains current and pending updates without applying or changing the JSON plan", async () => {
+  await apply(ready(await plan("add", "button", "card")).ref);
+  const snapshot = () => Promise.all([css, json, LOCKFILE_NAME].map(read));
+  const before = await snapshot();
+  const current = await cli("update", "--explain", "--offline");
+  expect(current.exitCode, current.stderr).toBe(0);
+  expect(current.stdout).toContain("2 components · 0 pending · 1 plugin");
+  expect(current.stdout).toMatch(/current +button/);
+  await changeRadius(12);
+  const pending = await cli("update", "--explain", "--yes", "--offline");
+  expect(pending.exitCode, pending.stderr).toBe(0);
+  expect(pending.stdout).toContain("2 components · 2 pending · 1 plugin");
+  expect(pending.stdout).toMatch(/pending +card/);
+  expect(pending.stdout).toContain("resource acme:radius@1 (API v2)");
+  expect(pending.stdout).toContain("theme.css :root --radius");
+  expect(pending.stdout).toContain("tokens.json /theme/radius");
+  expect(pending.stdout).not.toMatch(/registry\.json|12px/);
+  const plain = await cli("update", "--dry-run", "--offline", "--json");
+  const explained = await cli("update", "--explain", "--offline", "--json");
+  expect(explained.exitCode).toBe(0);
+  expect(JSON.parse(explained.stdout)).toEqual(JSON.parse(plain.stdout));
+  expect(pending.stdout).toContain(JSON.parse(plain.stdout).planId);
+  const check = await cli("update", "--explain", "--check", "--diff", "--offline");
+  expect(check.exitCode).toBe(1);
+  expect(check.stdout).toContain("12px");
+  expect(await snapshot()).toEqual(before);
+});

@@ -38,6 +38,7 @@ export type UpdateIntent = {
     registry?: string;
     exclude?: string[];
     merge?: boolean;
+    explain?: boolean;
     expectPlan?: string;
     candidate?: string;
   };
