@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { execa } from "execa";
 
 if (!process.argv[2]) throw new Error("Pass the installed shadcn package directory.");
@@ -231,6 +231,10 @@ try {
   await checkBuiltIn(config, true, ["alpha", "bravo"]);
   await checkBuiltIn(config, false, ["alpha", "bravo"]);
   await checkBuiltIn(config, false, ["bravo", "alpha"]);
+  // Exercise the author's build and the consumer review on the same CLI.
+  const demo = fileURLToPath(new URL("../examples/ci/shadcn-build.mjs", import.meta.url));
+  const result = await run(process.execPath, [demo, shadcn, dirname(dirname(regpick))]);
+  console.log(result.stdout);
   console.log(
     "Verified shadcn " +
       reference.version +

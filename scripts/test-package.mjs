@@ -116,6 +116,32 @@ async function installPackage() {
       { path: "ui/card.tsx", type: "registry:ui", content: 'import { cn } from "@/lib/utils"' },
     ],
   });
+  const catalog = path.join(consumer, "public", "r");
+  await mkdir(catalog, { recursive: true });
+  await writeJson(path.join(catalog, "registry.json"), {
+    name: "demo",
+    items: [{ name: "card", type: "registry:ui" }],
+  });
+  await writeJson(
+    path.join(catalog, "card.json"),
+    await readJson(path.join(consumer, "card.json")),
+  );
+  const buildOptions = [
+    "public/r",
+    "--format",
+    "shadcn",
+    "--registry",
+    "@demo",
+    "--select",
+    "card",
+  ];
+  const checked = JSON.parse(
+    (await execa(bin, ["validate", ...buildOptions, "--json"], { cwd: consumer })).stdout,
+  );
+  assert.equal(checked.build.checked, 1);
+  await execa(bin, ["pack", ...buildOptions], { cwd: consumer });
+  const candidate = await readFile(path.join(consumer, "release.json"));
+  assert.equal(checked.build.candidateId, createHash("sha256").update(candidate).digest("hex"));
   const before = await readdir(consumer);
   const schema = await execa(bin, ["validate", "card.json", "--format", "shadcn", "--json"], {
     cwd: consumer,
@@ -145,6 +171,9 @@ async function installPackage() {
     assert.equal(defineConfig({install:{overwritePolicy:"skip"}}).install.overwritePolicy, "skip");
     const {summarizeUpdate, summarizeProject, reviewTable}=await import("regpick/review");
     const client = createRegpick({ cwd });
+    const build = await client.validate("public/r",{format:"shadcn", registry:"@demo",components:["card"]});
+    assert.equal(build.status,"ok");
+    assert.equal(build.build.candidateId,"${checked.build.candidateId}");
     const check = summarizeUpdate(await client.planUpdate());
     assert.equal(check.outcome,"untracked");
     const combined = summarizeProject(await client.planUpdate(), await client.doctor());
@@ -182,6 +211,15 @@ async function installPackage() {
     reviewTable([{project:"app",owner:"UI",summary:summarizeUpdate(await client.planUpdate({registry:"@acme",candidate:"candidate.json"}))}]);
     const validation=await client.validate("card.json",{format:"shadcn"});
     if (validation.status !== "error") console.log(validation.schema);
+    const build=await client.validate("public/r",{format:"shadcn", registry:"@demo",components:["card"] as const});
+    if (build.status !== "error" && build.build) {
+      const digest: string|undefined = build.build.candidateId;
+      const count: number = build.build.total;
+      for(const issue of build.issues) if (issue.code === "missing_import") {
+        const roots: readonly string[] = issue.affected;
+        const name: string | undefined = issue.dependency;
+      }
+    }
     const status = await client.status();
     if (status.status !== "error") {
       const command: "status" = status.command;

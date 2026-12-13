@@ -94,6 +94,40 @@ Do not add this output or the raw diff to the shared summary. To replay
 the checker tests in the Regpick checkout after a build, run
 `node scripts/test-preview-types.mjs`.
 
+## Build one candidate for two projects
+
+With Regpick 0.37.0 or later, start in the registry project. Use a fresh
+output file for each CI run and stop on the first failure.
+
+```bash
+set -e
+npx shadcn@4.24.1 build --output public/r
+npx regpick validate public/r --format shadcn --registry @acme --json
+npx regpick pack public/r release.json --format shadcn --registry @acme
+```
+
+Compare `build.candidateId` with the SHA-256 of `release.json` and the
+`candidateId` returned by each consumer. Ship the exact bytes through your
+artifact store. The catalog contains source code. Keep access consistent with
+the registry. Never attach it to the shared review table.
+
+To replay [shadcn-build.mjs](shadcn-build.mjs) in a built Regpick checkout,
+install shadcn separately.
+
+```bash
+tools=$(mktemp -d)
+npm install --prefix "$tools" --no-audit --no-fund --ignore-scripts shadcn@4.24.1
+node examples/ci/shadcn-build.mjs "$tools/node_modules/shadcn"
+```
+
+The example builds a real shadcn registry in a temporary directory. The first
+proposal omits a dependency of `dialog`. The build succeeds, but installing
+`dialog` or `command` would leave a missing import. Regpick refuses to pack
+it. After the fix, Store can merge a size change while keeping its own color.
+Dashboard needs a conflict resolved when its separate `@shared/icon` registry
+changes. Both reviews use the same `release.json`. Its digest covers only the
+packed namespace. Consumer checks still need the other registries.
+
 ## Check a release before publication
 
 [review-projects.yml](review-projects.yml) demonstrates a matrix for
