@@ -6,6 +6,7 @@ export type ManifestRequest = {
   names?: readonly string[];
   retained?: ReadonlySet<string>;
   indexOnly?: boolean;
+  candidate?: { registry: string; items: ReadonlyMap<string, unknown> };
 };
 
 export class RegistryPort extends Context.Service<

@@ -100,6 +100,7 @@ export const prepareChanges = (
 export type Installation = {
   plan: ChangeSet;
   planId?: string;
+  candidateId?: string;
   bases: ComponentChange[];
   declarations: ReadonlyMap<string, string>;
   packages: DependencyPlan;
@@ -111,8 +112,9 @@ export function noChanges(
   reason: NonNullable<PreviewResult["reason"]>,
   skipped: string[] = [],
   bases: ComponentChange[] = [],
+  candidateId?: string,
 ) {
-  return { reason, skipped, bases };
+  return { reason, skipped, bases, candidateId };
 }
 
 export const planInstallation = (

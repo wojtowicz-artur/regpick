@@ -33,6 +33,8 @@ export type TrackingPlanOptions = {
 };
 
 export type UpdatePlanOptions = {
+  /** Local inline JSON artifact for the selected registry. Preview only. */
+  readonly candidate?: string;
   readonly registry?: string;
   readonly components?: readonly string[];
   readonly exclude?: readonly string[];

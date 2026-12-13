@@ -813,6 +813,9 @@
             "updates_available"
           ]
         },
+        "candidateId": {
+          "type": "string"
+        },
         "planId": {
           "type": "string"
         },

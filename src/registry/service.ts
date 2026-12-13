@@ -48,7 +48,12 @@ export const createRegistryService = (
               }),
           });
         }
-        const { raw, meta } = yield* load(source);
+        const { raw, meta } = request?.candidate
+          ? {
+              raw: { items: [...request.candidate.items.values()], source },
+              meta: { type: "candidate", originalSource: source },
+            }
+          : yield* load(source);
         const items = yield* Effect.forEach(
           raw.items,
           (entry) =>

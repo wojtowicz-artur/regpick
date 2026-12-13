@@ -101,6 +101,8 @@ const showPreview = (result: PreviewResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     for (const file of result.skipped) yield* prompt.log(`skip     ${file}`);
+    if (result.command === "update" && result.candidateId)
+      yield* prompt.info("Read-only registry candidate " + result.candidateId);
     if (result.reason) return yield* showNoChanges(result.reason);
     if (result.command === "update" && result.planId)
       yield* prompt.info("Plan ID " + result.planId);

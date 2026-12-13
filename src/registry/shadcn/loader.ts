@@ -35,6 +35,12 @@ export async function loadNamespacedRegistry(
   const scope = namespaceOf(source);
   const settings = await projectSettings(ctx);
   async function fetchItem(namespace: string, name: string) {
+    if (request.candidate?.registry === namespace) {
+      const replacement = request.candidate.items.get(name);
+      if (!replacement)
+        throw new Error("Missing " + namespace + "/" + name + " in the registry candidate.");
+      return replacement;
+    }
     const url = settings.location(namespace, name);
     try {
       return /^https?:/i.test(url) ? await ctx.http.getJson(url) : await readDocument(ctx, url);

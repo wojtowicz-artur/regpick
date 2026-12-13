@@ -22,6 +22,7 @@ const options = {
   from: { type: "string" },
   merge: { type: "boolean" },
   "expect-plan": { type: "string" },
+  candidate: { type: "string" },
   registry: { type: "string" },
   exclude: { type: "string", multiple: true },
   select: { type: "string" },
@@ -58,6 +59,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
     "portable",
     "merge",
     "expect-plan",
+    "candidate",
     "cache",
     "offline",
     "dry-run",
@@ -223,6 +225,10 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
         throw new ValidationError({ message: "Expected component names for --exclude." });
       const exclude = [...new Set(values.exclude?.flatMap(parseSelectedNames))];
       validateUpdateSelection(components, exclude, values);
+      if (values.candidate && (!preview.dryRun || !values.registry))
+        throw new ValidationError({
+          message: "Use --candidate with --registry and a read-only --diff, --check or --dry-run.",
+        });
       const expectPlan = values["expect-plan"];
       if (expectPlan !== undefined) {
         if (!/^[a-f0-9]{64}$/.test(expectPlan))
@@ -249,6 +255,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
           overwrite,
           merge: values.merge,
           expectPlan,
+          candidate: values.candidate,
           components,
           registry: values.registry,
           exclude,

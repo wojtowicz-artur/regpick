@@ -4,7 +4,7 @@ import { RegistryError, ValidationError, UserCancelled } from "@/core/errors.js"
 import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
 import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
 import type { RegpickLockfile, UpdateIntent } from "@/domain/models/index.js";
-import { installedNameMatches } from "@/domain/namespaces.js";
+import { componentsSource, namespacePattern, installedNameMatches } from "@/domain/namespaces.js";
 import { selectUpdateScope } from "@/domain/updateChanges.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
@@ -13,6 +13,7 @@ import { RegistryPort } from "@/registry/port.js";
 import { noChanges, planInstallation, prepareChanges } from "../changes.js";
 import { mergeUpdates } from "../merge.js";
 import { updatePlanId, changedPlan } from "./approval.js";
+import { readCandidate } from "./candidate.js";
 import { reviewUpdateConflicts } from "./conflicts.js";
 
 const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) =>
@@ -23,6 +24,21 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
     const selectedRoots: ComponentChange[] = [];
     const bySource = indexComponents(lockfile, flags.cwd);
     const groups = yield* selectUpdateRoots(lockfile, flags, config.registry.sources);
+    if (
+      flags.candidate &&
+      (!flags.dryRun ||
+        !flags.registry ||
+        groups.size !== 1 ||
+        (groups.has(componentsSource) && !namespacePattern.test(flags.registry)))
+    )
+      return yield* new ValidationError({
+        message:
+          "A candidate requires a preview scoped to one installed registry. Specify --registry.",
+      });
+    const candidate =
+      flags.candidate && flags.registry
+        ? yield* readCandidate(flags.cwd, flags.candidate, flags.registry)
+        : undefined;
     for (const [source, keys] of groups) {
       const installed = bySource(source);
       const excluded = (name: string) =>
@@ -31,6 +47,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       const manifest = yield* registry.loadManifest(source, {
         names: keys.map((key) => lockfile.components[key].name ?? key),
         retained,
+        candidate,
       });
       const items = new Map(manifest.items.map((item) => [item.name, item]));
       const roots = [];
@@ -58,7 +75,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       const names = new Set(roots.map((root) => root.name));
       selectedRoots.push(...changes.filter((change) => names.has(change.item.name)));
     }
-    return { candidates, selectedRoots };
+    return { candidates, selectedRoots, candidateId: candidate?.id };
   });
 
 export const planUpdate = ({ flags }: UpdateIntent) =>
@@ -71,11 +88,11 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
       return noChanges("no_components");
     }
 
-    const { candidates, selectedRoots } = yield* detectUpdates(previous, flags);
+    const { candidates, selectedRoots, candidateId } = yield* detectUpdates(previous, flags);
     const updates = candidates.filter((change) => change.changed);
     if (!updates.length) {
       if (flags.expectPlan) return yield* changedPlan();
-      return noChanges("no_updates", [], candidates);
+      return noChanges("no_updates", [], candidates, candidateId);
     }
 
     const prompt = yield* PromptPort;
@@ -100,6 +117,7 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
       approved = yield* reviewUpdateConflicts(candidates, roots, approved);
     if (!approved.some((change) => change.changed)) return noChanges("no_selection", [], approved);
     const pending = yield* planInstallation(flags.cwd, previous, approved);
+    if (candidateId) return { ...pending, candidateId };
     if (!flags.dryRun && !flags.expectPlan) return pending;
     const planId = yield* updatePlanId(flags, pending);
     if (flags.expectPlan) {

@@ -156,6 +156,22 @@ In a non-interactive terminal, approval still requires `--yes`. A matching ID
 never resolves a conflict. Treat it as an equality check and keep approval
 decisions in your review process.
 
+### Check an unpublished registry candidate on main
+
+```bash
+regpick update --registry @acme --candidate ./release.json --merge --check --json
+```
+
+Choose one installed registry. Supply one local JSON file containing an inline
+item, an array or an `items` catalog with complete file contents. A source
+index with paths alone cannot identify a reproducible release. Regpick checks
+the artifact in place of that registry. Other named dependencies still use
+their own configured endpoints. Use `--offline` to restrict network access.
+
+The read-only result contains the SHA-256 `candidateId` for comparing reports.
+It cannot approve installation. Once published, preview the tracked registry
+again for an actionable `planId`.
+
 ## Select updates
 
 ```bash

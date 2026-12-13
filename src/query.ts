@@ -34,6 +34,7 @@ const tracking = S.Struct({
 });
 const removal = S.Struct({ registry: S.optional(name), components: names });
 const update = S.Struct({
+  candidate: S.optional(name),
   registry: S.optional(name),
   components: S.optional(names),
   exclude: S.optional(S.Array(name)),
