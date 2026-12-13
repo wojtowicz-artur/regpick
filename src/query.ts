@@ -21,7 +21,11 @@ const name = S.NonEmptyString.check(S.isTrimmed());
 const names = S.NonEmptyArray(name);
 const validation = S.Struct({
   registry: name,
-  options: S.Struct({ format: S.optional(S.Literal("shadcn")) }),
+  options: S.Struct({
+    format: S.optional(S.Literal("shadcn")),
+    registry: S.optional(name),
+    components: S.optional(names),
+  }),
 });
 const preview = {
   portable: S.optional(S.Boolean),
@@ -65,7 +69,11 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
       return { command, source: input === undefined ? undefined : parse(name, input), flags };
     case "validate": {
       const { registry, options } = parse(validation, input);
-      return { command, source: registry, flags: { ...flags, format: options.format } };
+      if ((options.registry || options.components) && !options.format)
+        throw new ValidationError({
+          message: "Specify format shadcn to select a build namespace or components.",
+        });
+      return { command, source: registry, flags: { ...flags, ...options } };
     }
     case "add": {
       const { registry, components, diff, overwrite, portable } = parse(add, input);

@@ -44,12 +44,23 @@ For a reviewed plan, repeat the selection and options with --expect-plan <id> in
     "Inspect or clear private cache entries for this project. Clearing private merge bases can prevent future merges.",
   ],
   validate: [
-    ["validate <file.json> --format shadcn", "validate <registry-name-or-url>"],
-    "Use --format shadcn for local schema validation. The default checks installing all items together.",
+    [
+      "validate <directory> --format shadcn [--registry @namespace] [--select a,b]",
+      "validate <file.json> --format shadcn",
+      "validate <registry-name-or-url>",
+    ],
+    `After shadcn build, check each item with its declared local dependencies.
+  regpick validate public/r --format shadcn --registry @acme --json
+A single JSON file gets a schema check only. Without --format the entire registry is checked together.`,
   ],
   pack: [
-    ["pack <directory> [manifest.json]"],
-    "Build a registry manifest from a source directory.",
+    [
+      "pack <directory> [release.json] --format shadcn [--registry @namespace] [--select a,b]",
+      "pack <directory> [manifest.json]",
+    ],
+    `Pack the checked output of shadcn build for review with update --candidate.
+  regpick pack public/r release.json --format shadcn --registry @acme
+Without --format, build a registry manifest from TS and TSX source files.`,
   ],
 };
 
@@ -57,9 +68,9 @@ const options: Record<OptionName, string> = {
   cwd: "--cwd=<path>           Select the project directory",
   force: "--force                Replace an existing config or manifest",
   all: "--all                  Select all items",
-  select: "--select=a,b,c         Select explicit names for add",
+  select: "--select=a,b,c         Choose items with their registry dependencies",
   components: "--components=a,b,c     Alias for --select",
-  registry: "--registry=<source>    Limit the selection to an alias, path or registry URL",
+  registry: "--registry=<source>    Select a registry or name a shadcn build namespace",
   exclude: "--exclude=a,b,c        Keep installed versions of selected components (repeatable)",
   overwrite: "--overwrite            Replace conflicting files even when configured to skip",
   from: "--from=<commit>        Verify files at the original installation commit",
@@ -69,7 +80,7 @@ const options: Record<OptionName, string> = {
   candidate: "--candidate=<file>     Preview a local registry release with --registry",
   "expect-plan": "--expect-plan=<id>     Apply only the reviewed update. Still requires approval.",
   merge: "--merge                Merge independent edits (implies --save-base)",
-  format: "--format=shadcn        Check a local registry or registry item against its schema",
+  format: "--format=shadcn        Use a local shadcn document or build directory",
   cache: "--cache                Cache registry responses and revalidate stale entries",
   offline: "--offline              Use local or cached data and skip package installs",
   "dry-run": "--dry-run              Preview without changing the project",

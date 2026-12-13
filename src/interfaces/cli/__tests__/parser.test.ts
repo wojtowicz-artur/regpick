@@ -27,6 +27,36 @@ describe("CLI arguments", () => {
     });
   });
 
+  it("keeps local shadcn build commands distinct from source manifests and online checks", () => {
+    const flags = ["--format", "shadcn", "--registry", "@team"];
+    expect(parseCliArgs(["pack", "public/r", ...flags])).toMatchObject({
+      command: "pack",
+      source: "public/r",
+      output: "release.json",
+      flags: { format: "shadcn", registry: "@team" },
+    });
+    expect(parseCliArgs(["validate", "public/r", ...flags, "--json"])).toMatchObject({
+      command: "validate",
+      flags: { format: "shadcn", registry: "@team", offline: true, json: true },
+    });
+    expect(parseCliArgs(["pack", "src"])).toMatchObject({
+      output: path.join("src", "registry.json"),
+    });
+    for (const args of [
+      ["pack", "r", "--select", "foo"],
+      ["validate", "r", "--select", "foo"],
+      ["validate", "r", "--format", "shadcn", "--select", ","],
+      ["pack", "r", "--format", "other"],
+      ["pack", "r", "--registry", "@test"],
+      ["pack", "r", ...flags, "--json"],
+      ["pack", "r", "--format", "shadcn", "--registry", "name"],
+      ["validate", "r", ...flags, "--cache"],
+      ["validate", "r", "--registry", "@test"],
+      ["validate", "r", "--format", "shadcn", "--registry", "@test/card"],
+    ])
+      expect(() => parseCliArgs(args)).toThrow(ValidationError);
+  });
+
   it("only lets the terminal supply omitted selections and install confirmations", () => {
     expect(parseCliArgs(["add", "ui"], true)).toMatchObject({ command: "add" });
     expect(() => parseCliArgs(["add", "ui", "--yes"], false)).toThrow(/--all/);

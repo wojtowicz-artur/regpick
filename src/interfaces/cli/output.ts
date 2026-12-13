@@ -164,6 +164,18 @@ function describeMissingDependency(name: string, component: string) {
 
 function describeRegistryIssue(issue: RegistryIssue) {
   switch (issue.code) {
+    case "missing_import":
+    case "ambiguous_import":
+    case "invalid_module":
+    case "invalid_build":
+    case "unsupported_item":
+    case "build_conflict": {
+      const where = issue.file ? " (" + issue.file + ")" : "";
+      const specifier = issue.specifier ? "Import " + JSON.stringify(issue.specifier) + ". " : "";
+      const dependents = issue.affected.filter((name) => name !== issue.component);
+      const affected = dependents.length ? " Also affects " + dependents.join(", ") + "." : "";
+      return issue.component + where + ": " + specifier + issue.message + affected;
+    }
     case "schema_violation":
       return issue.path + " " + issue.message;
     case "invalid_name":
@@ -290,7 +302,43 @@ const showResult = (result: CommandResult) =>
           `Checked ${result.source} (${countLabel(result.componentCount, "component")}, ${countLabel(result.fileCount, "file")})`,
         );
         for (const issue of result.issues) yield* prompt.warn(describeRegistryIssue(issue));
-        if (result.format === "shadcn") {
+        if (result.build) {
+          const {
+            registry,
+            total,
+            checked,
+            blocked,
+            externalDependencies,
+            externalImports,
+            candidateId,
+          } = result.build;
+          if (checked < total)
+            yield* prompt.info(
+              "Selected " + checked + " of " + total + " registry items including dependencies.",
+            );
+          yield* prompt.info(
+            "Standalone checks for " +
+              registry +
+              ": " +
+              (checked - blocked.length) +
+              " of " +
+              checked +
+              " passed in the default src/ layout.",
+          );
+          if (externalDependencies.length)
+            yield* prompt.info(
+              "External dependencies not checked: " + externalDependencies.join(", "),
+            );
+          for (const ref of externalImports)
+            yield* prompt.info(
+              "Check external import " +
+                JSON.stringify(ref.specifier) +
+                " in " +
+                ref.file +
+                " in a consumer.",
+            );
+          if (candidateId) yield* prompt.success("Candidate SHA-256: " + candidateId);
+        } else if (result.format === "shadcn") {
           yield* prompt.info(
             "Checked the shadcn " +
               result.schema +

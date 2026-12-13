@@ -2,7 +2,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
-import { isQualified } from "@/domain/namespaces.js";
+import { isQualified, namespacePattern } from "@/domain/namespaces.js";
 import { parseSelectedNames, validateUpdateSelection } from "@/domain/selection.js";
 
 const options = {
@@ -53,9 +53,9 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
   track: ["portable", "from", "dry-run", "diff", "json", "yes", "offline", "cache"],
   init: ["yes", "force"],
   list: ["cache", "offline", "json"],
-  validate: ["cache", "offline", "format", "json"],
+  validate: ["cache", "offline", "format", "registry", "select", "components", "json"],
   remove: ["registry", "yes", "dry-run", "json"],
-  pack: ["force"],
+  pack: ["force", "format", "registry", "select", "components"],
   update: [
     "save-base",
     "portable",
@@ -115,6 +115,24 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     throw new ValidationError({
       message: "Choose --cache for online use or --offline for cached reads.",
     });
+  if (
+    (command === "pack" || command === "validate") &&
+    values.registry &&
+    (values.format !== "shadcn" || !namespacePattern.test(values.registry))
+  )
+    throw new ValidationError({
+      message: "Use --registry @namespace with a built directory and --format shadcn.",
+    });
+  let selection: string[] | undefined;
+  if ((command === "pack" || command === "validate") && (values.select || values.components)) {
+    selection = [
+      ...new Set([...parseSelectedNames(values.select), ...parseSelectedNames(values.components)]),
+    ];
+    if (values.format !== "shadcn" || !selection.length)
+      throw new ValidationError({
+        message: "Use --select name[,name] with a built directory and --format shadcn.",
+      });
+  }
   const network = { cache: values.cache, offline: values.offline };
   const preview = {
     ...network,
@@ -159,10 +177,20 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
       if (values.format !== undefined) {
         if (values.format !== "shadcn" || values.cache)
           throw new ValidationError({
-            message:
-              "Use validate <file.json> --format shadcn for local schema checks without --cache.",
+            message: "Use validate <file.json|directory> --format shadcn without --cache.",
           });
-        return { command, source, flags: { cwd, json, format: "shadcn", offline: true } };
+        return {
+          command,
+          source,
+          flags: {
+            cwd,
+            json,
+            format: "shadcn",
+            components: selection,
+            registry: values.registry,
+            offline: true,
+          },
+        };
       }
       return { command, source, flags: { cwd, json, ...network } };
     case "track": {
@@ -215,6 +243,18 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     case "pack":
       if (!source || rest.length > 1)
         throw new ValidationError({ message: "Expected pack <directory> [manifest.json]." });
+      if (values.format !== undefined) {
+        if (values.format !== "shadcn")
+          throw new ValidationError({
+            message: "Use pack <directory> [release.json] --format shadcn.",
+          });
+        return {
+          command,
+          source,
+          output: rest[0] ?? "release.json",
+          flags: { cwd, force, format: "shadcn", components: selection, registry: values.registry },
+        };
+      }
       return {
         command,
         source,

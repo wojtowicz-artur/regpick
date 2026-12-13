@@ -90,7 +90,24 @@ export type PlannedComponent = {
   };
 };
 
+export type BuildIssue = {
+  readonly code:
+    | "invalid_build"
+    | "unsupported_item"
+    | "missing_import"
+    | "ambiguous_import"
+    | "invalid_module"
+    | "build_conflict";
+  readonly component: string;
+  readonly message: string;
+  readonly file?: string;
+  readonly specifier?: string;
+  readonly dependency?: string;
+  readonly affected: globalThis.ReadonlyArray<string>;
+};
+
 export type RegistryIssue =
+  | BuildIssue
   | { readonly code: "schema_violation"; readonly path: string; readonly message: string }
   | {
       readonly code: "missing_registry_dependency";
@@ -206,6 +223,19 @@ export type RegpickResult =
       readonly command: "validate";
       readonly format?: "shadcn";
       readonly schema?: "registry" | "registry-item";
+      readonly build?: {
+        readonly registry: string;
+        readonly total: number;
+        readonly checked: number;
+        readonly blocked: globalThis.ReadonlyArray<string>;
+        readonly externalDependencies: globalThis.ReadonlyArray<string>;
+        readonly externalImports: globalThis.ReadonlyArray<{
+          readonly component: string;
+          readonly file: string;
+          readonly specifier: string;
+        }>;
+        readonly candidateId?: string;
+      };
       readonly status: "ok" | "issues_found";
       readonly source: string;
       readonly componentCount: number;

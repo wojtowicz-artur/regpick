@@ -33,7 +33,7 @@ function resolveTarget(file: RegistryFile, layout: ShadcnLayout) {
   return path.posix.join(layout.directory(group), path.posix.basename(file.path!));
 }
 
-function rewrite(
+export function rewriteImport(
   specifier: string,
   { aliases }: ShadcnLayout,
   aliasCn: boolean,
@@ -60,7 +60,7 @@ function rewrite(
   return specifier;
 }
 
-function prepareFile(file: RegistryFile, layout: ShadcnLayout) {
+export function prepareFile(file: RegistryFile, layout: ShadcnLayout) {
   if (!file.path || !safeRelative(file.path) || typeof file.content !== "string" || file.url)
     throw new Error(
       "Expected an inline file with path and content. Use a built registry item, not the registry index.",
@@ -71,6 +71,14 @@ function prepareFile(file: RegistryFile, layout: ShadcnLayout) {
   )
     throw new Error("Unsupported shadcn configuration target " + target + ".");
   return { ...file, target, content: file.content };
+}
+
+export function shorthandGroup(name: string, layout: ShadcnLayout, targets: ReadonlySet<string>) {
+  const prefix = layout.directory("ui") + "/" + name;
+  const sibling =
+    layout.aliases.ui === layout.aliases.components + "/ui" &&
+    [".tsx", ".ts", ".jsx", ".js"].some((extension) => targets.has(prefix + extension));
+  return sibling ? "ui" : "components";
 }
 
 function withinItem<T>(item: RegistryItem, action: () => T) {
@@ -108,11 +116,7 @@ export function transformFiles(
         // Preserve the choice on selective updates. A later installation
         // or a different selection must not silently change the import.
         const current = saved && Object.hasOwn(saved, name) ? saved[name] : undefined;
-        const prefix = layout.directory("ui") + "/" + name;
-        const sibling =
-          layout.aliases.ui === layout.aliases.components + "/ui" &&
-          [".tsx", ".ts", ".jsx", ".js"].some((extension) => targets.has(prefix + extension));
-        const key = current ?? (sibling ? "ui" : "components");
+        const key = current ?? shorthandGroup(name, layout, targets);
         chosen.set(name, key);
         return key;
       };
@@ -128,7 +132,9 @@ export function transformFiles(
         const source = file.content.slice(directive?.length ?? 0);
         const imports = moduleSpecifiers(source, target);
         const render = (aliasCn: boolean) =>
-          rewriteSpecifiers(source, imports, (value) => rewrite(value, layout, aliasCn, shorthand));
+          rewriteSpecifiers(source, imports, (value) =>
+            rewriteImport(value, layout, aliasCn, shorthand),
+          );
         const content = render(builtIn && !declaredCn);
         // Generate the old form from registry syntax, never by replacing
         // strings in the installed file or reversing an alias.

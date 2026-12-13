@@ -6,13 +6,21 @@ import type { ValidateIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 
 // Deliberately skip registry adapters, plugins and executable project config.
-export const validateRegistryFormat = ({ source, flags: { cwd } }: ValidateIntent) =>
+export const validateRegistryFormat = (intent: ValidateIntent) =>
   Effect.gen(function* () {
-    if (
-      !source.endsWith(".json") ||
-      /^[a-z][\w+.-]*:\/\//i.test(source) ||
-      /^[/\\]{2}/.test(source)
-    )
+    const {
+      source,
+      flags: { cwd, registry },
+    } = intent;
+    if (!source.endsWith(".json")) {
+      const { inspectBuild } = yield* Effect.promise(() => import("./shadcnBuild.js"));
+      return (yield* inspectBuild(intent)).result;
+    }
+    if (registry || intent.flags.components)
+      return yield* new ValidationError({
+        message: "Use a build directory for --registry or --select.",
+      });
+    if (/^[a-z][\w+.-]*:\/\//i.test(source) || /^[/\\]{2}/.test(source))
       return yield* new ValidationError({
         message: "Expected a local JSON file for --format shadcn.",
       });

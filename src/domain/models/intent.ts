@@ -63,9 +63,10 @@ export type ListIntent = {
   flags: RegistryFlags;
 };
 
+type BuildFlags = { format?: "shadcn"; registry?: string; components?: readonly string[] };
 export type ValidateIntent = {
   source: string;
-  flags: RegistryFlags & { format?: "shadcn" };
+  flags: RegistryFlags & BuildFlags;
 };
 
 export type CacheIntent = {
@@ -76,7 +77,7 @@ export type CacheIntent = {
 export type PackIntent = {
   source: string;
   output: string;
-  flags: { cwd: string; force?: boolean };
+  flags: { cwd: string; force?: boolean } & BuildFlags;
 };
 
 export type CommandIntent =

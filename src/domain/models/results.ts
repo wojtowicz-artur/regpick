@@ -137,7 +137,26 @@ export const update = S.Struct({
 });
 export type PreviewResult = typeof add.Type | typeof update.Type;
 
+const buildIssue = S.Struct({
+  code: S.Literals([
+    "invalid_build",
+    "unsupported_item",
+    "missing_import",
+    "ambiguous_import",
+    "invalid_module",
+    "build_conflict",
+  ]),
+  component: text,
+  message: text,
+  file: S.optionalKey(text),
+  specifier: S.optionalKey(text),
+  dependency: S.optionalKey(text),
+  affected: S.Array(text),
+}).annotate({ identifier: "BuildIssue" });
+export type BuildIssue = typeof buildIssue.Type;
+
 const registryIssue = S.Union([
+  buildIssue,
   S.Struct({ code: S.Literal("schema_violation"), path: text, message: text }),
   S.Struct({ code: S.Literal("missing_registry_dependency"), component: text, dependency: text }),
   S.Struct({ code: S.Literals(["dependency_cycle", "invalid_target"]), message: text }),
@@ -151,6 +170,17 @@ export const validation = S.Struct({
   command: S.Literal("validate"),
   format: S.optionalKey(S.Literal("shadcn")),
   schema: S.optionalKey(S.Literals(["registry", "registry-item"])),
+  build: S.optionalKey(
+    S.Struct({
+      registry: text,
+      total: count,
+      checked: count,
+      blocked: S.Array(text),
+      externalDependencies: S.Array(text),
+      externalImports: S.Array(S.Struct({ component: text, file: text, specifier: text })),
+      candidateId: S.optionalKey(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))),
+    }),
+  ),
   status: findings,
   source: text,
   componentCount: count,

@@ -142,6 +142,15 @@ export function commandProgram(
         ),
       );
     case "pack":
+      if (intent.flags.format === "shadcn")
+        return withWriteServices(
+          cwd,
+          Effect.gen(function* () {
+            yield* assertNoPendingOperation(cwd);
+            const { packBuild } = yield* Effect.promise(() => import("./workflows/shadcnBuild.js"));
+            yield* packBuild(intent);
+          }),
+        );
       return withWriteServices(cwd, Effect.andThen(recoverPending(cwd), packWorkflow(intent)));
     case "list":
       return listWorkflow(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));

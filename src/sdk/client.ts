@@ -54,7 +54,11 @@ export interface RegpickClient {
   list(registry?: string): Promise<RegpickResponse<"list">>;
   validate(
     registry: string,
-    options?: { readonly format?: "shadcn" },
+    options?: {
+      readonly format?: "shadcn";
+      readonly registry?: string;
+      readonly components?: readonly string[];
+    },
   ): Promise<RegpickResponse<"validate">>;
   status(): Promise<RegpickResponse<"status">>;
   doctor(): Promise<RegpickResponse<"doctor">>;

@@ -454,8 +454,55 @@
       ],
       "additionalProperties": false
     },
+    "BuildIssue": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "invalid_build",
+            "unsupported_item",
+            "missing_import",
+            "ambiguous_import",
+            "invalid_module",
+            "build_conflict"
+          ]
+        },
+        "component": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "specifier": {
+          "type": "string"
+        },
+        "dependency": {
+          "type": "string"
+        },
+        "affected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "code",
+        "component",
+        "message",
+        "affected"
+      ],
+      "additionalProperties": false
+    },
     "RegistryIssue": {
       "anyOf": [
+        {
+          "$ref": "#/$defs/BuildIssue"
+        },
         {
           "type": "object",
           "properties": {
@@ -1200,6 +1247,71 @@
             "registry",
             "registry-item"
           ]
+        },
+        "build": {
+          "type": "object",
+          "properties": {
+            "registry": {
+              "type": "string"
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "checked": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "blocked": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "externalDependencies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "externalImports": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "component": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string"
+                  },
+                  "specifier": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "component",
+                  "file",
+                  "specifier"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "candidateId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "registry",
+            "total",
+            "checked",
+            "blocked",
+            "externalDependencies",
+            "externalImports"
+          ],
+          "additionalProperties": false
         },
         "status": {
           "type": "string",

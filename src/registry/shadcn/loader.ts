@@ -6,14 +6,7 @@ import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
 import type { ManifestRequest } from "../port.js";
 import { object, projectSettings, readDocument } from "./config.js";
 import { transformFiles } from "./transform.js";
-
-function qualified(name: string, scope?: string) {
-  if (isQualified(name)) return name;
-  if (scope && itemPattern.test(name)) return scope + "/" + name;
-  throw new Error(
-    "Specify a component name or @namespace/name. Direct or parameterized registry dependencies are unsupported.",
-  );
-}
+import { installableItem, qualified } from "./item.js";
 
 async function decode(raw: unknown, name: string) {
   if (!object(raw) || raw.name !== name.split("/")[1] || typeof raw.type !== "string")
@@ -88,42 +81,7 @@ export async function loadNamespacedRegistry(
         const [namespace, itemName] = name.split("/");
         const raw = await fetchItem(namespace, itemName);
         const item = await decode(raw, name);
-        if (!layout) return item;
-        const unsupported = item.sourceMeta.unsupported;
-        if (unsupported?.length)
-          throw new Error(
-            "Unsupported registry operations for " +
-              name +
-              ": " +
-              unsupported.join(", ") +
-              ". Regpick cannot apply the complete item. No files written.",
-          );
-        if (
-          ![
-            "registry:ui",
-            "registry:component",
-            "registry:lib",
-            "registry:hook",
-            "registry:block",
-            "registry:page",
-            "registry:file",
-            "registry:item",
-          ].includes(item.type)
-        )
-          throw new Error("Unsupported shadcn item type " + item.type + " in " + name + ".");
-        try {
-          return {
-            ...item,
-            registryDependencies: item.registryDependencies.map((dep) => qualified(dep, "@shadcn")),
-          };
-        } catch (error) {
-          throw new Error(
-            "Cannot plan " +
-              name +
-              ". " +
-              (error instanceof Error ? error.message : "Check its files."),
-          );
-        }
+        return layout ? installableItem(item) : item;
       }),
     );
     for (const item of results) {

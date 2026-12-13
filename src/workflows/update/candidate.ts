@@ -3,7 +3,8 @@ import { Effect } from "effect";
 import { RegistryError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { parseManifest } from "@/registry/adapters/manifest.js";
+import { readManifest } from "@/registry/adapters/manifest.js";
+import { decodeUtf8, parseJsonText } from "@/core/text.js";
 
 // A candidate is one complete, self-contained publication artifact. References
 // would let an unrelated endpoint supply different bytes under the same ID.
@@ -17,10 +18,26 @@ export const readCandidate = (cwd: string, input: string, registry: string) =>
     if (!target.exists || !target.regular)
       return yield* new ValidationError({ message: "Expected a regular local --candidate file." });
     const bytes = yield* fs.readFile(target.resolved);
-    const raw = yield* Effect.try({
-      try: () => parseManifest(bytes, input),
+    const { raw, scope } = yield* Effect.try({
+      try: () => {
+        const document = parseJsonText(decodeUtf8(bytes));
+        return {
+          raw: readManifest(document, input),
+          scope:
+            document &&
+            typeof document === "object" &&
+            "items" in document &&
+            "regpickRegistry" in document
+              ? document.regpickRegistry
+              : undefined,
+        };
+      },
       catch: () => new RegistryError({ message: "Expected a valid JSON registry candidate." }),
     });
+    if (scope !== undefined && scope !== registry)
+      return yield* new RegistryError({
+        message: "The packed shadcn build targets a different registry. Check --registry.",
+      });
     const items = new Map<string, unknown>();
     for (const item of raw.items) {
       if (
