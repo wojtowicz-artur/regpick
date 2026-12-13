@@ -1,6 +1,8 @@
 // Exercise a consumer install outside the checkout so undeclared imports and
 // missing files cannot be satisfied by the development tree.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { parseArgs } from "node:util";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,8 +14,10 @@ const lockfiles = {
   yarn: "yarn.lock",
   bun: "bun.lock",
 };
-const args = process.argv.slice(2);
-const managers = args.filter((arg) => arg !== "--examples");
+const { values, positionals: managers } = parseArgs({
+  allowPositionals: true,
+  options: { examples: { type: "boolean" }, archive: { type: "string" } },
+});
 if (!managers.length) managers.push("npm");
 const temp = await mkdtemp(path.join(tmpdir(), "regpick package "));
 const consumer = path.join(temp, "consumer");
@@ -23,22 +27,33 @@ const writeJson = (file, value) => writeFile(file, JSON.stringify(value));
 
 async function installPackage() {
   await mkdir(consumer);
-  await execa("npm", ["pack", "--ignore-scripts", "--pack-destination", temp]);
-  const archives = (await readdir(temp)).filter((name) => name.endsWith(".tgz"));
-  assert.equal(archives.length, 1);
+  const expected = await readJson("package.json");
+  let archive;
+  if (values.archive) {
+    archive = path.resolve(values.archive);
+    const name = path.basename(archive);
+    assert.ok(name.startsWith("regpick-") && name.endsWith(".tgz"));
+    const hash = createHash("sha256")
+      .update(await readFile(archive))
+      .digest("hex");
+    assert.equal((await readFile(archive + ".sha256", "utf8")).trim(), hash + "  " + name);
+    expected.version = name.slice("regpick-".length, -4);
+  } else {
+    await execa("npm", ["pack", "--ignore-scripts", "--pack-destination", temp]);
+    const archives = (await readdir(temp)).filter((name) => name.endsWith(".tgz"));
+    assert.equal(archives.length, 1);
+    archive = path.join(temp, archives[0]);
+  }
   await writeJson(path.join(consumer, "package.json"), {
     name: "consumer",
     private: true,
     type: "module",
   });
-  await execa(
-    "npm",
-    ["install", "--no-audit", "--no-fund", "--ignore-scripts", path.join(temp, archives[0])],
-    { cwd: consumer },
-  );
+  await execa("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts", archive], {
+    cwd: consumer,
+  });
   const installed = path.join(consumer, "node_modules", "regpick");
   const pkg = await readJson(path.join(installed, "package.json"));
-  const expected = await readJson("package.json");
   assert.equal(pkg.name, expected.name);
   assert.equal(pkg.version, expected.version);
   assert.equal((await execa(bin, ["--version"], { cwd: consumer })).stdout, expected.version);
@@ -383,7 +398,7 @@ try {
   await testPortableRegistry();
   await testPackedImports();
   for (const manager of managers) await testManager(manager);
-  if (args.includes("--examples")) {
+  if (values.examples) {
     await testExamples("examples", [
       "examples/simple-utils-registry",
       "examples/complex-ui-registry",

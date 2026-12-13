@@ -344,6 +344,14 @@ The release command also runs `npm run test:package` with npm after setting
 the new version and before publishing. A failed installation, type check
 or CLI test stops the release.
 
+To share a test build, run `npm run pack:preview` on a clean commit. The
+script rebuilds the CLI and writes a private, versioned tarball and a SHA-256
+checksum under `dist-preview/`. Supply a different output directory with
+`npm run pack:preview -- ./artifacts`. It leaves the checkout version and Git
+tags unchanged. Check the actual archive with
+`npm run test:package -- --archive ./dist-preview/regpick-VERSION.tgz`,
+using the generated filename.
+
 The release workflow on `main` uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
 In the npm settings for `regpick`, authorize the GitHub Actions publisher
 `wojtowicz-artur/regpick`, workflow `release.yml`, with no environment.

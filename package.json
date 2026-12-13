@@ -67,6 +67,7 @@
     "test:integration": "vitest run src/__tests__/e2e",
     "benchmark:registry": "node scripts/benchmark-registry.mjs",
     "test:package": "node scripts/test-package.mjs",
+    "pack:preview": "node scripts/pack-preview.mjs",
     "release": "release-it",
     "start": "node ./dist/index.mjs",
     "dev": "tsx ./src/index.ts",
