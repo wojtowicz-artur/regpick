@@ -90,7 +90,23 @@ const patches = [["height", "Height"], ["padding", "Padding"]];
           ? "Both edits change the same line. Your px-" + size + " stays until you choose between it and px-4."
           : "Your px-" + size + " padding stays. The minimum height increases from 40 to 44 pixels.";
       };
-      this.onchange = render;
+      // Optional, local-only signals for a moderated walkthrough. No storage
+      // or network reporting. A guide click does not imply a CLI installation.
+      const milestones = new Set<string>();
+      const reached = (step: string) => {
+        if (milestones.has(step)) return;
+        milestones.add(step);
+        this.dispatchEvent(new CustomEvent("regpick-example", { bubbles: true, detail: { step } }));
+      };
+      const changed = new Set<string>();
+      this.onchange = (event) => {
+        if (!(event.target instanceof HTMLInputElement)) return;
+        render();
+        changed.add(event.target.name);
+        reached("started");
+        if (changed.has("local-padding") && changed.has("upstream")) reached("compared");
+      };
+      this.querySelector<HTMLAnchorElement>(".links a")!.onclick = () => reached("opened_guide");
       render();
     }
   }

@@ -1,0 +1,100 @@
+---
+title: Track an existing shadcn component
+description: Try the Regpick preview. Verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
+---
+
+Regpick can start tracking a component after you’ve customized it. Give it the Git commit that contains the original installation. It compares the transformed registry files with that commit and leaves your working files alone.
+
+:::note[Preview build]
+These commands use [0.35.0-preview.gecba51458076](/releases/regpick-0.35.0-preview.gecba51458076.tgz) from [commit ecba514](https://github.com/wojtowicz-artur/regpick/commit/ecba51458076e2d38d23dbf4b59ff03298e1e830). [Check the SHA-256](/releases/regpick-0.35.0-preview.gecba51458076.tgz.sha256). The [0.34.0 guide](/getting-started/) covers the stable archive. In 0.22.0 even preview flags can write files.
+:::
+
+## Install the preview
+
+Use a test branch in a TypeScript project with Git, React, shadcn and a `components.json` file. Regpick supports Node.js 20.12 and later. Use Node.js 24 to run both CLIs in this example.
+
+```bash frame=none wrap
+npm install --save-dev https://regpick.vercel.app/releases/regpick-0.35.0-preview.gecba51458076.tgz
+npx regpick --version
+```
+
+Check for `0.35.0-preview.gecba51458076`. The preview changes how `add --yes` handles existing files. It stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
+
+## Start with a shadcn install
+
+Save the <a href="/examples/original/regpick-button.json" download>original button</a> as `r/regpick-button.json` in your project. Use a project with no existing `regpick-button.tsx`.
+
+```bash frame=none wrap
+npx shadcn@4.24.1 add ./r/regpick-button.json
+```
+
+Commit the JSON file and installed button together before editing. In the new `regpick-button.tsx`, change `px-3` to `px-5`. Leave `minHeight` at 40.
+
+Add the `@demo` entry to `registries` in your current `components.json`. Keep your other settings and aliases.
+
+```json frame=none wrap
+{
+  "registries": {
+    "@demo": "./r/{name}.json"
+  }
+}
+```
+
+## Verify the original
+
+Here `HEAD` is the installation commit. For an older installation use its commit ID in both commands. If your files still match the registry exactly, you can omit `--from`.
+
+```bash frame=none wrap
+npx regpick track @demo/regpick-button --from HEAD --dry-run --json
+npx regpick track @demo/regpick-button --from HEAD
+```
+
+Look for `ready` and `evidence: "git"` before confirming. A missing or mismatched original gives `unverified` and blocks the whole group. For a remote registry, supply a mirror of the exact item version that was installed. A committed local manifest can be read from Git.
+
+Tracking records the hashes in `regpick.lock.json` and saves the registry originals in your user cache. It leaves source files, packages, CSS and environment settings alone. Run `npx regpick doctor` to inspect package requirements.
+
+## Review a candidate
+
+Save the <a href="/examples/height/regpick-button.json" download="next.json">height update</a> as `next.json`. Keep the original in `r/` for now.
+
+```bash frame=none wrap
+npx regpick update --registry @demo --candidate ./next.json --merge --check --json
+```
+
+Expect exit code 1 and `updates_available`. The file action is `merge`. The SHA-256 `candidateId` identifies this artifact across projects. A candidate is read-only. Other registries can still be contacted for dependencies. Add `--offline` to use only local or cached responses.
+
+## Apply a reviewed update
+
+Copy the contents of `next.json` into `r/regpick-button.json` to simulate publication. Review the live source.
+
+```bash frame=none wrap
+npx regpick update @demo/regpick-button --merge --diff
+```
+
+The proposed update keeps your padding and increases the minimum height to 44. Replace `REVIEWED_PLAN_ID` with the 64-character plan ID from this preview. Keep the same component selection and merge options.
+
+```bash frame=none wrap
+npx regpick update @demo/regpick-button --merge --expect-plan REVIEWED_PLAN_ID
+npx regpick update @demo/regpick-button --check
+```
+
+An input or operation change invalidates the plan. A matching ID still requires confirmation. In a script, supply `--yes` after review. A conflict blocks the update. For a narrow set of same-line JSX conflicts, `--merge --diff` shows a suggested button tag for manual review only. The CLI never applies a suggestion.
+
+## Share a review
+
+Use `--portable` on the first `track` or `add` for files you can share. For a component you already track, preview `update @demo/regpick-button --portable --diff` before applying `update @demo/regpick-button --portable`. This can also apply upstream changes.
+
+Review the **plain-text registry originals** and their licenses. Commit `.regpick/bases/` with `regpick.lock.json`. Add `/.regpick/bases/** -text` to `.gitattributes` to preserve the hashes. Run `doctor` to verify them. Cache cleanup keeps portable originals.
+
+The [GitHub Actions examples](https://github.com/wojtowicz-artur/regpick/tree/main/examples/ci) use `regpick/review` to share counts and outcomes across projects. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
+
+## Check a registry
+
+```bash frame=none wrap
+npx regpick validate ./r/regpick-button.json --format shadcn
+npx regpick add @demo/regpick-button --diff
+```
+
+The first command checks one local document against the bundled [shadcn JSON Schemas](https://github.com/shadcn-ui/ui/tree/a3ba5d44947e53034ac124f728e20b3b5b20e53f/apps/v4/public/schema). The second previews a real project installation. For a full registry with a `registry.json` index, use `list @demo` to browse and `validate @demo` to check installing all items together.
+
+Named registries use TypeScript path aliases, built JSON items and public HTTP(S) or local endpoints. Bare component dependencies resolve to `@shadcn`. A native catalog keeps its dependencies local. Global CSS, theme variables, fonts, environment changes, private headers and URL parameters are unsupported. Regpick stops before a partial install. Test imports and styling in your own application.

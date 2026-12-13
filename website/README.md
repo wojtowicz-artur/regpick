@@ -11,7 +11,17 @@ npm run dev
 
 - `npm run check` checks Astro components and TypeScript.
 - `npm run build` runs the type checker, generates the static site and Pagefind index, then verifies links, anchors and release checksums.
+- `npm run test:demo` installs the downloadable archives in temporary projects and replays the merge, conflict and tracking walkthroughs. Run after the build. Supply a local shadcn 4.24.1 installation with `npm run test:demo -- /path/to/node_modules/shadcn` to install the sample through the reference CLI, as CI does.
 - `npm run preview` serves the production build. Use it to test search, the package manager selector, copying commands and the demo on desktop and mobile.
+
+## Observe a walkthrough
+
+A moderated test can listen for the local `regpick-example` DOM event.
+Its only detail is `step`. The demo emits `started` at the first change,
+`compared` once the visitor has changed both padding and the upstream option,
+and `opened_guide` on a guide click. Each event fires at most once per page
+load. The component stores no identifiers and sends no analytics events.
+Measure CLI completion separately in the test project.
 
 ## Update the site
 

@@ -7,6 +7,8 @@ description: Find the Regpick command you need, preview changes and check what e
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
+The [preview guide](/preview/) covers the new `track` command, `--portable`, `--expect-plan`, `--candidate` and the change to `add --yes`. This reference describes the 0.34.0 archive.
+
 | Command | What it does |
 | --- | --- |
 | [`list`](#browse-a-registry) | Show what’s in a registry. |

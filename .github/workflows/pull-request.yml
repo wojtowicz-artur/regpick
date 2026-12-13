@@ -102,4 +102,6 @@ jobs:
       - run: npm ci --prefix website
       - run: npm run docs:build
       - name: Replay the update demo with the downloadable packages
-        run: npm run test:demo --prefix website
+        run: |
+          npm install --prefix "$RUNNER_TEMP/reference" --ignore-scripts --no-audit --no-fund shadcn@4.24.1
+          npm run test:demo --prefix website -- "$RUNNER_TEMP/reference/node_modules/shadcn"

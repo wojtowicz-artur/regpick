@@ -1,7 +1,6 @@
 ---
 import DefaultHero from "@astrojs/starlight/components/Hero.astro";
 import { Icon } from "@astrojs/starlight/components";
-import { version } from "../data/release";
 import RegistryStack from "./RegistryStack.astro";
 import Terminal from "./Terminal.astro";
 import Features from "./Features.astro";
@@ -27,8 +26,8 @@ const github = "https://github.com/wojtowicz-artur/regpick";
         <a class="primary" href="#update-demo">Try an update <Icon name="down-arrow" size="1.15rem" /></a>
         <a href="/getting-started/">Install Regpick</a>
       </div>
-      <a class="release" href="/changelog/">
-        What’s new in <span>v{version}</span>
+      <a class="release" href="/preview/">
+        Installed with shadcn? <span>Track your edits</span>
         <Icon name="right-arrow" size=".95rem" />
       </a>
     </section>

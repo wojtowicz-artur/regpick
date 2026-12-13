@@ -5,6 +5,8 @@ description: Write a registry.json file, check its components and package a fold
 
 A registry lists components and the files each one needs. Regpick reads shadcn-compatible manifests from disk or over HTTP.
 
+The [preview](/preview/#check-a-registry) can check the official shadcn JSON Schema separately from a Regpick installation plan. This guide describes the 0.34.0 archive.
+
 ## Supported registry sources
 
 | Source | Example |
@@ -13,7 +15,9 @@ A registry lists components and the files each one needs. Regpick reads shadcn-c
 | A JSON file | `./catalog/registry.json` |
 | An HTTP or HTTPS URL | `https://regpick.vercel.app/demo.json` |
 
-## Registry item structure (shadcn v2 compatible)
+<a id="registry-item-structure-shadcn-v2-compatible"></a>
+
+## Regpick registry item structure
 
 Save this as `catalog/registry.json`. The file contents are inline, so you can [validate it](#validate-before-publishing) as is.
 

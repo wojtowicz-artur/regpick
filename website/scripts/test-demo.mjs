@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { testTrack } from "./test-track.mjs";
 
 const exec = promisify(execFile);
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -80,6 +81,7 @@ async function testArchive(archive, root) {
   const result = JSON.parse(await run("update", "button", "--check", "--json"));
   assert.equal(result.reason, "no_updates");
   console.log("Verified merge, conflict and repeat check with " + archive);
+  if (archive.includes("-preview.")) await testTrack({ cli, root, dist, shadcn: process.argv[2] });
 }
 
 for (const archive of archives) {
