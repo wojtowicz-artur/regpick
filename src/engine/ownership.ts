@@ -29,10 +29,6 @@ export function ownershipConflict(index: ResourceIndex, locations: ReadonlyMap<s
     const resolved = locations.get(file.path);
     if (!resolved) return unresolved(file.path);
     for (const claims of [file.previous, file.next]) {
-      if (claims.length > 1)
-        return new ValidationError({
-          message: "Multiple registry files target the same path: " + file.path,
-        });
       for (const { owner: key } of claims) {
         const owner = owners.get(resolved);
         if (owner !== undefined && owner !== key)
@@ -41,6 +37,10 @@ export function ownershipConflict(index: ResourceIndex, locations: ReadonlyMap<s
           });
         owners.set(resolved, key);
       }
+      if (claims.length > 1)
+        return new ValidationError({
+          message: "Multiple registry files target the same path: " + file.path,
+        });
     }
     const collision = checkPath(resolved, file.path);
     if (collision) return collision;
