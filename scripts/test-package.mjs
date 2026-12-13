@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execa } from "execa";
@@ -231,8 +231,21 @@ async function installPackage() {
     import {createRegpick, defineConfig, type RegpickPlugin, type RegpickConfigInput, type RegpickResult, type RegpickResponse} from "regpick";
     import {openProject} from "regpick";
     import {openWriter} from "regpick/write";
-    import {defineSource, defineTransform} from "regpick/plugin";
-    defineConfig({install:{jsonTargets:["tokens.json"]},plugins:[
+    import {defineSource, defineTransform, defineResource, type ResourceDefinition, type ResourceClaim, type ResourceInput} from "regpick/plugin";
+    const resource:ResourceDefinition = defineResource({
+      name:"acme:radius",version:"1",
+      resolve({value,component}: ResourceInput): ResourceClaim[] {
+        return [
+          {kind:"json-property",path:"tokens.json",pointer:"/"+component,value},
+          {kind:"css-variable",path:"theme.css",selector:":root",name:"--radius",value:String(value)}
+        ];
+      }
+    });
+    const v2:2=resource.apiVersion;
+    // @ts-expect-error Definitions cannot create commands.
+    const unsafe:ResourceClaim={kind:"command",command:"run"};
+    defineConfig({install:{jsonTargets:["tokens.json"],cssTargets:["theme.css"]},plugins:[
+      resource,
       defineSource({name:"local",version:"1",scheme:"acme",load: async (id,ctx) => ctx.getText(id)}),
       defineTransform({name:"mark",version:"1",transform:({content,path})=>path.endsWith(".ts")?content:null})
     ]});
@@ -493,6 +506,33 @@ async function testJsonProperties() {
   console.log("Verified JSON null, sharing, lockfile v5 and byte-for-byte restoration.");
 }
 
+// Run the same external module and registry a consumer can copy from examples.
+async function testResourcePlugin() {
+  const cwd = path.join(consumer, "resource-plugin");
+  await cp("examples/resource-plugin", cwd, { recursive: true });
+  const read = (file) => readFile(path.join(cwd, file), "utf8");
+  const cli = (...args) => execa(bin, args, { cwd });
+  const json = await read("tokens.json");
+  const css = await read("theme.css");
+  await cli("validate", "./registry.json", "--offline");
+  await cli("add", "./registry.json", "button", "card", "--yes", "--offline");
+  assert.equal(JSON.parse(await read("tokens.json")).theme.radius, 8);
+  assert.match(await read("theme.css"), /--radius: 8px;/);
+  const registry = await readJson(path.join(cwd, "registry.json"));
+  for (const item of registry.items) item.resources[0].value = 12;
+  await writeJson(path.join(cwd, "registry.json"), registry);
+  const plan = JSON.parse((await cli("update", "--offline", "--diff", "--json")).stdout);
+  assert.equal(plan.jsonProperties[0].action, "replace");
+  assert.equal(plan.cssVariables[0].action, "replace");
+  await cli("update", "--offline", "--yes", "--expect-plan", plan.planId);
+  assert.equal(JSON.parse(await read("tokens.json")).theme.radius, 12);
+  assert.match(await read("theme.css"), /--radius: 12px;/);
+  await cli("remove", "card", "button", "--yes");
+  assert.equal(await read("tokens.json"), json);
+  assert.equal(await read("theme.css"), css);
+  console.log("Verified a v2 resource plugin across validation, add, approved update and removal.");
+}
+
 async function testManager(manager) {
   assert(Object.hasOwn(lockfiles, manager), `Unknown package manager: ${manager}`);
   const cwd = path.join(temp, manager);
@@ -685,6 +725,7 @@ try {
   await installPackage();
   await testProjectApi();
   await testJsonProperties();
+  await testResourcePlugin();
   await testPortableRegistry();
   await testPackedImports();
   for (const manager of managers) await testManager(manager);

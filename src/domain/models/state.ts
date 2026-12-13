@@ -1,6 +1,6 @@
 import { Schema as S } from "effect";
 import { jsonPropertyFields } from "../jsonProperties.js";
-import { validCssValue } from "../cssVariables.js";
+import { cssVariableFields } from "../cssVariables.js";
 import { shadcnImports, shadcnTransform } from "../namespaces.js";
 
 export const LOCKFILE_NAME = "regpick.lock.json";
@@ -31,9 +31,7 @@ const variable = S.Struct({
         !path.split("/").some((part) => !part || part === "." || part === ".."),
     ),
   ),
-  selector: S.Literals([":root", ".dark"]),
-  name: S.String.check(S.isPattern(/^--[a-zA-Z][\w-]*$/)),
-  value: S.String.check(S.makeFilter(validCssValue)),
+  ...cssVariableFields,
   managed: S.Boolean,
 });
 export type CssVariable = typeof variable.Type;

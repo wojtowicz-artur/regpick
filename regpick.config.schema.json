@@ -54,10 +54,19 @@
     "install": {
       "type": "object",
       "properties": {
+        "cssTargets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?!(?:.*\\/)?node_modules\\/)(?:[a-z0-9][a-z0-9_-]*\\/)*[a-z0-9][a-z0-9_-]*\\.css$"
+          },
+          "description": "Existing stylesheets where native resource definitions may manage CSS variables. Defaults to no files."
+        },
         "jsonTargets": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(?!(?:.*\\/)?(?:package|package-lock|npm-shrinkwrap|regpick[^/]*|components|tsconfig[^/]*|jsconfig[^/]*)\\.json$)(?!(?:.*\\/)?node_modules\\/)(?:[a-z0-9][a-z0-9_-]*\\/)*[a-z0-9][a-z0-9_-]*\\.json$"
           },
           "description": "Existing JSON data files where registry items may manage individual scalar properties. Defaults to no files."
         },

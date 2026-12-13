@@ -72,8 +72,11 @@ export function registryLayer(
           new DirectoryRegistryAdapter(),
         ],
         context,
-        !!history,
-        [shadcnIntegration],
+        {
+          historical: !!history,
+          integrations: [shadcnIntegration],
+          definitions: config.plugins.filter((plugin) => plugin.type === "resource"),
+        },
       );
     }),
   ).pipe(Layer.provideMerge(settings), Layer.provide(http));

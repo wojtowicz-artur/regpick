@@ -179,6 +179,7 @@ You can also use a top-level array or a single component with `files`.
 | `registryDependencies` | Native catalogs use names in the same registry. Named shadcn sources resolve bare names to `@shadcn` and support qualified names. Missing dependencies and cycles block installation and updates. |
 | `files` | Source files for the component. |
 | `jsonProperties` | [Shared JSON properties](#shared-json-properties) in native registries since 0.42.0. |
+| `resources` | [Project-defined resources](#project-defined-resources) in native registries. Development preview. |
 
 Each file needs a `path`. Without inline `content` or a remote `url`, Regpick reads the file relative to the manifest. Set `target` to specify where it goes in the project. You can also [link to a separate component manifest](/how_to/#split-a-registry-into-component-manifests).
 
@@ -192,6 +193,32 @@ Remote references resolve against the containing URL and must use HTTP or HTTPS.
 Use UTF-8. Invalid byte sequences stop installation or caching. A byte order mark is optional in JSON and preserved in source files.
 
 </details>
+
+## Project-defined resources
+
+**Development preview.** Upgrade every application and CI job before adding
+`resources` to a registry. Versions through 0.43.0 can ignore this field.
+
+```json
+{
+  "name": "button",
+  "files": [],
+  "resources": [{ "kind": "acme:radius", "value": 8 }]
+}
+```
+
+Put declarations on the component itself. A reference can rename the component.
+Each entry has exactly two fields. Use a lowercase `namespace:name` with letters,
+digits and hyphens. Both parts start with a letter. The namespaces `regpick`
+and `shadcn` are reserved. Supply a string, finite number, boolean or `null`.
+Remove the entry to release its requirements on update.
+
+The project chooses a [resource definition](/configuration_reference/#resource-definitions)
+for each kind. An unknown kind stops manifest loading. A manifest cannot select
+a plugin module. Regpick resolves all declarations during `validate`, including
+those in linked components. You can validate a registry before creating the
+consumer files. Installation checks each target against the project configuration.
+Named shadcn registries use their own format and reject these declarations.
 
 ## Shared JSON properties
 

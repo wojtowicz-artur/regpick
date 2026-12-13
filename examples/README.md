@@ -1,6 +1,9 @@
 # Przykładowe rejestry Regpick
 
-Oba rejestry działają lokalnie. Poniższe polecenia uruchom w katalogu głównym
+[Przykład wtyczki zasobów](resource-plugin/) pokazuje, jak wspólnie zmieniać
+wartość w JSON i zmienną CSS oraz jak wycofać te zmiany.
+
+Oba poniższe rejestry działają lokalnie. Polecenia uruchom w katalogu głównym
 repozytorium po `npm ci` i `npm run build`. Korzystają z bieżącej wersji kodu.
 
 ## Sprawdź rejestr i plan instalacji

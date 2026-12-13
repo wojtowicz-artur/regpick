@@ -1,0 +1,62 @@
+import { Effect, Schema as S } from "effect";
+import { RegistryError } from "@/core/errors.js";
+import { cssTarget, cssVariableFields } from "@/domain/cssVariables.js";
+import { jsonPropertyFields, type JsonProperty } from "@/domain/jsonProperties.js";
+import type { CssVariable } from "@/domain/models/state.js";
+import type { RegistryItem as ResolvedItem } from "@/domain/models/registry.js";
+import type { RegistryItem } from "@/domain/registryModel.js";
+import type { ResourceDefinition } from "@/sdk/extensions.js";
+
+const decode = S.decodeUnknownSync(
+  S.NonEmptyArray(
+    S.Union([
+      S.Struct({ kind: S.Literal("json-property"), ...jsonPropertyFields }),
+      S.Struct({ kind: S.Literal("css-variable"), path: cssTarget, ...cssVariableFields }),
+    ]),
+  ),
+  { onExcessProperty: "error" },
+);
+
+// Only configured definitions can translate registry data. Discard the input
+// and validate every output before it reaches planning or project state.
+export function createResourceResolver(definitions: readonly ResourceDefinition[]) {
+  const handlers = new Map(definitions.map((definition) => [definition.name, definition]));
+  return (item: RegistryItem): Effect.Effect<ResolvedItem, RegistryError> => {
+    if (!item.resources) return Effect.succeed(item);
+    const { resources, ...component } = item;
+    return Effect.gen(function* () {
+      const properties: JsonProperty[] = [...(item.jsonProperties ?? [])];
+      const variables: Omit<CssVariable, "managed">[] = [];
+      for (const { kind, value } of resources) {
+        const definition = handlers.get(kind);
+        if (!definition)
+          return yield* new RegistryError({
+            message: `Missing resource definition for ${kind} in ${item.name}.`,
+          });
+        const result = yield* Effect.tryPromise({
+          try: async () => definition.resolve({ component: item.name, value }),
+          catch: () =>
+            new RegistryError({
+              message: `Resource definition ${kind} failed for ${item.name}. Check its value.`,
+            }),
+        });
+        const claims = yield* Effect.try({
+          try: () => decode(result),
+          catch: () =>
+            new RegistryError({
+              message: `Resource ${kind} in ${item.name} must resolve to valid JSON properties or CSS variables.`,
+            }),
+        });
+        for (const { kind: _kind, ...claim } of claims) {
+          if ("pointer" in claim) properties.push(claim);
+          else variables.push(claim);
+        }
+      }
+      return {
+        ...component,
+        ...(properties.length && { jsonProperties: properties }),
+        ...(variables.length && { cssVariables: variables }),
+      };
+    });
+  };
+}

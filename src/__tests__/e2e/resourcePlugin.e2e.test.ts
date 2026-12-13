@@ -1,0 +1,334 @@
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { execa } from "execa";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, expect, it, vi } from "vitest";
+import { openProject, type ProjectReference, type ProjectPlan } from "@/config.js";
+import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import { createRegistryJsonSchema } from "@/registry/jsonSchema.js";
+import { openWriter } from "@/write.js";
+import { interruptAfter } from "../helpers/interrupt.js";
+
+const bin = path.resolve("dist/index.mjs");
+const example = path.resolve("examples/resource-plugin");
+const registry = "./registry.json";
+const config = "regpick.config.json";
+const plugin = "radius.mjs";
+const json = "tokens.json";
+const css = "theme.css";
+const schema = new Ajv2020({ strict: true }).compile(createRegistryJsonSchema());
+let cwd: string;
+const read = (file: string) => readFile(path.join(cwd, file), "utf8");
+const write = (file: string, value: unknown) =>
+  writeFile(path.join(cwd, file), typeof value === "string" ? value : JSON.stringify(value));
+const cli = (...args: string[]) => execa(process.execPath, [bin, ...args], { cwd, reject: false });
+const plan = (kind: "add" | "update" | "remove" | "track", ...components: string[]) =>
+  openProject({ cwd, offline: true }).plan({ kind, registry, components }, { diff: true });
+const apply = (ref: ProjectReference) =>
+  openWriter({ cwd, offline: true }).apply(ref, { project: true, packages: "deny" });
+function ready(result: ProjectPlan) {
+  if (result.status !== "ready") throw new Error(JSON.stringify(result));
+  return result;
+}
+const original = async () => {
+  for (const file of [css, json])
+    expect(await read(file)).toEqual(await readFile(path.join(example, file), "utf8"));
+};
+const changeRadius = async (value: number) =>
+  write(registry, (await read(registry)).replaceAll('"value": 8', '"value": ' + value));
+
+beforeEach(async () => {
+  cwd = await mkdtemp(path.join(tmpdir(), "regpick-resource-"));
+  vi.stubEnv("REGPICK_CACHE_DIR", path.join(cwd, "cache"));
+  await cp(example, cwd, { recursive: true });
+  return () => {
+    vi.unstubAllEnvs();
+    return rm(cwd, { recursive: true, force: true });
+  };
+});
+
+it("resolves one declaration to two shared members and releases them without the plugin", async () => {
+  const add = ready(await plan("add", "button", "card"));
+  expect(add.view).toMatchObject({
+    cssVariables: [
+      { action: "create", name: "--radius", diff: "+ --radius: 8px;", owners: ["button", "card"] },
+    ],
+    jsonProperties: [
+      { action: "create", pointer: "/theme/radius", diff: "+ 8", owners: ["button", "card"] },
+    ],
+  });
+  await original();
+  expect(await apply(add.ref)).toMatchObject({ status: "applied" });
+  const lock = await read(LOCKFILE_NAME);
+  expect(lock).not.toContain("acme:radius");
+  expect(JSON.parse(lock)).toMatchObject({
+    lockfileVersion: 5,
+    components: {
+      button: {
+        jsonProperties: [{ managed: true, value: 8 }],
+        cssVariables: [{ managed: true, value: "8px" }],
+      },
+    },
+  });
+  expect(await plan("update", "button", "card")).toMatchObject({ status: "unchanged" });
+  await changeRadius(12);
+  expect(await plan("update", "button")).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("Conflicting") },
+  });
+  const update = ready(await plan("update", "button", "card"));
+  expect(await apply(update.ref)).toMatchObject({ status: "applied" });
+  expect(await read(css)).toContain("--radius: 12px;");
+  expect(JSON.parse(await read(json)).theme.radius).toBe(12);
+  await rm(path.join(cwd, plugin));
+  expect((await cli("doctor", "--json")).exitCode).toBe(0);
+  expect(await apply(ready(await plan("remove", "card")).ref)).toMatchObject({ status: "applied" });
+  expect(await read(css)).toContain("--radius: 12px;");
+  expect(await apply(ready(await plan("remove", "button")).ref)).toMatchObject({
+    status: "applied",
+  });
+  await original();
+});
+
+it("binds both the plugin version and the resolved values to a reviewed plan", async () => {
+  const { ref } = ready(await plan("add", "button"));
+  const source = await read(plugin);
+  await write(plugin, source.replace('version: "1"', 'version: "2"'));
+  expect(await apply(ref)).toEqual({ status: "stale" });
+  await write(plugin, source.replace('value + "px"', 'value + "em"'));
+  expect(await apply(ref)).toEqual({ status: "stale" });
+  await original();
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("uses the reference alias, accepts async definitions and retains native declarations", async () => {
+  await write(registry, { items: [{ name: "button", path: "other.json" }] });
+  await write("other.json", {
+    name: "base",
+    files: [],
+    resources: [{ kind: "acme:radius", value: null }],
+    jsonProperties: [{ path: json, pointer: "/active", value: true }],
+  });
+  await write(
+    plugin,
+    `import { defineResource } from "regpick/plugin";
+    export default defineResource({name:"acme:radius",version:"1",async resolve({component,value}){
+      return [{kind:"json-property",path:"tokens.json",pointer:"/"+component,value}];
+    }});`,
+  );
+  const result = ready(await plan("add", "button"));
+  expect(result.view).toMatchObject({
+    jsonProperties: [
+      { pointer: "/active", diff: "+ true" },
+      { pointer: "/button", diff: "+ null" },
+    ],
+  });
+});
+
+it("checks each project permission on add and release, independently of author validation", async () => {
+  const settings = JSON.parse(await read(config));
+  for (const key of ["cssTargets", "jsonTargets"]) {
+    await write(config, { ...settings, install: { ...settings.install, [key]: [] } });
+    expect(await plan("add", "button")).toMatchObject({
+      status: "error",
+      error: { message: expect.stringContaining("install." + key) },
+    });
+    await original();
+  }
+  expect((await cli("validate", registry, "--json")).exitCode).toBe(0);
+  await write(config, settings);
+  expect(await apply(ready(await plan("add", "button")).ref)).toMatchObject({ status: "applied" });
+  await write(registry, { items: [{ name: "button", files: [] }] });
+  await write(config, { install: { jsonTargets: [json] } });
+  expect(await plan("update", "button")).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("install.cssTargets") },
+  });
+  expect(await read(css)).toContain("--radius: 8px;");
+});
+
+it("rejects unknown kinds and duplicate registrations before planning", async () => {
+  await write(config, { plugins: [] });
+  expect(await plan("add", "button")).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("Missing resource definition") },
+  });
+  await write(config, { plugins: ["./radius.mjs", "./radius.mjs"] });
+  expect(await plan("add", "button")).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("Duplicate extension") },
+  });
+  await original();
+});
+
+it.each([
+  { kind: "acme:radius", value: 8, managed: true },
+  { kind: "acme:radius", value: {} },
+  { kind: "regpick:radius", value: 8 },
+  { kind: "shadcn:radius", value: 8 },
+  { kind: "./radius.mjs", value: 8 },
+  { kind: "acme:radius" },
+])(
+  "rejects malformed or reserved manifest declarations in the schema and runtime %j",
+  async (declaration) => {
+    const data = { name: "button", files: [], resources: [declaration] };
+    expect(schema(data)).toBe(false);
+    await write(registry, data);
+    expect(await plan("add", "button")).toMatchObject({
+      status: "error",
+      error: { message: expect.stringContaining("Manifest validation failed") },
+    });
+  },
+);
+
+it.each([
+  "[]",
+  '[{kind:"file",path:"a.js",content:"x"}]',
+  '[{kind:"package",name:"pkg"}]',
+  '[{kind:"json-property",path:"tokens.json",pointer:"/ok",value:8,managed:true}]',
+  '[{kind:"json-property",path:"package.json",pointer:"/ok",value:8}]',
+  '[{kind:"json-property",path:"tokens.json",pointer:"/__proto__",value:8}]',
+  '[{kind:"css-variable",path:"../theme.css",selector:":root",name:"--a",value:"1"}]',
+  '[{kind:"css-variable",path:"theme.css",selector:"body",name:"--a",value:"1"}]',
+  '[{kind:"css-variable",path:"theme.css",selector:":root",name:"--a",value:"url(x)"}]',
+  'Promise.reject(new Error("plugin private details"))',
+])("rejects unsafe output without leaking plugin errors %s", async (output) => {
+  await write(
+    plugin,
+    `export default {type:"resource",apiVersion:2,name:"acme:radius",version:"1",resolve:()=>${output}}`,
+  );
+  const result = await plan("add", "button");
+  expect(result).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("acme:radius") },
+  });
+  expect(JSON.stringify(result)).not.toContain("plugin private details");
+  await original();
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("checks duplicate CSS claims during both validation and planning", async () => {
+  const claim = {
+    kind: "css-variable",
+    path: css,
+    selector: ":root",
+    name: "--radius",
+    value: "8px",
+  };
+  await write(
+    plugin,
+    `export default {type:"resource",apiVersion:2,name:"acme:radius",version:"1",resolve:()=>${JSON.stringify([claim, claim])}}`,
+  );
+  expect((await cli("validate", registry, "--json")).stdout).toContain("Duplicate cssVars");
+  expect(await plan("add", "button")).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("Duplicate cssVars") },
+  });
+});
+
+it("recovers both documents without executing a missing resource module", async () => {
+  await write("interrupt.mjs", interruptAfter(json));
+  const result = await execa(
+    process.execPath,
+    ["--import", "./interrupt.mjs", bin, "add", registry, "button", "--offline", "--yes"],
+    { cwd, reject: false },
+  );
+  expect(result.exitCode, result.stderr).toBe(86);
+  expect(await read(css)).toContain("--radius: 8px;");
+  expect(await read(json)).toContain('"radius": 8');
+  expect(await read(JOURNAL_NAME)).not.toContain("acme:radius");
+  await rm(path.join(cwd, plugin));
+  const recovered = await cli("init", "--yes");
+  expect(recovered.exitCode, recovered.stderr).toBe(0);
+  await original();
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("tracks existing members alongside a verified source file without taking ownership", async () => {
+  const component = JSON.parse(await read(registry)).items[0];
+  const file = { path: "button.ts", target: "button.ts", content: "export const id = 1;" };
+  await write(file.target, file.content);
+  await write(registry, { items: [{ ...component, files: [file] }] });
+  expect(await plan("track", "button")).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("Tracking requires matching") },
+  });
+  const style = ":root { --radius: 8px; }\n";
+  const data = '{"theme":{"radius":8}}';
+  await write(css, style);
+  await write(json, data);
+  const track = ready(await plan("track", "button"));
+  expect(track.view).toMatchObject({
+    cssVariables: [{ action: "keep_existing" }],
+    jsonProperties: [{ action: "keep_existing" }],
+  });
+  expect(await apply(track.ref)).toMatchObject({ status: "applied" });
+  expect(await apply(ready(await plan("remove", "button")).ref)).toMatchObject({
+    status: "applied",
+  });
+  expect(await read(css)).toBe(style);
+  expect(await read(json)).toBe(data);
+});
+
+it("keeps local edits and blocks the complete update even with overwrite", async () => {
+  expect(await apply(ready(await plan("add", "button")).ref)).toMatchObject({ status: "applied" });
+  await changeRadius(12);
+  const edited = (await read(css)).replace("8px", "10px");
+  const before = await read(json);
+  await write(css, edited);
+  const update = await cli("update", "--overwrite", "--yes", "--offline");
+  expect(update.exitCode).not.toBe(0);
+  expect(update.stdout + update.stderr).toContain("Local CSS");
+  expect(await read(json)).toBe(before);
+  expect(await read(css)).toBe(edited);
+  const removal = ready(await plan("remove", "button"));
+  expect(removal.view).toMatchObject({
+    cssVariables: [{ action: "keep_modified" }],
+    jsonProperties: [{ action: "delete" }],
+  });
+  expect(await apply(removal.ref)).toMatchObject({ status: "applied" });
+  expect(await read(css)).toBe(edited);
+});
+
+it("combines an inline v2 definition and a v1 source in a trusted project config", async () => {
+  await rm(path.join(cwd, config));
+  await write(
+    "regpick.mjs",
+    `
+    import { defineConfig } from "regpick";
+    import { defineResource,defineSource } from "regpick/plugin";
+    export default defineConfig({install:{jsonTargets:["tokens.json"]},plugins:[
+      defineSource({name:"catalog",scheme:"acme",version:"1",load:async()=>JSON.stringify({
+        items:[{name:"button",files:[],resources:[{kind:"acme:radius",value:6}]}]
+      })}),
+      defineResource({name:"acme:radius",version:"1",resolve:({value})=>[
+        {kind:"json-property",path:"tokens.json",pointer:"/theme/radius",value}
+      ]})
+    ]});`,
+  );
+  const result = await cli("add", "acme://catalog", "button", "--offline", "--yes");
+  expect(result.exitCode, result.stderr).toBe(0);
+  expect(JSON.parse(await read(json)).theme.radius).toBe(6);
+});
+
+it("does not interpret native resource definitions in a shadcn namespace", async () => {
+  await write("components.json", {
+    tailwind: { css: "./theme.css", cssVariables: true },
+    aliases: { components: "@/components", utils: "@/lib/utils" },
+    registries: { "@acme": "r/{name}.json" },
+  });
+  await write("tsconfig.json", { compilerOptions: { paths: { "@/*": ["src/*"] } } });
+  await mkdir(path.join(cwd, "r"));
+  await write("r/button.json", {
+    name: "button",
+    type: "registry:ui",
+    files: [],
+    resources: [{ kind: "acme:radius", value: 8 }],
+  });
+  const result = await cli("add", "@acme/button", "--offline", "--yes");
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stdout + result.stderr).toContain("Invalid shadcn item @acme/button");
+  await original();
+});

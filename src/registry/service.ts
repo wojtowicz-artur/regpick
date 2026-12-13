@@ -4,16 +4,24 @@ import path from "node:path";
 import { itemReference, normalizeItem } from "../domain/registryModel.js";
 import { relativeRegistryPath } from "../domain/registrySource.js";
 import type { RegistryAdapter, AdapterContext } from "../sdk/RegistryAdapter.js";
+import type { ResourceDefinition } from "../sdk/extensions.js";
 import { Effect } from "effect";
+import { createResourceResolver } from "./resources.js";
 import { isLocalSource, localPath } from "./adapters/file.js";
 import { RegistryPort, type ManifestRequest, type RegistryIntegration } from "./port.js";
 
+type RegistryOptions = {
+  historical?: boolean;
+  integrations?: readonly RegistryIntegration[];
+  definitions?: readonly ResourceDefinition[];
+};
+
 export const createRegistryService = (
-  adapters: RegistryAdapter[],
+  adapters: readonly RegistryAdapter[],
   adapterCtx: AdapterContext,
-  historical = false,
-  integrations: readonly RegistryIntegration[] = [],
+  { historical = false, integrations = [], definitions = [] }: RegistryOptions = {},
 ): typeof RegistryPort.Service => {
+  const resolveResources = createResourceResolver(definitions);
   const findAdapter = (source: string): RegistryAdapter | undefined =>
     adapters.find((a) => a.canHandle(source));
 
@@ -96,12 +104,17 @@ export const createRegistryService = (
           ),
         );
         const names = new Set<string>();
-        for (const { name } of items) {
+        let hasResources = false;
+        for (const { name, resources } of items) {
+          hasResources ||= resources !== undefined;
           if (names.has(name))
             return yield* new RegistryError({ message: `Duplicate registry item: ${name}` });
           names.add(name);
         }
-        return { items, source: raw.source };
+        return {
+          items: hasResources ? yield* Effect.forEach(items, resolveResources) : items,
+          source: raw.source,
+        };
       }),
 
     loadFileContent: (file: RegistryFile, item: RegistryItem) =>

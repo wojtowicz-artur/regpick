@@ -137,22 +137,54 @@ function collectProperties(
   }
 }
 
+function collectVariables(
+  variables: Map<string, Building<VariableResource>>,
+  entries: readonly CssVariable[],
+  owner: string,
+  side: Side,
+  changed: boolean,
+) {
+  for (const variable of entries) {
+    const key = cssKey(variable);
+    let resource = variables.get(key);
+    if (!resource) {
+      const { path, selector, name } = variable;
+      resource = {
+        kind: "css-variable",
+        path,
+        selector,
+        name,
+        previous: [],
+        next: [],
+        affected: false,
+      };
+      variables.set(key, resource);
+    }
+    resource[side].push({ owner, variable });
+    resource.affected ||= changed;
+  }
+}
+
 // A registry author checks the same constraints without a consumer file.
-export function registryProperties(
+export function registryMembers(
   items: readonly {
     name: string;
     jsonProperties?: readonly JsonProperty[];
+    cssVariables?: readonly Omit<CssVariable, "managed">[];
   }[],
 ) {
   const properties = new Map<string, Building<PropertyResource>>();
+  const variables = new Map<string, Building<VariableResource>>();
   for (const item of items) {
-    const entries = (item.jsonProperties ?? []).map((property) => ({
+    const declarations = (item.jsonProperties ?? []).map((property) => ({
       ...property,
       managed: false,
     }));
-    collectProperties(properties, entries, item.name, "next", true);
+    const tokens = (item.cssVariables ?? []).map((variable) => ({ ...variable, managed: false }));
+    collectProperties(properties, declarations, item.name, "next", true);
+    collectVariables(variables, tokens, item.name, "next", true);
   }
-  return properties;
+  return { properties, variables };
 }
 
 export function indexResources(previous: RegpickLockfile, next: RegpickLockfile): ResourceIndex {
@@ -179,25 +211,7 @@ export function indexResources(previous: RegpickLockfile, next: RegpickLockfile)
         resource.affected ||= changed;
       }
       collectProperties(properties, record.jsonProperties ?? [], owner, side, changed);
-      for (const variable of record.cssVariables ?? []) {
-        const key = cssKey(variable);
-        let resource = variables.get(key);
-        if (!resource) {
-          const { path, selector, name } = variable;
-          resource = {
-            kind: "css-variable",
-            path,
-            selector,
-            name,
-            previous: [],
-            next: [],
-            affected: false,
-          };
-          variables.set(key, resource);
-        }
-        resource[side].push({ owner, variable });
-        resource.affected ||= changed;
-      }
+      collectVariables(variables, record.cssVariables ?? [], owner, side, changed);
     }
   }
   collect(before, "previous");

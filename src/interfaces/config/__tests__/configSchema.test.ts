@@ -3,7 +3,7 @@ import { Schema as S } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, RegpickConfigSchema, configOptions } from "@/domain/configModel.js";
-import { defineSource, defineTransform } from "@/plugin.js";
+import { defineResource, defineSource, defineTransform } from "@/plugin.js";
 import { defineConfig } from "@/config.js";
 import { createConfigJsonSchema } from "@/interfaces/config/jsonSchema.js";
 
@@ -48,6 +48,17 @@ describe("published configuration schema", () => {
     { input: { install: { overwritePolicy: null } }, valid: false },
     { input: { plugins: [{}] }, valid: false },
     { input: { plugins: [""] }, valid: false },
+    {
+      input: { install: { cssTargets: ["src/styles/theme.css"], jsonTargets: ["tokens.json"] } },
+      valid: true,
+    },
+    {
+      input: { install: { cssTargets: ["../theme.css"], allowOutsideProject: true } },
+      valid: false,
+    },
+    { input: { install: { cssTargets: ["src/node_modules/other/theme.css"] } }, valid: false },
+    { input: { install: { cssTargets: ["theme.json"] } }, valid: false },
+    { input: { install: { jsonTargets: ["package.json"] } }, valid: false },
     { input: { registryUrl: "./missing.json" }, valid: false },
     { input: { install: { targetPath: "./src" } }, valid: false },
     { input: { targetsByType: {} }, valid: false },
@@ -95,6 +106,28 @@ describe("published configuration schema", () => {
         expect(decode({ plugins: [{ ...plugin, ...invalid }] })._tag).toBe("Failure");
       }
     }
+  });
+
+  it("requires a versioned resource definition with a namespaced name and a resolver", () => {
+    const resource = defineResource({
+      name: "team:radius",
+      version: "1",
+      resolve: ({ value }) => [
+        { kind: "json-property", path: "theme.json", pointer: "/radius", value },
+      ],
+    });
+    expect(resource.apiVersion).toBe(2);
+    expect(decode(defineConfig({ plugins: [resource] }))._tag).toBe("Success");
+    for (const invalid of [
+      { name: "radius" },
+      { name: "regpick:radius" },
+      { name: "shadcn:radius" },
+      { name: "team:../file" },
+      { version: " " },
+      { apiVersion: 1 },
+      { resolve: "module" },
+    ])
+      expect(decode({ plugins: [{ ...resource, ...invalid }] })._tag).toBe("Failure");
   });
 
   it("uses the same defaults when entire sections or individual settings are omitted", () => {

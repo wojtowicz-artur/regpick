@@ -11,7 +11,10 @@ import type { shadcnVariants } from "../namespaces.js";
 export type RegistryFile = typeof RegistryFileSchema.Encoded & {
   [shadcnVariants]?: { builtIn: boolean; legacy?: string; directive?: string };
 };
-export type RegistryItem = Omit<typeof RegistryItemSchema.Encoded, "files" | "name" | "type"> &
+export type RegistryItem = Omit<
+  typeof RegistryItemSchema.Encoded,
+  "files" | "name" | "type" | "resources"
+> &
   Pick<typeof RegistryItemSchema.Type, "type"> & {
     name: string;
     files: RegistryFile[];

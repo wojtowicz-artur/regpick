@@ -1,5 +1,6 @@
 import { appError, type AppError } from "@/core/errors.js";
 import { Effect, Schema as S } from "effect";
+import { resourceDeclaration } from "./resourceDeclaration.js";
 import { jsonProperty } from "./jsonProperties.js";
 import { shadcnImports } from "./namespaces.js";
 
@@ -12,6 +13,7 @@ export const RegistryFileSchema = S.Struct({
 }).annotate({ identifier: "file" });
 
 export const RegistryItemSchema = S.Struct({
+  resources: S.optionalKey(S.Array(resourceDeclaration)),
   jsonProperties: S.optionalKey(S.Array(jsonProperty)),
   name: S.optionalKey(S.NonEmptyString),
   version: S.optionalKey(S.String),
@@ -84,6 +86,8 @@ export function normalizeItem(
       ),
     );
 
+    if (sourceMeta.type === "shadcn" && parsed.resources)
+      return yield* appError("ValidationError", "resources requires a native Regpick manifest.");
     if (sourceMeta.type === "shadcn" && parsed.jsonProperties)
       return yield* appError(
         "ValidationError",
@@ -118,6 +122,7 @@ export function itemReference(entry: unknown) {
   if (!entry || typeof entry !== "object" || "files" in entry) return undefined;
   for (const key of referenceKeys) {
     if (Object.hasOwn(entry, key)) {
+      if ("resources" in entry) throw new Error("Declare resources on the referenced component.");
       const value = (entry as Record<string, unknown>)[key];
       if (typeof value !== "string" || !value.trim())
         throw new Error(`Invalid registry reference: ${key}`);

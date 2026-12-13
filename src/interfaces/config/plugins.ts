@@ -38,7 +38,7 @@ export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd
         const schemes = new Set<string>();
         const names = new Set<string>();
         for (const plugin of plugins) {
-          if (plugin.type !== "source" && plugin.type !== "file-transform") continue;
+          if (!("apiVersion" in plugin)) continue;
           if (plugin.type === "source") {
             if (schemes.has(plugin.scheme))
               return yield* appError("PluginError", `Duplicate source scheme: ${plugin.scheme}`);

@@ -1,4 +1,4 @@
-import type { SourcePlugin, FileTransform } from "./extensions.js";
+import type { SourcePlugin, FileTransform, ResourceDefinition } from "./extensions.js";
 import type { PackageManagerPlugin } from "./PackageManagerPlugin.js";
 import type { RegistryAdapter } from "./RegistryAdapter.js";
 
@@ -21,6 +21,7 @@ export interface PluginConfig {
     readonly packageManager: string;
     readonly overwritePolicy: "prompt" | "overwrite" | "skip";
     readonly allowOutsideProject: boolean;
+    readonly cssTargets?: readonly string[];
     readonly jsonTargets?: readonly string[];
   };
   plugins: RegpickPlugin[];
@@ -57,6 +58,7 @@ export interface PathResolverPlugin {
 export type RegpickPlugin =
   | SourcePlugin
   | FileTransform
+  | ResourceDefinition
   | RegistryAdapter
   | TransformPlugin
   | PackageManagerPlugin

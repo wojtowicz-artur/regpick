@@ -1,5 +1,7 @@
-import type { SourcePlugin, FileTransform } from "@/sdk/extensions.js";
+import type { SourcePlugin, FileTransform, ResourceDefinition } from "@/sdk/extensions.js";
 import { Effect, Schema as S } from "effect";
+import { resourceKind } from "./resourceDeclaration.js";
+import { cssTarget } from "./cssVariables.js";
 import { jsonTarget } from "./jsonProperties.js";
 import type {
   PackageManagerPlugin,
@@ -57,6 +59,12 @@ const configFields = {
   ),
   install: section(
     S.Struct({
+      cssTargets: S.optionalKey(
+        S.Array(cssTarget).annotate({
+          description:
+            "Existing stylesheets where native resource definitions may manage CSS variables. Defaults to no files.",
+        }),
+      ),
       jsonTargets: S.optionalKey(
         S.Array(jsonTarget).annotate({
           description:
@@ -109,6 +117,13 @@ export const RegpickPluginSchema: S.Codec<RegpickPlugin> = S.Union([
     ...extension,
     type: S.Literal("file-transform"),
     transform: method<FileTransform["transform"]>(),
+  }),
+  S.Struct({
+    type: S.Literal("resource"),
+    apiVersion: S.Literal(2),
+    name: resourceKind,
+    version: identifier,
+    resolve: method<ResourceDefinition["resolve"]>(),
   }),
   S.Struct({
     type: S.Literal("registry-adapter"),

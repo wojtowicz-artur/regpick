@@ -482,6 +482,11 @@ can verify one consumer against approved revisions or compare groups of
 applications by profile. For private registries, [`regpick/plugin`](website/src/content/docs/CONFIGURATION_REFERENCE.md#source-and-file-extensions)
 provides a source loader and a file transform.
 
+**Development preview.** [Resource definitions](examples/resource-plugin) let a
+project map a native registry token to shared JSON properties and CSS variables.
+The example uses a single radius for two components. It requires the development
+build with `defineResource`. Upgrade all consumers before publishing such items.
+
 ## Development
 
 See the [architecture guide](website/src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.

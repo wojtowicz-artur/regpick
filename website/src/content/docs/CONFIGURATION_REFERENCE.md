@@ -64,6 +64,7 @@ Components and generic files default to `src/components/ui`, icons to `src/compo
 | `install.overwritePolicy` | `"prompt"` | Ask about existing files on `add`, `"skip"` to keep them or `"overwrite"` to replace them. |
 | `install.packageManager` | `"auto"` | Detect from lockfiles, falling back to npm. Choose `"npm"`, `"pnpm"`, `"yarn"`, `"bun"` or a plugin name. |
 | `install.jsonTargets` | No files | Allow [individual JSON properties](/registry_format/#shared-json-properties) in these existing project files. |
+| `install.cssTargets` | No files | Allow native [resource definitions](#resource-definitions) to manage variables in these existing stylesheets. Development preview. |
 | `install.allowOutsideProject` | `false` | Allow writes beyond the project root, including through linked directories. |
 
 With the default `"prompt"` policy, `add --yes` stops before writing any file if it finds a conflict. The explicit policies `"skip"` and `"overwrite"` still apply. Use `--overwrite` to override a skip policy after reviewing the diff.
@@ -97,7 +98,7 @@ export default defineConfig({
 
 ### Source and file extensions
 
-The experimental `regpick/plugin` entry point has two versioned contracts.
+The experimental `regpick/plugin` entry point provides source and transform helpers.
 Use a dedicated URL scheme to supply a private registry. The host parses the
 native JSON manifest and checks file destinations. Source API v1 requires
 inline items with complete file content. It accepts text or UTF-8 bytes.
@@ -143,6 +144,55 @@ Bump the implementation's `version` on changes so old plans require review.
 Regpick reloads the config and explicitly registered plugin entry files on
 each plan. Restart long-running Node.js processes after changing their imported
 dependencies, which can still be cached by the runtime.
+
+### Resource definitions
+
+**Development preview.** The `defineResource` helper sets `apiVersion: 2` and
+`type: "resource"`. Register it alongside v1 sources and transforms. For a
+[registry declaration](/registry_format/#project-defined-resources) such as
+`acme:radius`, the project decides where that token belongs.
+
+```ts
+import { defineConfig } from "regpick";
+import { defineResource } from "regpick/plugin";
+
+export default defineConfig({
+  install: { jsonTargets: ["tokens.json"], cssTargets: ["theme.css"] },
+  plugins: [
+    defineResource({
+      name: "acme:radius",
+      version: "1",
+      resolve({ value }) {
+        if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 64)
+          throw new Error("Expected an integer radius between 0 and 64.");
+        return [
+          { kind: "json-property", path: "tokens.json", pointer: "/theme/radius", value },
+          { kind: "css-variable", path: "theme.css", selector: ":root", name: "--radius", value: value + "px" },
+        ];
+      },
+    }),
+  ],
+});
+```
+
+Start with `{"theme": {}}` in `tokens.json` and `:root {}` in `theme.css`.
+Both lists use exact, project-relative paths. Use lowercase letters, digits,
+hyphens and underscores in directory and file names. Begin each segment with
+a letter or digit. Hidden paths, `node_modules`, symlinks and traversal are
+disallowed. Built-in shadcn variables still use `components.json`.
+
+`resolve` receives the final component name and the scalar value. Return one
+or more JSON properties or CSS variables, optionally through a promise.
+Use `:root` or `.dark` and the [supported CSS values](/commands_stories/#shared-css-variables).
+Regpick rejects extra fields, duplicate claims within a component, invalid paths
+and conflicting owners. A definition cannot return a whole-file replacement,
+a package command or a decision about ownership.
+
+Only register trusted modules. Node.js runs them with the current process
+permissions. Keep resolvers deterministic and free of I/O. Increment `version`
+when changing the implementation. A change to that version or to the resolved
+claims invalidates a reviewed plan. Types `ResourceDefinition`, `ResourceInput`
+and `ResourceClaim` are available from `regpick/plugin`.
 
 ## Migrating older examples
 

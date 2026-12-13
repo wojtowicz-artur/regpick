@@ -30,6 +30,42 @@
     }
   ],
   "$defs": {
+    "resourceDeclaration": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "pattern": "^(?!(?:regpick|shadcn):)[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "allOf": [
+        {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      ],
+      "additionalProperties": false
+    },
     "file": {
       "type": "object",
       "properties": {
@@ -90,16 +126,24 @@
     "component": {
       "type": "object",
       "properties": {
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/resourceDeclaration"
+          }
+        },
         "jsonProperties": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "path": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!(?:.*\\/)?(?:package|package-lock|npm-shrinkwrap|regpick[^/]*|components|tsconfig[^/]*|jsconfig[^/]*)\\.json$)(?!(?:.*\\/)?node_modules\\/)(?:[a-z0-9][a-z0-9_-]*\\/)*[a-z0-9][a-z0-9_-]*\\.json$"
               },
               "pointer": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?:\\/(?!(?:__proto__|constructor|prototype)(?:\\/|$))[A-Za-z_][A-Za-z0-9_-]*)+$"
               },
               "value": {
                 "anyOf": [
@@ -237,6 +281,7 @@
       "description": "A link to a single component. An optional name overrides its original name.",
       "properties": {
         "files": false,
+        "resources": false,
         "name": {
           "type": "string",
           "pattern": "\\S"

@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "name": "button",
+      "files": [],
+      "resources": [{ "kind": "acme:radius", "value": 8 }]
+    },
+    {
+      "name": "card",
+      "files": [],
+      "resources": [{ "kind": "acme:radius", "value": 8 }]
+    }
+  ]
+}

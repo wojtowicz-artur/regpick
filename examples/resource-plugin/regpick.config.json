@@ -1,0 +1,7 @@
+{
+  "plugins": ["./radius.mjs"],
+  "install": {
+    "jsonTargets": ["tokens.json"],
+    "cssTargets": ["theme.css"]
+  }
+}

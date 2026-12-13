@@ -117,10 +117,31 @@ committing. A local edit invalidates an earlier deletion approval.
 The host resolves paths, validates ownership across resources, groups CSS and JSON
 claims before reading documents and prepares package commands. It retains
 control of permissions, journaling and recovery. Handlers receive data only.
-They are internal to Regpick. The experimental `regpick/plugin` entry point
-continues to support trusted sources and transforms.
+They are internal to Regpick.
 
-To introduce another resource, define its identity and claims in
+### Resource definitions
+
+The development preview adds [resource definitions](/configuration_reference/#resource-definitions)
+to `regpick/plugin`. Use a definition for a new registry concept that maps to
+existing JSON properties or CSS variables. For example, a spacing token can
+appear in both formats without adding another writer.
+
+1. The project loads trusted definitions and rejects duplicate names.
+2. `src/registry/resources.ts` resolves native declarations after reference
+   aliases and duplicate item checks. It validates a nonempty result and
+   discards the original input. The planning layer receives ordinary claims.
+3. `validate` and the consumer use the same grouping and conflict rules.
+   The consumer also checks existing files, allowed paths and local values.
+4. Approval covers extension identity and the resolved claims. The lockfile
+   records the standard CSS and JSON evidence. Recovery uses the journal
+   without calling a resolver. There is no plugin-specific state to replay.
+
+Run `npm test -- resourcePlugin` for the external module example, invalid
+outputs, stale approvals, shared ownership and an interrupted write.
+Project code can still use Node.js directly. The API limits the instructions
+Regpick accepts and provides no process isolation.
+
+To introduce a new physical resource kind, define its identity and claims in
 `src/domain/resources.ts`, add its evidence and decision to the handler table
 and test the policy in isolation. Then connect the host to the relevant
 project operations. If a new operation writes data, cover approval, replay,
@@ -202,7 +223,7 @@ A removal journal can contain both deletions and document replacements.
 Only the former have a null after-hash. Recovery restores both through the
 same journal. The review summary counts physical writes and omits individual values.
 
-This is an internal operation. Source and transform plugins remain independent
+This is an internal operation. Sources, transforms and resource definitions remain independent
 of the journal, deletion rules and write permissions. A future resource type
 will need its own evidence for safe adoption, replacement and release before
 it can use this write path. The lifecycle tests live in

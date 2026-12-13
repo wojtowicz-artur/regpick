@@ -12,7 +12,7 @@ import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { groupMembers } from "@/engine/members.js";
-import { cssKey, registryProperties } from "@/domain/resources.js";
+import { registryMembers } from "@/domain/resources.js";
 import { resolveTargets } from "./targets.js";
 
 // Check the registry as a whole, independently of any packages or components
@@ -27,31 +27,20 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
     const { items } = manifest;
     const issues: RegistryIssue[] = [];
     const names = new Set(items.map((item) => item.name));
-    const variables = new Map<string, string>();
     const documents = new Set<string>();
-    const properties = registryProperties(items);
-    for (const property of properties.values()) documents.add(property.path);
-    try {
-      groupMembers(properties.values());
-    } catch (error) {
-      issues.push({
-        code: "invalid_target",
-        message: error instanceof Error ? error.message : "Invalid jsonProperties.",
-      });
+    const { properties, variables } = registryMembers(items);
+    for (const members of [properties, variables]) {
+      for (const member of members.values()) documents.add(member.path);
+      try {
+        groupMembers([...members.values()]);
+      } catch (error) {
+        issues.push({
+          code: "invalid_target",
+          message: error instanceof Error ? error.message : "Invalid document claims.",
+        });
+      }
     }
     for (const [index, item] of items.entries()) {
-      for (const variable of item.cssVariables ?? []) {
-        const { path, selector, name, value } = variable;
-        documents.add(path);
-        const key = cssKey(variable);
-        if (variables.has(key) && variables.get(key) !== value) {
-          issues.push({
-            code: "invalid_target",
-            message: `Conflicting cssVars requirements for ${path} ${selector} ${name}.`,
-          });
-        }
-        variables.set(key, value);
-      }
       if (!hasComponentName(item)) issues.push({ code: "invalid_name", index });
       for (const dependency of new Set(item.registryDependencies)) {
         if (!names.has(dependency))

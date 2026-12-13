@@ -1,3 +1,16 @@
+import { Schema as S } from "effect";
+
+// Native definitions target only explicitly enabled, portable project paths.
+export const cssTarget = S.String.check(
+  S.isPattern(/^(?!(?:.*\/)?node_modules\/)(?:[a-z0-9][a-z0-9_-]*\/)*[a-z0-9][a-z0-9_-]*\.css$/u),
+);
+
+export const cssVariableFields = {
+  selector: S.Literals([":root", ".dark"]),
+  name: S.String.check(S.isPattern(/^--[a-zA-Z][\w-]*$/u)),
+  value: S.String.check(S.makeFilter(validCssValue)),
+};
+
 // Support a deliberately small value grammar. A registry can supply color and
 // dimension tokens, never additional declarations, URLs or arbitrary functions.
 export function validCssValue(value: string) {

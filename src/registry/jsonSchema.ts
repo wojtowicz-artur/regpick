@@ -35,6 +35,7 @@ export function createRegistryJsonSchema() {
     ],
     $defs: {
       ...definitions,
+      resourceDeclaration: { ...definitions.resourceDeclaration, additionalProperties: false },
       file: {
         ...definitions.file,
         description: "An inline source, a path relative to the manifest or a remote file URL.",
@@ -62,6 +63,7 @@ export function createRegistryJsonSchema() {
         description: "A link to a single component. An optional name overrides its original name.",
         properties: {
           files: false,
+          resources: false,
           name: nonBlank,
           ...Object.fromEntries(referenceKeys.map((key) => [key, nonBlank])),
         },
