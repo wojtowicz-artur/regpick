@@ -320,14 +320,14 @@ Creates a [config file](/configuration_reference/) in the project directory. If 
 While online, cache the registry and its source files. Use the same URL when you go offline.
 
 ```bash frame=none wrap
-npx regpick validate https://akariworks.dev/regpick/docs/demo.json --cache
+npx regpick validate https://akariworks.dev/regpick/demo.json --cache
 npx regpick cache list --json
 ```
 
 `--cache` also works with `list`, `add` and `update`. A cached list alone may lack source files. Without a cache flag Regpick fetches directly.
 
 ```bash frame=none wrap
-npx regpick add https://akariworks.dev/regpick/docs/demo.json button --offline
+npx regpick add https://akariworks.dev/regpick/demo.json button --offline
 ```
 
 `--offline` uses cached responses or local files. Missing or corrupt entries stop the install before writes. Regpick skips package installation even with `--yes`. Run `doctor` when back online to find missing packages. Plugins and config scripts can still make their own network requests.

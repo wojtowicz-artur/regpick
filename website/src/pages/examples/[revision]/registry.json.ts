@@ -8,7 +8,7 @@ export function GET() {
   return Response.json({
     $schema: "https://ui.shadcn.com/schema/registry.json",
     name: "demo",
-    homepage: "https://akariworks.dev/regpick/docs",
+    homepage: "https://akariworks.dev/regpick/",
     items: [buttonItem],
   });
 }

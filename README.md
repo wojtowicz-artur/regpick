@@ -9,9 +9,9 @@ configuration file.
 
 ## Documentation
 
-[Documentation and guides](https://akariworks.dev/regpick/docs/)
+[Documentation and guides](https://akariworks.dev/regpick/)
 
-[Getting started](https://akariworks.dev/regpick/docs/getting-started/) · [Changelog](https://akariworks.dev/regpick/docs/changelog/)
+[Getting started](https://akariworks.dev/regpick/getting-started/) · [Changelog](https://akariworks.dev/regpick/changelog/)
 
 ## Quick Start
 
@@ -34,7 +34,7 @@ npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/
 Confirm that `npx regpick --version` prints `0.45.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
-Read the [upgrade notes](https://akariworks.dev/regpick/docs/changelog/#upgrading-from-0220)
+Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
 before updating an existing project.
 
 Point Regpick at a local catalog or a registry URL.
@@ -106,7 +106,7 @@ to `dialog.registryDependencies` in the source registry and rebuild. Run
 the [read-only review](#check-an-unpublished-registry-candidate) in each
 consumer before publishing. See the [two-project example](examples/ci/README.md#build-one-candidate-for-two-projects).
 
-You can also [track existing shadcn components](https://akariworks.dev/regpick/docs/preview/).
+You can also [track existing shadcn components](https://akariworks.dev/regpick/preview/).
 Keep your lockfile and pin the same version in CI and locally. Versions before
 0.36.0 may suggest unnecessary changes to files first tracked with 0.36.0.
 Use `npx regpick` to run a local installation in the examples below.
