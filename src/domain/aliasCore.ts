@@ -1,10 +1,5 @@
 import type { RegpickConfig } from "@/domain/models/index.js";
-import { moduleSpecifiers } from "./moduleSpecifiers.js";
-
-function quote(value: string, delimiter: string) {
-  const json = JSON.stringify(value);
-  return delimiter === "'" ? "'" + json.slice(1, -1).replaceAll("'", "\\'") + "'" : json;
-}
+import { rewriteSpecifiers } from "./moduleSpecifiers.js";
 
 export function applyAliases(
   content: string,
@@ -17,16 +12,10 @@ export function applyAliases(
     .sort(([a], [b]) => b.length - a.length);
   if (!aliases.length) return content;
 
-  let result = "";
-  let offset = 0;
-  for (const { start, end, value } of moduleSpecifiers(content, file)) {
+  return rewriteSpecifiers(content, file, (value) => {
     const match = aliases.find(([prefix]) => value.startsWith(prefix));
-    if (!match) continue;
+    if (!match) return value;
     const [prefix, replacement] = match;
-    const rewritten = replacement + value.slice(prefix.length);
-    if (rewritten === value) continue;
-    result += content.slice(offset, start) + quote(rewritten, content[start]);
-    offset = end;
-  }
-  return result + content.slice(offset);
+    return replacement + value.slice(prefix.length);
+  });
 }

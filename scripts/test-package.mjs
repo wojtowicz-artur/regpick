@@ -65,7 +65,25 @@ async function installPackage() {
       { name: "sample", files: [{ path: "sample.ts", target: "sample.ts", content: "sample" }] },
     ],
   });
+  await writeJson(path.join(consumer, "components.json"), {
+    aliases: { components: "@/components", utils: "@/shared/cn" },
+    registries: { "@demo": "./{name}.json" },
+  });
+  await writeJson(path.join(consumer, "jsconfig.json"), {
+    compilerOptions: { paths: { "@/*": ["./src/*"] } },
+  });
+  await writeJson(path.join(consumer, "card.json"), {
+    name: "card",
+    type: "registry:ui",
+    files: [{ path: "ui/card.tsx", content: 'import { cn } from "@/lib/utils"' }],
+  });
   const before = await readdir(consumer);
+  const named = await execa(bin, ["add", "@demo/card", "--offline", "--diff", "--json"], {
+    cwd: consumer,
+  });
+  const [detail] = JSON.parse(named.stdout).components[0].files.details;
+  assert.equal(detail.path, "src/components/ui/card.tsx");
+  assert.match(detail.diff, /@\/shared\/cn/);
   const result = await run(
     "--input-type=module",
     "-e",

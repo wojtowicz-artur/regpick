@@ -2,10 +2,16 @@ import type { RegistryError } from "@/core/errors.js";
 import type { Registry, RegistryFile, RegistryItem } from "@/domain/models/registry.js";
 import { Context, Effect } from "effect";
 
+export type ManifestRequest = {
+  names?: readonly string[];
+  retained?: ReadonlySet<string>;
+  indexOnly?: boolean;
+};
+
 export class RegistryPort extends Context.Service<
   RegistryPort,
   {
-    loadManifest(source: string): Effect.Effect<Registry, RegistryError>;
+    loadManifest(source: string, request?: ManifestRequest): Effect.Effect<Registry, RegistryError>;
     loadFileContent(file: RegistryFile, item: RegistryItem): Effect.Effect<string, RegistryError>;
   }
 >()("RegistryPort") {}

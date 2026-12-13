@@ -23,6 +23,7 @@ Usage:
   regpick init
   regpick list [registry-name-or-url]
   regpick validate <registry-name-or-url>
+  regpick add @namespace/item [@namespace/item...]   Use components.json
   regpick add <registry-name-or-url> [components...]
   regpick update [components...] [--registry <source>] [--exclude <names>] [--diff | --check]
   regpick remove <component> [components...] [--registry <source>] [--dry-run]

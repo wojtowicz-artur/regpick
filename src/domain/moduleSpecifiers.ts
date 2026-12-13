@@ -65,3 +65,24 @@ export function moduleSpecifiers(content: string, file: string): Specifier[] {
   }
   return sources.sort((a, b) => a.start - b.start);
 }
+
+function quote(value: string, delimiter: string) {
+  const json = JSON.stringify(value);
+  return delimiter === "'" ? "'" + json.slice(1, -1).replaceAll("'", "\\'") + "'" : json;
+}
+
+export function rewriteSpecifiers(
+  content: string,
+  file: string,
+  rewrite: (value: string) => string,
+) {
+  let result = "";
+  let offset = 0;
+  for (const { start, end, value } of moduleSpecifiers(content, file)) {
+    const rewritten = rewrite(value);
+    if (rewritten === value) continue;
+    result += content.slice(offset, start) + quote(rewritten, content[start]);
+    offset = end;
+  }
+  return result + content.slice(offset);
+}

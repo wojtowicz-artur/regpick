@@ -31,6 +31,7 @@ export const RegistrySourceMetaSchema = S.Struct({
   type: S.String,
   originalSource: S.optionalKey(S.String),
   missingName: S.optionalKey(S.Boolean),
+  unsupported: S.optionalKey(S.Array(S.String)),
   pluginState: S.optionalKey(S.Record(S.String, S.Unknown)),
 });
 
@@ -40,6 +41,33 @@ export type RegistryItem = typeof RegistryItemSchema.Type & {
   name: string;
   sourceMeta: RegistrySourceMeta;
 };
+
+// These shadcn fields request project mutations beyond source files and
+// dependencies. Retain the operation names only, never the values of envVars.
+export function unsupportedOperations(raw: unknown) {
+  if (!raw || typeof raw !== "object") return [];
+  const item = raw as Record<string, unknown>;
+  const fields = ["css", "cssVars", "tailwind", "envVars", "font", "extends"].filter((key) => {
+    const value = item[key];
+    return (
+      value !== undefined &&
+      value !== null &&
+      (typeof value !== "object" || Object.keys(value).length > 0)
+    );
+  });
+  if (
+    typeof item.type === "string" &&
+    [
+      "registry:style",
+      "registry:theme",
+      "registry:font",
+      "registry:base",
+      "registry:icon-library",
+    ].includes(item.type)
+  )
+    fields.push(item.type);
+  return fields;
+}
 
 export function normalizeItem(
   rawItem: unknown,
@@ -52,6 +80,8 @@ export function normalizeItem(
       ),
     );
 
+    const unsupported = unsupportedOperations(rawItem);
+    const meta = unsupported.length ? { ...sourceMeta, unsupported } : sourceMeta;
     const name = parsed.name ?? (parsed.title || "unnamed-item");
     const title = parsed.title ?? name;
     const files = parsed.files.map((file) => ({
@@ -65,7 +95,7 @@ export function normalizeItem(
       name,
       title,
       files,
-      sourceMeta: !parsed.name && !parsed.title ? { ...sourceMeta, missingName: true } : sourceMeta,
+      sourceMeta: !parsed.name && !parsed.title ? { ...meta, missingName: true } : meta,
     };
   });
 }

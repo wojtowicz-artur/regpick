@@ -2,6 +2,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
+import { isQualified } from "@/domain/namespaces.js";
 import { parseSelectedNames, validateUpdateSelection } from "@/domain/selection.js";
 
 const options = {
@@ -146,11 +147,11 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
         ...parseSelectedNames(values.components),
         ...parseSelectedNames(values.select),
       ];
-      if (all && components.length)
+      if (all && (components.length || isQualified(source)))
         throw new ValidationError({ message: "Choose either --all or specific components." });
       if (!components.length && (values.select || values.components))
         throw new ValidationError({ message: "Expected a non-empty list of component names." });
-      if ((!interactive || json) && !all && !components.length)
+      if ((!interactive || json) && !all && !components.length && !isQualified(source))
         throw new ValidationError({
           message: "Specify component names or use --all for a non-interactive add.",
         });

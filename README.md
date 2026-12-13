@@ -55,6 +55,39 @@ Run `node /path/to/regpick/bin/regpick.js --version` to check the build. The
 - An empty `status`, `doctor` or `update --check` explains that nothing is
   tracked. A successful empty check offers no coverage.
 
+### Use a shadcn registry on main
+
+In an existing TypeScript project, keep your `components.json` aliases and
+`compilerOptions.paths`. Add a public registry or a local directory containing
+the built JSON items. Use your compiled CLI for these commands.
+
+```json
+{
+  "style": "new-york",
+  "aliases": { "components": "@/components", "utils": "@/lib/utils" },
+  "registries": { "@acme": "./public/r/{name}.json" }
+}
+```
+
+```bash
+regpick list @acme
+regpick add @acme/card --diff
+regpick add @acme/card --save-base
+regpick update card --registry @acme --merge --check --diff --json
+```
+
+A named registry reads `registry.json` for listing and individual built items
+for installation. Bare dependencies refer to `@shadcn`. A native manifest keeps
+dependencies local. Use qualified names when registries share a component name.
+Use `--offline` with local mirrors or previously cached responses.
+
+Named registries support inline TSX, components, hooks, libraries, explicit
+page/file targets and standalone CSS files. The adapter resolves common imports
+and aliases. It stops on unsupported changes to global CSS, Tailwind, fonts
+or environment variables. Authenticated endpoints, URL parameters, conversion
+to JavaScript, RTL and Tailwind prefixes are outside this first version.
+Inspect imports and run the project's own checks before merging any update.
+
 ## Inspect changes
 
 ```bash

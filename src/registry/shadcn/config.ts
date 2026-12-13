@@ -1,0 +1,158 @@
+import path from "node:path";
+import { parse as parseJsonc, type ParseError } from "jsonc-parser";
+import { decodeUtf8, parseJsonText } from "@/core/text.js";
+import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
+import { itemPattern } from "@/domain/namespaces.js";
+import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
+
+export function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && !!value && !Array.isArray(value);
+}
+
+export async function readDocument(ctx: AdapterContext, file: string) {
+  const bytes = await ctx.fs.readFile(path.resolve(ctx.cwd, file));
+  try {
+    return parseJsonText(decodeUtf8(bytes));
+  } catch {
+    // JSON parsing errors can contain fragments of a private document.
+    throw new Error("Invalid JSON in " + file);
+  }
+}
+
+export function safeRelative(file: string) {
+  return (
+    !!file &&
+    !file.includes("\0") &&
+    !file.includes("\\") &&
+    !path.win32.isAbsolute(file) &&
+    !file.includes(":") &&
+    !file.split("/").includes("..") &&
+    !isGitMetadata(file)
+  );
+}
+
+// Read data only. Don't import project code to resolve paths or guess
+// whether a missing alias should point at the project root or at src.
+async function readPaths(ctx: AdapterContext) {
+  for (const file of ["tsconfig.json", "tsconfig.app.json", "jsconfig.json"]) {
+    const absolute = path.join(ctx.cwd, file);
+    if (!ctx.fs.existsSync(absolute)) continue;
+    const errors: ParseError[] = [];
+    const config: unknown = parseJsonc(
+      decodeUtf8(await ctx.fs.readFile(absolute)).replace(/^\uFEFF/, ""),
+      errors,
+      { allowTrailingComma: true },
+    );
+    if (errors.length || !object(config)) throw new Error("Invalid " + file);
+    const opts = config.compilerOptions;
+    if (!object(opts) || !object(opts.paths)) continue;
+    const base = typeof opts.baseUrl === "string" ? opts.baseUrl : ".";
+    return { base, paths: opts.paths };
+  }
+  throw new Error(
+    "Declare compilerOptions.paths for components.json aliases in tsconfig.json or jsconfig.json.",
+  );
+}
+
+export async function projectSettings(ctx: AdapterContext) {
+  if (!ctx.fs.existsSync(path.join(ctx.cwd, "components.json")))
+    throw new Error("A shadcn registry name requires components.json in the project root.");
+  const config = await readDocument(ctx, "components.json");
+  if (!object(config)) throw new Error("Invalid components.json.");
+  const style = config.style ?? "new-york";
+  if (typeof style !== "string" || !itemPattern.test(style))
+    throw new Error("Invalid style in components.json.");
+  if (config.registries !== undefined && !object(config.registries))
+    throw new Error("Invalid registries in components.json.");
+  const registries = config.registries ?? {};
+  const tailwind = object(config.tailwind) ? config.tailwind : {};
+  const resolvedStyle = style === "new-york" && tailwind.config === "" ? "new-york-v4" : style;
+
+  function location(scope: string, name: string) {
+    if (scope === "@shadcn" && name === "registry" && !Object.hasOwn(registries, scope))
+      return "https://ui.shadcn.com/r/index.json";
+    const spec =
+      registries[scope] ??
+      (scope === "@shadcn" ? "https://ui.shadcn.com/r/styles/{style}/{name}.json" : undefined);
+    if (spec === undefined) throw new Error("Missing registry " + scope + " in components.json.");
+    if (object(spec) && Object.keys(spec).some((key) => key !== "url"))
+      throw new Error(
+        "Registry headers and parameters are unsupported for " + scope + ". Use a local mirror.",
+      );
+    const template = object(spec) ? spec.url : spec;
+    const fail = () =>
+      new Error(
+        "Expected a public HTTP(S) URL or project-relative path with {name} and no credentials for " +
+          scope +
+          ".",
+      );
+    if (typeof template !== "string" || template.split("{name}").length !== 2) throw fail();
+    const target = template.replace("{name}", name).replaceAll("{style}", resolvedStyle);
+    if (/[{}$?#\\\s]/.test(target)) throw fail();
+    if (/^https?:\/\//i.test(target)) {
+      let url: URL;
+      try {
+        url = new URL(target);
+      } catch {
+        throw fail();
+      }
+      if (url.username || url.password || !template.match(/^https?:\/\/[^/{}]+\//i)) throw fail();
+      return url.href;
+    }
+    if (!safeRelative(target)) throw fail();
+    return target;
+  }
+
+  const layout = async () => {
+    if (config.tsx === false || config.rtl || tailwind.prefix || tailwind.cssVariables === false)
+      throw new Error(
+        "Unsupported shadcn transform in components.json. Use TSX, CSS variables, no RTL and no Tailwind prefix.",
+      );
+    const values = config.aliases;
+    if (!object(values)) throw new Error("Missing aliases in components.json.");
+    const alias = (key: string, fallback?: string) => {
+      const value = values[key] ?? fallback;
+      if (
+        typeof value !== "string" ||
+        !safeRelative(value) ||
+        value.endsWith("/") ||
+        /\s/.test(value)
+      )
+        throw new Error("Invalid alias for " + key + " in components.json.");
+      return value;
+    };
+    const components = alias("components");
+    const utils = alias("utils");
+    const aliases = {
+      components,
+      utils,
+      ui: alias("ui", components + "/ui"),
+      lib: alias("lib", path.posix.dirname(utils)),
+      hooks: alias("hooks", path.posix.join(path.posix.dirname(components), "hooks")),
+    };
+    const { base, paths } = await readPaths(ctx);
+    const keys = Object.keys(paths).sort((a, b) => b.length - a.length);
+    function expand(value: string) {
+      const pattern = keys.find(
+        (k) => k === value || (k.endsWith("/*") && value.startsWith(k.slice(0, -1))),
+      );
+      const rules = pattern && paths[pattern];
+      if (!pattern || !Array.isArray(rules) || rules.length !== 1 || typeof rules[0] !== "string")
+        throw new Error("Expected one compilerOptions.paths mapping for " + value + ".");
+      const target = rules[0].replace("*", value.slice(pattern.length - 1));
+      const absolute = path.resolve(ctx.cwd, base, target);
+      const relative = path.relative(ctx.cwd, absolute).split(path.sep).join("/");
+      if (!isProjectFile(ctx.cwd, absolute) || !safeRelative(relative) || relative.includes("*"))
+        throw new Error("Unsafe alias target for " + value + ".");
+      return relative;
+    }
+    const directory = (key: keyof typeof aliases) => expand(aliases[key]);
+    const src = directory("components").startsWith("src/");
+    return { aliases, directory, src, rsc: config.rsc !== false };
+  };
+  return { location, layout };
+}
+
+export type ShadcnLayout = Awaited<
+  ReturnType<Awaited<ReturnType<typeof projectSettings>>["layout"]>
+>;

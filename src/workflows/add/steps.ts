@@ -7,6 +7,7 @@ import {
   resolveInstallItems,
 } from "@/domain/addPlan.js";
 import type { AddFlags, AddIntent, InstallPlan } from "@/domain/models/index.js";
+import { isQualified } from "@/domain/namespaces.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -19,9 +20,16 @@ export const loadSelection = (intent: AddIntent) =>
     const prompt = yield* PromptPort;
     const config = yield* ConfigTag;
     const source = resolveRegistrySource(intent.source, config.registry.sources);
-    const manifest = yield* registry.loadManifest(source);
-    const explicit = yield* selectItemsFromFlags(manifest.items, intent.flags);
-    const selection = explicit ?? (yield* prompt.selectItems(manifest.items, intent));
+    const manifest = yield* registry.loadManifest(source, { names: intent.flags.components });
+    const requested = manifest.roots && new Set(manifest.roots);
+    const available = requested
+      ? manifest.items.filter((item) => requested.has(item.name))
+      : manifest.items;
+    const explicit =
+      requested && (intent.flags.all || intent.flags.components?.length || isQualified(source))
+        ? available
+        : yield* selectItemsFromFlags(available, intent.flags);
+    const selection = explicit ?? (yield* prompt.selectItems(available, intent));
     const items = yield* resolveInstallItems(selection, manifest);
     return { source: manifest.source, items, roots: selection };
   });

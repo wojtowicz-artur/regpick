@@ -6,7 +6,8 @@ import { relativeRegistryPath } from "../domain/registrySource.js";
 import type { RegistryAdapter, AdapterContext } from "../sdk/RegistryAdapter.js";
 import { Effect } from "effect";
 import { isLocalSource, localPath } from "./adapters/file.js";
-import { RegistryPort } from "./port.js";
+import { componentsSource, namespaceOf } from "@/domain/namespaces.js";
+import { RegistryPort, type ManifestRequest } from "./port.js";
 
 export const createRegistryService = (
   adapters: RegistryAdapter[],
@@ -30,8 +31,22 @@ export const createRegistryService = (
     });
 
   return RegistryPort.of({
-    loadManifest: (source: string) =>
+    loadManifest: (source: string, request?: ManifestRequest) =>
       Effect.gen(function* () {
+        if (source === componentsSource || namespaceOf(source)) {
+          return yield* Effect.tryPromise({
+            try: async () =>
+              (await import("./shadcn/loader.js")).loadNamespacedRegistry(
+                adapterCtx,
+                source,
+                request,
+              ),
+            catch: (cause) =>
+              new RegistryError({
+                message: cause instanceof Error ? cause.message : "Cannot load shadcn registry.",
+              }),
+          });
+        }
         const { raw, meta } = yield* load(source);
         const items = yield* Effect.forEach(
           raw.items,

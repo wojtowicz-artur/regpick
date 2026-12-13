@@ -13,4 +13,4 @@ export type RegistryItem = Omit<typeof RegistryItemSchema.Encoded, "files" | "na
     sourceMeta: Partial<RegistrySourceMeta> & Record<string, unknown>;
   };
 
-export type Registry = { items: RegistryItem[]; source: string };
+export type Registry = { items: RegistryItem[]; source: string; roots?: string[] };

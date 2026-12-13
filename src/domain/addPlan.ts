@@ -73,6 +73,15 @@ export const buildInstallPlan = (
   Effect.gen(function* () {
     const plannedWrites: PlannedWrite[] = [];
     for (const item of selectedItems) {
+      if (item.sourceMeta.unsupported?.length)
+        return yield* new ValidationError({
+          message:
+            "Unsupported registry operations for " +
+            item.name +
+            ": " +
+            item.sourceMeta.unsupported.join(", ") +
+            ". Regpick cannot apply the complete item. No files written.",
+        });
       for (const sourceFile of item.files) {
         const target = yield* resolveOutputPathFromPolicy(item, sourceFile, cwd, config);
         plannedWrites.push({ item, sourceFile, ...target });

@@ -21,7 +21,7 @@ export const listWorkflow = (intent: ListIntent) =>
       return yield* new ValidationError({
         message: "Specify a registry for list or configure a registry source.",
       });
-    const manifest = yield* registry.loadManifest(source);
+    const manifest = yield* registry.loadManifest(source, { indexOnly: true });
     return {
       command: "list",
       status: "ok",
