@@ -86,7 +86,15 @@ export function summarizeUpdate(input: unknown): ReviewSummary {
   if (!validUpdate(input)) return empty("not_checked");
   const candidateId = input.candidateId ?? null;
   if (input.status === "up_to_date") {
-    if (input.components.length || input.skipped.length) return empty("not_checked");
+    if (
+      input.components.length ||
+      input.skipped.length ||
+      input.planId ||
+      input.packages.dependencies.length ||
+      input.packages.devDependencies.length ||
+      input.warnings.length
+    )
+      return empty("not_checked");
     if (input.reason === "no_components") return empty("untracked");
     if (input.reason === "no_updates") return empty("current", candidateId);
     return empty("not_checked");

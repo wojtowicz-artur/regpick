@@ -135,10 +135,44 @@ it("uses the built files even for --all and can keep a dependency without fetchi
   expect(await result("update", "card", "--exclude", "button", "--check")).toMatchObject({
     status: "up_to_date",
   });
+  expect(
+    await result("update", "card", "--registry", "@acme", "--exclude", "@shadcn/button", "--check"),
+  ).toMatchObject({
+    status: "up_to_date",
+    reason: "no_updates",
+  });
+  await expect(
+    cli("update", "card", "--registry", "@acme", "--exclude", "@shadcn/typo", "--check"),
+  ).rejects.toThrow(/Unknown installed/);
+  await expect(cli("update", "@shadcn/button", "--registry", "@acme", "--check")).rejects.toThrow(
+    /Unknown installed/,
+  );
   await expect(cli("update", "@acme/card", "--exclude", "card", "--check")).rejects.toThrow(
     /both update and exclude/,
   );
   await expect(cli("update", "card", "--check")).rejects.toThrow(/Cannot read @shadcn\/button/);
+});
+
+it("retains explicit registry:file targets in a block", async () => {
+  await write("r/banner.json", {
+    name: "banner",
+    type: "registry:block",
+    files: [
+      {
+        type: "registry:file",
+        path: "blocks/banner/copy.json",
+        target: "content/text.json",
+        content: '{"title":"Welcome"}',
+      },
+    ],
+  });
+  const plan = await result("add", "@acme/banner", "--diff");
+  expect(plan.components[0].files.details[0]).toMatchObject({
+    action: "create",
+    path: "src/content/text.json",
+  });
+  await cli("add", "@acme/banner", "--yes");
+  expect(JSON.parse(await read("src/content/text.json"))).toEqual({ title: "Welcome" });
 });
 
 it("keeps local registry dependency semantics for a native manifest", async () => {

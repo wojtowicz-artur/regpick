@@ -50,6 +50,29 @@ beforeEach(async () => {
       return response.end();
     }
     if (malformed) return response.end("<html>temporarily unavailable</html>");
+    if (request.url === "/acme/registry.json")
+      return response.end(
+        JSON.stringify({ items: [{ name: "banner", type: "registry:component" }] }),
+      );
+    if (request.url === "/acme/banner.json")
+      return response.end(
+        JSON.stringify({
+          name: "banner",
+          type: "registry:component",
+          registryDependencies: ["button"],
+          files: [
+            { path: "banner.tsx", content: 'import { Button } from "@/components/ui/button"' },
+          ],
+        }),
+      );
+    if (request.url === "/new-york-v4/button.json")
+      return response.end(
+        JSON.stringify({
+          name: "button",
+          type: "registry:ui",
+          files: [{ path: "button.tsx", content: "export const Button = " + version }],
+        }),
+      );
     if (request.url?.startsWith("/registry.json"))
       return response.end(JSON.stringify([{ name: "card", href: "./items/card.json" }]));
     if (request.url === "/items/card.json")
@@ -83,6 +106,56 @@ beforeEach(async () => {
     await rm(root, { force: true, recursive: true });
   };
 });
+
+it("caches a named registry separately from its index and cross-registry dependencies", async () => {
+  const { origin } = new URL(url);
+  await writeFile(
+    path.join(cwd, "components.json"),
+    JSON.stringify({
+      style: "new-york",
+      tailwind: { config: "" },
+      aliases: { components: "~/blocks", utils: "~/cn", ui: "~/design" },
+      registries: {
+        "@acme": origin + "/acme/{name}.json",
+        "@shadcn": origin + "/{style}/{name}.json",
+      },
+    }),
+  );
+  await writeFile(
+    path.join(cwd, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: { paths: { "~/*": ["./src/*"] } },
+    }),
+  );
+  await run("list", "@acme", "--cache");
+  expect(requests.map((r) => r.url)).toEqual(["/acme/registry.json"]);
+  await expect(run("add", "@acme/banner", "--offline", "--yes")).rejects.toThrow(/offline copy/);
+  const online = readResult(
+    (await run("add", "@acme/banner", "--cache", "--diff", "--json")).stdout,
+  );
+  expect(requests.map((r) => r.url)).toEqual([
+    "/acme/registry.json",
+    "/acme/banner.json",
+    "/new-york-v4/button.json",
+  ]);
+  const offline = readResult(
+    (await run("add", "@acme/banner", "--offline", "--diff", "--json")).stdout,
+  );
+  expect(offline).toEqual(online);
+  await run("add", "@acme/banner", "--offline", "--yes");
+  expect(await readFile(path.join(cwd, "src/blocks/banner.tsx"), "utf8")).toContain(
+    "~/design/button",
+  );
+  await run("update", "--offline", "--check");
+  expect(requests).toHaveLength(3);
+  version++;
+  await run("update", "banner", "--cache", "--yes");
+  expect(await readFile(path.join(cwd, "src/design/button.tsx"), "utf8")).toBe(
+    "export const Button = 2",
+  );
+  expect(requests.slice(3).map((r) => r.headers["if-none-match"])).toEqual(['"v1"', '"v1"']);
+  expect((await list()).entries).toHaveLength(3);
+}, 20000);
 
 it("warms all referenced files, skips package commands offline and keeps output free of source code", async () => {
   await run("validate", url);

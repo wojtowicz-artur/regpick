@@ -4,7 +4,7 @@ import { RegistryError, ValidationError, UserCancelled } from "@/core/errors.js"
 import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
 import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
 import type { RegpickLockfile, UpdateIntent } from "@/domain/models/index.js";
-import { componentsSource, namespacePattern, installedNameMatches } from "@/domain/namespaces.js";
+import { componentsSource, namespacePattern, installedNameFilter } from "@/domain/namespaces.js";
 import { selectUpdateScope } from "@/domain/updateChanges.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
@@ -39,10 +39,10 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateIntent["flags"]) 
       flags.candidate && flags.registry
         ? yield* readCandidate(flags.cwd, flags.candidate, flags.registry)
         : undefined;
+    const filter = installedNameFilter(flags.exclude ?? [], flags.registry);
     for (const [source, keys] of groups) {
       const installed = bySource(source);
-      const excluded = (name: string) =>
-        !!flags.exclude?.some((value) => installedNameMatches(source, name, value));
+      const excluded = (name: string) => filter(source, name);
       const retained = new Set([...installed.keys()].filter(excluded));
       const manifest = yield* registry.loadManifest(source, {
         names: keys.map((key) => lockfile.components[key].name ?? key),
@@ -94,6 +94,7 @@ export const planUpdate = ({ flags }: UpdateIntent) =>
     const updates = candidates.filter((change) => change.changed);
     if (!updates.length) {
       if (flags.expectPlan) return yield* changedPlan();
+      if (!selectedRoots.length) return noChanges("no_selection");
       return noChanges("no_updates", [], candidates, candidateId);
     }
 

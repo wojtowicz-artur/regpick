@@ -24,6 +24,8 @@ it("fails closed on absent, contradictory or incompatible project responses", ()
     { ...current, schemaVersion: 9 },
     { ...current, reason: "no_components" },
     { ...current, reason: "no_selection" },
+    { ...current, planId: digest },
+    { ...current, packages: { dependencies: ["react"], devDependencies: [] } },
     { ...current, command: "add" },
   ])
     expect(reviewTable([{ ...row, summary: summarizeUpdate(input) }])).toMatchObject({

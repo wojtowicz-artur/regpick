@@ -17,9 +17,14 @@ export function isQualified(value: string) {
   return value.includes("/") && !!namespaceOf(value);
 }
 
-export function installedNameMatches(source: string | undefined, name: string, selection: string) {
-  return (
-    name === selection ||
-    (source === componentsSource && !selection.startsWith("@") && name.endsWith("/" + selection))
-  );
+// A short name under --registry @acme only addresses @acme/name. A fully
+// qualified exclusion can still keep a transitive @shadcn dependency.
+export function installedNameFilter(selection: readonly string[], registry?: string) {
+  const values = new Set(selection);
+  return (source: string | undefined, name: string) => {
+    if (values.has(name)) return true;
+    if (source !== componentsSource || !isQualified(name)) return false;
+    const [scope, local] = name.split("/");
+    return (!registry || scope === registry) && values.has(local);
+  };
 }

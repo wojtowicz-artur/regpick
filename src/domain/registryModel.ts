@@ -84,10 +84,11 @@ export function normalizeItem(
     const meta = unsupported.length ? { ...sourceMeta, unsupported } : sourceMeta;
     const name = parsed.name ?? (parsed.title || "unnamed-item");
     const title = parsed.title ?? name;
+    // A block can include registry:file entries with explicit destinations.
+    // Replacing their type with registry:block would lose the file semantics.
     const files = parsed.files.map((file) => ({
       ...file,
-      type:
-        file.type === "registry:file" && parsed.type !== "registry:file" ? parsed.type : file.type,
+      type: file.type === "registry:file" && !file.target ? parsed.type : file.type,
     }));
 
     return {

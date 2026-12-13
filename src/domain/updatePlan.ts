@@ -2,7 +2,12 @@ import { Effect } from "effect";
 import { RegistryError, ValidationError } from "@/core/errors.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import type { ComponentLockItem, RegpickLockfile } from "@/domain/models/state.js";
-import { componentsSource, installedNameMatches, namespacePattern } from "./namespaces.js";
+import {
+  componentsSource,
+  installedNameFilter,
+  isQualified,
+  namespacePattern,
+} from "./namespaces.js";
 import { registryFilterIds, registryId, resolveRegistrySource } from "./registrySource.js";
 
 // Scope the root selection before contacting any registry. Keep the full
@@ -14,13 +19,17 @@ export const selectInstalled = (
 ) =>
   Effect.gen(function* () {
     const { cwd, registry, components = [], exclude = [] } = flags;
-    let entries = Object.entries(lockfile.components);
+    const installed = Object.entries(lockfile.components);
+    let entries = installed;
+    const scope =
+      registry && namespacePattern.test(registry) && !Object.hasOwn(sources, registry)
+        ? registry
+        : undefined;
     if (registry) {
       const ids = yield* Effect.try({
         try: () => registryFilterIds(resolveRegistrySource(registry, sources), cwd),
         catch: () => new ValidationError({ message: `Invalid registry: ${registry}.` }),
       });
-      const scope = namespacePattern.test(registry) && !Object.hasOwn(sources, registry);
       entries = entries.filter(([key, record]) =>
         scope
           ? record.source === componentsSource && (record.name ?? key).startsWith(registry + "/")
@@ -38,7 +47,17 @@ export const selectInstalled = (
       count(name);
       if (record.source === componentsSource && name.includes("/")) count(name.split("/")[1]);
     }
-    const unknown = [...components, ...exclude].filter((name) => !names.has(name));
+    const otherScopes = new Set<string>();
+    if (scope && exclude.length) {
+      for (const [key, record] of installed) {
+        const name = record.name ?? key;
+        if (record.source === componentsSource && isQualified(name)) otherScopes.add(name);
+      }
+    }
+    const unknown = [
+      ...components.filter((name) => !names.has(name)),
+      ...exclude.filter((name) => !names.has(name) && !otherScopes.has(name)),
+    ];
     if (unknown.length)
       return yield* new ValidationError({
         message: `Unknown installed components: ${unknown.join(", ")}.`,
@@ -48,13 +67,14 @@ export const selectInstalled = (
       return yield* new ValidationError({
         message: `Multiple registries provide ${ambiguous.join(", ")}. Choose one with --registry.`,
       });
+    const includes = installedNameFilter(components, scope);
+    const excludes = installedNameFilter(exclude, scope);
     const selected = [];
     for (const entry of entries) {
       const [key, record] = entry;
       const name = record.name ?? key;
-      const matches = (selection: string) => installedNameMatches(record.source, name, selection);
-      const included = components.some(matches);
-      const excluded = exclude.some(matches);
+      const included = includes(record.source, name);
+      const excluded = excludes(record.source, name);
       if (included && excluded)
         return yield* new ValidationError({
           message: "Cannot both update and exclude: " + name + ".",

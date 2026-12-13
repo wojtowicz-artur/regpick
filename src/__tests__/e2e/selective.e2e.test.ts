@@ -114,6 +114,22 @@ it("requires a registry to disambiguate equal names and updates only the right o
   expect((await lock()).components["button#2"].version).toBe("3");
 }, 20000);
 
+it("reports an empty selection when every tracked component is excluded", async () => {
+  await write("catalog/registry.json", "must not be loaded");
+  const check = await run(
+    "update",
+    "--exclude",
+    "button,label,text,dialog,legacy",
+    "--check",
+    "--json",
+  );
+  expect(readResult(check.stdout)).toMatchObject({
+    status: "up_to_date",
+    reason: "no_selection",
+    components: [],
+  });
+});
+
 it("rejects unknown scopes and contradictory names before committing any changes", async () => {
   const before = await lock();
   for (const args of [
