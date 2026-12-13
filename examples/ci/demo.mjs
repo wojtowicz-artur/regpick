@@ -1,4 +1,4 @@
-// Reproduce a release review using six synthetic consumers and the installed CLI.
+// Reproduce a release review using synthetic consumers and the installed CLI.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { reviewTable, summarizeUpdate } from "regpick/review";
+import { reviewTable, summarizeProject } from "regpick/review";
 
 const script = fileURLToPath(new URL("review.mjs", import.meta.url));
 const pkg = createRequire(import.meta.url).resolve("regpick/package.json");
@@ -56,13 +56,18 @@ const projects = [
   ["Second clone", "Platform", "missing_base"],
   ["Portal", "Partners", "dependency_conflict"],
   ["Catalog", "Discovery", "untracked"],
+  ["Healthy", "Core", "current", "ok"],
+  ["File removed", "Core", "current", "missing_file"],
+  ["No React", "Core", "current", "missing_package"],
+  ["Older React", "Core", "current", "dependency_conflict"],
+  ["Lost original", "Core", "current", "missing_portable_base"],
 ];
 try {
   const rows = [];
   const candidate = join(root, "release.json");
   write(candidate, release(true));
   const digest = createHash("sha256").update(readFileSync(candidate)).digest("hex");
-  for (const [project, owner, expected] of projects) {
+  for (const [project, owner, expected, localCheck] of projects) {
     const cwd = join(root, project);
     const target = join(cwd, "src/button.ts");
     mkdirSync(dirname(target), { recursive: true });
@@ -70,9 +75,10 @@ try {
       private: true,
       dependencies: { react: expected === "dependency_conflict" ? "^18.3.1" : "^19.0.0" },
     });
-    write(join(cwd, "registry.json"), release(false));
+    write(join(cwd, "registry.json"), release(expected === "current"));
     if (expected !== "untracked") {
-      const storage = expected === "missing_base" ? [] : ["--save-base"];
+      const storage =
+        expected === "missing_base" ? [] : localCheck ? ["--portable"] : ["--save-base"];
       execFileSync(
         process.execPath,
         [cli, "add", "registry.json", "button", "--offline", "--yes", ...storage],
@@ -85,7 +91,30 @@ try {
         : expected === "conflict"
           ? button.replace("40", "36")
           : button;
-    write(target, local);
+    if (!localCheck) write(target, local);
+    if (localCheck === "missing_file") rmSync(target);
+    if (localCheck === "missing_package") write(join(cwd, "package.json"), { private: true });
+    if (localCheck === "dependency_conflict")
+      write(join(cwd, "package.json"), { private: true, dependencies: { react: "^18.3.1" } });
+    if (localCheck === "missing_portable_base")
+      rmSync(
+        join(
+          cwd,
+          ".regpick/bases",
+          createHash("sha256").update(readFileSync(target)).digest("hex"),
+        ),
+      );
+    const doctor = spawnSync(process.execPath, [cli, "doctor", "--json"], run(cwd));
+    const health = JSON.parse(doctor.stdout);
+    const broken = localCheck && localCheck !== "ok";
+    assert.equal(doctor.status, broken ? 1 : 0, doctor.stderr);
+    if (broken)
+      assert.deepEqual(
+        health.issues.map((issue) => issue.code),
+        [localCheck],
+      );
+    const doctorFile = join(root, project + "-doctor.json");
+    write(doctorFile, doctor.stdout);
     const result = spawnSync(
       process.execPath,
       [
@@ -103,17 +132,17 @@ try {
       run(cwd),
     );
     const data = JSON.parse(result.stdout);
-    assert.equal(result.status, 1, result.stderr);
-    assert.equal(readFileSync(target, "utf8"), local);
-    const summary = summarizeUpdate(data);
+    assert.equal(result.status, localCheck ? 0 : 1, result.stderr);
+    if (!localCheck) assert.equal(readFileSync(target, "utf8"), local);
+    const summary = summarizeProject(data, health);
     assert.equal(summary.outcome, expected, JSON.stringify(data));
     if (data.candidateId) assert.equal(data.candidateId, digest);
     const exported = spawnSync(
       process.execPath,
-      [script, "--export"],
+      [script, "--export", "--doctor", doctorFile],
       run(cwd, { input: result.stdout }),
     );
-    assert.equal(exported.status, 1, exported.stderr);
+    assert.equal(exported.status, localCheck === "ok" ? 0 : 1, exported.stderr);
     assert.deepEqual(JSON.parse(exported.stdout), summary);
     const artifact = project + ".json";
     write(join(root, artifact), summary);
@@ -124,8 +153,10 @@ try {
     rows.map(({ project, owner, artifact }) => ({ project, owner, artifact })),
   );
   const report = reviewTable(rows, digest);
-  assert.equal(report.assessed, 5);
-  assert.equal(report.current, 0);
+  assert.equal(report.assessed, 10);
+  assert.equal(report.current, 5);
+  assert.equal(report.passedDoctor, 6);
+  assert.equal(report.ok, false);
   const review = spawnSync(
     process.execPath,
     [script, "--collect", "roster.json", "--candidate-id", digest],

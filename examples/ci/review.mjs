@@ -1,12 +1,13 @@
-// Pipe a CLI v1 update result to stdin. Only the small, validated summary is
-// suitable for aggregation. Never upload the original CLI output.
+// Pipe the update result to stdin and pass a local doctor result with --doctor.
+// Only share the validated summary. Never upload either CLI result.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { reviewTable, summarizeUpdate } from "regpick/review";
+import { reviewTable, summarizeProject } from "regpick/review";
 
 const { values } = parseArgs({
   options: {
+    doctor: { type: "string" },
     project: { type: "string" },
     owner: { type: "string" },
     export: { type: "boolean" },
@@ -46,17 +47,24 @@ async function fromCli() {
   } catch {
     /* A missing or malformed response is unassessed. */
   }
+  let doctor;
+  try {
+    if (values.doctor) doctor = JSON.parse(await readFile(values.doctor, "utf8"));
+  } catch {
+    // Still show upstream changes when the local check failed to produce JSON.
+  }
   return [
     {
       project: values.project ?? "Current project",
       owner: values.owner ?? "Maintainers",
-      summary: summarizeUpdate(result),
+      summary: summarizeProject(result, doctor),
     },
   ];
 }
 
-if (values.collect && values.export) throw new Error("Choose --collect or --export.");
+if (values.collect && (values.export || values.doctor))
+  throw new Error("Use --collect separately from --doctor and --export.");
 const projects = values.collect ? await aggregate(values.collect) : await fromCli();
-const report = reviewTable(projects, values["candidate-id"]);
+const report = reviewTable(projects, values["candidate-id"], { requireDoctor: true });
 process.stdout.write(values.export ? JSON.stringify(projects[0].summary) + "\n" : report.markdown);
 process.exitCode = report.ok ? 0 : 1;

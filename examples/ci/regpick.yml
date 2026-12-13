@@ -20,9 +20,14 @@ jobs:
           cache: npm
       # Keep the reviewed Regpick build and its lockfile in devDependencies.
       - run: npm ci --ignore-scripts
-      - name: Review upstream changes
+      - name: Check the project and review upstream changes
         shell: bash
         run: |
           set -o pipefail
+          status=0
+          doctor="$RUNNER_TEMP/regpick-doctor.json"
+          ./node_modules/.bin/regpick doctor --json > "$doctor" || status=$?
           ./node_modules/.bin/regpick update --merge --check --json |
-            node examples/ci/review.mjs --project "$GITHUB_REPOSITORY" --owner "Design system" >> "$GITHUB_STEP_SUMMARY"
+            node examples/ci/review.mjs --doctor "$doctor" \
+              --project "$GITHUB_REPOSITORY" --owner "Design system" >> "$GITHUB_STEP_SUMMARY" || status=$?
+          exit "$status"

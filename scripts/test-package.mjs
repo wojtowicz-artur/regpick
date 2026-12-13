@@ -143,10 +143,13 @@ async function installPackage() {
     assert.equal(require("regpick/regpick.registry.schema.json").title, "regpick registry");
     assert.equal(require("regpick/regpick.result.schema.json").title, "regpick CLI result v1");
     assert.equal(defineConfig({install:{overwritePolicy:"skip"}}).install.overwritePolicy, "skip");
-    const {summarizeUpdate, reviewTable}=await import("regpick/review");
+    const {summarizeUpdate, summarizeProject, reviewTable}=await import("regpick/review");
     const client = createRegpick({ cwd });
     const check = summarizeUpdate(await client.planUpdate());
     assert.equal(check.outcome,"untracked");
+    const combined = summarizeProject(await client.planUpdate(), await client.doctor());
+    assert.equal(combined.version, 2);
+    assert.equal(combined.doctor.status, "untracked");
     assert.equal(reviewTable([{project:"app",owner:"Design",summary:check}]).ok,false);
     const plan = await client.plan({registry:"registry.json", components:["sample"]});
     assert.equal(plan.status, "preview", JSON.stringify(plan));
@@ -173,7 +176,9 @@ async function installPackage() {
       const command: "add" = plan.command;
     }
     const tracking:RegpickResponse<"track">=await client.planTracking({registry:"ui",components:["button"],from:"HEAD",portable:true});
-    const {reviewTable,summarizeUpdate} = await import("regpick/review");
+    const {reviewTable,summarizeUpdate,summarizeProject} = await import("regpick/review");
+    const summary: import("regpick/review").ProjectSummary = summarizeProject(await client.planUpdate(), await client.doctor());
+    reviewTable([{project:"app",owner:"UI",summary}], undefined, {requireDoctor:true});
     reviewTable([{project:"app",owner:"UI",summary:summarizeUpdate(await client.planUpdate({registry:"@acme",candidate:"candidate.json"}))}]);
     const validation=await client.validate("card.json",{format:"shadcn"});
     if (validation.status !== "error") console.log(validation.schema);

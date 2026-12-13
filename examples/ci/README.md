@@ -1,9 +1,8 @@
 # Review a registry update in CI
 
-These examples use the `regpick/review` export introduced in Regpick 0.35.0.
-Install 0.35.0 or later and commit your package manager's lockfile before
-using the workflow in another repository. For a quick local
-test, run the following in the root of the Regpick checkout on Node 24.
+Use Regpick 0.36.0 or later for the combined update and project checks.
+Commit the package manager's lockfile before copying these workflows.
+To try the demo in a Regpick checkout on Node 24, run the following.
 
 ```bash
 npm ci
@@ -11,24 +10,41 @@ npm run build
 node examples/ci/demo.mjs
 ```
 
-The demo creates six temporary projects, checks one synthetic candidate, runs
+The demo creates eleven temporary projects, checks one synthetic candidate, runs
 the exporter and collector and verifies each outcome. It removes its temporary
 projects after the run. The demo exits successfully when the expected blocked
-cases are detected.
+cases are detected. A current registry with a missing file, a missing package,
+an incompatible React declaration or a missing portable base must fail.
+An empty installation also fails. The healthy project passes.
 
 ## Check one consumer
 
 Copy [review.mjs](review.mjs) to `examples/ci/` and
 [regpick.yml](regpick.yml) to `.github/workflows/` in a consumer.
-The workflow reads tracked registries, checks for updates and writes a Markdown
-table to the GitHub job summary. It uses read-only repository permissions and
+The workflow checks local files and declarations with `doctor`, checks for
+upstream updates and writes a Markdown table to the GitHub job summary.
+Both checks run even when the first reports an issue. It uses read-only repository permissions and
 does not post comments. For local output use the following pipeline in Bash.
 
 ```bash
-set -o pipefail
-./node_modules/.bin/regpick update --merge --check --json |
-  node examples/ci/review.mjs --project Store --owner Commerce
+(
+  set -o pipefail
+  doctor=$(mktemp) || exit 1
+  trap 'rm -f "$doctor"' EXIT
+  status=0
+  ./node_modules/.bin/regpick doctor --json > "$doctor" || status=$?
+  ./node_modules/.bin/regpick update --merge --check --json |
+    node examples/ci/review.mjs --doctor "$doctor" --project Store --owner Commerce || status=$?
+  exit "$status"
+)
 ```
+
+**Upstream** shows whether the selected components need an update. Counts
+include dependencies in the plan. Each shadcn namespace counts as a registry.
+**Doctor** checks the whole local project, including portable originals and
+`package.json` declarations. Local customizations alone are fine. Doctor
+warnings are shown separately and do not fail a check. Installed package
+versions, TypeScript compilation and runtime behavior need separate tests.
 
 Review a conflict in the consumer with `regpick update --merge --diff`. Use
 the returned plan ID only after reading the changes. A shared review omits
@@ -93,9 +109,17 @@ to share only the approved summaries. A local collector can read those files
 without access to the consumer repositories.
 
 ```bash
-set -o pipefail
-./node_modules/.bin/regpick update --registry @acme --candidate ./release.json \
-  --merge --check --json | node examples/ci/review.mjs --export > store.json
+(
+  set -o pipefail
+  doctor=$(mktemp) || exit 1
+  trap 'rm -f "$doctor"' EXIT
+  status=0
+  ./node_modules/.bin/regpick doctor --json > "$doctor" || status=$?
+  ./node_modules/.bin/regpick update --registry @acme --candidate ./release.json \
+    --merge --check --json |
+    node examples/ci/review.mjs --doctor "$doctor" --export > store.json || status=$?
+  exit "$status"
+)
 ```
 
 A pending update produces a valid artifact and exits 1. Collect artifacts
@@ -111,11 +135,26 @@ node examples/ci/review.mjs --collect examples/ci/projects.json \
 ```
 
 The collector exits 0 only when every expected project reports a current
-version of the requested candidate. Missing results, malformed data,
+version of the requested candidate and a successful doctor check. The raw
+doctor result stays in the runner's temporary directory. Missing results, malformed data,
 mismatched candidates and untracked projects require review. Package and file
 conflicts block a whole update. Writes in the table are proposals, and merges
 are a subset of those proposed writes. An error can prevent calculation of
 file counts.
+
+### Use the review API
+
+Pass the two CLI v1 objects from the same project to
+`summarizeProject(updateResult, doctorResult)` from `regpick/review`. This
+produces a version 2 artifact. Pass all expected rows to
+`reviewTable(rows, expectedCandidate, { requireDoctor: true })`. Set
+`expectedCandidate` to `undefined` for a live registry. Check `report.ok` for
+the combined decision. The `current` count refers to upstream results and
+`passedDoctor` counts projects with a successful local check.
+
+`summarizeUpdate(updateResult)` still emits version 1 for upstream-only clients.
+Update exporters and collectors together. The example collector rejects
+artifacts without a doctor result, including version 1 summaries.
 
 Only run project checks in environments suitable for the project's own code.
 Regpick can load executable configuration and plugins. Keep secrets out of

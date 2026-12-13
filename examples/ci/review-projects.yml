@@ -23,16 +23,20 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Preview the candidate
+      - name: Check the project and preview the candidate
         shell: bash
         env:
           PROJECT: ${{ matrix.project }}
         run: |
           set -o pipefail
+          status=0
+          doctor="$RUNNER_TEMP/$PROJECT-doctor.json"
+          ./node_modules/.bin/regpick doctor --cwd "apps/$PROJECT" --json > "$doctor" || status=$?
           ./node_modules/.bin/regpick update --cwd "apps/$PROJECT" \
             --registry @acme --candidate "$GITHUB_WORKSPACE/release.json" \
             --merge --check --json |
-            node examples/ci/review.mjs --export > "$RUNNER_TEMP/$PROJECT.json"
+            node examples/ci/review.mjs --doctor "$doctor" --export > "$RUNNER_TEMP/$PROJECT.json" || status=$?
+          exit "$status"
       - name: Share counts even when an update is pending
         if: always()
         uses: actions/upload-artifact@v7

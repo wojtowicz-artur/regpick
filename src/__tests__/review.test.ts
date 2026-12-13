@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { reviewTable, summarizeUpdate } from "@/review.js";
+import { reviewTable, summarizeProject, summarizeUpdate } from "@/review.js";
 
 const current = {
   schemaVersion: 1,
@@ -91,4 +91,99 @@ it("drops source, registry credentials, diffs, package specs and arbitrary error
   ]);
   expect(report.markdown).not.toMatch(/<script>|\[link\]|bad\|project|https:/);
   expect(report.markdown.split("\n").filter((line) => line.startsWith("|"))).toHaveLength(3);
+});
+
+const healthy = {
+  schemaVersion: 1,
+  command: "doctor",
+  status: "ok",
+  issues: [],
+  warnings: [],
+  components: [
+    {
+      name: "private-name",
+      version: null,
+      source: "private-url",
+      files: [{ path: "private-path", status: "modified" }],
+    },
+  ],
+};
+const complete = { ...row, summary: summarizeProject(current, healthy) };
+
+it("requires both checks in project reviews and keeps update-only clients compatible", () => {
+  expect(reviewTable([complete])).toMatchObject({ ok: true, current: 1, passedDoctor: 1 });
+  expect(reviewTable([row]).ok).toBe(true);
+  expect(reviewTable([row], undefined, { requireDoctor: true }).ok).toBe(false);
+  expect(reviewTable([complete, { ...row, project: "legacy" }]).ok).toBe(false);
+  const old = { ...complete.summary, version: 1 };
+  expect(reviewTable([{ ...row, summary: old }]).ok).toBe(false);
+  expect(JSON.stringify(complete.summary)).not.toContain("private");
+});
+
+it("keeps local problems separate, rejects malformed or contradictory results and exports only counts", () => {
+  const issues = [{ code: "missing_package", spec: "private-package" }];
+  const summary = summarizeProject(current, { ...healthy, status: "issues_found", issues });
+  expect(summary).toMatchObject({
+    version: 2,
+    outcome: "current",
+    doctor: { status: "issues_found", issues: 1, warnings: 0 },
+  });
+  const result = reviewTable([{ ...row, summary }]);
+  expect(result).toMatchObject({ ok: false, current: 1, assessed: 1, passedDoctor: 0 });
+  expect(result.markdown).toContain("1 issue");
+  expect(result.markdown).toContain("Run regpick doctor");
+  expect(JSON.stringify([result, summary])).not.toContain("private");
+  for (const bad of [
+    null,
+    {},
+    undefined,
+    { ...healthy, command: "status" },
+    { ...healthy, schemaVersion: 2 },
+    { ...healthy, issues },
+    { ...healthy, status: "issues_found" },
+    { ...healthy, components: [] },
+    { ...healthy, status: "error", error: { message: "private" } },
+    {
+      ...healthy,
+      components: [{ ...healthy.components[0], files: [{ path: "a", status: "missing" }] }],
+    },
+  ]) {
+    const checked = summarizeProject(current, bad);
+    expect(reviewTable([{ ...row, summary: checked }]).ok).toBe(false);
+    expect(JSON.stringify(checked)).not.toContain("private");
+  }
+  for (const doctor of [
+    undefined,
+    { status: "ok", issues: 1, warnings: 0 },
+    { status: "issues_found", issues: 0, warnings: 0 },
+    { status: "ok", issues: 0, warnings: -1 },
+  ])
+    expect(reviewTable([{ ...row, summary: { ...summary, doctor } }]).ok).toBe(false);
+});
+
+it("reports unverified package warnings without converting them into doctor failures", () => {
+  const warnings = [{ package: "private-package", requirements: [], reason: "unverified" }];
+  const summary = summarizeProject(current, { ...healthy, warnings });
+  const result = reviewTable([{ ...row, summary }]);
+  expect(result.ok).toBe(true);
+  expect(result.markdown).toContain("1 warning");
+  expect(result.markdown).not.toContain("private-package");
+});
+
+it("keeps checked counts separate from proposed changes and drops any source labels", () => {
+  const scope = { components: 4, registries: 2, source: "private-name" };
+  const summary = summarizeProject({ ...current, scope }, healthy);
+  expect(summary.components).toBe(0);
+  expect(summary.scope).toEqual({ components: 4, registries: 2 });
+  expect(JSON.stringify(summary)).not.toContain("private");
+  const report = reviewTable([{ ...row, summary }]);
+  expect(report.ok).toBe(true);
+  expect(report.markdown).toContain("4 components, 2 registries");
+  for (const invalid of [
+    { components: 0, registries: 0 },
+    { components: 1, registries: 2 },
+  ]) {
+    expect(summarizeUpdate({ ...current, scope: invalid }).outcome).toBe("not_checked");
+    expect(reviewTable([{ ...row, summary: { ...summary, scope: invalid } }]).ok).toBe(false);
+  }
 });
