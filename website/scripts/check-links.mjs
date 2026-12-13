@@ -34,6 +34,8 @@ for (const [file, { links }] of pages) {
   for (const href of links) {
     const url = new URL(href, new URL(base + file, origin));
     if (url.origin !== origin) continue;
+    // These routes are served by the catalog and the other docs Worker.
+    if (process.env.AKARI_DOCS && href.startsWith(origin + "/") && ["/", "/core/", "/reserve/docs/"].includes(url.pathname)) continue;
     checked++;
     if (!url.pathname.startsWith(base)) {
       broken.push(`${file} → ${href}`);

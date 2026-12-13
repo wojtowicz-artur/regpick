@@ -1,0 +1,70 @@
+---
+interface Props { current: "regpick" | "reserve" }
+const { current } = Astro.props;
+const products = [
+  { slug: "core", name: "Core", code: "Co", color: "#ffca21" },
+  { slug: "regpick", name: "Regpick", code: "Rp", color: "#ff5325" },
+  { slug: "reserve", name: "Reserve", code: "Re", color: "#2345ce" },
+];
+---
+<button type="button" aria-label="Switch product" title="Switch product" popovertarget="products">
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <rect x="1" y="1" width="6" height="6" rx="1"/><rect x="11" y="1" width="6" height="6" rx="1"/>
+    <rect x="1" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>
+  </svg>
+</button>
+<nav id="products" popover="auto" aria-label="Akari Works products">
+  <a class="home" href="https://akariworks.dev/">Akari Works <span>All products</span></a>
+  {products.map(({ slug, name, code, color }) => (
+    <a href={slug === current ? "/" : "https://akariworks.dev/" + slug + (slug === "core" ? "/" : "/docs/")}
+       aria-current={slug === current ? "true" : undefined}>
+      <b style={{ background: color, color: slug === "reserve" ? "white" : "#100f0e" }}>{code}</b>
+      {name}<span>{slug === "core" ? "Overview" : "Docs"}</span>
+    </a>
+  ))}
+</nav>
+<style>
+  button {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: .4rem;
+    color: var(--muted);
+  }
+  nav {
+    position: fixed;
+    inset: calc(var(--sl-nav-height) - .3rem) auto auto max(.5rem, var(--sl-nav-pad-x, 1rem));
+    margin: 0;
+    width: min(18rem, 94vw);
+    max-height: calc(100dvh - var(--sl-nav-height));
+    padding: .4rem;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
+    border: 1px solid var(--border);
+    border-radius: .65rem;
+    box-shadow: 0 .75rem 2rem #100f0e26;
+  }
+  :global([data-has-hero]) nav { left: max(.5rem, (100% - var(--page-width)) / 2 + 1rem); }
+  a {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    color: inherit;
+    font-weight: 550;
+    font-size: .95rem;
+    text-decoration: none;
+    padding: .65rem;
+    border-radius: .35rem;
+  }
+  .home { border-bottom: 1px solid var(--border); margin-bottom: .3rem; }
+  span { margin-left: auto; font-size: .8rem; color: var(--muted); font-weight: 400; }
+  b { font: 600 .85rem/1.8rem var(--sl-font-mono); width: 1.8rem; text-align: center; }
+  a[aria-current] { background: var(--soft); }
+  button:hover, a:hover, a:focus-visible { color: var(--sl-color-accent); background: var(--soft); }
+  a:focus-visible { outline-offset: -2px; }
+</style>
