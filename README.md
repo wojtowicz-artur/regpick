@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 20.12.0 or newer. Install [Regpick 0.37.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.37.0)
+Use Node.js 20.12.0 or newer. Install [Regpick 0.38.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.38.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.37.0
+npm install --save-dev --save-exact regpick@0.38.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.37.0/website/public/releases/regpick-0.37.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.37.0/website/public/releases/regpick-0.37.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.38.0/website/public/releases/regpick-0.38.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.38.0/website/public/releases/regpick-0.38.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.37.0/website/public/releases/regpick-0.37.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.38.0/website/public/releases/regpick-0.38.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.37.0`.
+Confirm that `npx regpick --version` prints `0.38.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -50,7 +50,24 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## What's new in 0.37.0
+## What's new in 0.38.0
+
+Two apps can check the same `@acme` release, pass `doctor` and both report
+“up to date” while their registries serve different code for `@shared/icon`.
+Regpick now shows which external revisions each app checked. The
+[CI example](examples/ci/README.md#compare-external-revisions) flags the
+difference even if both copies have the same version.
+
+```bash
+npx regpick update --registry @acme --candidate ./release.json --merge --check
+```
+
+Match an item code from the review table to its name in the local output.
+Check the configured registries and cached responses, then run the same
+candidate again. Apps can select different components. Only shared items
+are compared.
+
+### Build a candidate with shadcn
 
 A registry can build successfully while an individual component still imports
 a file the installer never gets. Check the directory produced by shadcn, then
@@ -214,9 +231,15 @@ index with paths alone cannot identify a reproducible release. Regpick checks
 the artifact in place of that registry. Other named dependencies still use
 their own configured endpoints. Use `--offline` to restrict network access.
 
-The read-only result contains the SHA-256 `candidateId` for comparing reports.
-It cannot approve installation. Once published, preview the tracked registry
-again for an actionable `planId`.
+The SHA-256 `candidateId` covers the exact bytes of the input file. A successful
+preview also returns `externalDependencies`, including for `no_updates`.
+Read each resolved item's qualified `name`, candidate-specific `id`, optional
+version (`null` if absent) and `revision` locally. A reached external dependency
+kept by `--exclude` has status `retained` with no revision. An empty array
+means the selected graph reached no external items.
+
+This check cannot approve installation. Once published, preview the tracked
+registry again for an actionable `planId`.
 
 ### Review updates in CI
 
@@ -238,10 +261,12 @@ and the pinned CLI. This Bash example keeps the raw project result local.
 
 The [CI examples](examples/ci/README.md) include a read-only GitHub Actions
 job, a candidate check across projects and an eleven-project demo.
-`summarizeProject(updateResult, doctorResult)` from `regpick/review` returns
-a version 2 summary with separate upstream and local results. The examples
-require both checks and a tracked project. `summarizeUpdate(result)`
-still returns version 1 for upstream-only clients.
+For a candidate, use `summarizeCandidate(updateResult, doctorResult)` from
+`regpick/review` and collect the version 3 summaries with
+`reviewTable(rows, candidateId, { requireExternalRevisions: true })`.
+Keep raw CLI output local. Update all exporters and the collector together.
+For live updates, `summarizeProject` returns version 2 with separate upstream
+and local results. `summarizeUpdate` returns version 1 for upstream-only clients.
 
 Use the optional [TypeScript check](examples/ci/README.md#check-proposed-typescript-in-memory)
 in a consumer to catch missing imports and incompatible changes before writing

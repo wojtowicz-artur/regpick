@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.38.0](https://github.com/wojtowicz-artur/regpick/compare/v0.37.0...v0.38.0) (2026-12-13)
+
+Two projects can pass `doctor` and need no updates while using different code for the same external component. Regpick can now catch that difference before a registry release.
+
+### Compare external registry items
+
+- `regpick update --registry @acme --candidate ./release.json --merge --check` shows external item codes and revisions. Use `--json` for qualified names and full SHA-256 values in `externalDependencies`, even when the result is `no_updates`.
+- The check reuses the resolved graph. It includes transitive dependencies, handles unversioned items and ignores project aliases and local edits. A reached external item kept by `--exclude` is marked `retained`.
+- Use `summarizeCandidate(updateResult, doctorResult)` from `regpick/review` and `reviewTable(rows, candidateId, { requireExternalRevisions: true })`. The [CI example](https://github.com/wojtowicz-artur/regpick/tree/v0.38.0/examples/ci#compare-external-revisions) flags differing shared revisions and retained items. Each app can check a different subset of the candidate.
+
+### Upgrade from 0.37.0
+
+Keep your lockfile. The candidate ID, live update plans and CLI exit codes are unchanged. Update the CLI, strict JSON validators, exporters and collector together. Candidate previews extend CLI schema version 1. The updated example requires version 3 summaries for a candidate. The existing `summarizeUpdate` and `summarizeProject` APIs still return versions 1 and 2.
+
 ## [0.37.0](https://github.com/wojtowicz-artur/regpick/compare/v0.36.0...v0.37.0) (2026-12-13)
 
 Registry authors can now catch missing local imports before publishing and check the same build in multiple applications.
