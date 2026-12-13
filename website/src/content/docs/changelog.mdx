@@ -1,13 +1,24 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.42.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.43.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.43.0
+
+[Install 0.43.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.43.0) · [Release package](/releases/regpick-0.43.0.tgz) · [SHA-256](/releases/regpick-0.43.0.tgz.sha256) · [Compare with 0.42.0](https://github.com/wojtowicz-artur/regpick/compare/v0.42.0...v0.43.0)
+
+The engine uses explicit operations to set and remove shared CSS and JSON values. Setting a JSON property to `null` keeps the property in the document.
+
+- [Resource contract tests](/architecture/#resource-contract-tests) verify decisions for each resource kind and an update that combines all four. They cover stale approvals, package consent, local edits and recovery.
+- The packed CLI test checks that two components can share a JSON null and that releasing the last owner restores the original file.
+
+Keep your configuration and lockfile when upgrading from 0.42.0. The CLI options, public TypeScript entry points and approval format are unchanged. The minimum runtime remains Node.js 22.13.0.
+
 ## Regpick 0.42.0
 
-[Install 0.42.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.42.0) · [Release package](/releases/regpick-0.42.0.tgz) · [SHA-256](/releases/regpick-0.42.0.tgz.sha256) · [Compare with 0.41.0](https://github.com/wojtowicz-artur/regpick/compare/v0.41.0...v0.42.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.42.0) · [Release package](/releases/regpick-0.42.0.tgz) · [SHA-256](/releases/regpick-0.42.0.tgz.sha256) · [Compare with 0.41.0](https://github.com/wojtowicz-artur/regpick/compare/v0.41.0...v0.42.0)
 
 Native registry items can share a [JSON property](/registry_format/#shared-json-properties) such as `/theme/radius` in an existing data file. Add each approved file to `install.jsonTargets` in your project.
 
@@ -117,7 +128,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.42.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.43.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
 3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3, v4 for shared CSS variables or v5 for projects with JSON properties. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
