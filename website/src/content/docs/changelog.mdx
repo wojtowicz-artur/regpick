@@ -1,13 +1,26 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.34.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.35.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.35.0
+
+[Install 0.35.0](/getting-started/) · [Release package](/releases/regpick-0.35.0.tgz) · [SHA-256](/releases/regpick-0.35.0.tgz.sha256) · [Compare with 0.34.0](https://github.com/wojtowicz-artur/regpick/compare/v0.34.0...v0.35.0)
+
+- [Track an existing shadcn component](/preview/) using its original Git commit. Read named registries and aliases from `components.json`.
+- [Share verified originals](/preview/#share-a-review) with `--portable` and [apply a reviewed plan](/preview/#apply-a-reviewed-update) with `--expect-plan`.
+- [Preview an unpublished registry release](/preview/#review-a-candidate), check proposed TypeScript files in memory and summarize updates across projects with [the CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.35.0/examples/ci).
+- Check a local shadcn document with `validate --format shadcn` and print the installed CLI version with `--version`.
+
+### Upgrading from 0.34.0
+
+With the default policy, `add --yes` now stops before writing any file if it finds a conflict. Review `add --diff` before using `--overwrite`. Explicit overwrite and skip [policies](/configuration_reference/#installation) still apply. Existing lockfiles work without a separate migration.
+
 ## Regpick 0.34.0
 
-[Install 0.34.0](/getting-started/) · [Release package](/releases/regpick-0.34.0.tgz) · [SHA-256](/releases/regpick-0.34.0.tgz.sha256) · [Compare with 0.22.0](https://github.com/wojtowicz-artur/regpick/compare/v0.22.0...v0.34.0)
+[Release package](/releases/regpick-0.34.0.tgz) · [SHA-256](/releases/regpick-0.34.0.tgz.sha256) · [Compare with 0.22.0](https://github.com/wojtowicz-artur/regpick/compare/v0.22.0...v0.34.0)
 
 - [Preview file changes](/commands_stories/#preview-changes-and-inspect-the-project) with `--dry-run` or `--diff`. Use `status` and `doctor` to inspect installed files and dependencies.
 - [Merge local edits](/commands_stories/#merge-local-edits), [select updates](/commands_stories/#select-a-subset) and [remove components](/commands_stories/#remove-components) while preserving modified files.
@@ -20,14 +33,12 @@ import ReleaseArchive from "../../components/ReleaseArchive.astro";
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.34.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.35.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
 3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
 
 ## Development build
-
-The [preview package and walkthrough](/preview/) cover `track`, named registries, portable merge bases, reviewed plan IDs, candidate checks and project reports. The preview also stops conflicting writes during `add --yes` with the default policy.
 
 To build the current main branch from source, use Node.js 24 and npm.
 

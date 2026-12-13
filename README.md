@@ -16,13 +16,23 @@ Full documentation, guides, and configuration references are available at:
 
 ## Quick Start
 
-Use Node.js 20.12.0 or newer. Install [Regpick 0.34.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.34.0)
-in your project and check the local version before using the examples.
+Use Node.js 20.12.0 or newer. Install [Regpick 0.35.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.35.0)
+in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev https://regpick.vercel.app/releases/regpick-0.34.0.tgz
+npm install --save-dev regpick@0.35.0
 npm ls regpick --depth=0
 ```
+
+If your registry cannot resolve that version, install the same release from
+[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.35.0/website/public/releases/regpick-0.35.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.35.0/website/public/releases/regpick-0.35.0.tgz.sha256).
+
+```bash
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.35.0/website/public/releases/regpick-0.35.0.tgz
+```
+
+Confirm that `npx regpick --version` prints `0.35.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -41,23 +51,13 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## Changes on main
+## What's new in 0.35.0
 
-Try [the preview walkthrough](https://regpick.vercel.app/preview/) with the
-[verified archive](https://raw.githubusercontent.com/wojtowicz-artur/regpick/1eea2c7990d82de5b5553f9dcf32cfa589a4039a/website/public/releases/regpick-0.35.0-preview.gecba51458076.tgz) from commit [ecba514](https://github.com/wojtowicz-artur/regpick/commit/ecba51458076e2d38d23dbf4b59ff03298e1e830).
-The [SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/1eea2c7990d82de5b5553f9dcf32cfa589a4039a/website/public/releases/regpick-0.35.0-preview.gecba51458076.tgz.sha256) is available separately.
+Follow [the tracking walkthrough](https://regpick.vercel.app/preview/) to
+adopt a component you installed with shadcn and review an upstream update.
+Use `npx regpick` to run a local installation in the examples below.
 
-```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/1eea2c7990d82de5b5553f9dcf32cfa589a4039a/website/public/releases/regpick-0.35.0-preview.gecba51458076.tgz
-npx regpick --version
-```
-
-Check for `0.35.0-preview.gecba51458076`. Use `npx regpick` in place of
-`regpick` in the preview examples. To build main yourself, use `npm ci`
-and `npm run build`, then run `node /path/to/regpick/bin/regpick.js` from
-your project. The 0.34.0 archive above predates these features.
-
-- On main, `add --yes` approves prompts and package installs. A conflicting
+- `add --yes` approves prompts and package installs. A conflicting
   local file stops the whole plan before any file is written. Inspect it with
   `add --diff`. Use `--overwrite` only after review. An explicit
   `install.overwritePolicy` of `"overwrite"` or `"skip"` still applies.
@@ -65,11 +65,11 @@ your project. The 0.34.0 archive above predates these features.
 - An empty `status`, `doctor` or `update --check` explains that nothing is
   tracked. A successful empty check offers no coverage.
 
-### Use a shadcn registry on main
+### Use a shadcn registry
 
 In an existing TypeScript project, keep your `components.json` aliases and
 `compilerOptions.paths`. Add a public registry or a local directory containing
-the built JSON items. Use your compiled CLI for these commands.
+the built JSON items.
 
 ```json
 {
@@ -100,7 +100,7 @@ Inspect imports and run the project's own checks before merging any update.
 
 ### Track files already in your project
 
-On main, use the commit that first installed the unmodified files. For an
+Use the commit that first installed the unmodified files. For an
 unedited component, omit `--from` to compare with the current working tree.
 
 ```bash
@@ -151,7 +151,7 @@ Run `update` in a terminal to compare conflicting files and choose which edits
 to keep. Unattended updates stop on conflicts unless you pass `--overwrite`.
 See the [command guide](website/src/content/docs/COMMANDS_STORIES.md).
 
-### Apply the plan you reviewed on main
+### Apply the plan you reviewed
 
 ```bash
 regpick update button --merge --check --diff --json
@@ -166,7 +166,7 @@ In a non-interactive terminal, approval still requires `--yes`. A matching ID
 never resolves a conflict. Treat it as an equality check and keep approval
 decisions in your review process.
 
-### Check an unpublished registry candidate on main
+### Check an unpublished registry candidate
 
 ```bash
 regpick update --registry @acme --candidate ./release.json --merge --check --json
@@ -182,7 +182,7 @@ The read-only result contains the SHA-256 `candidateId` for comparing reports.
 It cannot approve installation. Once published, preview the tracked registry
 again for an actionable `planId`.
 
-### Review updates in CI on main
+### Review updates in CI
 
 ```bash
 set -o pipefail
@@ -223,7 +223,7 @@ base. Unresolved conflicts still require review. Read the
 [merge guide](website/src/content/docs/COMMANDS_STORIES.md#merge-local-edits)
 for existing installs and cleanup.
 
-### Review a same-line JSX conflict on main
+### Review a same-line JSX conflict
 
 `regpick update --merge --diff` can suggest one opening tag when both sides
 add different static attributes at distinct positions on a single self-closing
@@ -233,7 +233,7 @@ Check its precedence and test the button. The preview keeps
 applies a suggestion, even with `--yes` or a matching plan ID. Without
 `--diff`, JSON contains no suggested source.
 
-### Share merge bases with a team on main
+### Share merge bases with a team
 
 Use `--portable` on `add` or `track`, or enable it for an installed component
 with `regpick update button --portable --diff` followed by
@@ -278,7 +278,7 @@ Run `validate` to check file availability, dependency cycles, destination collis
 and package compatibility before publishing. See the
 [registry guide](website/src/content/docs/REGISTRY_FORMAT.md).
 
-### Check the shadcn file format on main
+### Check the shadcn file format
 
 ```bash
 regpick validate ./registry.json --format shadcn
@@ -376,6 +376,10 @@ using the generated filename.
 The release workflow on `main` uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
 In the npm settings for `regpick`, authorize the GitHub Actions publisher
 `wojtowicz-artur/regpick`, workflow `release.yml`, with no environment.
+Select **Allow npm publish** for direct releases. Publishing sets the `latest`
+tag without a separate `npm dist-tag` command, so leave **Allow npm dist-tag**
+unchecked.
+
 The npm CLI exchanges the runner identity when it publishes. An expired
 `NPM_TOKEN` is ignored in this mode. To use a working token instead, set
 the Actions repository variable `NPM_AUTH_MODE` to `token` and configure

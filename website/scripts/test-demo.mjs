@@ -81,7 +81,12 @@ async function testArchive(archive, root) {
   const result = JSON.parse(await run("update", "button", "--check", "--json"));
   assert.equal(result.reason, "no_updates");
   console.log("Verified merge, conflict and repeat check with " + archive);
-  if (archive.includes("-preview.")) await testTrack({ cli, root, dist, shadcn: process.argv[2] });
+  if (archive !== "regpick-0.34.0.tgz") {
+    const expected = archive.slice("regpick-".length, -".tgz".length);
+    const version = (await exec(process.execPath, [cli, "--version"], { cwd })).stdout.trim();
+    assert.equal(version, expected);
+    await testTrack({ cli, root, dist, shadcn: process.argv[2] });
+  }
 }
 
 for (const archive of archives) {

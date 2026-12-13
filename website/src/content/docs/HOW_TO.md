@@ -3,7 +3,7 @@ title: How-to guides
 description: Try a local merge, use a registry folder, change import paths or install components in CI.
 ---
 
-:::caution[Use Regpick 0.34.0]
+:::caution[Use Regpick 0.35.0]
 [Install it in the project](/getting-started/) before running previews. Version 0.22.0 can ignore `--dry-run` and `--diff` and write files.
 :::
 
@@ -82,7 +82,7 @@ npx regpick add ./registry.json format-date --save-base
 
 ## Install selected components in CI
 
-Use <a href="/demo.json" download>demo.json</a> or your own registry. Name the components or pass `--all`. **`--yes` approves package installs and overwrites existing files under the default policy.** Set [`install.overwritePolicy`](/configuration_reference/#installation) to `"skip"` to keep them.
+Use <a href="/demo.json" download>demo.json</a> or your own registry. Name the components or pass `--all`. With the default policy, **`--yes` approves package installs and stops the entire plan on a file conflict.** Set [`install.overwritePolicy`](/configuration_reference/#installation) to `"skip"` to keep existing files. Use `--overwrite` only after reviewing the proposed replacements.
 
 ```bash frame=none wrap
 npx regpick add ./demo.json button card --yes

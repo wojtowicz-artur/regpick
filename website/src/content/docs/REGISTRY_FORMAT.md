@@ -5,12 +5,13 @@ description: Write a registry.json file, check its components and package a fold
 
 A registry lists components and the files each one needs. Regpick reads shadcn-compatible manifests from disk or over HTTP.
 
-The [preview](/preview/#check-a-registry) can check the official shadcn JSON Schema separately from a Regpick installation plan. This guide describes the 0.34.0 archive.
+Use [`validate ./registry.json --format shadcn`](/preview/#check-a-registry) to check a local document against the shadcn JSON Schema. Use `add --diff` to inspect how a selected item would install. A valid document can request unsupported global changes.
 
 ## Supported registry sources
 
 | Source | Example |
 | --- | --- |
+| A [named shadcn registry](/preview/#preview-two-public-registries) in `components.json` | `@acme` or `@acme/button` |
 | A folder containing `registry.json` | `./catalog` |
 | A JSON file | `./catalog/registry.json` |
 | An HTTP or HTTPS URL | `https://regpick.vercel.app/demo.json` |
@@ -48,7 +49,7 @@ You can also use a top-level array or a single component with `files`.
 | `name` | Unique component name. If omitted, Regpick uses `title`. Blank identifiers are invalid. |
 | `type` | Selects an [output folder](/configuration_reference/#registry-and-paths). |
 | `dependencies` and `devDependencies` | Package specs to install with approval. Flags aren’t allowed. |
-| `registryDependencies` | Names of components in the same registry. Empty names, missing items and cycles block installation and updates. |
+| `registryDependencies` | Native catalogs use names in the same registry. Named shadcn sources resolve bare names to `@shadcn` and support qualified names. Missing dependencies and cycles block installation and updates. |
 | `files` | Source files for the component. |
 
 Each file needs a `path`. Without inline `content` or a remote `url`, Regpick reads the file relative to the manifest. Set `target` to specify where it goes in the project. You can also [link to a separate component manifest](/how_to/#split-a-registry-into-component-manifests).

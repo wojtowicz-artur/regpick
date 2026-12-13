@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.35.0](https://github.com/wojtowicz-artur/regpick/compare/v0.34.0...v0.35.0) (2026-12-13)
+
+Regpick can now track components installed by shadcn, preserve your edits during updates and check a proposed registry release across projects.
+
+### Start tracking an existing component
+
+- Use `track @acme/button --from <install-commit> --dry-run` to verify the original files against Git. Tracking saves the verified base and lock records while leaving project source files and packages alone.
+- Reuse aliases and named registries from `components.json`. Check a local shadcn document with `validate <file.json> --format shadcn`. Installation stops if an item requires unsupported global CSS, theme, font or environment changes.
+
+### Review updates with your team
+
+- Share verified originals with `--portable` when you can commit their plain-text contents. Use `update --merge --diff` to inspect changes and `--expect-plan <id>` to reject a plan that has changed since review.
+- Review an unpublished JSON artifact with `update --registry @acme --candidate ./release.json --merge --check --json`. Summarize updates with `regpick/review`. The optional TypeScript example checks proposed files in memory.
+- Review suggestions for a narrow set of same-line JSX conflicts. Applying an update still requires resolving conflicts.
+
+### Upgrade notes
+
+- **Behavior change** — With the default policy, `add --yes` now stops before any conflicting writes. Review `add --diff` before using `--overwrite`. An explicit overwrite or skip policy still applies.
+- Use Node.js 20.12 or newer. Check your installation with `npm ls regpick --depth=0` and confirm `npx regpick --version` prints `0.35.0`. Version 0.22.0 can write files even with preview flags.
+- An empty update check reports `no_components`. It provides no coverage until you track or install a component.
+
+[Track a shadcn component](https://regpick.vercel.app/preview/) · [Upgrade guide](https://regpick.vercel.app/changelog/) · [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.35.0/examples/ci)
+
 ## [0.34.0](https://github.com/wojtowicz-artur/regpick/compare/v0.22.0...v0.34.0) (2026-12-12)
 
 Regpick 0.34.0 brings the changes since 0.22.0 together in one release. You can now review file changes before installation, keep local edits during updates and check for updates in CI.

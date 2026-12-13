@@ -1,24 +1,23 @@
 ---
 title: Track an existing shadcn component
-description: Try the Regpick preview. Verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
+description: Use Regpick 0.35.0 to verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
 ---
 
 Regpick can start tracking a component after you’ve customized it. Give it the Git commit that contains the original installation. It compares the transformed registry files with that commit and leaves your working files alone.
 
-:::note[Preview build]
-These commands use [0.35.0-preview.gecba51458076](/releases/regpick-0.35.0-preview.gecba51458076.tgz) from [commit ecba514](https://github.com/wojtowicz-artur/regpick/commit/ecba51458076e2d38d23dbf4b59ff03298e1e830). [Check the SHA-256](/releases/regpick-0.35.0-preview.gecba51458076.tgz.sha256). The [0.34.0 guide](/getting-started/) covers the stable archive. In 0.22.0 even preview flags can write files.
-:::
+## Install Regpick 0.35.0
 
-## Install the preview
+Download [the release archive](/releases/regpick-0.35.0.tgz) and [check its SHA-256](/releases/regpick-0.35.0.tgz.sha256), or install it directly from the release tag below. See [getting started](/getting-started/) to try a new installation.
 
 Use a test branch in a TypeScript project with Git, React, shadcn and a `components.json` file. Regpick supports Node.js 20.12 and later. Use Node.js 24 to run both CLIs in this example.
 
 ```bash frame=none wrap
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/1eea2c7990d82de5b5553f9dcf32cfa589a4039a/website/public/releases/regpick-0.35.0-preview.gecba51458076.tgz
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.35.0/website/public/releases/regpick-0.35.0.tgz
+npm ls regpick --depth=0
 npx regpick --version
 ```
 
-Check for `0.35.0-preview.gecba51458076`. The preview changes how `add --yes` handles existing files. It stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
+Check for `0.35.0` before using preview commands. Version 0.22.0 can write files during a preview. With the default policy, `add --yes` in 0.35.0 stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
 
 ## Start with a shadcn install
 

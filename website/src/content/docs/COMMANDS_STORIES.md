@@ -3,16 +3,17 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.34.0 for previews]
+:::caution[Use Regpick 0.35.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
-The [preview guide](/preview/) covers the new `track` command, `--portable`, `--expect-plan`, `--candidate` and the change to `add --yes`. This reference describes the 0.34.0 archive.
+Run `npx regpick --version` to check your local installation. The [shadcn guide](/preview/) covers tracking, portable originals, approved plans and release candidates.
 
 | Command | What it does |
 | --- | --- |
 | [`list`](#browse-a-registry) | Show what’s in a registry. |
 | [`add`](#install-components) | Copy components into your project. |
+| [`track`](/preview/#verify-the-original) | Verify and track existing files without reinstalling them. |
 | [`update`](#check-for-updates) | Compare or apply registry changes. |
 | [`remove`](#remove-components) | Untrack components and delete unchanged files. |
 | [`status`](#preview-changes-and-inspect-the-project) | See which files you’ve edited. |
@@ -48,7 +49,7 @@ npx regpick add ./demo.json button
 
 Regpick copies the source and any required components, rewrites imports, runs transforms and records the result in `regpick.lock.json`. It installs npm packages you approve.
 
-By default, you can skip or replace existing files one at a time or apply a choice to all remaining conflicts. **`add --yes` approves overwrites under the default policy.** See [unattended installs](/how_to/#install-selected-components-in-ci) and [overwrite settings](/configuration_reference/#installation).
+By default, you can skip or replace existing files one at a time or apply a choice to all remaining conflicts. With the default policy, **`add --yes` stops before writing files if it finds a conflict.** See [unattended installs](/how_to/#install-selected-components-in-ci) and [overwrite settings](/configuration_reference/#installation).
 
 <details>
 <summary>Skipped files and missing components</summary>
@@ -96,6 +97,8 @@ To apply the update, run this in a terminal.
 ```bash frame=none wrap
 npx regpick update button
 ```
+
+Use [`--expect-plan`](/preview/#apply-a-reviewed-update) to apply a specific reviewed update. A changed input invalidates the plan. Use [`--candidate`](/preview/#review-a-candidate) with `--registry` and a preview flag to check an unpublished release. A candidate is read-only.
 
 Regpick compares the installed hash, your copy and the incoming file after transforms. Edits and deletions survive updates to other files. Files skipped at install stay excluded until you use `add --overwrite`. If the registry drops a file, Regpick stops tracking it and leaves it on disk.
 
@@ -246,7 +249,7 @@ npx regpick add https://regpick.vercel.app/demo.json button --offline
 
 `--offline` uses cached responses or local files. Missing or corrupt entries stop the install before writes. Regpick skips package installation even with `--yes`. Run `doctor` when back online to find missing packages. Plugins and config scripts can still make their own network requests.
 
-**`npx regpick cache clean` removes cached responses and saved merge originals for this project.** It asks first unless you pass `--yes`.
+**`npx regpick cache clean` removes cached responses and private merge originals for this project.** It asks first unless you pass `--yes`. [Portable originals](/preview/#share-a-review) in `.regpick/bases/` stay in the project.
 
 <details>
 <summary>Cache location and freshness</summary>
@@ -263,7 +266,7 @@ Online reads respect server freshness and use `ETag` or `Last-Modified` when ava
 npx regpick update --check --json
 ```
 
-Read one JSON object from stdout even on exit code 1. Keep stderr separate. Check `status` and `command`. JSON mode skips prompts. Specify a registry for `list` unless configured. Select names or `--all` for `add`. The write commands `add`, `update` and `remove` require a preview flag in JSON mode.
+Read one JSON object from stdout even on exit code 1. Keep stderr separate. Check `status` and `command`. JSON mode skips prompts. Specify a registry for `list` unless configured. Select names or `--all` for `add`. The write commands `add`, `track`, `update` and `remove` require a preview flag in JSON mode.
 
 | Command | Status | Exit code |
 | --- | --- | --- |
@@ -272,7 +275,9 @@ Read one JSON object from stdout even on exit code 1. Keep stderr separate. Chec
 | [`validate`](/registry_format/#validate-before-publishing) | `ok` or `issues_found` | 0 or 1 respectively |
 | `status` | `ok` or `issues_found` | 0 |
 | `doctor` | `ok` or `issues_found` | 0 or 1 respectively |
+| `--version` | `version` | 0 |
 | `add --dry-run` | `preview` | 0 |
+| `track --dry-run` | `ready`, `already_tracked` or `unverified` | 1 for `unverified`, otherwise 0 |
 | `remove --dry-run` | `preview` | 0 |
 | `update --dry-run` | `up_to_date` or `updates_available` | 0 |
 | `update --check` | `up_to_date` or `updates_available` | 0 or 1 respectively |
@@ -382,11 +387,12 @@ Check `status === "error"` first. Findings such as `issues_found` and
 | Method | Use |
 | --- | --- |
 | `list(registry?)` | List a registry or the first configured source. |
-| `validate(registry)` | Check the manifest, source files and dependency graph. |
+| `validate(registry)` | Check the manifest, source files and dependency graph. For a local document, pass `{ format: "shadcn" }` as a second argument to check only the shadcn schema. |
 | `status()` | Inspect tracked files and report local modifications. |
 | `doctor()` | Diagnose missing files, package conflicts and pending operations. |
 | `plan({ registry, components })` | Preview an addition, including required components and packages. |
-| `planUpdate(options?)` | Preview all updates or filter with `registry`, `components` and `exclude`. |
+| `planTracking({ registry, components, from })` | Verify existing files against the optional installation commit. |
+| `planUpdate(options?)` | Filter with `registry`, `components` and `exclude`. Use `candidate` with `registry` to preview a local release. |
 | `planRemoval({ components, registry? })` | Check dependents and preview which files would be kept or deleted. |
 
 Use arrays of names for `components` and `exclude`. Supply at least one name

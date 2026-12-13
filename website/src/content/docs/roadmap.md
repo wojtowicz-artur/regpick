@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.34.0](/changelog/) is the starting point for this plan. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.35.0](/changelog/) includes Git-based tracking and checks for unpublished registry updates. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Define the public API
 
@@ -13,7 +13,7 @@ Document which [CLI options](/commands_stories/), exit codes, JSON fields, confi
 
 ## Verify upgrades and recovery
 
-Keep sample projects from 0.22.0 and 0.34.0 with local edits, missing registry dependencies and repeated component names. Test preview, update, conflict handling and recovery after an interrupted write on each supported platform.
+Keep sample projects from 0.22.0, 0.34.0 and 0.35.0 with local edits, missing registry dependencies and repeated component names. Test preview, update, conflict handling and recovery after an interrupted write on each supported platform.
 
 **Ready when** the upgrade tests preserve user edits, previews leave project files untouched and running an update twice produces no further changes. Record the supported Node.js and package manager versions alongside the results.
 

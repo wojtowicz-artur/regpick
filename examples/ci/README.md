@@ -1,8 +1,8 @@
 # Review a registry update in CI
 
-These examples use the main checkout with the `regpick/review` export.
-Install a build containing that export and commit your package manager's
-lockfile before using the workflow in another repository. For a quick local
+These examples use the `regpick/review` export introduced in Regpick 0.35.0.
+Install 0.35.0 or later and commit your package manager's lockfile before
+using the workflow in another repository. For a quick local
 test, run the following in the root of the Regpick checkout on Node 24.
 
 ```bash
@@ -42,7 +42,7 @@ The optional [typecheck.mjs](typecheck.mjs) script checks a fresh
 imports and changes that break existing callers, including after a merge.
 The CLI alone checks the registry declarations and planned file operations.
 
-Copy the script to `examples/ci/` in a trusted project with the Regpick preview.
+Copy the script to `examples/ci/` in a trusted project with Regpick 0.35.0 or later.
 Use the project's TypeScript version (tested with 6.0.3). Declare the script's
 dependencies directly so it also works with strict package manager layouts.
 
