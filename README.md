@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.47.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.47.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.48.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.48.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.47.0
+npm install --save-dev --save-exact regpick@0.48.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.47.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.47.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.48.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.48.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.47.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.48.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.47.0`.
+Confirm that `npx regpick --version` prints `0.48.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
@@ -49,6 +49,13 @@ Replace `button` with a name from your registry. Run `npx regpick init` if
 you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
+
+## What's new in 0.48.0
+
+Check whether your teammates can recover the same [merge bases](#check-whether-a-teammate-can-recover-merge-bases)
+after cloning. Run `doctor --bases` to compare portable originals and the
+lockfile with Git HEAD. Use `track --bases` for a read-only, file-by-file
+report on an existing installation. Use the bundled result schema for both.
 
 ## What's new in 0.47.0
 
@@ -408,7 +415,7 @@ updates and removal so other branches can still reference them.
 
 ### Check whether a teammate can recover merge bases
 
-In a development build that lists `--bases` in `doctor --help`, run these
+With Regpick 0.48.0 or later, run these
 read-only checks before editing a shared component.
 
 ```bash

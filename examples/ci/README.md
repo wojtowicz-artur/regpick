@@ -53,7 +53,7 @@ and raw errors. Never share the raw CLI JSON as a summary.
 
 ## Check merge bases in a clone
 
-With a development build that supports `doctor --bases`, run this after
+With Regpick 0.48.0 or later, run this after
 checking out a commit in a clean consumer. Use this extra gate for projects
 that share all tracked originals in Git. Private storage is a valid choice
 for other projects and leaves the normal doctor exit code unchanged.
