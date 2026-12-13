@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.40.0](https://github.com/wojtowicz-artur/regpick/compare/v0.39.0...v0.40.0) (2026-12-13)
+
+Regpick now checks file, CSS variable and package requirements against a single index of owners. When you update one component, requirements from components outside the selection still apply.
+
+- The approval digest and the writer use the same planned file contents. A merge keeps the registry version as the base for future updates.
+- An explicit removal checks that the original component still owns the file and that the file still matches the recorded hash. Local edits survive removal.
+- Shared CSS variables retain their remaining owners. Dropping the last package requirement leaves the installed package in place.
+
+### Upgrading from 0.39.0
+
+Keep your configuration and lockfile. The CLI flags, public TypeScript entry points and lockfile formats are unchanged. The [resource handlers](https://regpick.vercel.app/architecture/#resource-handlers) are internal. Trusted sources and file transforms continue to use `regpick/plugin`.
+
+```bash
+npm install --save-dev --save-exact regpick@0.40.0
+npx regpick doctor
+npx regpick update --diff
+```
+
 ## [0.39.0](https://github.com/wojtowicz-artur/regpick/compare/v0.38.0...v0.39.0) (2026-12-13)
 
 Regpick can now maintain shared CSS variables across components from named shadcn registries. If two components use the same `--radius`, they share a declaration. Removing the last owner deletes it only if Regpick created it and the declaration still matches.
