@@ -3,7 +3,7 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.39.0 for previews]
+:::caution[Use Regpick 0.40.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
@@ -88,7 +88,7 @@ If package installation failed after the files and lockfile were saved, both sta
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.39.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.40.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 See what would change without applying it. Leave out `button` to check everything.
 
@@ -177,7 +177,7 @@ The first update may record missing dependency information even when files haven
 
 ## Shared CSS variables
 
-:::caution[Upgrade to Regpick 0.39.0 before using shared variables]
+:::caution[Use Regpick 0.39.0 or later for shared variables]
 Use the same release across the team and in CI before committing a v4 lockfile. Regpick writes v4 when at least one component requires CSS variables. After the last requirement goes away, it writes v3 again.
 :::
 

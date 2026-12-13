@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.39.0](/changelog/) introduces shared CSS variables, project operations and versioned extensions. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.40.0](/changelog/) uses a shared ownership index for files, CSS variables and packages. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Define the public API
 
