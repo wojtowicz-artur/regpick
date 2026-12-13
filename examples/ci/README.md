@@ -35,6 +35,49 @@ the returned plan ID only after reading the changes. A shared review omits
 source names, file paths, registry URLs, patch text, package specs, plan IDs
 and raw errors. Never share the raw CLI JSON as a summary.
 
+## Check proposed TypeScript in memory
+
+The optional [typecheck.mjs](typecheck.mjs) script checks a fresh
+`--diff --json` preview in the consuming project. It can catch undeclared
+imports and changes that break existing callers, including after a merge.
+The CLI alone checks the registry declarations and planned file operations.
+
+Copy the script to `examples/ci/` in a trusted project with the Regpick preview.
+Use the project's TypeScript version (tested with 6.0.3). Declare the script's
+dependencies directly so it also works with strict package manager layouts.
+
+```bash
+npm install --save-dev ajv@8 diff@9 typescript@6
+set -o pipefail
+./node_modules/.bin/regpick add @acme/button --diff --json |
+  node examples/ci/typecheck.mjs
+./node_modules/.bin/regpick update --registry @acme --candidate ./release.json \
+  --merge --diff --json | node examples/ci/typecheck.mjs tsconfig.app.json
+```
+
+Choose the command for your planned operation and supply your own registry
+name. The default configuration is `tsconfig.json`. Use a single application
+configuration without project references. All required packages must already
+be available. A proposal with a pending package install is incomplete.
+
+| Code | Meaning |
+| --- | --- |
+| 0 | TypeScript checked the project and the proposed TypeScript files without diagnostics. |
+| 1 | The compiler reported diagnostics. Existing errors in the project also count. |
+| 2 | The check could not run, for example due to conflicts, missing patches, skipped files, pending packages or no proposed TypeScript writes. |
+
+The script creates no files. It applies patches in memory and checks all
+proposed TypeScript sources, including newly created paths outside existing
+include globs. CSS files are counted separately. Styling, runtime behavior
+and package installation still need testing. Run this in the same project as
+the preview, before editing any files. A patch only covers the changed lines
+and their context. For a live update keep using `--expect-plan` at apply time.
+
+Keep diagnostics local. They can contain source paths and project details.
+Do not add this output or the raw diff to the shared summary. To replay
+the checker tests in the Regpick checkout after a build, run
+`node scripts/test-preview-types.mjs`.
+
 ## Check a release before publication
 
 [review-projects.yml](review-projects.yml) demonstrates a matrix for

@@ -86,6 +86,8 @@ Use `--portable` on the first `track` or `add` for files you can share. For a co
 
 Review the **plain-text registry originals** and their licenses. Commit `.regpick/bases/` with `regpick.lock.json`. Add `/.regpick/bases/** -text` to `.gitattributes` to preserve the hashes. Run `doctor` to verify them. Cache cleanup keeps portable originals.
 
+Use the optional [TypeScript check](https://github.com/wojtowicz-artur/regpick/tree/main/examples/ci#check-proposed-typescript-in-memory) to catch missing imports and changes that break existing callers. It reads a fresh `--diff --json` preview and checks your project in memory. Keep diagnostics local.
+
 The [GitHub Actions examples](https://github.com/wojtowicz-artur/regpick/tree/main/examples/ci) use `regpick/review` to share counts and outcomes across projects. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
 
 ## Check a registry

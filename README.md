@@ -194,6 +194,10 @@ job, a candidate check across projects and a six-application demo. The
 `regpick/review` export builds a compact Markdown table from approved summary
 fields. A missing result or an empty project cannot make the check pass.
 
+Use the optional [TypeScript check](examples/ci/README.md#check-proposed-typescript-in-memory)
+in a consumer to catch missing imports and incompatible changes before writing
+files. It checks a fresh `--diff --json` plan against the local project in memory.
+
 ## Select updates
 
 ```bash
