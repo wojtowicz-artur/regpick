@@ -3,11 +3,11 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.35.0 for previews]
+:::caution[Use Regpick 0.36.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
-Run `npx regpick --version` to check your local installation. The [shadcn guide](/preview/) covers tracking, portable originals, approved plans and release candidates.
+Run `npx regpick --version` to check your local installation. Use `npx regpick track --help` or `npx regpick update --help` for command-specific examples. The [shadcn guide](/preview/) covers tracking, portable originals, approved plans and release candidates.
 
 | Command | What it does |
 | --- | --- |
@@ -85,6 +85,10 @@ If package installation failed after the files and lockfile were saved, both sta
 </details>
 
 ## Check for updates
+
+`update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
+
+Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/wojtowicz-artur/regpick/tree/v0.36.0/examples/ci) require both checks.
 
 See what would change without applying it. Leave out `button` to check everything.
 

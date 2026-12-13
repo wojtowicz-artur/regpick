@@ -1,23 +1,23 @@
 ---
 title: Track an existing shadcn component
-description: Use Regpick 0.35.0 to verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
+description: Use Regpick 0.36.0 to verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
 ---
 
 Regpick can start tracking a component after you’ve customized it. Give it the Git commit that contains the original installation. It compares the transformed registry files with that commit and leaves your working files alone.
 
-## Install Regpick 0.35.0
+## Install Regpick 0.36.0
 
-Install [Regpick from npm](https://www.npmjs.com/package/regpick/v/0.35.0) or download [the release archive](/releases/regpick-0.35.0.tgz) and [check its SHA-256](/releases/regpick-0.35.0.tgz.sha256). See [getting started](/getting-started/) for a new project.
+Install [Regpick from npm](https://www.npmjs.com/package/regpick/v/0.36.0) or download [the release archive](/releases/regpick-0.36.0.tgz) and [check its SHA-256](/releases/regpick-0.36.0.tgz.sha256). See [getting started](/getting-started/) for a new project.
 
 Use a test branch in a TypeScript project with Git, React, shadcn and a `components.json` file. Regpick supports Node.js 20.12 and later. Use Node.js 24 to run both CLIs in this example.
 
 ```bash frame=none wrap
-npm install --save-dev regpick@0.35.0
+npm install --save-dev --save-exact regpick@0.36.0
 npm ls regpick --depth=0
 npx regpick --version
 ```
 
-Check for `0.35.0` before using preview commands. Version 0.22.0 can write files during a preview. With the default policy, `add --yes` in 0.35.0 stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
+Check for `0.36.0` before using preview commands. Version 0.22.0 can write files during a preview. With the default policy, `add --yes` in 0.36.0 stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
 
 ## Start with a shadcn install
 
@@ -51,6 +51,20 @@ npx regpick track @demo/regpick-button --from HEAD
 Look for `ready` and `evidence: "git"` before confirming. A missing or mismatched original gives `unverified` and blocks the whole group. For a remote registry, supply a mirror of the exact item version that was installed. A committed local manifest can be read from Git.
 
 Tracking records the hashes in `regpick.lock.json` and saves the registry originals in your user cache. It leaves source files, packages, CSS and environment settings alone. Run `npx regpick doctor` to inspect package requirements.
+
+### Verify a built-in shadcn item
+
+For items such as `@shadcn/button`, new installations and tracking preserve the package import `from "cn"` when the item declares the `cn` dependency, including a versioned declaration. Without that dependency the built-in adapter uses your configured utils alias. Existing lock records keep their original rules.
+
+With `"rsc": false`, shadcn 4.24.1 can leave `"use client"` in some files of a batch. If `track --diff` points to that directive or JSON shows `needsInstallationCommit`, use the commit that first added the component. Replace `<install-commit>` below with its hash.
+
+```bash frame=none wrap
+npx regpick track @shadcn/button --from <install-commit> --dry-run --json
+```
+
+Regpick verifies the entire Git blob against the matching registry version. It records the choice per file so that future updates use the same rule regardless of batch order. A local edit cannot select this alternative. Projects with custom transform plugins require the usual transformed file to match. Regpick never reruns a plugin to try different originals.
+
+If a component is already tracked, `existingBases` reports its storage and the counts of verified and unreadable originals. The top-level `bases` setting applies to new records. Use [the portable update preview](#share-a-review) to prepare existing records for a team.
 
 ## Review a candidate
 
@@ -87,7 +101,7 @@ Review the **plain-text registry originals** and their licenses. Commit `.regpic
 
 Use the optional [TypeScript check](https://github.com/wojtowicz-artur/regpick/tree/main/examples/ci#check-proposed-typescript-in-memory) to catch missing imports and changes that break existing callers. It reads a fresh `--diff --json` preview and checks your project in memory. Keep diagnostics local.
 
-The [GitHub Actions examples](https://github.com/wojtowicz-artur/regpick/tree/main/examples/ci) use `regpick/review` to share counts and outcomes across projects. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
+The [GitHub Actions examples](https://github.com/wojtowicz-artur/regpick/tree/v0.36.0/examples/ci) check `doctor` and `update --merge --check` separately. The version 2 summaries from `regpick/review` show upstream coverage and local issue counts. A missing file, broken portable original or incompatible package declaration fails the review even when the registry is current. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
 
 ## Preview two public registries
 

@@ -1,13 +1,25 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.35.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.36.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.36.0
+
+[Install 0.36.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.36.0) · [Release package](/releases/regpick-0.36.0.tgz) · [SHA-256](/releases/regpick-0.36.0.tgz.sha256) · [Compare with 0.35.0](https://github.com/wojtowicz-artur/regpick/compare/v0.35.0...v0.36.0)
+
+- [Track built-in shadcn files](/preview/#verify-a-built-in-shadcn-item) with declared `cn` imports. Use the original installation commit to verify a retained `"use client"` directive when RSC is off.
+- Check existing merge bases with `track --dry-run` and see the scope of `update --check`. Run `regpick <command> --help` for supported options and examples.
+- [Check local project health in CI](https://github.com/wojtowicz-artur/regpick/tree/v0.36.0/examples/ci) alongside the release comparison.
+
+### Upgrading from 0.35.0
+
+Keep your existing lockfile. Install the same CLI version locally and in CI. Downgrading can introduce spurious changes for files first tracked with 0.36.0. Update the example workflows and review script together. The combined summaries use version 2. CLI JSON and the upstream-only `summarizeUpdate` API keep version 1.
+
 ## Regpick 0.35.0
 
-[Install 0.35.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.35.0) · [Release package](/releases/regpick-0.35.0.tgz) · [SHA-256](/releases/regpick-0.35.0.tgz.sha256) · [Compare with 0.34.0](https://github.com/wojtowicz-artur/regpick/compare/v0.34.0...v0.35.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.35.0) · [Release package](/releases/regpick-0.35.0.tgz) · [SHA-256](/releases/regpick-0.35.0.tgz.sha256) · [Compare with 0.34.0](https://github.com/wojtowicz-artur/regpick/compare/v0.34.0...v0.35.0)
 
 - [Track an existing shadcn component](/preview/) using its original Git commit. Read named registries and aliases from `components.json`.
 - [Share verified originals](/preview/#share-a-review) with `--portable` and [apply a reviewed plan](/preview/#apply-a-reviewed-update) with `--expect-plan`.
@@ -33,7 +45,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.35.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.36.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
 3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
