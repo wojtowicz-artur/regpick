@@ -141,6 +141,7 @@ export function summarizeUpdate(input: unknown): ReviewSummary {
     if (
       input.components.length ||
       input.cssVariables?.length ||
+      input.jsonProperties?.length ||
       input.skipped.length ||
       input.planId ||
       input.packages.dependencies.length ||
@@ -159,16 +160,16 @@ export function summarizeUpdate(input: unknown): ReviewSummary {
   const conflicts = numberOf("conflict");
   const missingBases = files.filter((file) => file.mergeIssue === "missing_base").length;
   const merges = numberOf("merge");
-  const stylesheets = new Set(
-    input.cssVariables
-      ?.filter((v) => ["create", "replace", "delete"].includes(v.action))
+  const documents = new Set(
+    [...(input.cssVariables ?? []), ...(input.jsonProperties ?? [])]
+      .filter((v) => ["create", "replace", "delete"].includes(v.action))
       .map((v) => v.path),
   );
   return {
     version: 1,
     candidateId,
     components: input.components.length,
-    writes: numberOf("create") + numberOf("replace") + merges + stylesheets.size,
+    writes: numberOf("create") + numberOf("replace") + merges + documents.size,
     merges,
     conflicts,
     missingBases,

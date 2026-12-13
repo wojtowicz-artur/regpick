@@ -149,8 +149,11 @@ describe("installation steps", () => {
     const fail = Effect.fail(new FileSystemError({ message: "write failed" }));
     const entries: JournalEntry[] = [];
     const change = planComponent("registry.json", item, undefined, mutations, [], "add", true);
-    const { plan, sheets } = await Effect.runPromise(
-      planInstallation(cwd, previous, [change]).pipe(Effect.provide(createNodeFileSystemLive())),
+    const { plan, documents } = await Effect.runPromise(
+      planInstallation(cwd, previous, [change]).pipe(
+        Effect.provideService(ConfigTag, cwdConfig),
+        Effect.provide(createNodeFileSystemLive()),
+      ),
     );
     const result = await Effect.runPromise(
       commitChanges({
@@ -158,7 +161,7 @@ describe("installation steps", () => {
         cwd,
         previous,
         next: plan.next,
-        executionPlan: installationExecution(plan, sheets, {
+        executionPlan: installationExecution(plan, documents, {
           kind: "install",
           manager: "npm",
           commands: [{ command: "npm", args: ["install", "react"] }],

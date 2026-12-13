@@ -54,6 +54,13 @@
     "install": {
       "type": "object",
       "properties": {
+        "jsonTargets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Existing JSON data files where registry items may manage individual scalar properties. Defaults to no files."
+        },
         "packageManager": {
           "type": "string",
           "minLength": 1,

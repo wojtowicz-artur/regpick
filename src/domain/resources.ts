@@ -1,4 +1,10 @@
-import type { ComponentLockItem, CssVariable, RegpickLockfile } from "./models/state.js";
+import type {
+  ComponentLockItem,
+  CssVariable,
+  OwnedJsonProperty,
+  RegpickLockfile,
+} from "./models/state.js";
+import type { JsonProperty } from "./jsonProperties.js";
 import type { DependencyPlan } from "./models/plan.js";
 
 // An owner is a lockfile key. Display names alone can collide across sources.
@@ -20,6 +26,13 @@ type Building<R extends Resource> = Omit<R, "previous" | "next" | "affected"> & 
 
 type FileClaim = Claim & { file: ComponentLockItem["files"][number] };
 type VariableClaim = Claim & { variable: CssVariable };
+type PropertyIdentity = Pick<OwnedJsonProperty, "path" | "pointer">;
+export type PropertyResource = ResourceState<
+  { kind: "json-property" } & PropertyIdentity,
+  Claim & { property: OwnedJsonProperty }
+>;
+export const propertyKey = (v: PropertyIdentity) => JSON.stringify([v.path, v.pointer]);
+
 type PackageClaim = Claim & {
   section: keyof DependencyPlan;
   component: string;
@@ -34,10 +47,11 @@ export type VariableResource = ResourceState<
   VariableClaim
 >;
 export type PackageResource = ResourceState<{ kind: "package"; name: string }, PackageClaim>;
-export type Resource = FileResource | VariableResource | PackageResource;
+export type Resource = FileResource | VariableResource | PropertyResource | PackageResource;
 
 export type ResourceIndex = {
   files: ReadonlyMap<string, FileResource>;
+  properties: ReadonlyMap<string, PropertyResource>;
   variables: ReadonlyMap<string, VariableResource>;
   packages: ReadonlyMap<string, PackageResource>;
 };
@@ -103,8 +117,47 @@ export function registryPackages(
   return resources;
 }
 
+function collectProperties(
+  properties: Map<string, Building<PropertyResource>>,
+  entries: readonly OwnedJsonProperty[],
+  owner: string,
+  side: Side,
+  changed: boolean,
+) {
+  for (const property of entries) {
+    const key = propertyKey(property);
+    let resource = properties.get(key);
+    if (!resource) {
+      const { path, pointer } = property;
+      resource = { kind: "json-property", path, pointer, previous: [], next: [], affected: false };
+      properties.set(key, resource);
+    }
+    resource[side].push({ owner, property });
+    resource.affected ||= changed;
+  }
+}
+
+// A registry author checks the same constraints without a consumer file.
+export function registryProperties(
+  items: readonly {
+    name: string;
+    jsonProperties?: readonly JsonProperty[];
+  }[],
+) {
+  const properties = new Map<string, Building<PropertyResource>>();
+  for (const item of items) {
+    const entries = (item.jsonProperties ?? []).map((property) => ({
+      ...property,
+      managed: false,
+    }));
+    collectProperties(properties, entries, item.name, "next", true);
+  }
+  return properties;
+}
+
 export function indexResources(previous: RegpickLockfile, next: RegpickLockfile): ResourceIndex {
   const files = new Map<string, Building<FileResource>>();
+  const properties = new Map<string, Building<PropertyResource>>();
   const variables = new Map<string, Building<VariableResource>>();
   const packages = new Map<string, Building<PackageResource>>();
   const before = Object.entries(previous.components);
@@ -125,6 +178,7 @@ export function indexResources(previous: RegpickLockfile, next: RegpickLockfile)
         resource[side].push({ owner, file });
         resource.affected ||= changed;
       }
+      collectProperties(properties, record.jsonProperties ?? [], owner, side, changed);
       for (const variable of record.cssVariables ?? []) {
         const key = cssKey(variable);
         let resource = variables.get(key);
@@ -151,5 +205,5 @@ export function indexResources(previous: RegpickLockfile, next: RegpickLockfile)
   // The next state determines install order, even after a reorder or removal.
   collectPackages(packages, after, "next", affected);
   collectPackages(packages, before, "previous", affected);
-  return { files, variables, packages };
+  return { files, variables, properties, packages };
 }

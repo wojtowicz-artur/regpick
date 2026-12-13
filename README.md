@@ -144,6 +144,14 @@ or environment variables. Authenticated endpoints, URL parameters, conversion
 to JavaScript, RTL and Tailwind prefixes are outside this first version.
 Inspect imports and run the project's own checks before merging any update.
 
+### Shared JSON properties in the development preview
+
+Native registries can request individual scalar values in existing JSON data
+files. The application must explicitly allow the file in `install.jsonTargets`.
+See the [example and restrictions](website/src/content/docs/REGISTRY_FORMAT.md#shared-json-properties)
+before trying the preview. All consumers need a build that reads lockfile
+version 5. The published 0.41.0 release does not support this extension.
+
 ### Shared CSS variables
 
 Named shadcn registries can supply `cssVars.light` and `cssVars.dark` for

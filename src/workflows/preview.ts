@@ -3,7 +3,7 @@ import type { ComponentChange } from "@/domain/changeSet.js";
 import { componentsSource, namespaceOf } from "@/domain/namespaces.js";
 import type { PlanFlags } from "@/domain/models/intent.js";
 import type { PreviewFile, PreviewResult } from "@/domain/models/results.js";
-import { cssView } from "./stylesheets.js";
+import { documentView } from "./documents.js";
 import { fileDiff } from "./diff.js";
 import type { Installation, noChanges } from "./changes.js";
 
@@ -66,7 +66,7 @@ export const previewInstallation = (
       components,
       skipped: pending.skipped,
       ...summary,
-      ...("sheets" in pending && cssView(pending.sheets, flags.diff)),
+      ...("documents" in pending && documentView(pending.documents, flags.diff)),
     };
     if (command === "add") return { command, status: "preview", ...data } satisfies PreviewResult;
     return {

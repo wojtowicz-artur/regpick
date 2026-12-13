@@ -36,11 +36,22 @@ export const inspectProject = (
       if (yield* fs.pathExists(path.join(cwd, file)))
         issues.push({ code: "pending_operation", path: file });
     }
-    const { resources, sheets } = yield* prepareResources(cwd, state, state);
-    for (const sheet of sheets)
-      for (const { path, selector, name, action, owners } of sheet.changes)
-        if (action === "keep_modified")
-          issues.push({ code: "css_variable_drift", path, selector, name, owners });
+    const { resources, documents } = yield* prepareResources(cwd, state, state, "inspect");
+    for (const doc of documents)
+      for (const change of doc.changes) {
+        const { path, owners, action } = change;
+        if (action !== "keep_modified") continue;
+        if ("pointer" in change)
+          issues.push({ code: "json_property_drift", path, pointer: change.pointer, owners });
+        else
+          issues.push({
+            code: "css_variable_drift",
+            path,
+            selector: change.selector,
+            name: change.name,
+            owners,
+          });
+      }
     const { snapshots } = yield* inspectTargets(
       cwd,
       Object.values(state.components).flatMap((record) => record.files.map((file) => file.path)),

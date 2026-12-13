@@ -68,7 +68,7 @@ resource index answers who depends on each file, declaration and package.
 For example, updating only `card` may change the shared radius used by
 `button`. Even if `button` is excluded, its requirement still applies.
 
-The internal `Resource` union has three cases. Each records previous and
+The internal `Resource` union has four cases in the development preview. Each records previous and
 proposed requirements with stable lockfile keys, including keys such as
 `button#2` when two registries supply the same name. The index is derived
 in memory. The lockfile remains the only persisted ownership record.
@@ -77,11 +77,12 @@ in memory. The lockfile remains the only persisted ownership record.
 | --- | --- | --- |
 | `file` | Logical target path, checked against the resolved filesystem location | Only one owner can claim the entire file. A single operation cannot transfer it to another component. |
 | `css-variable` | Stylesheet, selector and custom property name | Owners must agree on one value. A whole-file owner blocks fragment edits. |
+| `json-property` | Allowed JSON path and object pointer | All owners must agree on one scalar. An owner cannot also claim the parent object or the whole file. |
 | `package` | Package name or standalone source specifier | Resolve the combined version constraints. Runtime requirements take priority over development requirements. Dropping the last requirement leaves the installed package alone. |
 
 The filesystem adapter resolves each distinct path for the ownership check.
 The engine compares those destinations against both snapshots, including
-aliases. The stylesheet planner uses the affected declarations. The package
+aliases. The document planner reads files with affected claims. The package
 planner checks the dependency closure of the selection against every retained
 requirement for those packages. These are separate decisions. Releasing a CSS
 variable does not grant permission to remove the stylesheet or run a package
@@ -103,6 +104,7 @@ checks that the evidence and decision match the resource kind.
 | --- | --- | --- |
 | `file` | Reviewed file action and owner, or an explicit removal request with the current hash | Write the reviewed bytes, preserve the file, report a missing file or delete an intact file after its final owner leaves. |
 | `css-variable` | Local declaration, including its original spelling and priority, or evidence that it is absent | Keep, share, insert, replace or release a declaration, or report a conflict. |
+| `json-property` | Local scalar and raw source text, or evidence that the property is missing | Share, preserve, insert, replace or release a value, or report a conflict. |
 | `package` | Declared versions, normalized sources and the sets of packages to check and install | Keep the current declaration, request an installation or report a version issue. |
 
 For a merged file the handler checks the incoming hash against the proposed
@@ -112,8 +114,8 @@ An update that drops a file from the registry cannot request deletion. On
 `remove`, the host verifies the physical path and repeats the inspection before
 committing. A local edit invalidates an earlier deletion approval.
 
-The host resolves paths, validates ownership across resources, groups CSS
-claims before reading stylesheets and prepares package commands. It retains
+The host resolves paths, validates ownership across resources, groups CSS and JSON
+claims before reading documents and prepares package commands. It retains
 control of permissions, journaling and recovery. Handlers receive data only.
 They are internal to Regpick. The experimental `regpick/plugin` entry point
 continues to support trusted sources and transforms.
@@ -146,7 +148,7 @@ package installation on an ordinary install. A reviewed update that requires
 packages stops if permission is missing.
 
 Installations and removals share the journal writer in
-`src/workflows/commit.ts`. On removal, stylesheet writes precede file
+`src/workflows/commit.ts`. On removal, document writes precede file
 deletions. Only deletions produce a null after-hash. Replacing a stylesheet
 with an empty string produces the SHA-256 of an empty file. Tracking allows
 only check operations on project sources and uses its existing metadata-only
@@ -169,19 +171,41 @@ an existing project remains outside Regpick's control. A declaration can only
 be deleted when the final requirement goes away and the original text still
 matches. Locally edited declarations survive removal.
 
-`src/workflows/stylesheets.ts` reads each affected sheet once during planning.
+`src/workflows/documents.ts` reads each affected document once during planning.
 The editor records source offsets, preserving unrelated bytes, comments,
 line endings and a UTF-8 byte order mark. The writer rechecks the full file
-hash and uses one conditional replacement and one backup per changed sheet.
-A removal journal can contain both deletions and stylesheet replacements.
+hash and uses one conditional replacement and one backup per changed document.
+A removal journal can contain both deletions and document replacements.
 Only the former have a null after-hash. Recovery restores both through the
-same journal. The review summary counts physical writes and omits CSS values.
+same journal. The review summary counts physical writes and omits individual values.
 
 This is an internal operation. Source and transform plugins remain independent
 of the journal, deletion rules and write permissions. A future resource type
 will need its own evidence for safe adoption, replacement and release before
 it can use this write path. The lifecycle tests live in
 `src/__tests__/e2e/cssVariables.e2e.test.ts`.
+
+## JSON properties in the development preview
+
+[Shared JSON properties](/registry_format/#shared-json-properties) use the
+same ownership rules as CSS. The shared policy in `src/engine/members.ts`
+decides whether an incoming value can replace the existing one. The JSON
+handler supplies scalar equality and an exact serialized representation.
+For example, `8` and `8.0` compare equal as numbers. The latter counts as a
+local edit to a value that Regpick wrote as `8`.
+
+The host checks `install.jsonTargets` before reading the requested document.
+`src/integrations/jsonDocument.ts` finds offsets in an immutable parse tree,
+checks for duplicate keys and combines adjacent deletions. The project
+writer receives one checked replacement per document. The approval digest
+includes the original and proposed hashes, so even an edit to an unrelated
+property invalidates an approval. A JSON null serializes to the string
+`"null"` in the edit. The editor uses a separate null instruction for deletion.
+
+Lockfile version 5 records JSON claims and also accepts CSS claims. Releasing
+the last JSON claim returns to version 4 if CSS claims remain, otherwise
+version 3. See `src/__tests__/e2e/jsonProperties.e2e.test.ts` for combined
+updates, interrupted writes and recovery.
 
 ## Where a change belongs
 

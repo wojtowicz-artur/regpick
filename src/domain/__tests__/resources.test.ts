@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { cssKey, indexResources, type Resource } from "../resources.js";
 import type { ComponentLockItem, CssVariable, RegpickLockfile } from "../models/state.js";
 import { planPackageResources } from "@/engine/resourcePlan.js";
-import { cssResources } from "@/engine/css.js";
+import { groupMembers } from "@/engine/members.js";
 
 const variable: CssVariable = {
   path: "theme.css",
@@ -76,7 +76,7 @@ it("retains untouched owners for conflicts without scheduling CSS reads", () => 
     other: component({ name: "other", dependencies: ["new@2"] }),
   });
   const resources = indexResources(before, next);
-  expect(cssResources(resources.variables.values()).size).toBe(0);
+  expect(groupMembers(resources.variables.values()).size).toBe(0);
   expect(resources.packages.get("unchanged")!.affected).toBe(false);
   expect(
     planPackageResources(resources.packages, new Map([["unchanged", "3"]]), {
@@ -84,7 +84,7 @@ it("retains untouched owners for conflicts without scheduling CSS reads", () => 
       install: [{ dependencies: ["new@2"], devDependencies: [] }],
     }),
   ).toMatchObject({ packages: { dependencies: ["new@2"] }, conflicts: [] });
-  expect(cssResources(indexResources(next, next).variables.values()).size).toBe(1);
+  expect(groupMembers(indexResources(next, next).variables.values()).size).toBe(1);
 });
 
 it("preserves package order, constraints and scope changes without prescribing removals", () => {
@@ -122,9 +122,9 @@ it("distinguishes selectors and files and rejects duplicate claims within a comp
   const snapshot = state({ button: component({ cssVariables: [variable, dark, elsewhere] }) });
   const resources = indexResources(snapshot, snapshot);
   expect(resources.variables.size).toBe(3);
-  expect(cssResources(resources.variables.values()).get("theme.css")).toHaveLength(2);
+  expect(groupMembers(resources.variables.values()).get("theme.css")).toHaveLength(2);
   const duplicate = state({ button: component({ cssVariables: [variable, variable] }) });
-  expect(() => cssResources(indexResources(snapshot, duplicate).variables.values())).toThrow(
+  expect(() => groupMembers(indexResources(snapshot, duplicate).variables.values())).toThrow(
     /Duplicate cssVars/,
   );
 });

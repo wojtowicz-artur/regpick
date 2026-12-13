@@ -7,7 +7,7 @@ import { componentsSource } from "@/domain/namespaces.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
-import { stylesheetInputs, type InstallationExecution } from "@/engine/executionPlan.js";
+import { documentInputs, type InstallationExecution } from "@/engine/executionPlan.js";
 import type { Installation } from "@/workflows/changes.js";
 import type { Decision } from "@/engine/review.js";
 
@@ -134,7 +134,7 @@ export const installationPlanId = (
       },
       project: { ...configIdentity(config), configFiles },
       previous: plan.previous,
-      ...stylesheetInputs(executionPlan),
+      ...documentInputs(executionPlan),
       scope,
       packages,
       warnings,

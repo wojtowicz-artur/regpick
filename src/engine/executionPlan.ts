@@ -8,9 +8,12 @@ type Target = {
   readonly path: string;
   readonly before: Readonly<Snapshot>;
 };
-type Sheet = Target & { readonly content?: string };
+export type DocumentTarget = Target & {
+  readonly resource: "stylesheet" | "json";
+  readonly content?: string;
+};
 type FileOperation = Target & {
-  readonly resource: "file" | "stylesheet";
+  readonly resource: "file" | DocumentTarget["resource"];
 } & (
     | { readonly kind: "check"; readonly after: string | null }
     | { readonly kind: "write"; readonly content: string; readonly after: string }
@@ -76,13 +79,12 @@ function target(
   };
 }
 
-// Multiple variable operations have already been coalesced by the stylesheet
-// editor. A no-op remains a check, including a locally edited declaration.
-const stylesheet = (sheet: Sheet) => target(sheet, "stylesheet", sheet.content);
+// The editor coalesces all member edits into one checked document.
+const documentTarget = (doc: DocumentTarget) => target(doc, doc.resource, doc.content);
 
 export function installationExecution(
   plan: ChangeSet,
-  sheets: readonly Sheet[],
+  documents: readonly DocumentTarget[],
   packages: PackageExecution,
 ): InstallationExecution {
   const targets = plan.changes.flatMap(({ files }) =>
@@ -90,7 +92,7 @@ export function installationExecution(
   );
   return {
     kind: "installation",
-    targets: [...targets, ...sheets.map(stylesheet)],
+    targets: [...targets, ...documents.map(documentTarget)],
     packages:
       packages.kind === "install"
         ? {
@@ -102,12 +104,12 @@ export function installationExecution(
 }
 
 export function removalExecution(
-  sheets: readonly Sheet[],
+  documents: readonly DocumentTarget[],
   deletions: readonly Deletion[],
 ): RemovalExecution {
   return {
     kind: "removal",
-    targets: sheets.map(stylesheet),
+    targets: documents.map(documentTarget),
     deletions: deletions.map((op) => ({ ...op })),
   };
 }
@@ -120,26 +122,33 @@ export function deletionBackups(plan: RemovalExecution): FileBackup[] {
 
 export function trackingExecution(
   candidates: readonly ComponentChange[],
-  sheets: readonly Sheet[],
+  documents: readonly DocumentTarget[],
 ): TrackingExecution | ValidationError {
-  if (sheets.some((sheet) => sheet.content !== undefined))
+  const edit = documents.find((doc) => doc.content !== undefined);
+  if (edit)
     return new ValidationError({
-      message: "Tracking requires matching cssVars in the working tree. Review add --diff first.",
+      message: `Tracking requires matching ${edit.resource === "json" ? "jsonProperties" : "cssVars"} in the working tree. Review add --diff first.`,
     });
   return {
     kind: "tracking",
     targets: [
       ...candidates.flatMap(({ files }) => files.map((file) => check(file, "file"))),
-      ...sheets.map((sheet) => check(sheet, "stylesheet")),
+      ...documents.map((doc) => check(doc, doc.resource)),
     ],
   };
 }
 
 // Preserve the approval format. Only hashes and snapshot identity enter the
 // digest. In particular, check-only targets keep the original hash.
-export function stylesheetInputs(plan: ExecutionPlan) {
-  const stylesheets = plan.targets
-    .filter((op) => op.resource === "stylesheet")
-    .map(({ path, before, after }) => ({ path, before, after }));
-  return stylesheets.length ? { stylesheets } : {};
+export function documentInputs(plan: ExecutionPlan) {
+  const inputs = (resource: DocumentTarget["resource"]) =>
+    plan.targets
+      .filter((op) => op.resource === resource)
+      .map(({ path, before, after }) => ({ path, before, after }));
+  const stylesheets = inputs("stylesheet");
+  const jsonDocuments = inputs("json");
+  return {
+    ...(stylesheets.length && { stylesheets }),
+    ...(jsonDocuments.length && { jsonDocuments }),
+  };
 }

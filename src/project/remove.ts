@@ -12,7 +12,7 @@ import { removalExecution, type Deletion } from "@/engine/executionPlan.js";
 import { planFileRemoval } from "@/engine/resourcePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
-import { cssView, type StylesheetPlan } from "@/workflows/stylesheets.js";
+import { documentView, type DocumentPlan } from "@/workflows/documents.js";
 import { prepareResources } from "@/workflows/resources.js";
 
 type Selected = [string, ComponentLockItem][];
@@ -20,7 +20,7 @@ type Selected = [string, ComponentLockItem][];
 export const inspectRemoval = (
   cwd: string,
   selected: Selected,
-  sheets: StylesheetPlan[],
+  documents: DocumentPlan[],
   indexed: ResourceIndex["files"],
 ) =>
   Effect.gen(function* () {
@@ -101,7 +101,7 @@ export const inspectRemoval = (
       command: "remove",
       status: "preview",
       components,
-      ...cssView(sheets),
+      ...documentView(documents),
     };
     return { result, deletions, root, snapshots };
   });
@@ -111,10 +111,15 @@ export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, str
     const lockfile = yield* LockfilePort;
     const { value: previous, hash: lockHash } = yield* lockfile.read(flags.cwd);
     const { selected, next: proposed } = yield* selectRemoval(previous, flags, sources);
-    const { resources, sheets, next } = yield* prepareResources(flags.cwd, previous, proposed);
-    const inspection = yield* inspectRemoval(flags.cwd, selected, sheets, resources.files);
-    const executionPlan = removalExecution(sheets, inspection.deletions);
-    return { previous, next, selected, inspection, lockHash, sheets, resources, executionPlan };
+    const { resources, documents, next } = yield* prepareResources(
+      flags.cwd,
+      previous,
+      proposed,
+      "remove",
+    );
+    const inspection = yield* inspectRemoval(flags.cwd, selected, documents, resources.files);
+    const executionPlan = removalExecution(documents, inspection.deletions);
+    return { previous, next, selected, inspection, lockHash, documents, resources, executionPlan };
   });
 
 export type Removal = Effect.Success<ReturnType<typeof planRemoval>>;

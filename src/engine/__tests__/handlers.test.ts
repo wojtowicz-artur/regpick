@@ -5,7 +5,7 @@ import type { FileCandidate, FileChange } from "@/domain/changeSet.js";
 import { packageContext } from "@/domain/dependencies.js";
 import type { CssVariable, RegpickLockfile } from "@/domain/models/state.js";
 import { cssKey, indexResources } from "@/domain/resources.js";
-import { reconcileCss } from "../css.js";
+import { reconcileMembers } from "../members.js";
 import { resourceHandlers } from "../handlers.js";
 import { planFileRemoval, planFileResources } from "../resourcePlan.js";
 
@@ -95,7 +95,7 @@ it("reconciles CSS ownership without mutating retained component records", () =>
   expect(resourceHandlers["css-variable"](resource, { ...local, important: true })).toBeInstanceOf(
     ValidationError,
   );
-  const next = reconcileCss(proposal, new Map([[cssKey(variable), true]]));
+  const next = reconcileMembers(proposal, new Map([[cssKey(variable), true]]));
   expect(next.components.other).toBe(other);
   expect(next.components["card#2"].cssVariables![0].managed).toBe(true);
   expect(proposal.components["card#2"].cssVariables![0].managed).toBe(false);
@@ -120,4 +120,32 @@ it("distinguishes checking a package from requesting installation and never infe
     issue: { package: "kit", reason: "incompatible" },
   });
   expect(resourceHandlers.package(removed.packages.get("kit")!, all)).toEqual({ action: "keep" });
+});
+
+it("distinguishes JSON null from deletion and preserves matching pre-existing properties", () => {
+  const property = { path: "tokens.json", pointer: "/radius", value: null, managed: true };
+  const empty = state({});
+  const installed = {
+    ...state({ button: { installedAt: "", files: [], jsonProperties: [property] } }),
+    lockfileVersion: 5 as const,
+  };
+  const add = indexResources(empty, installed).properties.values().next().value!;
+  const remove = indexResources(installed, empty).properties.values().next().value!;
+  const decide = resourceHandlers["json-property"];
+  const local = { raw: "null", value: null };
+  expect(decide(add, undefined)).toMatchObject({
+    managed: true,
+    write: "null",
+    change: { action: "create" },
+  });
+  expect(decide(add, local)).toMatchObject({ managed: false, change: { action: "keep_existing" } });
+  expect(decide(remove, local)).toMatchObject({
+    managed: false,
+    write: null,
+    change: { action: "delete" },
+  });
+  expect(decide(remove, { raw: "0", value: 0 })).toMatchObject({
+    managed: false,
+    change: { action: "keep_modified" },
+  });
 });

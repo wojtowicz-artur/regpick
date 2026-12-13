@@ -11,7 +11,8 @@ import type { RegistryIssue, ValidationResult } from "@/domain/models/results.js
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { cssKey } from "@/domain/resources.js";
+import { groupMembers } from "@/engine/members.js";
+import { cssKey, registryProperties } from "@/domain/resources.js";
 import { resolveTargets } from "./targets.js";
 
 // Check the registry as a whole, independently of any packages or components
@@ -27,11 +28,21 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
     const issues: RegistryIssue[] = [];
     const names = new Set(items.map((item) => item.name));
     const variables = new Map<string, string>();
-    const sheets = new Set<string>();
+    const documents = new Set<string>();
+    const properties = registryProperties(items);
+    for (const property of properties.values()) documents.add(property.path);
+    try {
+      groupMembers(properties.values());
+    } catch (error) {
+      issues.push({
+        code: "invalid_target",
+        message: error instanceof Error ? error.message : "Invalid jsonProperties.",
+      });
+    }
     for (const [index, item] of items.entries()) {
       for (const variable of item.cssVariables ?? []) {
         const { path, selector, name, value } = variable;
-        sheets.add(path);
+        documents.add(path);
         const key = cssKey(variable);
         if (variables.has(key) && variables.get(key) !== value) {
           issues.push({
@@ -59,7 +70,7 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
       Effect.flatMap(({ plannedWrites }) =>
         resolveTargets(
           cwd,
-          [...plannedWrites.map((write) => write.absoluteTarget), ...sheets],
+          [...plannedWrites.map((write) => write.absoluteTarget), ...documents],
           Effect.succeed(config.install.allowOutsideProject),
         ),
       ),

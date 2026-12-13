@@ -11,7 +11,7 @@ import { commitChanges } from "@/workflows/commit.js";
 export const writeRemoval = (cwd: string, pending: Removal) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
-    const { previous, next, selected, inspection, lockHash, sheets } = pending;
+    const { previous, next, selected, inspection, lockHash, documents } = pending;
     if ((yield* (yield* LockfilePort).read(cwd)).hash !== lockHash)
       return yield* new ValidationError({
         message: "Project lockfile changed while planning. Retry remove.",
@@ -20,7 +20,7 @@ export const writeRemoval = (cwd: string, pending: Removal) =>
     if (
       !isDeepStrictEqual(
         inspection,
-        yield* inspectRemoval(cwd, selected, sheets, pending.resources.files),
+        yield* inspectRemoval(cwd, selected, documents, pending.resources.files),
       )
     )
       return yield* new ValidationError({

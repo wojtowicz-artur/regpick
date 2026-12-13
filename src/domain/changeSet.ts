@@ -124,7 +124,21 @@ export function planComponent(
     ...declaration,
     managed: false,
   }));
-  const { cssVariables: old = [], ...existing } = stored ?? {};
+  const jsonProperties = (item.jsonProperties ?? []).map((property) => ({
+    ...property,
+    managed: false,
+  }));
+  const {
+    cssVariables: old = [],
+    jsonProperties: previousProperties = [],
+    ...existing
+  } = stored ?? {};
+  const propertiesChanged =
+    previousProperties.length !== jsonProperties.length ||
+    previousProperties.some(({ path, pointer, value }, i) => {
+      const current = jsonProperties[i];
+      return path !== current.path || pointer !== current.pointer || value !== current.value;
+    });
   const cssChanged =
     old.length !== cssVariables.length ||
     old.some((v, i) => {
@@ -139,6 +153,7 @@ export function planComponent(
   const record: ComponentLockItem = {
     ...existing,
     ...(cssVariables.length ? { cssVariables } : {}),
+    ...(jsonProperties.length ? { jsonProperties } : {}),
     ...(source === componentsSource && { shadcnImports: item.sourceMeta.shadcnImports }),
     name: item.name,
     source,
@@ -176,11 +191,12 @@ export function planComponent(
     },
     changed:
       (command === "add" &&
-        (!cssVariables.length ||
+        ((!cssVariables.length && !jsonProperties.length) ||
           files.some((file) => file.action !== "preserve") ||
           !!item.dependencies?.length ||
           !!item.devDependencies?.length)) ||
       cssChanged ||
+      propertiesChanged ||
       !stored ||
       hasFileChanges(stored, tracked) ||
       record.version !== (stored.version ?? "0.0.0") ||
@@ -227,7 +243,10 @@ export function buildChangeSet(
 }
 export function withResourceVersion(state: RegpickLockfile): RegpickLockfile {
   // A v3 writer must never silently discard the obligations of a shared owner.
-  const shared = Object.values(state.components).some((record) => record.cssVariables?.length);
+  const records = Object.values(state.components);
+  if (records.some((record) => record.jsonProperties?.length))
+    return { ...state, lockfileVersion: 5 };
+  const shared = records.some((record) => record.cssVariables?.length);
   return { ...state, lockfileVersion: shared ? 4 : 3 };
 }
 export type FileCandidate = {

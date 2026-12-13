@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { installationExecution, type PackageExecution } from "@/engine/executionPlan.js";
-import { cssView } from "@/workflows/stylesheets.js";
-import { showCssVariables } from "./output.js";
+import { documentView } from "@/workflows/documents.js";
+import { showDocumentChanges } from "./output.js";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { AddFlags, DependencyPlan } from "@/domain/models/index.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -57,23 +57,24 @@ export const applyInstallation = (
     } = pending;
     for (const issue of warnings) yield* prompt.warn(describeDependency(issue));
     yield* checkInstallation(pending);
-    yield* showCssVariables(cssView(pending.sheets, prompt.interactive && !flags.yes).cssVariables);
+    yield* showDocumentChanges(documentView(pending.documents, prompt.interactive && !flags.yes));
     if (
-      pending.sheets.some((sheet) => sheet.content !== undefined) &&
+      pending.documents.some((doc) => doc.content !== undefined) &&
       !flags.yes &&
       !("expectPlan" in flags && flags.expectPlan)
     ) {
       if (!prompt.interactive)
         return yield* new ValidationError({
-          message: "Review cssVars with --diff and use --yes to approve stylesheet changes.",
+          message:
+            "Review changes to shared CSS or JSON with --diff and use --yes to approve them.",
         });
       if (
         !(yield* prompt.confirm({
-          message: "Apply these stylesheet changes?",
+          message: "Apply these changes to shared CSS or JSON?",
           initialValue: false,
         }))
       )
-        return yield* new UserCancelled({ message: "Stylesheet changes cancelled." });
+        return yield* new UserCancelled({ message: "Shared document changes cancelled." });
     }
     for (const change of changes) {
       if (change.detached.length)
@@ -81,7 +82,11 @@ export const applyInstallation = (
     }
     const executionPlan =
       pending.executionPlan ??
-      installationExecution(pending.plan, pending.sheets, yield* preparePackages(packages, flags));
+      installationExecution(
+        pending.plan,
+        pending.documents,
+        yield* preparePackages(packages, flags),
+      );
     const approvePackages = yield* approveDependencies(packages, flags, executionPlan.packages);
     if (
       "expectPlan" in flags &&

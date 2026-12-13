@@ -121,7 +121,7 @@ export const commitChanges = (input: Commit) =>
         return yield* new ValidationError({
           message:
             command === "remove"
-              ? "Stylesheet changed while planning. Retry remove."
+              ? `Document changed while planning: ${target.path}. Retry remove.`
               : `Target changed while planning: ${target.path}. Retry the command.`,
         });
     }

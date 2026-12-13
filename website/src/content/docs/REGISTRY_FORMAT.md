@@ -178,6 +178,7 @@ You can also use a top-level array or a single component with `files`.
 | `dependencies` and `devDependencies` | Package specs to install with approval. Flags aren’t allowed. |
 | `registryDependencies` | Native catalogs use names in the same registry. Named shadcn sources resolve bare names to `@shadcn` and support qualified names. Missing dependencies and cycles block installation and updates. |
 | `files` | Source files for the component. |
+| `jsonProperties` | [Shared JSON properties](#shared-json-properties) in the development preview. |
 
 Each file needs a `path`. Without inline `content` or a remote `url`, Regpick reads the file relative to the manifest. Set `target` to specify where it goes in the project. You can also [link to a separate component manifest](/how_to/#split-a-registry-into-component-manifests).
 
@@ -191,6 +192,85 @@ Remote references resolve against the containing URL and must use HTTP or HTTPS.
 Use UTF-8. Invalid byte sequences stop installation or caching. A byte order mark is optional in JSON and preserved in source files.
 
 </details>
+
+## Shared JSON properties
+
+**Development preview.** This feature requires a build that supports lockfile
+version 5. Regpick 0.41.0 ignores the new manifest field. Upgrade all consumers
+and CI jobs together before sharing a lockfile that contains JSON properties.
+
+A native Regpick item can request a single value in an existing JSON data file.
+For example, the application can keep its own theme settings and let two
+components share a radius. The application chooses which files to expose.
+
+1. Create `tokens.json` with `{"theme":{"density":"compact"}}`.
+2. Add the following setting to the project's `regpick.config.json`.
+
+```json
+{
+  "install": { "jsonTargets": ["tokens.json"] }
+}
+```
+
+3. Save this native manifest as `catalog.json`.
+
+```json
+{
+  "items": [
+    {
+      "name": "button",
+      "files": [],
+      "jsonProperties": [
+        { "path": "tokens.json", "pointer": "/theme/radius", "value": 8 }
+      ]
+    },
+    {
+      "name": "card",
+      "files": [],
+      "jsonProperties": [
+        { "path": "tokens.json", "pointer": "/theme/radius", "value": 8 }
+      ]
+    }
+  ]
+}
+```
+
+4. Review the change and try releasing each owner in turn.
+
+```bash
+npx regpick validate ./catalog.json
+npx regpick add ./catalog.json button card --diff
+npx regpick add ./catalog.json button card --yes
+npx regpick remove button --yes
+npx regpick remove card --yes
+```
+
+The first removal keeps the shared radius. The second removes it only if
+Regpick created the value and it still matches byte for byte. The original
+density survives both removals. A matching value already present during
+`add` or `track` stays under the application's control. A conflicting local
+value blocks an incoming change even with `--overwrite`. Run `doctor --json`
+to locate a `json_property_drift` issue.
+
+### Scope and limits
+
+- An allowed file must already exist inside the project. Use lowercase path
+  segments with letters, digits, underscores or hyphens, beginning with a
+  letter or digit, and a final `.json` extension. Symlinks, hidden paths,
+  package manifests, Regpick state, `components.json` and TypeScript
+  configuration are excluded. List only non-sensitive application data files.
+- Each pointer uses a limited JSON Pointer syntax such as `/theme/radius`.
+  Each key starts with an ASCII letter or underscore followed by letters,
+  digits, underscores or hyphens. Prototype keys, arrays, escaped pointer
+  segments and overlapping pointers are unsupported. Parent objects must exist.
+- Supply a string, finite number, boolean or JSON `null`. To drop a requirement,
+  remove it from `jsonProperties`. Use strict UTF-8 JSON with unique keys.
+- The allowlist applies to `add`, `track` and `update`. Inspection and removal
+  use recorded claims. Removing a path from the allowlist blocks future updates.
+  It does not erase the existing record. Use `remove` to release it.
+- `validate` checks registry claims without reading the consumer's JSON values.
+  Preview the installation in each application to check the actual document.
+  Named shadcn registries and shadcn builds do not support this extension.
 
 ## Check a manifest in your editor
 

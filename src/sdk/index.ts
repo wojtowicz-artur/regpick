@@ -21,6 +21,7 @@ export interface PluginConfig {
     readonly packageManager: string;
     readonly overwritePolicy: "prompt" | "overwrite" | "skip";
     readonly allowOutsideProject: boolean;
+    readonly jsonTargets?: readonly string[];
   };
   plugins: RegpickPlugin[];
 }

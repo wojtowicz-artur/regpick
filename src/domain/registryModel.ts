@@ -1,5 +1,6 @@
 import { appError, type AppError } from "@/core/errors.js";
 import { Effect, Schema as S } from "effect";
+import { jsonProperty } from "./jsonProperties.js";
 import { shadcnImports } from "./namespaces.js";
 
 export const RegistryFileSchema = S.Struct({
@@ -11,6 +12,7 @@ export const RegistryFileSchema = S.Struct({
 }).annotate({ identifier: "file" });
 
 export const RegistryItemSchema = S.Struct({
+  jsonProperties: S.optionalKey(S.Array(jsonProperty)),
   name: S.optionalKey(S.NonEmptyString),
   version: S.optionalKey(S.String),
   title: S.optionalKey(S.String),
@@ -82,6 +84,11 @@ export function normalizeItem(
       ),
     );
 
+    if (sourceMeta.type === "shadcn" && parsed.jsonProperties)
+      return yield* appError(
+        "ValidationError",
+        "jsonProperties requires a native Regpick manifest.",
+      );
     const unsupported = unsupportedOperations(rawItem);
     const meta = unsupported.length ? { ...sourceMeta, unsupported } : sourceMeta;
     const name = parsed.name ?? (parsed.title || "unnamed-item");

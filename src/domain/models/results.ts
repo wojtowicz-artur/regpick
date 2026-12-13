@@ -54,6 +54,12 @@ const projectIssue = S.Union([
     path: text,
   }),
   S.Struct({
+    code: S.Literal("json_property_drift"),
+    path: text,
+    pointer: text,
+    owners: S.Array(text),
+  }),
+  S.Struct({
     code: S.Literal("css_variable_drift"),
     path: text,
     selector: text,
@@ -120,10 +126,8 @@ const plannedComponent = S.Struct({
     details: S.Array(previewFile),
   }),
 }).annotate({ identifier: "PlannedComponent" });
-const cssVariable = S.Struct({
+const sharedChange = {
   path: text,
-  selector: S.Literals([":root", ".dark"]),
-  name: text,
   action: S.Literals([
     "create",
     "replace",
@@ -136,12 +140,26 @@ const cssVariable = S.Struct({
   ]),
   owners: S.Array(text),
   diff: S.optionalKey(text),
+};
+export type MemberAction = typeof sharedChange.action.Type;
+const cssVariable = S.Struct({
+  ...sharedChange,
+  selector: S.Literals([":root", ".dark"]),
+  name: text,
 }).annotate({ identifier: "CssVariableChange" });
+const jsonProperty = S.Struct({
+  ...sharedChange,
+  pointer: text,
+}).annotate({ identifier: "JsonPropertyChange" });
+export type JsonPropertyChange = typeof jsonProperty.Type;
 export type CssVariableChange = typeof cssVariable.Type;
-const cssVariables = S.optionalKey(S.Array(cssVariable));
+const documentChanges = {
+  cssVariables: S.optionalKey(S.Array(cssVariable)),
+  jsonProperties: S.optionalKey(S.Array(jsonProperty)),
+};
 
 const preview = {
-  cssVariables,
+  ...documentChanges,
   components: S.mutable(S.Array(plannedComponent)),
   skipped: S.Array(text),
   packages: S.Struct({ dependencies: S.Array(text), devDependencies: S.Array(text) }),
@@ -248,7 +266,7 @@ const evidence = S.Struct({
 });
 export type TrackingFile = typeof evidence.Type;
 export const tracking = S.Struct({
-  cssVariables,
+  ...documentChanges,
   command: S.Literal("track"),
   status: S.Literals(["ready", "unverified", "already_tracked"]),
   commit: nullable,
@@ -292,7 +310,7 @@ const removalFile = S.Struct({
 });
 export type RemovalFile = typeof removalFile.Type;
 export const removal = S.Struct({
-  cssVariables,
+  ...documentChanges,
   command: S.Literal("remove"),
   status: S.Literal("preview"),
   components: S.mutable(

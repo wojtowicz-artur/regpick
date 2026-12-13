@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { jsonPropertyFields } from "../jsonProperties.js";
 import { validCssValue } from "../cssVariables.js";
 import { shadcnImports, shadcnTransform } from "../namespaces.js";
 
@@ -37,7 +38,11 @@ const variable = S.Struct({
 });
 export type CssVariable = typeof variable.Type;
 
+const property = S.Struct({ ...jsonPropertyFields, managed: S.Boolean });
+export type OwnedJsonProperty = typeof property.Type;
+
 const component = stateRecord({
+  jsonProperties: S.optionalKey(S.Array(property)),
   cssVariables: S.optionalKey(S.Array(variable)),
   name: S.optional(S.NonEmptyString),
   portableBases: S.optional(S.Boolean),
@@ -64,12 +69,18 @@ export type ComponentLockItem = typeof component.Type;
 
 export const LockfileSchema = stateRecord({
   // Accept older files only when their component records are compatible.
-  lockfileVersion: S.Union([S.Literals([2, 3, 4]), S.Literal(1).transform(2)]),
+  lockfileVersion: S.Union([S.Literals([2, 3, 4, 5]), S.Literal(1).transform(2)]),
   components: S.Record(S.String, S.mutableKey(component)),
 }).check(
   S.makeFilter(
     (state) =>
-      state.lockfileVersion === 4 ||
+      state.lockfileVersion === 5 ||
+      !Object.values(state.components).some((record) => record.jsonProperties?.length),
+    { message: "JSON property claims require lockfile version 5." },
+  ),
+  S.makeFilter(
+    (state) =>
+      state.lockfileVersion >= 4 ||
       !Object.values(state.components).some((record) => record.cssVariables?.length),
     { message: "CSS variable claims require lockfile version 4." },
   ),
@@ -144,12 +155,13 @@ export const JournalSchema = stateRecord({
           entry.backups.every((file) =>
             file.after === null
               ? file.mode !== undefined
-              : entry.lockfileBackup?.lockfileVersion === 4 &&
-                Object.values(entry.lockfileBackup.components).some((record) =>
-                  record.cssVariables?.some(
-                    (v) => v.managed && v.path === file.path.replaceAll("\\", "/"),
-                  ),
-                ),
+              : !!entry.lockfileBackup &&
+                entry.lockfileBackup.lockfileVersion >= 4 &&
+                Object.values(entry.lockfileBackup.components).some((record) => {
+                  const matches = (v: CssVariable | OwnedJsonProperty) =>
+                    v.managed && v.path === file.path.replaceAll("\\", "/");
+                  return record.cssVariables?.some(matches) || record.jsonProperties?.some(matches);
+                }),
           ) &&
           ["write_journal", "commit_files", "commit_lockfile"].includes(entry.lastCompletedStep)
         : !entry.backups?.some((file) => file.after === null),

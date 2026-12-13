@@ -1,5 +1,6 @@
 import type { SourcePlugin, FileTransform } from "@/sdk/extensions.js";
 import { Effect, Schema as S } from "effect";
+import { jsonTarget } from "./jsonProperties.js";
 import type {
   PackageManagerPlugin,
   PathResolverPlugin,
@@ -56,6 +57,12 @@ const configFields = {
   ),
   install: section(
     S.Struct({
+      jsonTargets: S.optionalKey(
+        S.Array(jsonTarget).annotate({
+          description:
+            "Existing JSON data files where registry items may manage individual scalar properties. Defaults to no files.",
+        }),
+      ),
       packageManager: setting(
         S.NonEmptyString,
         () => "auto",

@@ -14,7 +14,7 @@ import { ConfigTag } from "@/interfaces/config/port.js";
 import { configIdentity } from "./approval.js";
 import { loadSelection } from "./selection.js";
 import { planInstallation, prepareChanges } from "@/workflows/changes.js";
-import { cssView } from "@/workflows/stylesheets.js";
+import { documentView } from "@/workflows/documents.js";
 import { fileDiff } from "@/workflows/diff.js";
 import { readMergeBase } from "@/workflows/merge.js";
 import { inspectTargets } from "@/workflows/targets.js";
@@ -119,11 +119,11 @@ export const planTracking = (intent: TrackIntent, history?: InstallationHistory)
     };
     const installation =
       status === "ready" ? yield* planInstallation(cwd, previous.value, changes) : undefined;
-    const sheets = installation?.sheets ?? [];
-    const executionPlan = trackingExecution(candidates, sheets);
+    const documents = installation?.documents ?? [];
+    const executionPlan = trackingExecution(candidates, documents);
     if (executionPlan instanceof ValidationError) return yield* executionPlan;
     return {
-      result: { ...result, ...cssView(sheets) },
+      result: { ...result, ...documentView(documents) },
       previous,
       next: installation?.plan.next,
       changes,

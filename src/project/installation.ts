@@ -44,7 +44,7 @@ export const finishInstallation = (
     if (session.kind === "update" && session.candidate)
       return { ...pending, candidate: session.candidate };
     const packages = yield* preparePackages(pending.packages, flags);
-    const executionPlan = installationExecution(pending.plan, pending.sheets, packages);
+    const executionPlan = installationExecution(pending.plan, pending.documents, packages);
     const planId = yield* installationPlanId(flags, pending, executionPlan, decisions, session);
     return { ...pending, executionPlan, planId };
   });

@@ -90,6 +90,42 @@
     "component": {
       "type": "object",
       "properties": {
+        "jsonProperties": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "pointer": {
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "pointer",
+              "value"
+            ],
+            "additionalProperties": true
+          }
+        },
         "name": {
           "type": "string",
           "minLength": 1

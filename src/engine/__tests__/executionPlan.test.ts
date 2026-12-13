@@ -13,12 +13,13 @@ import {
   deletionBackups,
   installationExecution,
   removalExecution,
-  stylesheetInputs,
+  documentInputs,
   trackingExecution,
   type Deletion,
 } from "../executionPlan.js";
 
 const sheet = () => ({
+  resource: "stylesheet" as const,
   id: "/app/theme.css",
   path: "theme.css",
   before: { resolved: "/app/theme.css", hash: computeHash(":root {}") },
@@ -76,7 +77,7 @@ it("plans reviewed bytes and retained inputs in order, and hashes the entire sty
     { kind: "write", resource: "stylesheet", path: "theme.css", after: computeHash(css.content) },
   ]);
   expect(result.targets[1]).not.toHaveProperty("content");
-  expect(stylesheetInputs(result)).toEqual({
+  expect(documentInputs(result)).toEqual({
     stylesheets: [
       {
         path: css.path,
@@ -85,7 +86,7 @@ it("plans reviewed bytes and retained inputs in order, and hashes the entire sty
       },
     ],
   });
-  expect(JSON.stringify(stylesheetInputs(result))).not.toContain("--radius");
+  expect(JSON.stringify(documentInputs(result))).not.toContain("--radius");
   expect(result).not.toHaveProperty("deletions");
 });
 
@@ -134,7 +135,7 @@ it("only allows verification in a tracking plan and rejects pending stylesheet e
   expect(trackingExecution(candidates, [{ ...sheet(), content: "" }])).toBeInstanceOf(
     ValidationError,
   );
-  expect(stylesheetInputs(tracking)).toEqual({
+  expect(documentInputs(tracking)).toEqual({
     stylesheets: [
       {
         path: "theme.css",
@@ -143,4 +144,22 @@ it("only allows verification in a tracking plan and rejects pending stylesheet e
       },
     ],
   });
+});
+
+it("binds JSON and CSS documents independently without exposing unrelated values", () => {
+  const json = {
+    resource: "json" as const,
+    id: "/app/data.json",
+    path: "data.json",
+    before: { resolved: "/app/data.json", hash: computeHash("{}") },
+    content: '{"private": 1}',
+  };
+  const result = removalExecution([sheet(), json], []);
+  const inputs = documentInputs(result);
+  expect(inputs.stylesheets).toHaveLength(1);
+  expect(inputs.jsonDocuments).toEqual([
+    { path: json.path, before: json.before, after: computeHash(json.content) },
+  ]);
+  expect(JSON.stringify(inputs)).not.toContain("private");
+  expect(trackingExecution([], [json])).toBeInstanceOf(ValidationError);
 });

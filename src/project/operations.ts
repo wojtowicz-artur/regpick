@@ -4,7 +4,7 @@ import type { Decision } from "@/engine/review.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import type { ProjectContext } from "@/projectOptions.js";
 import { registryLayer } from "@/registryLayer.js";
-import { deletionBackups, stylesheetInputs } from "@/engine/executionPlan.js";
+import { deletionBackups, documentInputs } from "@/engine/executionPlan.js";
 import { fingerprint } from "./approval.js";
 import type { Operation } from "./contract.js";
 import { trackingForProject, removalForProject } from "./read.js";
@@ -37,7 +37,7 @@ export const planOperation = (
         previous: pending.lockHash,
         next: pending.next,
         inspection: { result, root, snapshots, backups: deletionBackups(pending.executionPlan) },
-        ...stylesheetInputs(pending.executionPlan),
+        ...documentInputs(pending.executionPlan),
       });
       return { kind: "remove", status: "ready", planId, pending, ...metadata } as const;
     }
@@ -69,7 +69,7 @@ export const planOperation = (
         config,
         previous: previous.hash,
         commit: result.commit,
-        ...stylesheetInputs(pending.executionPlan),
+        ...documentInputs(pending.executionPlan),
         components: result.components.map(({ files, ...component }) => ({
           ...component,
           files: files.map((file) => ({ ...file, diff: undefined })),

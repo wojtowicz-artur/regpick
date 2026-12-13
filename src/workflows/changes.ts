@@ -1,5 +1,6 @@
 import type { InstallationExecution } from "@/engine/executionPlan.js";
 import { Effect } from "effect";
+import { ConfigTag } from "@/interfaces/config/port.js";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec } from "@/domain/dependencies.js";
 import { planFileResources, planPackageResources } from "@/engine/resourcePlan.js";
@@ -26,7 +27,7 @@ import type {
   RegpickLockfile,
 } from "@/domain/models/index.js";
 import { readPortableBase } from "@/execution/portableBases.js";
-import type { StylesheetPlan } from "./stylesheets.js";
+import type { DocumentPlan } from "./documents.js";
 import { prepareResources } from "./resources.js";
 import { prepareFiles } from "./files.js";
 import { describeDependency, readDeclaredPackages } from "./dependencies.js";
@@ -112,7 +113,7 @@ export type CandidateReview = {
 
 export type Installation = {
   plan: ChangeSet;
-  sheets: StylesheetPlan[];
+  documents: DocumentPlan[];
   planId?: string;
   executionPlan?: InstallationExecution;
   candidate?: CandidateReview;
@@ -146,11 +147,16 @@ export const planInstallation = (
       changes,
       new Date().toISOString(),
     );
-    const { resources, next, sheets } = yield* prepareResources(cwd, previous, files.next);
+    const { resources, next, documents } = yield* prepareResources(
+      cwd,
+      previous,
+      files.next,
+      (yield* ConfigTag).install,
+    );
     const mutations = planFileResources(resources.files, candidates);
     if (mutations instanceof ValidationError) return yield* mutations;
     const plan: ChangeSet = { ...files, next, mutations };
-    // Reconciled CSS evidence may change on a retained owner. It does not
+    // Reconciled document evidence may change on a retained owner. It does not
     // make that owner a new root of the requested package operation.
     const graph = installedGraph(cwd, files.next, previous);
     const [cyclic] = graph.cycles;
@@ -183,5 +189,5 @@ export const planInstallation = (
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,
         details: { conflicts } satisfies ValidationDetails,
       });
-    return { plan, sheets, bases: scope, declarations, packages, warnings: unverified, skipped };
+    return { plan, documents, bases: scope, declarations, packages, warnings: unverified, skipped };
   });

@@ -199,6 +199,36 @@
             "code": {
               "type": "string",
               "enum": [
+                "json_property_drift"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "pointer": {
+              "type": "string"
+            },
+            "owners": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "code",
+            "path",
+            "pointer",
+            "owners"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
                 "css_variable_drift"
               ]
             },
@@ -303,6 +333,28 @@
         "path": {
           "type": "string"
         },
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "replace",
+            "delete",
+            "share",
+            "release",
+            "keep_existing",
+            "keep_modified",
+            "preserve"
+          ]
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "diff": {
+          "type": "string"
+        },
         "selector": {
           "type": "string",
           "enum": [
@@ -311,6 +363,22 @@
           ]
         },
         "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "action",
+        "owners",
+        "selector",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "JsonPropertyChange": {
+      "type": "object",
+      "properties": {
+        "path": {
           "type": "string"
         },
         "action": {
@@ -334,14 +402,16 @@
         },
         "diff": {
           "type": "string"
+        },
+        "pointer": {
+          "type": "string"
         }
       },
       "required": [
         "path",
-        "selector",
-        "name",
         "action",
-        "owners"
+        "owners",
+        "pointer"
       ],
       "additionalProperties": false
     },
@@ -995,6 +1065,12 @@
             "$ref": "#/$defs/CssVariableChange"
           }
         },
+        "jsonProperties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonPropertyChange"
+          }
+        },
         "components": {
           "type": "array",
           "items": {
@@ -1115,6 +1191,12 @@
             "$ref": "#/$defs/CssVariableChange"
           }
         },
+        "jsonProperties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonPropertyChange"
+          }
+        },
         "components": {
           "type": "array",
           "items": {
@@ -1188,6 +1270,12 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/CssVariableChange"
+          }
+        },
+        "jsonProperties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonPropertyChange"
           }
         },
         "command": {
@@ -1535,6 +1623,12 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/CssVariableChange"
+          }
+        },
+        "jsonProperties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonPropertyChange"
           }
         },
         "command": {

@@ -36,6 +36,12 @@ export type ProjectIssue =
       readonly path: string;
     }
   | {
+      readonly code: "json_property_drift";
+      readonly path: string;
+      readonly pointer: string;
+      readonly owners: globalThis.ReadonlyArray<string>;
+    }
+  | {
       readonly code: "css_variable_drift";
       readonly path: string;
       readonly selector: string;
@@ -58,8 +64,6 @@ export type DependencyIssue = {
 
 export type CssVariableChange = {
   readonly path: string;
-  readonly selector: ":root" | ".dark";
-  readonly name: string;
   readonly action:
     | "create"
     | "replace"
@@ -71,6 +75,24 @@ export type CssVariableChange = {
     | "preserve";
   readonly owners: globalThis.ReadonlyArray<string>;
   readonly diff?: string;
+  readonly selector: ":root" | ".dark";
+  readonly name: string;
+};
+
+export type JsonPropertyChange = {
+  readonly path: string;
+  readonly action:
+    | "create"
+    | "replace"
+    | "delete"
+    | "share"
+    | "release"
+    | "keep_existing"
+    | "keep_modified"
+    | "preserve";
+  readonly owners: globalThis.ReadonlyArray<string>;
+  readonly diff?: string;
+  readonly pointer: string;
 };
 
 export type JsxSuggestion = {
@@ -192,6 +214,7 @@ export type RegpickResult =
       readonly command: "add";
       readonly status: "preview";
       readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
+      readonly jsonProperties?: globalThis.ReadonlyArray<JsonPropertyChange>;
       readonly components: globalThis.ReadonlyArray<PlannedComponent>;
       readonly skipped: globalThis.ReadonlyArray<string>;
       readonly packages: {
@@ -210,6 +233,7 @@ export type RegpickResult =
       readonly externalDependencies?: globalThis.ReadonlyArray<ExternalDependency>;
       readonly planId?: string;
       readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
+      readonly jsonProperties?: globalThis.ReadonlyArray<JsonPropertyChange>;
       readonly components: globalThis.ReadonlyArray<PlannedComponent>;
       readonly skipped: globalThis.ReadonlyArray<string>;
       readonly packages: {
@@ -222,6 +246,7 @@ export type RegpickResult =
   | {
       readonly schemaVersion: 1;
       readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
+      readonly jsonProperties?: globalThis.ReadonlyArray<JsonPropertyChange>;
       readonly command: "track";
       readonly status: "ready" | "unverified" | "already_tracked";
       readonly commit: string | null;
@@ -283,6 +308,7 @@ export type RegpickResult =
   | {
       readonly schemaVersion: 1;
       readonly cssVariables?: globalThis.ReadonlyArray<CssVariableChange>;
+      readonly jsonProperties?: globalThis.ReadonlyArray<JsonPropertyChange>;
       readonly command: "remove";
       readonly status: "preview";
       readonly components: globalThis.ReadonlyArray<{

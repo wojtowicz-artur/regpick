@@ -6,6 +6,7 @@ import { ValidationError } from "@/core/errors.js";
 export function resourcePaths(index: ResourceIndex) {
   const paths = new Set(index.files.keys());
   for (const variable of index.variables.values()) paths.add(variable.path);
+  for (const property of index.properties.values()) paths.add(property.path);
   return paths;
 }
 
@@ -27,13 +28,17 @@ export function ownershipConflict(index: ResourceIndex, locations: ReadonlyMap<s
       }
     }
   }
-  for (const variable of index.variables.values()) {
-    const resolved = locations.get(variable.path);
-    if (!resolved) return unresolved(variable.path);
-    if (owners.has(resolved))
-      return new ValidationError({
-        message: `Cannot manage cssVars in ${variable.path}. The entire file is owned by ${owners.get(resolved)}.`,
-      });
+  for (const members of [index.variables, index.properties]) {
+    for (const member of members.values()) {
+      const resolved = locations.get(member.path);
+      if (!resolved) return unresolved(member.path);
+      if (owners.has(resolved)) {
+        const label = member.kind === "css-variable" ? "cssVars" : "jsonProperties";
+        return new ValidationError({
+          message: `Cannot manage ${label} in ${member.path}. The entire file is owned by ${owners.get(resolved)}.`,
+        });
+      }
+    }
   }
 }
 

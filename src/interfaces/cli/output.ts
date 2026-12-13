@@ -8,6 +8,7 @@ import type { CommandIntent } from "@/domain/models/intent.js";
 import type {
   CommandResult,
   CssVariableChange,
+  JsonPropertyChange,
   InspectionResult,
   PreviewResult,
   RegistryIssue,
@@ -101,6 +102,11 @@ const showInspection = (result: InspectionResult) =>
               ". Check .regpick/bases in source control.",
           );
           break;
+        case "json_property_drift":
+          yield* prompt.warn(
+            `Changed JSON property ${issue.path} ${issue.pointer} (${issue.owners.join(", ")}).`,
+          );
+          break;
         case "css_variable_drift":
           yield* prompt.warn(
             `Changed CSS variable ${issue.path} ${issue.selector} ${issue.name} (${issue.owners.join(", ")}).`,
@@ -120,13 +126,20 @@ const showInspection = (result: InspectionResult) =>
       yield* prompt.success("Project checks passed.");
   });
 
-export const showCssVariables = (changes: readonly CssVariableChange[] = []) =>
+export const showDocumentChanges = ({
+  cssVariables = [],
+  jsonProperties = [],
+}: {
+  cssVariables?: readonly CssVariableChange[];
+  jsonProperties?: readonly JsonPropertyChange[];
+}) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
-    for (const change of changes) {
-      const { action, path, selector, name, owners, diff } = change;
+    for (const change of [...cssVariables, ...jsonProperties]) {
+      const { action, path, owners, diff } = change;
+      const location = "pointer" in change ? change.pointer : change.selector + " " + change.name;
       yield* prompt.log(
-        `  ${action.padEnd(14)} ${path} ${selector} ${name}` +
+        `  ${action.padEnd(14)} ${path} ${location}` +
           (owners.length ? " (" + owners.join(", ") + ")" : ""),
       );
       if (diff) yield* prompt.log(diff);
@@ -136,7 +149,7 @@ export const showCssVariables = (changes: readonly CssVariableChange[] = []) =>
 const showPreview = (result: PreviewResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
-    yield* showCssVariables(result.cssVariables);
+    yield* showDocumentChanges(result);
     for (const file of result.skipped) yield* prompt.log(`skip     ${file}`);
     if (result.command === "update" && result.candidateId) {
       yield* prompt.info("Read-only registry candidate " + result.candidateId);
@@ -229,7 +242,7 @@ function describeRegistryIssue(issue: RegistryIssue) {
 export const showTrackingPlan = (result: TrackingResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
-    yield* showCssVariables(result.cssVariables);
+    yield* showDocumentChanges(result);
     yield* prompt.info("Comparing against " + (result.commit ?? "working files") + ".");
     for (const component of result.components) {
       yield* prompt.log(component.action + " " + component.name + " (" + component.source + ")");
@@ -305,7 +318,7 @@ export const showRemovalPlan = (result: RemovalResult) =>
       for (const file of component.files)
         yield* prompt.log(`  ${file.action.padEnd(14)} ${file.path}`);
     }
-    yield* showCssVariables(result.cssVariables);
+    yield* showDocumentChanges(result);
     yield* prompt.info("Packages and unselected components will stay installed.");
   });
 
