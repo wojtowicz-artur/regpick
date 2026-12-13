@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 24]
+        node: [22, 24]
     env:
       HUSKY: "0"
     steps:
@@ -56,7 +56,7 @@ jobs:
         node: [24]
         include:
           - os: ubuntu-latest
-            node: "20.12.0"
+            node: "22.13.0"
     env:
       HUSKY: "0"
     steps:
@@ -69,7 +69,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # The published CLI supports older Node versions than the build tools.
+      # Test the packed CLI on the exact minimum supported runtime.
       - uses: actions/setup-node@v6
         if: matrix.node != 24
         with:

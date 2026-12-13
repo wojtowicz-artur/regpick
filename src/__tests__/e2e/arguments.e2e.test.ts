@@ -13,6 +13,25 @@ describe("argument validation before side effects", () => {
     return () => rm(cwd, { force: true, recursive: true });
   });
 
+  it("rejects older Node releases before initializing a project", async () => {
+    const result = await execa(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        `Object.defineProperty(process.versions, "node", { value: "22.12.0" });
+       await import("node:url").then(({pathToFileURL}) => import(pathToFileURL(process.argv[1])));`,
+        cli,
+        "init",
+        "--yes",
+      ],
+      { cwd, reject: false },
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("Regpick requires Node.js >=22.13.0. Detected 22.12.0.");
+    expect(await readdir(cwd)).toEqual([]);
+  });
+
   it("never treats --force=false as permission to overwrite the config", async () => {
     const file = path.join(cwd, "regpick.config.json");
     const content = '{"registry":{"sources":{"ui":"./ui.json"}}}';

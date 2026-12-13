@@ -9,7 +9,7 @@ export default defineConfig({
     "./src/plugin.ts",
   ],
   format: ["esm"],
-  target: "node20",
+  target: "node22.13",
   // Keep the parser in a lazy chunk. Neither library's types are part of the SDK.
   deps: { onlyBundle: ["effect", "@babel/parser"] },
   copy: [

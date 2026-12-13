@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.41.0](https://github.com/wojtowicz-artur/regpick/compare/v0.40.0...v0.41.0) (2026-12-13)
+
+Regpick now builds a single execution plan for file changes, shared CSS variables and package commands. Approving an update and applying it use the same operations. A file that needs no write still gets checked for changes before commit. Tracking can only check files and record metadata.
+
+### Upgrading from 0.40.0
+
+**Breaking change** — Regpick requires Node.js 22.13.0 or later. Upgrade Node.js in development and CI before installing this version. We recommend the latest patch of Node.js 24 LTS. Projects that still require Node.js 20 can pin Regpick 0.40.0 temporarily.
+
+Keep your configuration and lockfile. The v2 update digest, CLI options and public TypeScript entry points are unchanged. The execution plan stays internal to the engine.
+
+```bash
+node --version
+npm install --save-dev --save-exact regpick@0.41.0
+npx regpick doctor
+npx regpick update --diff
+```
+
 ## [0.40.0](https://github.com/wojtowicz-artur/regpick/compare/v0.39.0...v0.40.0) (2026-12-13)
 
 Regpick now checks file, CSS variable and package requirements against a single index of owners. When you update one component, requirements from components outside the selection still apply.

@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 20.12.0 or newer. Install [Regpick 0.40.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.40.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.41.0](https://github.com/wojtowicz-artur/regpick/releases/tag/v0.41.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.40.0
+npm install --save-dev --save-exact regpick@0.41.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.40.0/website/public/releases/regpick-0.40.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.40.0/website/public/releases/regpick-0.40.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.41.0/website/public/releases/regpick-0.41.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.41.0/website/public/releases/regpick-0.41.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.40.0/website/public/releases/regpick-0.40.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/v0.41.0/website/public/releases/regpick-0.41.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.40.0`.
+Confirm that `npx regpick --version` prints `0.41.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -50,17 +50,16 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## What's new in 0.40.0
+## What's new in 0.41.0
 
-Regpick checks files, [shared CSS variables](#shared-css-variables) and packages
-against one index of owners. If you update just one component, the requirements
-of retained components still apply. The plan digest and writer use the same
-reviewed content, including the result of a three-way merge.
+The engine builds one execution plan for files, [shared CSS variables](#shared-css-variables)
+and package commands. Approval and execution use the same operations. Regpick
+checks files even when their content needs no change. Tracking can only verify
+files and record metadata.
 
-Keep your configuration and lockfile when upgrading from 0.39.0. The
-[resource handlers](https://regpick.vercel.app/architecture/#resource-handlers)
-are internal. The [project API](#experimental-project-api) and `regpick/plugin`
-entry points are unchanged.
+Upgrade Node.js in development and CI before installing this version. Keep your
+configuration and lockfile. The [project API](#experimental-project-api) and
+`regpick/plugin` entry points are unchanged.
 
 ### Compare external revisions
 
@@ -244,7 +243,7 @@ In a non-interactive terminal, approval still requires `--yes`. A matching ID
 never resolves a conflict. Treat it as an equality check and keep approval
 decisions in your review process.
 
-Regpick 0.40.0 uses the v2 update digest. It includes conflict decisions and the
+Regpick 0.41.0 uses the v2 update digest. It includes conflict decisions and the
 exact package manager commands. Generate a fresh preview for plans reviewed
 with 0.38.0. Lockfiles stay at v3 unless a component requires CSS variables.
 
@@ -479,7 +478,7 @@ provides a source loader and a file transform.
 
 See the [architecture guide](website/src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.
 
-Use Node.js 24 and npm. Checks on pull requests and pushes to `main` also exercise the CLI on Node.js 20.19 or newer in the 20.x series.
+Use Node.js 24 and npm. Checks on pull requests and pushes to `main` also exercise the CLI on Node.js 22.
 
 ```bash
 npm ci
@@ -499,7 +498,7 @@ projects and compile their source with strict TypeScript.
 This additional check downloads the examples' dependencies with lifecycle
 scripts disabled.
 CI tests the packed CLI on Linux, Windows and macOS, including a separate
-Linux check on the minimum supported runtime, Node.js 20.12.0.
+Linux check on the minimum supported runtime, Node.js 22.13.0.
 The release command also runs `npm run test:package` with npm after setting
 the new version and before publishing. A failed installation, type check
 or CLI test stops the release.
