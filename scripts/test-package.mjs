@@ -306,6 +306,11 @@ async function installPackage() {
     const tracking:RegpickResponse<"track">=await client.planTracking({registry:"ui",components:["button"],from:"HEAD",portable:true});
     const {reviewTable,summarizeUpdate,summarizeProject,summarizeCandidate} = await import("regpick/review");
     const preview=await client.planUpdate({registry:"@demo",candidate:"release.json"});
+    const {reviewProvenance, summarizeProvenance, comparePluginVersions, pluginId} = await import("regpick/review");
+    for (const component of reviewProvenance(preview) ?? [])
+      for (const plugin of component.plugins) pluginId(plugin.name);
+    const provenance: import("regpick/review").ProvenanceSummary | undefined = summarizeProvenance(preview);
+    comparePluginVersions([provenance]);
     const safe:import("regpick/review").CandidateSummary=summarizeCandidate(preview,await client.doctor());
     const comparison=reviewTable([{project:"web",owner:"Team",summary:safe}],undefined,{requireExternalRevisions:true});
     const count: number|undefined = comparison.external?.different;

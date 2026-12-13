@@ -136,6 +136,45 @@ export type PlannedComponent = {
   };
 };
 
+export type PluginUse =
+  | {
+      readonly name: string;
+      readonly version: string;
+      readonly type: "source";
+      readonly apiVersion: 1;
+    }
+  | {
+      readonly name: string;
+      readonly version: string;
+      readonly type: "file-transform";
+      readonly apiVersion: 1;
+      readonly path: string;
+      readonly changed: boolean;
+    }
+  | {
+      readonly name: string;
+      readonly version: string;
+      readonly type: "resource";
+      readonly apiVersion: 2;
+      readonly target:
+        | { readonly kind: "json-property"; readonly path: string; readonly pointer: string }
+        | {
+            readonly kind: "css-variable";
+            readonly path: string;
+            readonly selector: string;
+            readonly name: string;
+          };
+    };
+
+export type ComponentOrigin = {
+  readonly component: string;
+  readonly source: string;
+  readonly adapter: string;
+  readonly version: string | null;
+  readonly changed: boolean;
+  readonly plugins: globalThis.ReadonlyArray<PluginUse>;
+};
+
 export type ExternalDependency =
   | {
       readonly name: string;
@@ -226,6 +265,7 @@ export type RegpickResult =
     }
   | {
       readonly schemaVersion: 1;
+      readonly provenance?: globalThis.ReadonlyArray<ComponentOrigin>;
       readonly command: "update";
       readonly scope?: { readonly components: number; readonly registries: number };
       readonly status: "up_to_date" | "updates_available";

@@ -186,7 +186,38 @@ const externalDependency = S.Union([
 ]).annotate({ identifier: "ExternalDependency" });
 export type ExternalDependency = typeof externalDependency.Type;
 
+const pluginIdentity = { name: S.NonEmptyString, version: S.NonEmptyString };
+const pluginUse = S.Union([
+  S.Struct({ ...pluginIdentity, type: S.Literal("source"), apiVersion: S.Literal(1) }),
+  S.Struct({
+    ...pluginIdentity,
+    type: S.Literal("file-transform"),
+    apiVersion: S.Literal(1),
+    path: text,
+    changed: S.Boolean,
+  }),
+  S.Struct({
+    ...pluginIdentity,
+    type: S.Literal("resource"),
+    apiVersion: S.Literal(2),
+    target: S.Union([
+      S.Struct({ kind: S.Literal("json-property"), path: text, pointer: text }),
+      S.Struct({ kind: S.Literal("css-variable"), path: text, selector: text, name: text }),
+    ]),
+  }),
+]).annotate({ identifier: "PluginUse" });
+export type PluginUse = typeof pluginUse.Type;
+const origin = S.Struct({
+  component: text,
+  source: text,
+  adapter: text,
+  version: nullable,
+  changed: S.Boolean,
+  plugins: S.Array(pluginUse),
+}).annotate({ identifier: "ComponentOrigin" });
+
 export const update = S.Struct({
+  provenance: S.optionalKey(S.Array(origin)),
   command: S.Literal("update"),
   scope: S.optionalKey(updateScope),
   status: S.Literals(["up_to_date", "updates_available"]),

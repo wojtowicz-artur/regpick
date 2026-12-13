@@ -72,6 +72,19 @@ export const previewInstallation = (
     return {
       command,
       scope: checkedScope(pending.bases),
+      // Include checked components even if their bytes are already current.
+      provenance: pending.bases.map(({ source, item, files, sourcePlugin, changed }) => ({
+        component: item.name,
+        source,
+        adapter: item.sourceMeta.type ?? "unknown",
+        version: item.version ?? null,
+        changed,
+        plugins: [
+          ...(sourcePlugin ? [sourcePlugin] : []),
+          ...(item.resourceOrigins ?? []),
+          ...files.flatMap((file) => file.transforms ?? []),
+        ],
+      })),
       ...pending.candidate,
       ...("planId" in pending && pending.planId && { planId: pending.planId }),
       status: changes.length ? "updates_available" : "up_to_date",

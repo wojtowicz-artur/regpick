@@ -311,6 +311,11 @@ it("combines an inline v2 definition and a v1 source in a trusted project config
   const result = await cli("add", "acme://catalog", "button", "--offline", "--yes");
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(await read(json)).theme.radius).toBe(6);
+  const preview = JSON.parse((await cli("update", "--offline", "--diff", "--json")).stdout);
+  expect(preview.provenance[0].plugins).toMatchObject([
+    { type: "source", name: "catalog", version: "1", apiVersion: 1 },
+    { type: "resource", name: "acme:radius" },
+  ]);
 });
 
 it("does not interpret native resource definitions in a shadcn namespace", async () => {
@@ -331,4 +336,51 @@ it("does not interpret native resource definitions in a shadcn namespace", async
   expect(result.exitCode).not.toBe(0);
   expect(result.stdout + result.stderr).toContain("Invalid shadcn item @acme/button");
   await original();
+});
+
+it("reports resource origins for current and changed components without exporting local details", async () => {
+  const { reviewProvenance, summarizeProvenance, comparePluginVersions } =
+    await import("@/review.js");
+  await apply(ready(await plan("add", "button", "card")).ref);
+  const preview = async () =>
+    JSON.parse((await cli("update", "--offline", "--diff", "--json")).stdout);
+  const current = await preview();
+  const local = reviewProvenance(current);
+  expect(local).toHaveLength(2);
+  expect(local?.[0]).toMatchObject({
+    changed: false,
+    plugins: [
+      {
+        name: "acme:radius",
+        type: "resource",
+        apiVersion: 2,
+        version: "1",
+        target: { kind: "json-property", path: json, pointer: "/theme/radius" },
+      },
+      { target: { kind: "css-variable", path: css, selector: ":root", name: "--radius" } },
+    ],
+  });
+  const a = summarizeProvenance(current);
+  expect(a?.plugins).toHaveLength(1);
+  expect(JSON.stringify(a)).not.toMatch(/acme|radius|button|card|\.json|\.css/);
+  expect(JSON.stringify(local)).not.toContain('"value"');
+  expect(comparePluginVersions([a, a]).ok).toBe(true);
+  await changeRadius(12);
+  await write(plugin, (await read(plugin)).replace('version: "1"', 'version: "2"'));
+  const next = await preview();
+  expect(reviewProvenance(next)?.map((o) => o.changed)).toEqual([true, true]);
+  const b = summarizeProvenance(next);
+  expect(comparePluginVersions([a, b])).toEqual({
+    ok: false,
+    incomplete: [],
+    differentPluginIds: [a?.plugins[0].id],
+  });
+  expect(summarizeProvenance({ ...next, provenance: undefined })).toBeUndefined();
+  expect(
+    summarizeProvenance({ ...next, provenance: [next.provenance[0], next.provenance[0]] }),
+  ).toBeUndefined();
+  expect(
+    comparePluginVersions([a, undefined, { version: 1, plugins: [...a!.plugins, ...a!.plugins] }]),
+  ).toMatchObject({ ok: false, incomplete: [1, 2] });
+  expect(comparePluginVersions([]).ok).toBe(false);
 });

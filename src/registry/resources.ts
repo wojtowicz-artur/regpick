@@ -25,6 +25,7 @@ export function createResourceResolver(definitions: readonly ResourceDefinition[
     if (!item.resources) return Effect.succeed(item);
     const { resources, ...component } = item;
     return Effect.gen(function* () {
+      const resourceOrigins: NonNullable<ResolvedItem["resourceOrigins"]>[number][] = [];
       const properties: JsonProperty[] = [...(item.jsonProperties ?? [])];
       const variables: Omit<CssVariable, "managed">[] = [];
       for (const { kind, value } of resources) {
@@ -48,12 +49,24 @@ export function createResourceResolver(definitions: readonly ResourceDefinition[
             }),
         });
         for (const { kind: _kind, ...claim } of claims) {
+          const { path } = claim;
+          resourceOrigins.push({
+            type: "resource",
+            apiVersion: 2,
+            name: definition.name,
+            version: definition.version,
+            target:
+              "pointer" in claim
+                ? { kind: "json-property", path, pointer: claim.pointer }
+                : { kind: "css-variable", path, selector: claim.selector, name: claim.name },
+          });
           if ("pointer" in claim) properties.push(claim);
           else variables.push(claim);
         }
       }
       return {
         ...component,
+        ...(resourceOrigins.length && { resourceOrigins }),
         ...(properties.length && { jsonProperties: properties }),
         ...(variables.length && { cssVariables: variables }),
       };
