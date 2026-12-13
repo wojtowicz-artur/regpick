@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.45.1](https://github.com/akariworks-dev/regpick/compare/v0.45.0...v0.45.1) (2026-12-13)
+
+### Bug Fixes
+
+* identify AKARI Works as the npm author and refresh Regpick install instructions ([4c3be90](https://github.com/akariworks-dev/regpick/commit/4c3be901af7f1cd70dac13fd72fbf48c97a950ae))
+
+### Documentation
+
+* add keyboard-accessible Akari product switcher and align headers ([19b023c](https://github.com/akariworks-dev/regpick/commit/19b023c718dd993e9ed9358802b7a7fe32580d41))
+* link directly to the AKARI product roots ([4a11b0d](https://github.com/akariworks-dev/regpick/commit/4a11b0d859698c1c61f12384679d9c6e12ef6741))
+* link the verified Regpick 0.45.0 release and archive [skip actions] ([fd7225f](https://github.com/akariworks-dev/regpick/commit/fd7225ff2fc791b0a267a3c0ed5277936e8ae3a1))
+* mount regpick documentation under /regpick/docs/ on Cloudflare Workers ([93b548d](https://github.com/akariworks-dev/regpick/commit/93b548d5f4a697df005b0eaa20777285a440027c))
+* point package and README to Akari Works [skip actions] ([f365415](https://github.com/akariworks-dev/regpick/commit/f3654153665a29da958d8a48a6f7321a1f2c7f60))
+* supply AKARI navigation and retire standalone Worker route declarations ([5d18427](https://github.com/akariworks-dev/regpick/commit/5d18427e2b4921b66f1685ebf498894c0f84bce9))
+
 ## [0.45.0](https://github.com/akariworks-dev/regpick/compare/v0.44.0...v0.45.0) (2026-12-13)
 
 ### Features
