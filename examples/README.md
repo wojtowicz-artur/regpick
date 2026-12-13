@@ -25,6 +25,11 @@ Katalog `../app` powinien już istnieć. W tym przykładzie lockfile przechowuje
 lokalną ścieżkę rejestru. Jeśli chcesz udostępnić projekt zespołowi, użyj
 wspólnego adresu URL lub ścieżki względnej dostępnej dla pozostałych osób.
 
+## Przegląd aktualizacji
+
+- [Raport dla jednego projektu i sześciu przykładowych aplikacji](ci/README.md)
+- [Pilotaż z trzema zespołami i lokalne obliczenie czasu przeglądu](pilot/README.md)
+
 ## Co zawierają przykłady
 
 | Rejestr | Komponent | Zastosowanie |

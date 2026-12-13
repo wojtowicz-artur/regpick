@@ -40,6 +40,8 @@ jobs:
           SKIP_BUILD: "1"
       - name: Verify the multi-project candidate report
         run: node examples/ci/demo.mjs
+      - name: Verify the pilot calculator on synthetic data
+        run: node examples/pilot/check.mjs
 
   package:
     name: Packed CLI (${{ matrix.os }}, Node ${{ matrix.node }})

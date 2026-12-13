@@ -43,9 +43,19 @@ includes a complete registry, a local edit and an upstream update.
 
 ## Changes on main
 
-The commands below describe the checkout built with `npm ci` and `npm run build`.
-Run `node /path/to/regpick/bin/regpick.js --version` to check the build. The
-0.34.0 archive above predates these changes.
+Try [the preview walkthrough](https://regpick.vercel.app/preview/) with the
+[verified archive](https://raw.githubusercontent.com/wojtowicz-artur/regpick/1eea2c7990d82de5b5553f9dcf32cfa589a4039a/website/public/releases/regpick-0.35.0-preview.gecba51458076.tgz) from commit [ecba514](https://github.com/wojtowicz-artur/regpick/commit/ecba51458076e2d38d23dbf4b59ff03298e1e830).
+The [SHA-256 checksum](https://raw.githubusercontent.com/wojtowicz-artur/regpick/1eea2c7990d82de5b5553f9dcf32cfa589a4039a/website/public/releases/regpick-0.35.0-preview.gecba51458076.tgz.sha256) is available separately.
+
+```bash
+npm install --save-dev https://raw.githubusercontent.com/wojtowicz-artur/regpick/1eea2c7990d82de5b5553f9dcf32cfa589a4039a/website/public/releases/regpick-0.35.0-preview.gecba51458076.tgz
+npx regpick --version
+```
+
+Check for `0.35.0-preview.gecba51458076`. Use `npx regpick` in place of
+`regpick` in the preview examples. To build main yourself, use `npm ci`
+and `npm run build`, then run `node /path/to/regpick/bin/regpick.js` from
+your project. The 0.34.0 archive above predates these features.
 
 - On main, `add --yes` approves prompts and package installs. A conflicting
   local file stops the whole plan before any file is written. Inspect it with
