@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { ComponentChange } from "@/domain/changeSet.js";
-import { componentsSource, namespaceOf } from "@/domain/namespaces.js";
+import { registryIdentity } from "@/domain/namespaces.js";
 import type { PlanFlags } from "@/domain/models/intent.js";
 import type { PreviewFile, PreviewResult } from "@/domain/models/results.js";
 import { documentView } from "./documents.js";
@@ -10,11 +10,7 @@ import type { Installation, noChanges } from "./changes.js";
 // Count namespaces separately even though components.json uses one graph.
 // Keep registry URLs and component names out of the coverage summary.
 export function checkedScope(bases: readonly ComponentChange[]) {
-  const sources = new Set(
-    bases.map(({ source, item }) =>
-      source === componentsSource ? (namespaceOf(item.name) ?? source) : source,
-    ),
-  );
+  const sources = new Set(bases.map(({ source, item }) => registryIdentity(source, item.name)));
   return { components: bases.length, registries: sources.size };
 }
 

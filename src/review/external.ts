@@ -1,4 +1,5 @@
 import type { UpdateScope } from "../domain/models/results.js";
+import { revisionIndex } from "./revisions.js";
 
 // Only candidate-scoped digests leave the consumer. null records an explicit
 // exclusion, never equality with another project's installed revision.
@@ -29,22 +30,12 @@ export function consistentExternals(
 // Projects may install different subsets of a catalog. Compare only the
 // individual dependencies they actually share, using the full digests.
 export function compareRevisions(groups: readonly (readonly SharedRevision[])[]) {
-  const versions = new Map<string, string>();
-  const shared = new Set<string>();
-  const different = new Set<string>();
+  const { add, shared, different } = revisionIndex();
   let retained = 0;
   for (const entries of groups) {
     for (const { id, revision } of entries) {
-      if (revision === null) {
-        retained++;
-        continue;
-      }
-      const first = versions.get(id);
-      if (first === undefined) versions.set(id, revision);
-      else {
-        shared.add(id);
-        if (first !== revision) different.add(id);
-      }
+      if (revision === null) retained++;
+      else add(id, revision);
     }
   }
   return {

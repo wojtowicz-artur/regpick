@@ -1,6 +1,8 @@
 import { Schema as S } from "effect";
 import { computeHash } from "../core/hash.js";
+import { registryIdentity } from "../domain/namespaces.js";
 import { update } from "../domain/models/results.js";
+import { revisionIndex } from "./revisions.js";
 import { compared, summarizeUpdate } from "./summary.js";
 
 const decode = S.decodeUnknownOption(update);
@@ -13,6 +15,7 @@ export function reviewProvenance(input: unknown) {
   if (decoded._tag === "None") return undefined;
   const { provenance, scope, components } = decoded.value;
   if (!provenance?.length || provenance.length !== scope?.components) return undefined;
+  const registries = new Set<string>();
   const seen = new Set<string>();
   const changed = new Set(components.map((c) => key(c.source, c.name)));
   if (changed.size !== components.length) return undefined;
@@ -21,13 +24,14 @@ export function reviewProvenance(input: unknown) {
     const id = key(origin.source, origin.component);
     if (seen.has(id) || changed.delete(id) !== origin.changed) return undefined;
     seen.add(id);
+    registries.add(registryIdentity(origin.source, origin.component));
     for (const plugin of origin.plugins) {
       const identity = JSON.stringify([plugin.type, plugin.apiVersion, plugin.version]);
       if (identities.has(plugin.name) && identities.get(plugin.name) !== identity) return undefined;
       identities.set(plugin.name, identity);
     }
   }
-  return changed.size ? undefined : provenance;
+  return changed.size || registries.size !== scope.registries ? undefined : provenance;
 }
 
 const hash = S.String.check(S.isPattern(/^[a-f0-9]{64}$/));
@@ -62,18 +66,14 @@ export function summarizeProvenance(input: unknown): ProvenanceSummary | undefin
 const valid = S.is(summary);
 /** Compare only plugins used by multiple projects. Missing reports are never a match. */
 export function comparePluginVersions(reports: readonly unknown[]) {
-  const versions = new Map<string, string>();
-  const different = new Set<string>();
+  const { add, different } = revisionIndex();
   const incomplete: number[] = [];
   for (const [index, report] of reports.entries()) {
     if (!valid(report) || new Set(report.plugins.map((p) => p.id)).size !== report.plugins.length) {
       incomplete.push(index);
       continue;
     }
-    for (const { id, revision } of report.plugins) {
-      if (versions.has(id) && versions.get(id) !== revision) different.add(id);
-      versions.set(id, revision);
-    }
+    for (const { id, revision } of report.plugins) add(id, revision);
   }
   return {
     ok: reports.length > 0 && !incomplete.length && !different.size,

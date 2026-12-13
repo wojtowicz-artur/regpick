@@ -1,7 +1,9 @@
 import { it, expect } from "vitest";
 import { externalId } from "@/domain/external.js";
 import {
+  comparePluginVersions,
   evaluateRelease,
+  summarizeProvenance,
   renderMarkdown,
   reviewTable,
   summarizeCandidate,
@@ -473,4 +475,44 @@ it("compares only within trusted roster profiles, ignoring group names from summ
   );
   expect(report).toMatchObject({ ok: false, external: { shared: 1, different: 1 } });
   expect(renderMarkdown(report)).toContain("Compare external revisions");
+});
+
+it("checks registry coverage against provenance, including shadcn namespaces", () => {
+  const report = (source: string, names: string[], registries: number) => ({
+    ...current,
+    scope: { components: names.length, registries },
+    provenance: names.map((component) => ({
+      component,
+      source,
+      adapter: "file",
+      version: null,
+      changed: false,
+      plugins: [],
+    })),
+  });
+  const test = (source: string, names: string[], registries: number) =>
+    comparePluginVersions([summarizeProvenance(report(source, names, registries))]);
+  expect(test("registry.json", ["button", "card"], 2)).toMatchObject({
+    ok: false,
+    incomplete: [0],
+  });
+  expect(test("registry.json", ["button", "card"], 1).ok).toBe(true);
+  expect(test("components://shadcn", ["@a/button", "@b/card"], 2).ok).toBe(true);
+  expect(test("components://shadcn", ["@a/button", "@b/card"], 1).ok).toBe(false);
+});
+
+it("compares shared plugin revisions across subsets and skips entire invalid reports", () => {
+  const other = "b".repeat(64);
+  const a = { id: digest, revision: digest };
+  const b = { id: other, revision: other };
+  const report = (...plugins: (typeof a)[]) => ({ version: 1, plugins });
+  expect(comparePluginVersions([report(a), report(b), report()]).ok).toBe(true);
+  expect(
+    comparePluginVersions([
+      report(a, b),
+      report({ ...b, revision: digest }, a, a),
+      report({ ...a, revision: other }),
+      report(a),
+    ]),
+  ).toEqual({ ok: false, incomplete: [1], differentPluginIds: [digest] });
 });

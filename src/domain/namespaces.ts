@@ -45,3 +45,8 @@ export function installedNameFilter(selection: readonly string[], registry?: str
     return (!registry || scope === registry) && values.has(local);
   };
 }
+
+// Each shadcn namespace counts as a separate registry in a preview.
+export function registryIdentity(source: string, component: string) {
+  return source === componentsSource ? (namespaceOf(component) ?? source) : source;
+}
