@@ -1,0 +1,39 @@
+{
+  "slug": "regpick",
+  "links": [
+    [
+      "Docs",
+      "/getting-started/"
+    ],
+    [
+      "Commands",
+      "/commands_stories/"
+    ],
+    [
+      "Configuration",
+      "/configuration_reference/"
+    ],
+    [
+      "Changelog",
+      "/changelog/"
+    ]
+  ],
+  "demo": [
+    "Examples",
+    "/#update-demo"
+  ],
+  "extra": [
+    [
+      "How-to guides",
+      "/how_to/"
+    ],
+    [
+      "Registry format",
+      "/registry_format/"
+    ],
+    [
+      "Road to 1.0",
+      "/roadmap/"
+    ]
+  ]
+}
