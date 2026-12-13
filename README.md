@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.46.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.46.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.47.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.47.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.46.0
+npm install --save-dev --save-exact regpick@0.47.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.46.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.46.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.47.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.47.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.46.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.47.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.46.0`.
+Confirm that `npx regpick --version` prints `0.47.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
@@ -49,6 +49,13 @@ Replace `button` with a name from your registry. Run `npx regpick init` if
 you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
+
+## What's new in 0.47.0
+
+Check the proposed TypeScript files and their callers before applying an
+installation or a merged update. Try [`--typecheck`](#check-proposed-typescript-changes)
+in a trusted project. Use the bundled result schema when requesting compiler
+diagnostics. Existing previews omit this optional field.
 
 ## What's new in 0.46.0
 
@@ -330,7 +337,7 @@ and local results. `summarizeUpdate` returns version 1 for upstream-only clients
 
 ### Check proposed TypeScript changes
 
-With a development build that lists `--typecheck` in `update --help`, use
+With Regpick 0.47.0 or later, use
 the consuming project's trusted TypeScript installation to check the exact
 proposed writes in memory. The [standalone CI script](examples/ci/README.md#check-proposed-typescript-in-memory)
 works with 0.46.0 using a fresh `--diff --json` preview.

@@ -53,7 +53,7 @@ and raw errors. Never share the raw CLI JSON as a summary.
 
 ## Check proposed TypeScript in memory
 
-### Built-in preview in development builds
+### Built-in preview in Regpick 0.47.0 and later
 
 Check that `regpick update --help` lists `--typecheck`. Run only in trusted
 projects. This option loads the project's installed TypeScript compiler as
@@ -95,7 +95,7 @@ proposed TypeScript writes. `diagnosticCount` covers the entire program. At
 most 20 codes and available project-relative locations appear in `diagnostics`.
 Keep the raw preview local, especially when using `--diff` or `--explain`.
 
-### Standalone script for existing releases
+### Standalone script for earlier releases
 
 The optional [typecheck.mjs](typecheck.mjs) script checks a fresh
 `--diff --json` preview in the consuming project. It can catch undeclared
