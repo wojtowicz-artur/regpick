@@ -48,7 +48,7 @@ follow includes, pagination or file URLs in this check.
 The shadcn build check compares `cssVars` in the index with the built item.
 It reports conflicting values for one selector and variable within each
 installation graph. `validate @acme` checks the combined catalog. Packing
-preserves the supported `light` and `dark` maps in the release candidate. Development builds also preserve the Tailwind v4 `theme` map.
+preserves the supported `light` and `dark` maps in the release candidate. Regpick 0.45.0 also preserves the Tailwind v4 `theme` map.
 Use [the consumer preview](/commands_stories/#shared-css-variables) to check
 the actual stylesheet, local values and other installed owners.
 
@@ -131,7 +131,7 @@ module whose filename matches an external item is reported separately in
 are outside the candidate digest. [Compare their revisions](/preview/#compare-external-revisions)
 in each project with Regpick 0.38.0 or later. Test the result with your own
 aliases, dependencies, TypeScript compiler and runtime tests. The
-[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.44.0/examples/ci#build-one-candidate-for-two-projects)
+[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.45.0/examples/ci#build-one-candidate-for-two-projects)
 shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources

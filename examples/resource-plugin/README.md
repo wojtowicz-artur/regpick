@@ -18,7 +18,7 @@ app=$(mktemp -d)
 cp examples/resource-plugin/* "$app/"
 cd "$app"
 npm init -y
-npm install --save-dev --save-exact regpick@0.44.0
+npm install --save-dev --save-exact regpick@0.45.0
 cli="$PWD/node_modules/regpick/bin/regpick.js"
 node "$cli" validate ./registry.json --offline
 node "$cli" add ./registry.json button card --offline --diff
@@ -51,10 +51,10 @@ Po usunięciu `button` promień pozostaje równy 12. Po usunięciu `card` oba
 pliki odzyskują pierwotną zawartość. Jeśli ręcznie zmienisz wartość, Regpick
 zachowa lokalną zmianę. Plików z przykładu używa również `npm run test:package`.
 
-## Test kontraktu w wersji rozwojowej
+## Test kontraktu od wersji 0.45.0
 
-Po zbudowaniu tej gałęzi uruchom w katalogu głównym repozytorium
+Po zbudowaniu Regpick uruchom w katalogu głównym repozytorium
 `node examples/plugin-contracts.mjs`. Skrypt testuje źródło, transformację
 i definicję promienia. Sprawdza też odrzucenie ujemnego promienia.
 Narzędzia testowe wykonują kod wtyczki dwukrotnie. Używaj zaufanego kodu
-i danych testowych. Wydanie npm 0.44.0 nie zawiera tych narzędzi.
+i danych testowych.

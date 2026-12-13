@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.44.0](/changelog/) checks files, CSS variables, JSON properties and packages together in [resource contract tests](/architecture/#resource-contract-tests). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.45.0](/changelog/) checks files, CSS variables, JSON properties and packages together in [resource contract tests](/architecture/#resource-contract-tests). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Define the public API
 
@@ -17,7 +17,7 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 | [TypeScript client](/commands_stories/#plan-from-nodejs) | Keep `defineConfig`, `createRegpick`, their documented option types, read methods and result discriminants. Import through package exports. Internal filenames and bundle names can change. |
 | Review | Preserve `summarizeUpdate`, `summarizeProject`, `summarizeCandidate`, `evaluateRelease`, `renderMarkdown` and `reviewTable` from `regpick/review`. Version summary formats separately from CLI results. |
 
-**Experimental** features include `openProject`, `regpick/write`, `regpick/plugin`, resource declarations, `install.cssTargets` and the development build's plugin reports and `--explain`. Plan IDs are opaque. Recompute a plan after upgrading, then review it before approving a write.
+**Experimental** features include `openProject`, `regpick/write`, `regpick/plugin`, resource declarations, `install.cssTargets` along with plugin reports and `--explain`. Plan IDs are opaque. Recompute a plan after upgrading, then review it before approving a write.
 
 **Proposed deprecation policy for 1.x** — Announce a replacement in the changelog and mark deprecated TypeScript declarations with `@deprecated`. Keep the old form working through the rest of the major version. Document the migration before removing it in a new major. A breaking change to default JSON results also requires a new schema version. Diagnostics must keep JSON stdout machine-readable.
 
@@ -25,7 +25,7 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 
 From the repository root, run `npm ci`, `npm run build` and `npm run test:package` with Node.js 24 and `tar`. The package test compiles the same TypeScript consumer against each package independently. It creates a project with 0.44.0, then passes current, pending and invalid update results from the candidate CLI through both schemas and both consumers.
 
-The 0.44.0 schema rejects unknown fields. Default previews omit plugin provenance. For `--explain --json` or the new Tailwind `@theme` selector, use the matching development schema and types. Code that exhaustively checks CSS selectors needs to handle `@theme` before adopting that build.
+The 0.44.0 schema rejects unknown fields. Default previews omit plugin provenance. For `--explain --json` or the new Tailwind `@theme` selector, use the schema and types from 0.45.0 or later. Code that exhaustively checks CSS selectors needs to handle `@theme` when upgrading.
 
 ## Verify upgrades and recovery
 

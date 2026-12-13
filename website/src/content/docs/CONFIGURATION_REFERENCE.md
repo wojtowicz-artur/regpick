@@ -194,9 +194,9 @@ when changing the implementation. A change to that version or to the resolved
 claims invalidates a reviewed plan. Types `ResourceDefinition`, `ResourceInput`
 and `ResourceClaim` are available from `regpick/plugin`.
 
-### Test a plugin contract (0.45.0 preview)
+### Test a plugin contract
 
-These experimental helpers require a local build of this branch. From the repository root, run `npm run build` and `node examples/plugin-contracts.mjs`. They run trusted plugin code twice with the same input and compare the results. Use fixtures that have no real side effects. These checks do not isolate Node.js code or prove it will behave identically on every input.
+These experimental helpers are available in Regpick 0.45.0 and later. From the repository root, run `npm run build` and `node examples/plugin-contracts.mjs`. They run trusted plugin code twice with the same input and compare the results. Use fixtures that have no real side effects. These checks do not isolate Node.js code or prove it will behave identically on every input.
 
 ```js
 import assert from "node:assert/strict";
@@ -212,7 +212,7 @@ assert.equal(claims[1].value, "8px");
 - `testTransform(transform, { component, path, content })` returns the transformed text or `null`. It rejects invalid return types.
 - `testSource(source, { locator, responses })` returns component names after checking the inline items. Map exact URLs to response strings. Without `responses`, the source receives `offline: true`. The host never sends HTTP requests in this test. Use `validate` to check dependencies and the complete registry.
 
-### Review plugin usage (0.45.0 preview)
+### Review plugin usage
 
 Request local details with `update --explain --json`, `client.planUpdate({ explain: true })` or `project.plan({ kind: "update" }, { explain: true })`. For projects, keep `explain` in the display options. It does not change the plan ID or become part of a write request.
 

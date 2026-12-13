@@ -13,29 +13,25 @@ configuration file.
 
 [Getting started](https://regpick.vercel.app/getting-started/) · [Changelog](https://regpick.vercel.app/changelog/)
 
-The [0.45.0 upgrade notes](CHANGELOG.md#upgrading-from-0440-to-0450) cover the
-[development build](#development), including plugin reports and Tailwind v4
-theme tokens. The installation instructions below use the published release.
-
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.44.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.44.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.45.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.45.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.44.0
+npm install --save-dev --save-exact regpick@0.45.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/v0.44.0/website/public/releases/regpick-0.44.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/v0.44.0/website/public/releases/regpick-0.44.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.45.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.45.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/v0.44.0/website/public/releases/regpick-0.44.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.45.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.44.0`.
+Confirm that `npx regpick --version` prints `0.45.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://regpick.vercel.app/changelog/#upgrading-from-0220)
@@ -54,7 +50,18 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
-## What's new in 0.44.0
+## What's new in 0.45.0
+
+Run `npx regpick update --explain --diff` to see which components are current,
+which plugins ran and which edits are pending. Keep raw previews private.
+[Compare plugin versions](examples/ci/README.md#compare-plugin-versions) across
+projects or [test a plugin](examples/plugin-contracts.mjs) with fixtures.
+
+Upgrade all contributors and CI before enabling Tailwind v4 theme tokens or
+the new color functions. See the [upgrade notes](CHANGELOG.md#upgrading-from-0440-to-0450)
+for schema compatibility and how to review a fresh plan.
+
+### Resource definitions
 
 A registry can declare one radius for a component. An application can use
 [`defineResource`](examples/resource-plugin) to keep that radius in sync across
@@ -160,7 +167,7 @@ value created by Regpick. Projects with JSON claims use lockfile v5.
 
 Named shadcn registries can supply `cssVars.light` and `cssVars.dark` for
 existing `:root` and `.dark` blocks in the project's `tailwind.css` file.
-The development branch also maps `cssVars.theme` to an existing Tailwind v4
+Regpick 0.45.0 also maps `cssVars.theme` to an existing Tailwind v4
 `@theme` or `@theme inline` block. Upgrade all consumers before using it.
 Preview with `regpick add @acme/button --diff`. If two items require the
 same value, the preview shows one declaration and both owners. Conflicting
@@ -256,7 +263,7 @@ In a non-interactive terminal, approval still requires `--yes`. A matching ID
 never resolves a conflict. Treat it as an equality check and keep approval
 decisions in your review process.
 
-Regpick 0.44.0 uses the v2 update digest. It includes conflict decisions and the
+Regpick 0.45.0 uses the v2 update digest. It includes conflict decisions and the
 exact package manager commands. Generate a fresh preview for plans reviewed
 with 0.38.0. Lockfiles stay at v3 unless a component requires CSS variables.
 
@@ -510,8 +517,7 @@ targets they handled. This is a preview, even with `--yes`. Add `--diff` to see
 patches. Use `update --explain --json` to include local plugin metadata in
 JSON. Default previews keep the previous result shape.
 The [two-project example](examples/pilot/plugin-review.mjs) demonstrates
-how plugin versions affect approvals. Both features require the development
-build and are unavailable in npm 0.44.0.
+how plugin versions affect approvals. Both features are experimental in 0.45.0.
 
 For a local count of repeated HTTP reads, run one command from the checkout
 with the optional diagnostics script.

@@ -255,9 +255,9 @@ authenticate the sender.
 
 ## Compare plugin versions
 
-This development branch adds optional provenance to update previews, including
+Regpick 0.45.0 adds optional provenance to update previews, including
 components that are already current. Run the following in each application
-using a local build of this branch.
+with Regpick 0.45.0 or later.
 
 ```js
 import { openProject } from "regpick";

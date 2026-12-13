@@ -4,7 +4,7 @@ Zestaw służy do pilotażu w trzech zespołach. Każdy odtwarza dziesięć zmia
 
 ## Próba lokalna na dwóch aplikacjach
 
-W wersji rozwojowej możesz przed pilotażem przećwiczyć zmianę wersji wtyczki. Uruchom polecenia w katalogu głównym repozytorium z Node.js 24.
+Od wersji 0.45.0 możesz przed pilotażem przećwiczyć zmianę wersji wtyczki. Uruchom polecenia w katalogu głównym repozytorium z Node.js 24.
 
 ```bash
 npm ci
@@ -14,13 +14,13 @@ node examples/pilot/plugin-review.mjs
 
 Skrypt tworzy dwie tymczasowe kopie przykładowego projektu. W obu zmienia promień z 8 na 12. Tylko w aplikacji `admin` aktualizuje też wtyczkę `acme:radius`. Porównaj wersje widoczne w wynikach `update --explain`. Skrypt sprawdza, czy poprzedni plan nadal działa w `web`, czy `admin` wymaga nowego planu i czy oba projekty po aktualizacji są zgodne z rejestrem. Na koniec usuwa kopie.
 
-To ćwiczenie wykorzystuje dane testowe i funkcje spoza wydania npm 0.44.0. Pomiń je przy obliczaniu wyników zespołów. W danej serii pomiarów używaj jednej wersji Regpick.
+To ćwiczenie wykorzystuje dane testowe. Pomiń je przy obliczaniu wyników zespołów. W danej serii pomiarów używaj jednej wersji Regpick.
 
 ## Przygotowanie
 
 1. Wybierz po dziesięć historycznych zmian przed rozpoczęciem pomiaru. Uwzględnij zwykłą aktualizację, lokalne zmiany w innym i tym samym wierszu, zmianę liczby plików, zależności oraz brak oryginału.
 2. Dla każdej zmiany przygotuj dwie kopie identycznego projektu, tę samą wersję rejestru i te same kryteria akceptacji. Zapisz oczekiwane pliki, zależności, zmiany globalne i lokalne poprawki, które muszą przetrwać. Użyj danych testowych.
-3. Zainstaluj [Regpick 0.44.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.44.0) i ustaloną wersję shadcn. Zanotuj poza formularzem ich wersje i rewizje. Startuj z tak samo przygotowanymi zależnościami i cache. Zmierz osobno czas pierwszego wdrożenia Regpick.
+3. Zainstaluj [Regpick 0.45.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.45.0) i ustaloną wersję shadcn. Zanotuj poza formularzem ich wersje i rewizje. Startuj z tak samo przygotowanymi zależnościami i cache. Zmierz osobno czas pierwszego wdrożenia Regpick.
 4. Wygeneruj pusty formularz w wybranym prywatnym katalogu. Zastąp ścieżkę w obu poleceniach. Nie uruchamiaj ponownie pierwszego polecenia na wypełnionym pliku.
 
 ```bash

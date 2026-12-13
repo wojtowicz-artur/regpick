@@ -3,7 +3,7 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.44.0 for previews]
+:::caution[Use Regpick 0.45.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
@@ -88,15 +88,15 @@ If package installation failed after the files and lockfile were saved, both sta
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.44.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.45.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 <details>
-<summary>Explain the origin of an update (0.45.0 preview)</summary>
+<summary>Explain the origin of an update</summary>
 
-With a [development build](/changelog/#development-build), run the following from the project directory. Replace the path with your checkout. The npm 0.44.0 release does not support `--explain`.
+Run this read-only command from the project directory with Regpick 0.45.0 or later.
 
 ```bash frame=none wrap
-node /path/to/regpick/bin/regpick.js update --explain
+npx regpick update --explain
 ```
 
 The preview labels each checked component as current or pending and lists its registry adapter, plugin versions and API versions. A file transform reports whether it changed its input. A resource plugin lists the JSON pointers and CSS variables it resolved. A target can already be current. Check the planned actions below the explanation to see which files would change.
@@ -242,9 +242,9 @@ The CLI JSON preview and the project API's `view` expose an optional `cssVariabl
 
 The adapter accepts simple names without the leading `--` and a restricted set of values such as `8px`, `var(--space)` and `oklch(0.7 0.1 120 / 50%)`. It rejects URLs, injected declarations, duplicate or nested target blocks, linked stylesheets and files already owned as a whole. It does not interpret arbitrary `css` rules, theme items or CSS in native registry manifests.
 
-### Tailwind v4 theme tokens (0.45.0 preview)
+### Tailwind v4 theme tokens
 
-Use the same [preview build](/changelog/#regpick-0450-preview) in every application and CI job before enabling this feature. Regpick 0.44.0 cannot read claims with the new selector or color functions. The lockfile version still follows the types of managed resources.
+Use [Regpick 0.45.0](/changelog/#regpick-0450) or later in every application and CI job before enabling this feature. Regpick 0.44.0 cannot read claims with the new selector or color functions. The lockfile version still follows the types of managed resources.
 
 With `tailwind.config` set to `""` in `components.json`, a shadcn item can include the following map alongside its light and dark tokens.
 

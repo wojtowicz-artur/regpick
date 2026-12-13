@@ -204,7 +204,7 @@ commit path. These constraints are covered by
 Regpick treats a [CSS variable](/commands_stories/#shared-css-variables)
 as a resource inside a file. The shadcn adapter maps light and dark tokens to
 `:root` and `.dark`, and resolves the stylesheet from `components.json`.
-Development builds also accept Tailwind v4 theme tokens in a single
+Regpick 0.45.0 also accepts Tailwind v4 theme tokens in a single
 `@theme` or `@theme inline` block. The engine rejects different logical paths
 resolving to the same file before editing shared documents.
 Each lockfile component stores its own requirements and whether Regpick

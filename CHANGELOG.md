@@ -4,16 +4,16 @@
 
 ### Features
 
-* **cli:** explain update origins and simplify command help [skip actions] ([e6b0d34](https://github.com/akariworks-dev/regpick/commit/e6b0d3488c642d6ecc927812e623c8994cf1ff91))
+* **cli:** explain update origins and simplify command help ([e6b0d34](https://github.com/akariworks-dev/regpick/commit/e6b0d3488c642d6ecc927812e623c8994cf1ff91))
 * **engine:** enforce unique physical targets and manage Tailwind v4 theme tokens ([2614629](https://github.com/akariworks-dev/regpick/commit/2614629bb90a7013539d5d120ae1eb4e3952e87a))
 * **plugin:** test sources, transforms and declarative resources with fixtures ([6c03ea9](https://github.com/akariworks-dev/regpick/commit/6c03ea94bd5e43945a80f20232ee3dbcaba1a38b))
 * **review:** trace plugin usage and compare redacted revisions across projects ([9a815b4](https://github.com/akariworks-dev/regpick/commit/9a815b404ef2f4faa0fa17f6e9b857ea8e85263f))
 
 ### Bug Fixes
 
-* **api:** keep update provenance opt-in for v1 consumers [skip actions] ([07e6e34](https://github.com/akariworks-dev/regpick/commit/07e6e34fba4b267a187900080290c6f18809760f))
+* **api:** keep update provenance opt-in for v1 consumers ([07e6e34](https://github.com/akariworks-dev/regpick/commit/07e6e34fba4b267a187900080290c6f18809760f))
 * **engine:** identify the existing owner before checking duplicate claims ([ccec751](https://github.com/akariworks-dev/regpick/commit/ccec7510917b68759d35b763f1e3e84ea2c4adb0))
-* **review:** verify registry coverage and compare shared revisions consistently [skip actions] ([9932832](https://github.com/akariworks-dev/regpick/commit/9932832be777b791542765957e7920a6b6409b4d))
+* **review:** verify registry coverage and compare shared revisions consistently ([9932832](https://github.com/akariworks-dev/regpick/commit/9932832be777b791542765957e7920a6b6409b4d))
 
 ### Documentation
 
@@ -21,14 +21,14 @@
 
 ### Code Refactoring
 
-* **cli:** share preview flags across validation and help [skip actions] ([8c22bdf](https://github.com/akariworks-dev/regpick/commit/8c22bdfd7aed13501840f6de50729f111be21dc6))
-* **engine:** remove reverse imports and align read-only install plans [skip actions] ([9db5afd](https://github.com/akariworks-dev/regpick/commit/9db5afd196128e2392ec22bef8e31c4b7a5e00ad))
+* **cli:** share preview flags across validation and help ([8c22bdf](https://github.com/akariworks-dev/regpick/commit/8c22bdfd7aed13501840f6de50729f111be21dc6))
+* **engine:** remove reverse imports and align read-only install plans ([9db5afd](https://github.com/akariworks-dev/regpick/commit/9db5afd196128e2392ec22bef8e31c4b7a5e00ad))
 
 ### Tests
 
-* check installed exports and measure overlapping HTTP reads on demand [skip actions] ([6d78727](https://github.com/akariworks-dev/regpick/commit/6d787279fcc0d6dbc6b843d89b6c2fe90698af12))
+* check installed exports and measure overlapping HTTP reads on demand ([6d78727](https://github.com/akariworks-dev/regpick/commit/6d787279fcc0d6dbc6b843d89b6c2fe90698af12))
 
-## Upgrading from 0.44.0 to 0.45.0
+### Upgrading from 0.44.0 to 0.45.0
 
 Regpick 0.45.0 adds a way to trace an update from its registry through the plugins that produced each change. The minimum runtime remains Node.js 22.13.0.
 

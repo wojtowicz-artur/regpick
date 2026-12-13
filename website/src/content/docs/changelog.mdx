@@ -1,27 +1,29 @@
 ---
 title: Changelog
-description: Explore the 0.45.0 preview, install Regpick 0.44.0 and review upgrade instructions for older projects.
+description: Review the changes in Regpick 0.45.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
-## Regpick 0.45.0 preview
+## Regpick 0.45.0
 
-The [development build](#development-build) includes the changes below. The published package and downloads remain at [0.44.0](#regpick-0440).
+[Install 0.45.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.45.0) · [Release package](/releases/regpick-0.45.0.tgz) · [SHA-256](/releases/regpick-0.45.0.tgz.sha256) · [Compare with 0.44.0](https://github.com/akariworks-dev/regpick/compare/v0.44.0...v0.45.0)
 
 - Run `update --explain --diff` to see which plugins ran for each checked component and what would change. This preview leaves the project untouched.
-- [Compare plugin versions](/configuration_reference/#review-plugin-usage-0450-preview) across applications. A missing or inconsistent report makes the comparison incomplete.
-- [Test trusted plugins](/configuration_reference/#test-a-plugin-contract-0450-preview) with fixtures before using them in a project.
-- Manage [Tailwind v4 theme tokens](/commands_stories/#tailwind-v4-theme-tokens-0450-preview) in an existing stylesheet. Regpick preserves the block's inline mode.
+- [Compare plugin versions](/configuration_reference/#review-plugin-usage) across applications. A missing or inconsistent report makes the comparison incomplete.
+- [Test trusted plugins](/configuration_reference/#test-a-plugin-contract) with fixtures before using them in a project.
+- Manage [Tailwind v4 theme tokens](/commands_stories/#tailwind-v4-theme-tokens) in an existing stylesheet. Regpick preserves the block's inline mode.
 - Regpick rejects duplicate file claims and conflicting paths that resolve to the same target. If a previously accepted plan fails, check registry entries and project aliases for duplicate destinations.
 
-### Trying the preview in a project
+### Upgrading from 0.44.0
 
-Use a clean project copy with its lockfile and portable bases. Build the CLI as described [below](#development-build). From the project directory, point these commands at that checkout.
+Back up your project, lockfile and portable bases. Use Node.js 22.13.0 or later and run these commands from the project directory.
 
 ```bash frame=none wrap
-node /path/to/regpick/bin/regpick.js doctor --json
-node /path/to/regpick/bin/regpick.js update --merge --check --explain --json
+npm install --save-dev --save-exact regpick@0.45.0
+npx regpick --version
+npx regpick doctor --json
+npx regpick update --merge --check --explain --json
 ```
 
 Check the JSON status. Pending updates exit with code 1. Keep raw reports private. Plain update previews omit `provenance`. Use the schema and types from the same build when requesting explanations or processing the new `@theme` selector.
@@ -30,7 +32,7 @@ Upgrade all contributors and CI before enabling theme tokens or the new color fu
 
 ## Regpick 0.44.0
 
-[Install 0.44.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.44.0) · [Release package](/releases/regpick-0.44.0.tgz) · [SHA-256](/releases/regpick-0.44.0.tgz.sha256) · [Compare with 0.43.0](https://github.com/akariworks-dev/regpick/compare/v0.43.0...v0.44.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.44.0) · [Release package](/releases/regpick-0.44.0.tgz) · [SHA-256](/releases/regpick-0.44.0.tgz.sha256) · [Compare with 0.43.0](https://github.com/akariworks-dev/regpick/compare/v0.43.0...v0.44.0)
 
 A native registry item can now declare a resource such as `acme:radius`. Each application decides how to map that token to a JSON property, a CSS variable or both.
 
@@ -165,7 +167,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.44.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.45.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
 3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3, v4 for shared CSS variables or v5 for projects with JSON properties. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
