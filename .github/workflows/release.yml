@@ -129,7 +129,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       npm_config_registry: https://registry.npmjs.org/
     steps:
@@ -144,13 +144,21 @@ jobs:
       - name: Wait for the public dist-tag
         run: |
           expected=$(node -p "require('./package.json').version")
-          for attempt in {1..8}; do
-            version=$(npm view regpick@latest version --fetch-retries=1 --prefer-online || true)
-            if [[ "$version" = "$expected" ]]; then exit 0; fi
-            echo "Attempt $attempt: expected $expected, got ${version:-no version}"
-            sleep 5
+          # npm can acknowledge a publish before public registry reads catch up.
+          # Keep retries here so a slow registry never triggers another publish.
+          deadline=$((SECONDS + 900))
+          delay=5
+          while (( SECONDS < deadline )); do
+            version=$(npm view regpick@latest version --prefer-online --fetch-retries=0 --fetch-timeout=10000 || true)
+            if [[ "$version" = "$expected" ]]; then
+              echo "Public regpick@latest resolves to $expected."
+              exit 0
+            fi
+            echo "Expected $expected, got ${version:-no version}. Checking again in ${delay}s."
+            sleep "$delay"
+            if (( delay < 30 )); then delay=$((delay + 5)); fi
           done
-          echo "::error::Public regpick@latest does not resolve to $expected."
+          echo "::error::Public regpick@latest does not resolve to $expected. Re-run only the failed verification job once the registry catches up."
           exit 1
       - name: Install npm latest and verify the CLI and SDK
         run: npm run test:package -- --published
