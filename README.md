@@ -358,6 +358,13 @@ The release command also runs `npm run test:package` with npm after setting
 the new version and before publishing. A failed installation, type check
 or CLI test stops the release.
 
+After publication a separate read-only job checks out the released commit,
+waits for the public npm dist-tag and runs `npm run test:package -- --published`.
+This mode installs `regpick@latest` into a fresh consumer with a new npm cache
+and lifecycle scripts disabled. It compares the installed package version
+with the checkout before executing any Regpick commands. A mismatch fails
+the job. It cannot undo a publication.
+
 To share a test build, run `npm run pack:preview` on a clean commit. The
 script rebuilds the CLI and writes a private, versioned tarball and a SHA-256
 checksum under `dist-preview/`. Supply a different output directory with

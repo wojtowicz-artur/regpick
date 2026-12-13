@@ -31,6 +31,8 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      released_sha: ${{ steps.published.outputs.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -110,3 +112,45 @@ jobs:
             args+=(--npm.skipChecks)
           fi
           npm run release -- "${args[@]}"
+
+      - name: Identify the published release
+        id: published
+        if: ${{ !inputs.dry_run }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          sha=$(git rev-parse --verify "refs/tags/v$version^{commit}")
+          test "$sha" = "$(git rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify npm latest in a clean consumer
+    needs: release
+    if: needs.release.outputs.released_sha != ''
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      npm_config_registry: https://registry.npmjs.org/
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release.outputs.released_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Wait for the public dist-tag
+        run: |
+          expected=$(node -p "require('./package.json').version")
+          for attempt in {1..8}; do
+            version=$(npm view regpick@latest version --fetch-retries=1 --prefer-online || true)
+            if [[ "$version" = "$expected" ]]; then exit 0; fi
+            echo "Attempt $attempt: expected $expected, got ${version:-no version}"
+            sleep 5
+          done
+          echo "::error::Public regpick@latest does not resolve to $expected."
+          exit 1
+      - name: Install npm latest and verify the CLI and SDK
+        run: npm run test:package -- --published

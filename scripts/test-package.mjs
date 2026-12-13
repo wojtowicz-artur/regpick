@@ -16,8 +16,13 @@ const lockfiles = {
 };
 const { values, positionals: managers } = parseArgs({
   allowPositionals: true,
-  options: { examples: { type: "boolean" }, archive: { type: "string" } },
+  options: {
+    examples: { type: "boolean" },
+    archive: { type: "string" },
+    published: { type: "boolean" },
+  },
 });
+assert.ok(!values.published || !values.archive, "Choose --published or --archive.");
 if (!managers.length) managers.push("npm");
 const temp = await mkdtemp(path.join(tmpdir(), "regpick package "));
 const consumer = path.join(temp, "consumer");
@@ -28,9 +33,13 @@ const writeJson = (file, value) => writeFile(file, JSON.stringify(value));
 async function installPackage() {
   await mkdir(consumer);
   const expected = await readJson("package.json");
-  let archive;
-  if (values.archive) {
-    archive = path.resolve(values.archive);
+  let source;
+  if (values.published) {
+    // Exercise the same dist-tag a first-time user installs. A local tarball
+    // or an exact version would miss a stale npm latest tag.
+    source = expected.name + "@latest";
+  } else if (values.archive) {
+    const archive = path.resolve(values.archive);
     const name = path.basename(archive);
     assert.ok(name.startsWith("regpick-") && name.endsWith(".tgz"));
     const hash = createHash("sha256")
@@ -38,24 +47,33 @@ async function installPackage() {
       .digest("hex");
     assert.equal((await readFile(archive + ".sha256", "utf8")).trim(), hash + "  " + name);
     expected.version = name.slice("regpick-".length, -4);
+    source = archive;
   } else {
     await execa("npm", ["pack", "--ignore-scripts", "--pack-destination", temp]);
     const archives = (await readdir(temp)).filter((name) => name.endsWith(".tgz"));
     assert.equal(archives.length, 1);
-    archive = path.join(temp, archives[0]);
+    source = path.join(temp, archives[0]);
   }
   await writeJson(path.join(consumer, "package.json"), {
     name: "consumer",
     private: true,
     type: "module",
   });
-  await execa("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts", archive], {
+  const fresh = values.published
+    ? ["--prefer-online", "--cache", path.join(temp, "npm-cache")]
+    : [];
+  await execa("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts", ...fresh, source], {
     cwd: consumer,
   });
   const installed = path.join(consumer, "node_modules", "regpick");
   const pkg = await readJson(path.join(installed, "package.json"));
   assert.equal(pkg.name, expected.name);
-  assert.equal(pkg.version, expected.version);
+  // Never run an older CLI, even to request --version or a dry run.
+  assert.equal(
+    pkg.version,
+    expected.version,
+    "Expected " + expected.version + ", installed " + pkg.version + " from " + source,
+  );
   assert.equal((await execa(bin, ["--version"], { cwd: consumer })).stdout, expected.version);
   const version = await execa(bin, ["-v", "--json"], { cwd: consumer });
   assert.deepEqual(JSON.parse(version.stdout), {
