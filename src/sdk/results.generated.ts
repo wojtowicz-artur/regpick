@@ -148,6 +148,33 @@ export type RegpickResult =
     }
   | {
       readonly schemaVersion: 1;
+      readonly command: "track";
+      readonly status: "ready" | "unverified" | "already_tracked";
+      readonly commit: string | null;
+      readonly bases: "private" | "portable";
+      readonly components: globalThis.ReadonlyArray<{
+        readonly name: string;
+        readonly source: string;
+        readonly action: "track" | "already_tracked" | "blocked";
+        readonly files: globalThis.ReadonlyArray<{
+          readonly path: string;
+          readonly evidence:
+            | "git"
+            | "working_tree"
+            | "already_tracked"
+            | "missing"
+            | "not_in_commit"
+            | "mismatch";
+          readonly local: "unchanged" | "modified" | "missing";
+          readonly diff?: string | null;
+        }>;
+        readonly dependencies: globalThis.ReadonlyArray<string>;
+        readonly devDependencies: globalThis.ReadonlyArray<string>;
+        readonly registryDependencies: globalThis.ReadonlyArray<string>;
+      }>;
+    }
+  | {
+      readonly schemaVersion: 1;
       readonly command: "validate";
       readonly status: "ok" | "issues_found";
       readonly source: string;

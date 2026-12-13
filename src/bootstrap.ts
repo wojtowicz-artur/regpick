@@ -1,7 +1,10 @@
-import { Effect, Layer } from "effect";
-import type { AppError } from "@/core/errors.js";
+import { Effect, Layer, Schema as S } from "effect";
+import { ConfigError, type AppError } from "@/core/errors.js";
 import type { CommandIntent, RegistryFlags } from "@/domain/models/intent.js";
 import type { CommandResult } from "@/domain/models/results.js";
+import { installationHistory, type InstallationHistory } from "@/execution/history.js";
+import { decodeUtf8, parseJsonText } from "@/core/text.js";
+import { JsonConfigSchema } from "@/domain/configModel.js";
 import { createProjectCache } from "@/execution/cache.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import { ExecService } from "@/execution/exec/service.js";
@@ -15,7 +18,12 @@ import { JournalService } from "@/execution/journal/service.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { LockfileService } from "@/execution/lockfile/service.js";
 import { withProjectLock } from "@/execution/projectLock.js";
-import { presentCommand, showNoChanges, showRemovalPlan } from "@/interfaces/cli/output.js";
+import {
+  presentCommand,
+  showNoChanges,
+  showRemovalPlan,
+  showTrackingPlan,
+} from "@/interfaces/cli/output.js";
 import { InitConfigLive } from "@/interfaces/config/init.js";
 import { readConfig } from "@/interfaces/config/loader.js";
 import { loadPlugins } from "@/interfaces/config/plugins.js";
@@ -43,10 +51,15 @@ import { saveBases } from "@/workflows/merge.js";
 import { packWorkflow } from "@/workflows/pack/workflow.js";
 import { recoverPending } from "@/workflows/recover.js";
 import { applyRemoval, planRemoval } from "@/workflows/remove.js";
+import { planTracking, applyTracking, assertNoPendingOperation } from "@/workflows/track.js";
 import { planUpdate } from "@/workflows/update/workflow.js";
 import { validateRegistry } from "@/workflows/validate.js";
 
-function registryLayer({ cwd, cache, offline }: RegistryFlags, signal?: AbortSignal) {
+function registryLayer(
+  { cwd, cache, offline }: RegistryFlags,
+  signal?: AbortSignal,
+  history?: InstallationHistory,
+) {
   const http = createFetchHttpLive(
     cache || offline ? { signal, cache: createProjectCache(cwd), offline } : { signal },
   );
@@ -55,6 +68,17 @@ function registryLayer({ cwd, cache, offline }: RegistryFlags, signal?: AbortSig
     Effect.gen(function* () {
       const { config } = yield* readConfig(cwd);
       const plugins = yield* loadPlugins(config.plugins, cwd);
+      if (history?.has("regpick.json")) {
+        // Only data affecting the original file layout may come from Git.
+        const { resolve } = yield* Effect.tryPromise({
+          try: async () =>
+            S.decodeUnknownSync(JsonConfigSchema)(
+              parseJsonText(decodeUtf8(await history.read("regpick.json"))),
+            ),
+          catch: () => new ConfigError({ message: "Cannot read historical regpick.json." }),
+        });
+        return { ...config, resolve, plugins };
+      }
       return { ...config, plugins };
     }),
   );
@@ -64,6 +88,8 @@ function registryLayer({ cwd, cache, offline }: RegistryFlags, signal?: AbortSig
       const http = yield* HttpPort;
       const fs = yield* FileSystemPort;
       const config = yield* ConfigTag;
+      const context = createAdapterContext(http, fs, cwd);
+      if (history) context.fs = history.overlay(context.fs);
       return createRegistryService(
         [
           ...config.plugins.filter((plugin) => plugin.type === "registry-adapter"),
@@ -72,7 +98,8 @@ function registryLayer({ cwd, cache, offline }: RegistryFlags, signal?: AbortSig
           new FileRegistryAdapter(),
           new DirectoryRegistryAdapter(),
         ],
-        createAdapterContext(http, fs, cwd),
+        context,
+        !!history,
       );
     }),
   ).pipe(Layer.provideMerge(settings), Layer.provide(http));
@@ -119,6 +146,28 @@ export function commandProgram(
       return listWorkflow(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
     case "validate":
       return validateRegistry(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
+    case "track": {
+      const planning = Effect.gen(function* () {
+        const history = yield* installationHistory(cwd, intent.flags.from, signal);
+        return yield* planTracking(intent, history).pipe(
+          Effect.provide(registryLayer(intent.flags, signal, history)),
+        );
+      });
+      if (intent.flags.dryRun)
+        return planning.pipe(
+          Effect.map(({ result }) => result),
+          Effect.provideService(LockfilePort, LockfileService),
+        );
+      return withWriteServices(
+        cwd,
+        Effect.gen(function* () {
+          yield* assertNoPendingOperation(cwd);
+          const pending = yield* planning;
+          yield* showTrackingPlan(pending.result);
+          yield* applyTracking(intent, pending);
+        }),
+      );
+    }
     case "remove": {
       const planning = Effect.gen(function* () {
         const sources = intent.flags.registry

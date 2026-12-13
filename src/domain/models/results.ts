@@ -133,6 +133,41 @@ export const validation = S.Struct({
 });
 export type ValidationResult = typeof validation.Type;
 
+const evidence = S.Struct({
+  path: text,
+  evidence: S.Literals([
+    "git",
+    "working_tree",
+    "already_tracked",
+    "missing",
+    "not_in_commit",
+    "mismatch",
+  ]),
+  local: S.Literals(["unchanged", "modified", "missing"]),
+  diff: S.optionalKey(nullable),
+});
+export type TrackingFile = typeof evidence.Type;
+export const tracking = S.Struct({
+  command: S.Literal("track"),
+  status: S.Literals(["ready", "unverified", "already_tracked"]),
+  commit: nullable,
+  bases: S.Literals(["private", "portable"]),
+  components: S.mutable(
+    S.Array(
+      S.Struct({
+        name: text,
+        source: text,
+        action: S.Literals(["track", "already_tracked", "blocked"]),
+        files: S.Array(evidence),
+        dependencies: S.Array(text),
+        devDependencies: S.Array(text),
+        registryDependencies: S.Array(text),
+      }),
+    ),
+  ),
+});
+export type TrackingResult = typeof tracking.Type;
+
 const removalFile = S.Struct({
   path: text,
   action: S.Literals([
@@ -169,7 +204,16 @@ export const cache = S.Struct({
 });
 export type CacheResult = typeof cache.Type;
 
-export const commandResults = [list, inspection, add, update, validation, removal, cache] as const;
+export const commandResults = [
+  list,
+  inspection,
+  add,
+  update,
+  tracking,
+  validation,
+  removal,
+  cache,
+] as const;
 export type CommandResult = (typeof commandResults)[number]["Type"];
 
 export const validationDetails = S.Union([

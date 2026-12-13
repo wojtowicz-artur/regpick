@@ -12,6 +12,7 @@ import { RegistryPort, type ManifestRequest } from "./port.js";
 export const createRegistryService = (
   adapters: RegistryAdapter[],
   adapterCtx: AdapterContext,
+  historical = false,
 ): typeof RegistryPort.Service => {
   const findAdapter = (source: string): RegistryAdapter | undefined =>
     adapters.find((a) => a.canHandle(source));
@@ -54,6 +55,11 @@ export const createRegistryService = (
             Effect.gen(function* () {
               const target = yield* Effect.try(() => resolveReference(entry, raw.source));
               if (!target) return yield* normalizeItem(entry, meta);
+              if (historical && isLocalSource(raw.source) && !isLocalSource(target))
+                return yield* new RegistryError({
+                  message:
+                    "Historical local registries cannot supply remote references. Select the registry URL directly.",
+                });
               const nested = yield* load(target);
               const [component] = nested.raw.items;
               if (

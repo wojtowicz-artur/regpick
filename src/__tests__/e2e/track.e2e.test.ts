@@ -1,0 +1,227 @@
+import { execa } from "execa";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, expect, it } from "vitest";
+import { createRegpick } from "@/client.js";
+import { computeHash } from "@/core/hash.js";
+import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import { readResult } from "../helpers/jsonResult.js";
+
+const bin = path.resolve("bin/regpick.js");
+const button = "src/components/ui/button.tsx";
+const focus = "src/components/ui/focus.ts";
+const original =
+  'import { cn } from "@/lib/utils"\n\nexport const tone = "indigo"\n\nexport const size = 40\n';
+const installed = original.replace("@/lib/utils", "~/shared/cn");
+const local = installed.replace("indigo", "green");
+const border = "export const offset = 1\n";
+const components = {
+  style: "new-york",
+  registries: { "@team": "r/{name}.json" },
+  aliases: { components: "~/components", utils: "~/shared/cn" },
+};
+let cwd: string, root: string, cache: string;
+const cli = (...args: string[]) =>
+  execa(process.execPath, [bin, ...args], { cwd, env: { REGPICK_CACHE_DIR: cache } });
+const json = async (...args: string[]) => {
+  const res = await execa(process.execPath, [bin, ...args, "--json"], {
+    cwd,
+    env: { REGPICK_CACHE_DIR: cache },
+    reject: false,
+  });
+  return { code: res.exitCode, ...readResult(res.stdout) };
+};
+const write = (file: string, value: unknown) =>
+  writeFile(path.join(cwd, file), typeof value === "string" ? value : JSON.stringify(value));
+const read = (file: string) => readFile(path.join(cwd, file), "utf8");
+const manifest = (content = original, spacing = border) =>
+  write("r/button.json", {
+    name: "button",
+    type: "registry:ui",
+    dependencies: ["clsx"],
+    files: [
+      { path: "ui/button.tsx", type: "registry:ui", content },
+      { path: "ui/focus.ts", type: "registry:ui", content: spacing },
+    ],
+  });
+const git = async (...args: string[]) =>
+  (
+    await execa(
+      "git",
+      [
+        "-c",
+        "user.name=Regpick Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "core.autocrlf=false",
+        ...args,
+      ],
+      { cwd },
+    )
+  ).stdout;
+async function saveCommit() {
+  await git("init", "-q", root);
+  await git("add", "--", ".");
+  await git("commit", "-qm", "install two files");
+  return git("rev-parse", "HEAD");
+}
+
+beforeEach(async () => {
+  root = await mkdtemp(path.join(tmpdir(), "regpick-track-"));
+  cwd = path.join(root, "nested app");
+  cache = path.join(root, "isolated-cache");
+  await mkdir(path.join(cwd, "src/components/ui"), { recursive: true });
+  await mkdir(path.join(cwd, "r"));
+  await write("components.json", components);
+  await write("tsconfig.json", { compilerOptions: { paths: { "~/*": ["./src/*"] } } });
+  await write("package.json", { name: "consumer", private: true });
+  await write("regpick.json", { install: { packageManager: "not-available" } });
+  await write(".env", "LOCAL=value");
+  await write("app.css", "body {}");
+  await manifest();
+  await write(button, installed);
+  await write(focus, border);
+  return () => rm(root, { recursive: true, force: true });
+});
+
+it("tracks transformed originals at the installation commit and updates both files without losing edits", async () => {
+  const sha = await saveCommit();
+  await write(button, local);
+  await manifest(original.replace("40", "44"), border.replace("1", "2"));
+  const args = ["track", "@team/button", "--from", "HEAD"];
+  const status = await git("status", "--porcelain");
+  const pkg = await read("package.json");
+  const plan = await json(...args, "--dry-run");
+  expect(plan).toMatchObject({
+    code: 0,
+    status: "ready",
+    commit: sha,
+    bases: "private",
+    components: [
+      {
+        name: "@team/button",
+        action: "track",
+        dependencies: ["clsx"],
+        files: [
+          { path: button, evidence: "git", local: "modified" },
+          { path: focus, evidence: "git", local: "unchanged" },
+        ],
+      },
+    ],
+  });
+  expect(JSON.stringify(plan)).not.toContain("green");
+  expect(await git("status", "--porcelain")).toEqual(status);
+  expect(await readdir(root)).not.toContain("isolated-cache");
+  const client = createRegpick({ cwd, offline: true });
+  expect(
+    await client.planTracking({ registry: "@team", components: ["button"], from: sha }),
+  ).toMatchObject({ status: "ready", commit: sha });
+  await cli(...args, "--yes");
+  expect(await read(button)).toEqual(local);
+  expect(await read(focus)).toEqual(border);
+  expect(await read("package.json")).toEqual(pkg);
+  expect(await read("app.css")).toBe("body {}");
+  expect(await read(".env")).toBe("LOCAL=value");
+  const recorded = await read(LOCKFILE_NAME);
+  expect(JSON.parse(recorded).components["@team/button"]).toMatchObject({
+    trackedFrom: sha,
+    files: [
+      { path: button, hash: computeHash(installed) },
+      { path: focus, hash: computeHash(border) },
+    ],
+  });
+  expect(recorded).not.toContain("green");
+  await cli(...args, "--yes");
+  expect(await read(LOCKFILE_NAME)).toBe(recorded);
+  expect(await json("update", "button", "--merge", "--check")).toMatchObject({
+    status: "updates_available",
+    components: [{ files: { modified: 2, conflicts: 0 } }],
+  });
+  await cli("update", "button", "--merge", "--yes");
+  expect(await read(button)).toEqual(local.replace("40", "44"));
+  expect(await read(focus)).toEqual(border.replace("1", "2"));
+  expect(await json("update", "--merge", "--check")).toMatchObject({
+    code: 0,
+    status: "up_to_date",
+  });
+}, 20000);
+
+it("uses the historical alias when today's config moves utils", async () => {
+  await saveCommit();
+  await write("components.json", {
+    ...components,
+    aliases: { ...components.aliases, utils: "~/lib/cn" },
+  });
+  expect(await json("track", "@team/button", "--dry-run")).toMatchObject({
+    status: "unverified",
+    code: 1,
+  });
+  await cli("track", "@team/button", "--from", "HEAD", "--yes");
+  expect(await read(button)).toEqual(installed);
+  await cli("update", "button", "--yes");
+  expect(await read(button)).toContain("~/lib/cn");
+});
+
+it("only accepts exact working copies without --from and records no package changes", async () => {
+  const args = ["track", "@team/button"];
+  await write(button, local);
+  const mismatch = await json(...args, "--diff");
+  expect(mismatch.status).toBe("unverified");
+  expect(mismatch.components[0].files[0]).toMatchObject({
+    evidence: "mismatch",
+    diff: expect.stringContaining("green"),
+  });
+  await expect(cli(...args, "--yes")).rejects.toThrow(/Could not verify/);
+  expect(await readdir(root)).not.toContain("isolated-cache");
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  await write(button, installed);
+  await cli(...args, "--yes");
+  expect(await json(...args, "--dry-run")).toMatchObject({ status: "already_tracked" });
+  expect(await readdir(cwd)).not.toContain("node_modules");
+});
+
+it("rejects a partial proof or a missing current file and never adopts modified Git blobs", async () => {
+  await write(button, local);
+  await rm(path.join(cwd, focus));
+  await saveCommit();
+  await write(focus, border);
+  const args = ["track", "@team/button", "--from", "HEAD"];
+  expect(await json(...args, "--dry-run")).toMatchObject({
+    status: "unverified",
+    code: 1,
+    components: [
+      { action: "blocked", files: [{ evidence: "mismatch" }, { evidence: "not_in_commit" }] },
+    ],
+  });
+  await rm(path.join(cwd, button));
+  expect((await json(...args, "--dry-run")).components[0].files[0].evidence).toBe("missing");
+  await expect(cli(...args, "--yes")).rejects.toThrow(/Could not verify/);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("does not recover a pending operation, run install scripts or accept unsafe arguments", async () => {
+  await write(JOURNAL_NAME, "incomplete");
+  expect((await json("track", "@team/button", "--dry-run")).status).toBe("ready");
+  await expect(cli("track", "@team/button", "--yes")).rejects.toThrow(/pending operation/);
+  expect(await read(JOURNAL_NAME)).toBe("incomplete");
+  await expect(cli("track", "@team/button", "--from=--help", "--dry-run")).rejects.toThrow(
+    /installation commit/,
+  );
+  await expect(cli("track", "@team/button", "--overwrite")).rejects.toThrow(/Unsupported option/);
+  await expect(cli("track", "@team/button")).rejects.toThrow(/--yes/);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("supports a native manifest and rejects a different owner of the same paths", async () => {
+  await write("local.json", {
+    items: [{ name: "button", files: [{ path: button, target: button, content: installed }] }],
+  });
+  await cli("track", "local.json", "button", "--yes");
+  const recorded = await read(LOCKFILE_NAME);
+  await expect(cli("track", "@team/button", "--yes")).rejects.toThrow(
+    /owned|owner|tracked|multiple/i,
+  );
+  expect(await read(LOCKFILE_NAME)).toBe(recorded);
+});

@@ -18,6 +18,7 @@ const options = {
   force: { type: "boolean", short: "f" },
   overwrite: { type: "boolean" },
   "save-base": { type: "boolean" },
+  from: { type: "string" },
   merge: { type: "boolean" },
   registry: { type: "string" },
   exclude: { type: "string", multiple: true },
@@ -43,6 +44,7 @@ const supportedOptions: Record<CommandIntent["command"], readonly (keyof typeof 
     "components",
     "json",
   ],
+  track: ["from", "dry-run", "diff", "json", "yes", "offline", "cache"],
   init: ["yes", "force"],
   list: ["cache", "offline", "json"],
   validate: ["cache", "offline", "json"],
@@ -110,7 +112,7 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
   };
   if (
     json &&
-    (command === "add" || command === "update" || command === "remove") &&
+    (command === "add" || command === "update" || command === "remove" || command === "track") &&
     !preview.dryRun
   )
     throw new ValidationError({
@@ -140,6 +142,30 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
       if (!source?.trim() || rest.length)
         throw new ValidationError({ message: "Expected validate <registry-name-or-url>." });
       return { command, source, flags: { cwd, json, ...network } };
+    case "track": {
+      if (!source || (!isQualified(source) && !rest.length) || rest.some((name) => !name.trim()))
+        throw new ValidationError({
+          message: "Expected track @namespace/item or track <registry> <components...>.",
+        });
+      if (!interactive && !yes && !preview.dryRun)
+        throw new ValidationError({
+          message: "Review track --dry-run, then use --yes to record the verified files.",
+        });
+      return {
+        command,
+        source,
+        flags: {
+          cwd,
+          yes,
+          json,
+          from: values.from,
+          components: [...new Set(rest)],
+          ...network,
+          dryRun: preview.dryRun,
+          diff: values.diff,
+        },
+      };
+    }
     case "add": {
       if (!source) throw new ValidationError({ message: "Missing registry source for 'add'." });
       const components = [

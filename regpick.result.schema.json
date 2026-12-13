@@ -880,6 +880,153 @@
         "command": {
           "type": "string",
           "enum": [
+            "track"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "unverified",
+            "already_tracked"
+          ]
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bases": {
+          "type": "string",
+          "enum": [
+            "private",
+            "portable"
+          ]
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "track",
+                  "already_tracked",
+                  "blocked"
+                ]
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "type": "string",
+                      "enum": [
+                        "git",
+                        "working_tree",
+                        "already_tracked",
+                        "missing",
+                        "not_in_commit",
+                        "mismatch"
+                      ]
+                    },
+                    "local": {
+                      "type": "string",
+                      "enum": [
+                        "unchanged",
+                        "modified",
+                        "missing"
+                      ]
+                    },
+                    "diff": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "evidence",
+                    "local"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "dependencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "devDependencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "registryDependencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "name",
+              "source",
+              "action",
+              "files",
+              "dependencies",
+              "devDependencies",
+              "registryDependencies"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "command",
+        "status",
+        "commit",
+        "bases",
+        "components"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "enum": [
+            1
+          ]
+        },
+        "command": {
+          "type": "string",
+          "enum": [
             "validate"
           ]
         },

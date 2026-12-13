@@ -1,0 +1,108 @@
+import { execFile } from "node:child_process";
+import path from "node:path";
+import { promisify } from "node:util";
+import { Effect } from "effect";
+import { ValidationError } from "@/core/errors.js";
+import { computeHash } from "@/core/hash.js";
+import { decodeUtf8, parseJsonText } from "@/core/text.js";
+import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
+
+const run = promisify(execFile);
+
+// Resolve the revision once. All subsequent requests use immutable object IDs.
+// No checkout, filters, shell interpolation, submodules or historical plugins.
+async function openTree(cwd: string, revision: string, signal?: AbortSignal) {
+  const git = async (...args: string[]) => {
+    const { stdout } = await run(
+      "git",
+      [
+        "--no-pager",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-c",
+        "core.fsmonitor=false",
+        ...args,
+      ],
+      {
+        cwd,
+        signal,
+        encoding: "buffer",
+        maxBuffer: 32 * 1024 * 1024,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1" },
+      },
+    );
+    return stdout;
+  };
+  if (!revision.trim() || revision.startsWith("-") || /[\0\n\r]/.test(revision)) throw new Error();
+  const commit = (await git("rev-parse", "--verify", "--end-of-options", revision + "^{commit}"))
+    .toString()
+    .trim();
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit)) throw new Error();
+  // ls-tree uses the caller's directory as the scope and prints relative
+  // paths, including when a workspace is nested in a larger repository.
+  const entries = new Map<string, string>();
+  for (const row of decodeUtf8(await git("ls-tree", "-r", "-z", commit, "--", ".")).split("\0")) {
+    if (!row) continue;
+    const tab = row.indexOf("\t");
+    const [mode, kind, oid] = row.slice(0, tab).split(" ");
+    if (kind === "blob" && (mode === "100644" || mode === "100755"))
+      entries.set(row.slice(tab + 1), oid);
+  }
+  const key = (file: string) =>
+    path.relative(cwd, path.resolve(cwd, file)).split(path.sep).join("/");
+  const has = (file: string) => entries.has(key(file));
+  async function read(file: string) {
+    const object = entries.get(key(file));
+    if (!object) throw new Error("Missing file in the installation commit.");
+    return git("cat-file", "blob", object);
+  }
+  function overlay(live: AdapterContext["fs"]): AdapterContext["fs"] {
+    return {
+      ...live,
+      existsSync: (file) => has(file) || live.existsSync(file),
+      async readFile(file, encoding) {
+        if (!has(file)) return live.readFile(file, encoding);
+        const bytes = await read(file);
+        if (key(file) === "components.json") {
+          // Restore historical transforms but never contact a host supplied
+          // only by an old revision. Endpoints come from today's project.
+          const original = parseJsonText(decodeUtf8(bytes));
+          const current = parseJsonText(decodeUtf8(await live.readFile(file)));
+          if (!original || typeof original !== "object" || !current || typeof current !== "object")
+            throw new Error("Invalid components.json.");
+          return JSON.stringify({
+            ...original,
+            registries: "registries" in current ? current.registries : undefined,
+          });
+        }
+        return encoding ? bytes.toString(encoding) : bytes;
+      },
+    };
+  }
+  return {
+    commit,
+    overlay,
+    has,
+    read,
+    hash: (file: string) =>
+      Effect.tryPromise({
+        try: async () => (has(file) ? computeHash(await read(file)) : null),
+        catch: () =>
+          new ValidationError({ message: "Cannot read the original Git blob for " + file + "." }),
+      }),
+  };
+}
+
+export type InstallationHistory = Awaited<ReturnType<typeof openTree>>;
+
+export const installationHistory = (cwd: string, revision?: string, signal?: AbortSignal) =>
+  revision === undefined
+    ? Effect.succeed(undefined)
+    : Effect.tryPromise({
+        try: () => openTree(cwd, revision, signal),
+        catch: () =>
+          new ValidationError({
+            message:
+              "Cannot read the installation commit. Check --from, the local Git history and the project directory.",
+          }),
+      });

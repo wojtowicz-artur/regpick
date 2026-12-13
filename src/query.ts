@@ -12,7 +12,7 @@ import type { RegpickResponse } from "./sdk/client.js";
 type Project = { cwd: string; offline: boolean; signal?: AbortSignal };
 type Query =
   | Extract<CommandIntent, { command: "list" | "validate" | "status" | "doctor" }>
-  | (Extract<CommandIntent, { command: "add" | "update" | "remove" }> & {
+  | (Extract<CommandIntent, { command: "add" | "update" | "track" | "remove" }> & {
       flags: { dryRun: true };
     });
 export type ReadCommand = Query["command"];
@@ -21,6 +21,12 @@ const name = S.NonEmptyString.check(S.isTrimmed());
 const names = S.NonEmptyArray(name);
 const preview = { diff: S.optional(S.Boolean), overwrite: S.optional(S.Boolean) };
 const add = S.Struct({ registry: name, components: names, ...preview });
+const tracking = S.Struct({
+  registry: name,
+  components: names,
+  from: S.optional(name),
+  diff: S.optional(S.Boolean),
+});
 const removal = S.Struct({ registry: S.optional(name), components: names });
 const update = S.Struct({
   registry: S.optional(name),
@@ -55,6 +61,14 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
         command,
         source: registry,
         flags: { ...flags, components: [...components], diff, overwrite, dryRun: true },
+      };
+    }
+    case "track": {
+      const { registry, components, from, diff } = parse(tracking, input);
+      return {
+        command,
+        source: registry,
+        flags: { ...flags, components: [...components], from, diff, dryRun: true },
       };
     }
     case "update": {

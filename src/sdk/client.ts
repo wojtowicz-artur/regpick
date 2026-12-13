@@ -23,6 +23,13 @@ export type PlanOptions = {
   readonly overwrite?: boolean;
 };
 
+export type TrackingPlanOptions = {
+  readonly registry: string;
+  readonly components: readonly string[];
+  readonly from?: string;
+  readonly diff?: boolean;
+};
+
 export type UpdatePlanOptions = {
   readonly registry?: string;
   readonly components?: readonly string[];
@@ -44,6 +51,7 @@ export interface RegpickClient {
   status(): Promise<RegpickResponse<"status">>;
   doctor(): Promise<RegpickResponse<"doctor">>;
   plan(options: PlanOptions): Promise<RegpickResponse<"add">>;
+  planTracking(options: TrackingPlanOptions): Promise<RegpickResponse<"track">>;
   planUpdate(options?: UpdatePlanOptions): Promise<RegpickResponse<"update">>;
   planRemoval(options: RemovalPlanOptions): Promise<RegpickResponse<"remove">>;
 }

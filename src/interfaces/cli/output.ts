@@ -10,6 +10,7 @@ import type {
   PreviewResult,
   RegistryIssue,
   RemovalResult,
+  TrackingResult,
 } from "@/domain/models/results.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { describeDependency } from "@/workflows/dependencies.js";
@@ -24,6 +25,8 @@ export function writeJsonError(error: AppError) {
 }
 
 function failureMessage(result: CommandResult, check: boolean) {
+  if (result.command === "track" && result.status === "unverified")
+    return "Could not verify every original. Supply the installation commit and matching registry files.";
   if (result.command === "validate" && result.issues.length)
     return `Found ${countLabel(result.issues.length, "registry issue")}. Review the entries above.`;
   if (result.command === "doctor" && result.issues.length)
@@ -137,6 +140,31 @@ function describeRegistryIssue(issue: RegistryIssue) {
   }
 }
 
+export const showTrackingPlan = (result: TrackingResult) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    yield* prompt.info("Comparing against " + (result.commit ?? "working files") + ".");
+    for (const component of result.components) {
+      yield* prompt.log(component.action + " " + component.name + " (" + component.source + ")");
+      for (const file of component.files) {
+        yield* prompt.log(
+          "  " + file.evidence.padEnd(16) + file.path + " (" + file.local + " locally)",
+        );
+        if (file.diff !== undefined)
+          yield* prompt.log(file.diff ?? "Diff too large. Review this file separately.");
+      }
+      if (!component.files.length) yield* prompt.warn("No files to verify for this item.");
+      const packages = [...component.dependencies, ...component.devDependencies];
+      if (packages.length)
+        yield* prompt.log("  No package installation for " + packages.join(", "));
+    }
+    yield* prompt.info(
+      "Track saves lock records and " +
+        result.bases +
+        " merge bases only. Existing code and package declarations stay unchanged.",
+    );
+  });
+
 export const showRemovalPlan = (result: RemovalResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
@@ -159,6 +187,10 @@ const showResult = (result: CommandResult) =>
           );
         yield* prompt.info(`Cached entries for this project: ${result.entries.length}`);
         return;
+      }
+      case "track": {
+        yield* (yield* PromptPort).info("Preview only. No project files will be changed.");
+        return yield* showTrackingPlan(result);
       }
       case "remove": {
         const prompt = yield* PromptPort;

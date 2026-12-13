@@ -88,6 +88,39 @@ or environment variables. Authenticated endpoints, URL parameters, conversion
 to JavaScript, RTL and Tailwind prefixes are outside this first version.
 Inspect imports and run the project's own checks before merging any update.
 
+### Track files already in your project
+
+On main, use the commit that first installed the unmodified files. For an
+unedited component, omit `--from` to compare with the current working tree.
+
+```bash
+regpick track @acme/button --from <install-commit> --dry-run --json
+regpick track @acme/button --from <install-commit>
+regpick update button --merge --diff
+```
+
+For a native catalog use `regpick track ./catalog button --from <install-commit>`.
+Regpick compares the transformed registry files with Git blobs from the chosen
+commit. It can read a checked-in original manifest, project aliases and TS paths
+from that revision. Remote registries must still serve matching bytes. The
+current checkout supplies endpoints and any executable plugins. Review project
+configuration before running the CLI.
+
+A preview returns `ready`, `already_tracked` or `unverified`. A mismatch, a
+missing file or an incomplete proof blocks the entire group and exits 1.
+Use `--diff` to inspect differences, which may contain private source code.
+An approved track records a private merge base and `regpick.lock.json`. It
+leaves project code, CSS, environment variables and packages alone. In scripts
+use `--yes` after reviewing the preview. Run `regpick doctor` to check packages.
+
+To reproduce the interoperability test with the reference CLI on Node 24,
+install it outside the checkout and pass its directory to the test.
+
+```bash
+npm install --prefix /tmp/regpick-reference --ignore-scripts shadcn@4.24.1
+node scripts/test-shadcn.mjs /tmp/regpick-reference/node_modules/shadcn
+```
+
 ## Inspect changes
 
 ```bash

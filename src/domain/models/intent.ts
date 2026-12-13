@@ -26,6 +26,12 @@ export type AddIntent = {
   flags: AddFlags;
 };
 
+export type TrackIntent = {
+  source: string;
+  flags: RegistryFlags &
+    Pick<AddFlags, "dryRun" | "yes" | "components" | "diff"> & { from?: string };
+};
+
 export type UpdateIntent = {
   flags: AddFlags & { registry?: string; exclude?: string[]; merge?: boolean };
 };
@@ -70,6 +76,7 @@ export type CommandIntent =
   | { command: "status" | "doctor"; flags: { cwd: string; json?: boolean } }
   | ({ command: "cache" } & CacheIntent)
   | ({ command: "add" } & AddIntent)
+  | ({ command: "track" } & TrackIntent)
   | ({ command: "init" } & InitIntent)
   | ({ command: "list" } & ListIntent)
   | ({ command: "validate" } & ValidateIntent)

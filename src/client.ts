@@ -38,6 +38,7 @@ export function createRegpick(options: RegpickOptions = {}): RegpickClient {
     status: () => read("status"),
     doctor: () => read("doctor"),
     plan: (input) => read("add", input),
+    planTracking: (input) => read("track", input),
     planUpdate: (input = {}) => read("update", input),
     planRemoval: (input) => read("remove", input),
   };

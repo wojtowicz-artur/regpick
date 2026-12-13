@@ -8,6 +8,7 @@ export type {
   RegpickOptions,
   RegpickResponse,
   RemovalPlanOptions,
+  TrackingPlanOptions,
   UpdatePlanOptions,
 } from "./sdk/client.js";
 export { createRegpick } from "./client.js";
