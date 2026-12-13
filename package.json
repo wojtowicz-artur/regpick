@@ -6,6 +6,10 @@
     "type": "git",
     "url": "git+https://github.com/akariworks-dev/regpick.git"
   },
+  "homepage": "https://akariworks.dev/regpick/docs/",
+  "bugs": {
+    "url": "https://github.com/akariworks-dev/regpick/issues"
+  },
   "keywords": [
     "cli",
     "component-library",
