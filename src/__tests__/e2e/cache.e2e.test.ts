@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { beforeEach, expect, it } from "vitest";
 import { readResult } from "../helpers/jsonResult.js";
 
@@ -105,6 +106,28 @@ beforeEach(async () => {
     server.closeAllConnections();
     await rm(root, { force: true, recursive: true });
   };
+});
+
+it("counts overlapping GETs separately from later reads without logging targets", async () => {
+  const preload = pathToFileURL(path.resolve("scripts/count-http.mjs")).href;
+  const { stdout, stderr } = await execa(
+    process.execPath,
+    [
+      "--import",
+      preload,
+      "--input-type=module",
+      "-e",
+      `const url = process.argv[1];
+     const read = async (target) => (await fetch(target)).text();
+     await Promise.all([read(url), read(url), read(url + "2")]);
+     await read(url);`,
+      url,
+    ],
+    { cwd },
+  );
+  expect(requests).toHaveLength(4);
+  expect(stdout).toBe("");
+  expect(JSON.parse(stderr)).toEqual({ requests: 4, unique: 2, overlapping: 1 });
 });
 
 it("caches a named registry separately from its index and cross-registry dependencies", async () => {

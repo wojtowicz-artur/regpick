@@ -7,6 +7,7 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execa } from "execa";
+import { testExports } from "./test-exports.mjs";
 import { testCompatibility } from "./test-compatibility.mjs";
 
 const lockfiles = {
@@ -379,20 +380,7 @@ async function installPackage() {
     defineConfig({install: {overwritePolicy: "invalid"}});
   `,
   );
-  await run(
-    path.resolve("node_modules/typescript/bin/tsc"),
-    "--noEmit",
-    "--strict",
-    "--module",
-    "nodenext",
-    "--target",
-    "esnext",
-    "--types",
-    "node",
-    "--typeRoots",
-    path.resolve("node_modules/@types"),
-    "config.ts",
-  );
+  await testExports(consumer, pkg);
   assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick add/);
   console.log(`Verified installed package ${pkg.name}@${pkg.version} and public TypeScript API.`);
 }
@@ -538,7 +526,9 @@ async function testResourcePlugin() {
   const registry = await readJson(path.join(cwd, "registry.json"));
   for (const item of registry.items) item.resources[0].value = 12;
   await writeJson(path.join(cwd, "registry.json"), registry);
-  const plan = JSON.parse((await cli("update", "--offline", "--diff", "--explain", "--json")).stdout);
+  const plan = JSON.parse(
+    (await cli("update", "--offline", "--diff", "--explain", "--json")).stdout,
+  );
   await execa(
     process.execPath,
     [

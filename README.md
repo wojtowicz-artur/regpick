@@ -509,10 +509,27 @@ The [two-project example](examples/pilot/plugin-review.mjs) demonstrates
 how plugin versions affect approvals. Both features require the development
 build and are unavailable in npm 0.44.0.
 
+For a local count of repeated HTTP reads, run one command from the checkout
+with the optional diagnostics script.
+
+```bash
+node --import ./scripts/count-http.mjs bin/regpick.js update --check --json --cwd /path/to/project
+```
+
+The script writes three counts to stderr when the process exits. `requests` counts
+GETs through Node's Undici client, including redirects and plugin requests.
+`unique` counts distinct targets including query strings. `overlapping` counts
+requests started while another GET for the same target was still pending.
+The script keeps target hashes in memory and prints only counts. Ordinary CLI
+results and errors can still contain private details. Matching targets alone
+do not establish that responses can be shared.
+
 The test setup runs type checking, linting and the build before the unit and end-to-end tests.
 Use `npm run test:integration` to run the end-to-end CLI tests on their own.
 After `npm run build`, use `npm run test:package` to pack the CLI, install it in
 a temporary consumer project, check its public types and run it with npm.
+For each JavaScript entry point, the test compares runtime exports against the
+values declared by TypeScript. Missing and unexpected names both fail the test.
 This test also uses `tar` to unpack the verified 0.44.0 archive from
 `website/public/releases/`. It compiles [one consumer](scripts/consumer-0.44.mts)
 against each package separately and checks current, pending and error results
