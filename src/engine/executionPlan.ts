@@ -30,7 +30,7 @@ export type Deletion = {
 type InstallPackages = {
   readonly kind: "install";
   readonly manager: string;
-  readonly commands: readonly { command: string; args: string[] }[];
+  readonly commands: readonly { readonly command: string; readonly args: readonly string[] }[];
 };
 export type PackageExecution =
   | { readonly kind: "none" | "offline"; readonly commands: readonly [] }

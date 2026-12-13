@@ -1,6 +1,7 @@
 import { expect, expectTypeOf, it } from "vitest";
 import {
   defineConfig,
+  type PackageExecution,
   type PluginConfig,
   type RegpickPlugin,
   type RegpickConfig,
@@ -11,6 +12,12 @@ import {
   type ResolvedRegpickConfig,
   type RegpickConfigSchema,
 } from "@/domain/configModel.js";
+import type { PackageExecution as EngineExecution } from "@/engine/executionPlan.js";
+
+it("keeps the public and planned package commands mutually assignable", () => {
+  expectTypeOf<PackageExecution>().toExtend<EngineExecution>();
+  expectTypeOf<EngineExecution>().toExtend<PackageExecution>();
+});
 
 it("matches the public config types to the runtime decoder", () => {
   type FullConfig = { [K in keyof RegpickConfig]: RegpickConfig[K] };

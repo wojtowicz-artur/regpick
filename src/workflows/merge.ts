@@ -4,7 +4,7 @@ import type { ComponentChange, FileChange } from "@/domain/changeSet.js";
 import type { MergeIssue } from "@/domain/merge.js";
 import { createProjectCache } from "@/execution/cache.js";
 import { readPortableBase } from "@/execution/portableBases.js";
-import { useCache } from "@/project/cache.js";
+import { useCache } from "@/execution/cacheEffect.js";
 import { readPlannedFile } from "./diff.js";
 
 const reasons: Record<MergeIssue, string> = {

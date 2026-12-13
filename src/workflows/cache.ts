@@ -3,9 +3,8 @@ import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { CacheIntent } from "@/domain/models/intent.js";
 import type { CacheResult } from "@/domain/models/results.js";
 import type { ProjectCache } from "@/execution/cache.js";
+import { useCache } from "@/execution/cacheEffect.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-
-import { useCache } from "@/project/cache.js";
 
 export const manageCache = ({ operation, flags }: CacheIntent, cache: ProjectCache) =>
   Effect.gen(function* () {

@@ -108,3 +108,9 @@ it("keeps project planning and writing free of terminal dependencies, including 
     visit(root);
   }
 });
+
+it("keeps workflows independent of the project layer", () => {
+  for (const [file, imports] of graph)
+    if (file.startsWith("workflows/"))
+      for (const target of imports) expect(target, file).not.toMatch(/^project\//);
+});
