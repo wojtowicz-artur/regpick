@@ -5,6 +5,7 @@ import {
   defineTransform,
   testSource,
   testResource,
+  testResources,
   testTransform,
   type ResourceClaim,
 } from "@/plugin.js";
@@ -136,4 +137,48 @@ it("compares the source contents even when the item names match", async () => {
       { locator },
     ),
   ).rejects.toThrow("Non-deterministic");
+});
+
+it("accepts shared claims and preserves fixture order", async () => {
+  const plugin = definition([property]);
+  await expect(
+    testResources([
+      { plugin, input },
+      { plugin: definition([property, variable]), input: { ...input, component: "button" } },
+    ]),
+  ).resolves.toEqual([[property], [property, variable]]);
+});
+
+it("collects invalid fixtures and independent cross-component conflicts", async () => {
+  const result = testResources([
+    { plugin: definition([]), input },
+    { plugin: definition([property, variable]), input },
+    {
+      plugin: definition([
+        { ...property, value: 9 },
+        { ...variable, value: "9px" },
+      ]),
+      input: { ...input, component: "button" },
+    },
+  ]);
+  await expect(result).rejects.toMatchObject({
+    errors: [
+      { message: expect.stringContaining("cases[0] card (acme:radius)"), cause: expect.anything() },
+      { message: expect.stringContaining("tokens.json /radius (card, button)") },
+      { message: expect.stringContaining("theme.css @theme --radius-card (card, button)") },
+    ],
+  });
+});
+
+it("detects overlaps between separate declarations", async () => {
+  await expect(
+    testResources([
+      { plugin: definition([property]), input },
+      { plugin: definition([{ ...property, pointer: "/radius/unit" }]), input },
+    ]),
+  ).rejects.toThrow("Overlapping");
+});
+
+it("rejects empty suites", async () => {
+  await expect(testResources([])).rejects.toThrow("at least one");
 });

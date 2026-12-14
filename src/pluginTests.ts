@@ -4,11 +4,12 @@ import { RegpickPluginSchema } from "./domain/configModel.js";
 import { normalizeItem } from "./domain/registryModel.js";
 import { registryMembers } from "./domain/resources.js";
 import { runTransform } from "./domain/transform.js";
-import { groupMembers } from "./engine/members.js";
+import { groupMembers, inspectMembers } from "./engine/members.js";
 import { loadSource } from "./registry/adapters/source.js";
 import { decodeResourceClaims } from "./registry/resources.js";
 import type {
   ResourceDefinition,
+  ResourceClaim,
   ResourceInput,
   FileTransform,
   TransformInput,
@@ -77,4 +78,35 @@ export async function checkSource(plugin: SourcePlugin, { locator, responses }: 
     return normalized;
   });
   return items.map((item) => item.name);
+}
+
+export async function checkResources(
+  cases: readonly { readonly plugin: ResourceDefinition; readonly input: ResourceInput }[],
+) {
+  if (!cases.length) throw new Error("Expected at least one resource case.");
+  const results: (readonly ResourceClaim[])[] = [];
+  const errors: Error[] = [];
+  const items = [];
+  for (const [index, { plugin, input }] of cases.entries()) {
+    try {
+      const claims = await checkResource(plugin, input);
+      results.push(claims);
+      items.push({
+        name: input.component,
+        jsonProperties: claims.filter((c) => c.kind === "json-property"),
+        cssVariables: claims.filter((c) => c.kind === "css-variable"),
+      });
+    } catch (cause) {
+      errors.push(
+        new Error(`cases[${index}] ${input.component} (${plugin.name}) failed.`, { cause }),
+      );
+    }
+  }
+  const members = registryMembers(items);
+  const report = (message: string) => errors.push(new Error(message));
+  inspectMembers(members.properties.values(), report);
+  inspectMembers(members.variables.values(), report);
+  if (errors.length)
+    throw new AggregateError(errors, errors.map((error) => error.message).join("\n"));
+  return results;
 }

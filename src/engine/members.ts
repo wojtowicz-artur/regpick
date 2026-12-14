@@ -19,6 +19,20 @@ export function groupMembers<R extends Member>(
   resources: Iterable<R>,
   onDisagreement?: (member: R) => void,
 ) {
+  return inspectMembers(
+    resources,
+    (message) => {
+      throw new ValidationError({ message });
+    },
+    onDisagreement,
+  );
+}
+
+export function inspectMembers<R extends Member>(
+  resources: Iterable<R>,
+  report: (message: string) => void,
+  onDisagreement?: (member: R) => void,
+) {
   const groups = new Map<string, R[]>();
   const pointers = new Map<string, Set<string>>();
   for (const resource of resources) {
@@ -28,12 +42,11 @@ export function groupMembers<R extends Member>(
       resource.kind === "css-variable" ? resource.selector + " " + resource.name : resource.pointer;
     let disagreement = false;
     for (const claims of [resource.previous, resource.next]) {
+      let conflict = false;
       const owners = new Set<string>();
       for (const claim of claims) {
         if (owners.has(claim.owner))
-          throw new ValidationError({
-            message: `Duplicate ${label} claim for ${key} in ${claim.owner}.`,
-          });
+          report(`Duplicate ${label} claim for ${key} in ${claim.owner} (${path}).`);
         owners.add(claim.owner);
         const first = requirement(claims[0]);
         const member = requirement(claim);
@@ -45,10 +58,12 @@ export function groupMembers<R extends Member>(
           member.value !== first.value ||
           (claims === resource.previous && member.managed !== first.managed)
         )
-          throw new ValidationError({
-            message: `Conflicting ${label} requirements for ${path} ${key} (${claims.map((c) => c.owner).join(", ")}). Review all owners together.`,
-          });
+          conflict = true;
       }
+      if (conflict)
+        report(
+          `Conflicting ${label} requirements for ${path} ${key} (${claims.map((c) => c.owner).join(", ")}). Review all owners together.`,
+        );
     }
     if (resource.kind === "json-property") {
       const keys = pointers.get(path) ?? new Set<string>();
@@ -66,9 +81,7 @@ export function groupMembers<R extends Member>(
     for (const pointer of keys)
       for (let i = pointer.indexOf("/", 1); i >= 0; i = pointer.indexOf("/", i + 1))
         if (keys.has(pointer.slice(0, i)))
-          throw new ValidationError({
-            message: `Overlapping jsonProperties at ${path} ${pointer}.`,
-          });
+          report(`Overlapping jsonProperties at ${path} ${pointer}.`);
   return groups;
 }
 

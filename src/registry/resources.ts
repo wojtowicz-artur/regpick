@@ -28,24 +28,25 @@ export function createResourceResolver(definitions: readonly ResourceDefinition[
       const resourceOrigins: NonNullable<ResolvedItem["resourceOrigins"]>[number][] = [];
       const properties: JsonProperty[] = [...(item.jsonProperties ?? [])];
       const variables: Omit<CssVariable, "managed">[] = [];
-      for (const { kind, value } of resources) {
+      for (const [index, { kind, value }] of resources.entries()) {
+        const location = `${item.name} resources[${index}]`;
         const definition = handlers.get(kind);
         if (!definition)
           return yield* new RegistryError({
-            message: `Missing resource definition for ${kind} in ${item.name}.`,
+            message: `Missing resource definition for ${kind} in ${location}.`,
           });
         const result = yield* Effect.tryPromise({
           try: async () => definition.resolve({ component: item.name, value }),
           catch: () =>
             new RegistryError({
-              message: `Resource definition ${kind} failed for ${item.name}. Check its value.`,
+              message: `Resource definition ${kind} failed for ${location}. Check its value.`,
             }),
         });
         const claims = yield* Effect.try({
           try: () => decodeResourceClaims(result),
           catch: () =>
             new RegistryError({
-              message: `Resource ${kind} in ${item.name} must resolve to valid JSON properties or CSS variables.`,
+              message: `Resource ${kind} in ${location} must resolve to valid JSON properties or CSS variables.`,
             }),
         });
         for (const { kind: _kind, ...claim } of claims) {

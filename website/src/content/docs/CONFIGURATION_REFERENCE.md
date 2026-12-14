@@ -200,15 +200,22 @@ These experimental helpers are available in Regpick 0.45.0 and later. From the r
 
 ```js
 import assert from "node:assert/strict";
-import { testResource } from "regpick/plugin";
+import { testResource, testResources } from "regpick/plugin";
 import radius from "./radius.mjs";
 
 const claims = await testResource(radius, { component: "button", value: 8 });
 assert.equal(claims[0].value, 8);
 assert.equal(claims[1].value, "8px");
+
+const shared = await testResources([
+  { plugin: radius, input: { component: "button", value: 8 } },
+  { plugin: radius, input: { component: "card", value: 8 } },
+]);
+assert.deepEqual(shared[0], shared[1]);
 ```
 
 - `testResource(definition, input)` returns decoded claims. It checks paths, pointers, selectors, values, duplicates and overlapping JSON properties. Use a project preview to check allowed targets and conflicts with existing owners.
+- From 0.57.0, `testResources(cases)` tests one or more declarations together, including declarations from different plugins. It returns one claim array per case in input order. Changing the card radius to 12 in the example produces two conflicts, one in JSON and one in CSS. Catch `AggregateError` and inspect `error.errors` for individual failures. Failed cases include their zero-based index, component, plugin and original `cause`. Only successful cases participate in the shared checks.
 - `testTransform(transform, { component, path, content })` returns the transformed text or `null`. It rejects invalid return types.
 - `testSource(source, { locator, responses })` returns component names after checking the inline items. Map exact URLs to response strings. Without `responses`, the source receives `offline: true`. The host never sends HTTP requests in this test. Use `validate` to check dependencies and the complete registry.
 

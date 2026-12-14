@@ -13,7 +13,7 @@ import type { RegistryIssue, ValidationResult } from "@/domain/models/results.js
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryPort } from "@/registry/port.js";
-import { groupMembers } from "@/engine/members.js";
+import { inspectMembers } from "@/engine/members.js";
 import { registryMembers } from "@/domain/resources.js";
 import { resolveTargets } from "./targets.js";
 
@@ -33,14 +33,9 @@ export const validateRegistry = ({ source, flags: { cwd } }: ValidateIntent) =>
     const { properties, variables } = registryMembers(items);
     for (const members of [properties, variables]) {
       for (const member of members.values()) documents.add(member.path);
-      try {
-        groupMembers([...members.values()]);
-      } catch (error) {
-        issues.push({
-          code: "invalid_target",
-          message: error instanceof Error ? error.message : "Invalid document claims.",
-        });
-      }
+      inspectMembers([...members.values()], (message) =>
+        issues.push({ code: "invalid_target", message }),
+      );
     }
     for (const [index, item] of items.entries()) {
       if (!hasComponentName(item)) issues.push({ code: "invalid_name", index });

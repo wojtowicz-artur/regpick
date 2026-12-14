@@ -242,7 +242,7 @@ async function installPackage() {
     import {createRegpick, defineConfig, type RegpickPlugin, type RegpickConfigInput, type RegpickResult, type RegpickResponse} from "regpick";
     import {openProject} from "regpick";
     import {openWriter} from "regpick/write";
-    import {testResource, testSource, testTransform, defineSource, defineTransform, defineResource, type ResourceDefinition, type ResourceClaim, type ResourceInput} from "regpick/plugin";
+    import {testResources, testResource, testSource, testTransform, defineSource, defineTransform, defineResource, type ResourceDefinition, type ResourceClaim, type ResourceInput} from "regpick/plugin";
     const resource:ResourceDefinition = defineResource({
       name:"acme:radius",version:"1",
       resolve({value,component}: ResourceInput): ResourceClaim[] {
@@ -253,6 +253,7 @@ async function installPackage() {
       }
     });
     const v2:2=resource.apiVersion;
+    const suite: Promise<readonly (readonly ResourceClaim[])[]> = testResources([{plugin:resource,input:{component:"card",value:8}}]);
     const claims: Promise<readonly ResourceClaim[]> = testResource(resource, {component:"button", value:8});
     const names: Promise<readonly string[]> = testSource(defineSource({
       name:"demo",version:"1",scheme:"acme",load:async()=>"[]"
@@ -566,7 +567,7 @@ async function testResourcePlugin() {
   const cli = (...args) => execa(bin, args, { cwd });
   const json = await read("tokens.json");
   const css = "@layer base {\n" + (await read("theme.css")) + "}\n";
-  await writeFile(path.join(cwd,"theme.css"),css);
+  await writeFile(path.join(cwd, "theme.css"), css);
   await cli("validate", "./registry.json", "--offline");
   await cli("add", "./registry.json", "button", "card", "--yes", "--offline");
   assert.equal(JSON.parse(await read("tokens.json")).theme.radius, 8);

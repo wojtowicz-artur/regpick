@@ -60,3 +60,10 @@ export async function testSource(
 ): Promise<readonly string[]> {
   return (await import("./pluginTests.js")).checkSource(plugin, fixture);
 }
+
+/** Experimental. Check a set of declarations that will be installed together. */
+export async function testResources(
+  cases: readonly { readonly plugin: ResourceDefinition; readonly input: ResourceInput }[],
+): Promise<readonly (readonly ResourceClaim[])[]> {
+  return (await import("./pluginTests.js")).checkResources(cases);
+}

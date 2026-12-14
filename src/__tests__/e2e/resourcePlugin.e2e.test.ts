@@ -593,3 +593,11 @@ it("rejects ambiguous selections and write flags before reviewing conflicts", as
   }
   expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
 });
+
+it("locates a missing resolver by declaration index", async () => {
+  const data = JSON.parse(await read(registry));
+  data.items[0].resources.push({ kind: "acme:unknown", value: 1 });
+  await write(registry, data);
+  expect((await cli("validate", registry, "--json")).stdout).toContain("button resources[1]");
+  await original();
+});

@@ -563,7 +563,12 @@ Use the [registry schema](regpick.registry.schema.json) for editor hints.
 For a root-level `registry.json` in a project with Regpick installed, add
 `"$schema": "./node_modules/regpick/regpick.registry.schema.json"` to the manifest.
 Run `validate` to check file availability, dependency cycles, destination collisions
-and package compatibility before publishing.
+and package compatibility before publishing. After loading a native registry,
+validation reports independent JSON property and CSS variable conflicts together.
+Resolver errors identify the component and zero-based `resources[index]`.
+To check multiple declarations without a project, use
+[`testResources`](website/src/content/docs/CONFIGURATION_REFERENCE.md#test-a-plugin-contract)
+from `regpick/plugin`. See the [executable example](examples/plugin-contracts.mjs).
 
 For a native TS/TSX directory, `regpick pack ./ui` infers sibling dependencies.
 When `dialog.ts` imports `./button` and the directory contains `button.ts`,

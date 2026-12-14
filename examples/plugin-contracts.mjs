@@ -5,6 +5,7 @@ import {
   testSource,
   testTransform,
   testResource,
+  testResources,
 } from "regpick/plugin";
 import radius from "./resource-plugin/radius.mjs";
 
@@ -32,4 +33,20 @@ assert.deepEqual(await testResource(radius, { component: "button", value: 8 }), 
   { kind: "css-variable", path: "theme.css", selector: ":root", name: "--radius", value: "8px" },
 ]);
 await assert.rejects(testResource(radius, { component: "button", value: -1 }), /integer/);
+const fixtures = ["button", "card"].map((component) => ({
+  plugin: radius,
+  input: { component, value: 8 },
+}));
+const shared = await testResources(fixtures);
+assert.deepEqual(shared[0], shared[1]);
+await assert.rejects(
+  testResources([fixtures[0], { plugin: radius, input: { component: "card", value: 12 } }]),
+  (error) => {
+    assert.ok(error instanceof AggregateError);
+    assert.equal(error.errors.length, 2);
+    assert.match(error.message, /tokens.json/);
+    assert.match(error.message, /theme.css/);
+    return true;
+  },
+);
 console.log("Verified source, transform and resource plugin contracts.");

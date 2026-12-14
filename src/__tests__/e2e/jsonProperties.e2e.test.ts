@@ -425,3 +425,18 @@ it("respects revocation on update without loading project configuration during i
   expect(removed.exitCode, removed.stderr).toBe(0);
   expect(await read(file)).toBe(original);
 });
+
+it("reports independent conflicts in the same JSON document together", async () => {
+  const items = [item("button", 8), item("card", 10)].map((entry) => ({
+    ...entry,
+    jsonProperties: [
+      ...entry.jsonProperties,
+      { ...entry.jsonProperties[0], pointer: "/theme/spacing" },
+    ],
+  }));
+  await write(registry, { items });
+  const result = await run("validate", registry, "--json");
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stdout).toContain("/theme/radius (button, card)");
+  expect(result.stdout).toContain("/theme/spacing (button, card)");
+});
