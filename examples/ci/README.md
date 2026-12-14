@@ -53,8 +53,7 @@ and raw errors. Never share the raw CLI JSON as a summary.
 
 ## Compare candidate readiness
 
-With a development build that exports `summarizeReadiness` and
-`reviewReadiness`, test the same inline candidate in each trusted consumer.
+With Regpick 0.49.0 or later, test the same inline candidate in each trusted consumer.
 Use one checkout for both calls. The compiler option runs the installed
 TypeScript. Choose a single application config without project references.
 The preview can use a project-relative config path instead of `true`.

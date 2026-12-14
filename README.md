@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.48.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.48.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.49.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.49.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.48.0
+npm install --save-dev --save-exact regpick@0.49.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.48.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.48.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.49.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.49.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.48.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.49.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.48.0`.
+Confirm that `npx regpick --version` prints `0.49.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
@@ -49,6 +49,14 @@ Replace `button` with a name from your registry. Run `npx regpick init` if
 you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
+
+## What's new in 0.49.0
+
+Check [candidate readiness across applications](#compare-candidate-readiness-across-applications)
+with `regpick/review`. Collect a version 4 summary from each trusted checkout.
+Review merge conflicts, portable originals, compiler checks and shared plugin
+versions together. Missing results stay visible. A ready decision still
+requires a review of the diff and application tests before applying changes.
 
 ## What's new in 0.48.0
 
@@ -344,7 +352,7 @@ and local results. `summarizeUpdate` returns version 1 for upstream-only clients
 
 ### Compare candidate readiness across applications
 
-Development builds export `summarizeReadiness` and `reviewReadiness` from
+Regpick 0.49.0 and later export `summarizeReadiness` and `reviewReadiness` from
 `regpick/review`. Run each candidate preview with `--merge --explain --typecheck`
 and check the same checkout with `doctor --bases`. Share the version 4 summary
 with the collector. Keep full diagnostics, Git commits, plugin names and
