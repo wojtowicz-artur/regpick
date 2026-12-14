@@ -41,6 +41,20 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
+## What's new in 0.60.0
+
+Use the new named types when sharing options across calls.
+
+```ts
+import type { DoctorOptions, ProjectDisplayOptions, ValidationOptions } from "regpick";
+import type { ResourceTestCase } from "regpick/plugin";
+```
+
+The existing method signatures still accept inline options. The
+[architecture and API audit](website/src/content/docs/architecture.md#architecture-and-api-audit-for-0600)
+covers dependency boundaries and the public declarations shipped in 0.59.0.
+Run `npm run build` and `npm run --silent audit:api` in the repository to reproduce the comparison.
+
 ## What's new in 0.58.0
 
 Use `regpick help start` to choose a workflow or `regpick help update` for

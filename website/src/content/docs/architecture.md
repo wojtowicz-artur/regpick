@@ -16,6 +16,53 @@ upstream license and notices into `dist/licenses/effect`. Consumers do not
 need Effect to run Regpick or to type-check their configuration. The packed
 package test checks both use cases outside the development checkout.
 
+## Architecture and API audit for 0.60.0
+
+Regpick keeps one package with four JavaScript entry points. The audit found
+no file-level import cycles across 189 production TypeScript files. The
+planner and writer remain separate. The project reader cannot import the
+writer, journal or package executor through the checked dependency graph.
+
+Two gaps affected the release checks. Six of the thirteen source directories
+had explicit rules for direct imports. All thirteen now have rules, and a
+new directory needs its own rule. The engine check starts at every engine
+file. SDK source files may import only SDK files. Imports through the package's
+own name would bypass the local graph, so the tests reject them.
+
+The previous package check compared the current JavaScript exports with
+the current declarations. Removing a name from both could pass. The new
+audit compares the built declarations against a checksum-verified copy of
+0.59.0 and requires the three published JSON schemas to match.
+
+| Entry point | Runtime exports | Type-only exports in 0.59 → 0.60 | Added types |
+| --- | ---: | ---: | --- |
+| `regpick` | 3 | 38 → 41 | `DoctorOptions`, `ValidationOptions`, `ProjectDisplayOptions` |
+| `regpick/plugin` | 7 | 8 → 9 | `ResourceTestCase` |
+| `regpick/write` | 1 | 4 → 4 | None |
+| `regpick/review` | 14 | 15 → 15 | None |
+
+Run these checks at the repository root with Node.js 24 and tar.
+
+```bash
+npm run build
+npm run --silent audit:api
+npm test -- src/__tests__/architecture.test.ts src/sdk/__tests__/contract.test.ts
+npm run test:package
+```
+
+The audit prints JSON with the retained names and additions per entry point.
+It checks whether replacements for existing functions accept their previous
+signatures and compares type aliases in both directions. The TypeScript
+fixture specializes generic project methods by operation because TypeScript
+can reject a direct comparison even between two copies of the same generic
+interface. The package test repeats the audit outside the checkout and
+checks actual runtime exports against the declarations.
+
+These checks cover static imports and structural types. They cannot establish
+behavioral compatibility for every plugin or dynamically constructed import.
+The [roadmap](/roadmap/) describes the remaining production trials and
+experimental APIs. Recompute plan references after upgrading.
+
 ## Project operations
 
 The engine receives prepared components and file snapshots. It calculates
@@ -26,7 +73,7 @@ engine. Only the terminal adapter displays menus.
 | Boundary | Responsibility |
 | --- | --- |
 | `src/engine/review.ts` and `src/domain/updateChanges.ts` | Select active components and apply answers without project I/O. |
-| `src/domain/resources.ts` | Index file, CSS variable and package requirements before and after each operation. |
+| `src/domain/resources.ts` | Index file, CSS variable, JSON property and package requirements before and after each operation. |
 | `src/workflows/resources.ts` | Prepare the same index and ownership checks for project operations, status and doctor. |
 | `src/engine/handlers.ts` | Bind each resource kind to its typed input and decision. |
 | `src/engine/executionPlan.ts` | Turn reviewed changes into the operations used by approval, execution and recovery. |
@@ -55,7 +102,7 @@ state and recovery format.
 | --- | --- | --- |
 | `add`, `update` | Selected graph, inputs, file decisions, package commands and previous state | Guarded file changes and lockfile, followed by approved package commands. |
 | `track` | Resolved Git commit when requested, hashes of working files and originals, verification results and previous state | Save verified bases and conditionally write the lockfile. Source files stay untouched. |
-| `remove` | Explicit selection, previous lockfile, proposed state and inspected file actions | Journal file deletions and any stylesheet edits, then update the lockfile. |
+| `remove` | Explicit selection, previous lockfile, proposed state and inspected file actions | Journal file deletions and any CSS or JSON edits, then update the lockfile. |
 
 The SDK stops on a pending journal. Ordinary CLI writes can run recovery.
 Tracking never performs recovery automatically. The architecture tests walk imports, including type-only

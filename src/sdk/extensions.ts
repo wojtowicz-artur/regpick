@@ -61,3 +61,9 @@ export type SourceFixture = {
   /** Exact responses for getText. No requests are sent by the host. */
   readonly responses?: Readonly<Record<string, string>>;
 };
+
+/** One declaration in a testResources suite. */
+export type ResourceTestCase = {
+  readonly plugin: ResourceDefinition;
+  readonly input: ResourceInput;
+};

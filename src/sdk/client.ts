@@ -57,20 +57,20 @@ export type RemovalPlanOptions = {
   readonly registry?: string;
 };
 
+export type ValidationOptions = {
+  readonly format?: "shadcn";
+  readonly registry?: string;
+  readonly components?: readonly string[];
+};
+export type DoctorOptions = { readonly bases?: boolean };
+
 /** Read-only operations. Check result.status before accessing command-specific fields. */
 export interface RegpickClient {
   list(registry?: string): Promise<RegpickResponse<"list">>;
-  validate(
-    registry: string,
-    options?: {
-      readonly format?: "shadcn";
-      readonly registry?: string;
-      readonly components?: readonly string[];
-    },
-  ): Promise<RegpickResponse<"validate">>;
+  validate(registry: string, options?: ValidationOptions): Promise<RegpickResponse<"validate">>;
   status(): Promise<RegpickResponse<"status">>;
   /** Inspect local merge bases and their availability at Git HEAD on request. */
-  doctor(options?: { readonly bases?: boolean }): Promise<RegpickResponse<"doctor">>;
+  doctor(options?: DoctorOptions): Promise<RegpickResponse<"doctor">>;
   plan(options: PlanOptions): Promise<RegpickResponse<"add">>;
   planTracking(options: TrackingPlanOptions): Promise<RegpickResponse<"track">>;
   planUpdate(options?: UpdatePlanOptions): Promise<RegpickResponse<"update">>;

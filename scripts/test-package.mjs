@@ -7,6 +7,7 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execa } from "execa";
+import { auditApi } from "./audit-api.mjs";
 import { testExports } from "./test-exports.mjs";
 import { testCompatibility } from "./test-compatibility.mjs";
 
@@ -253,7 +254,14 @@ async function installPackage() {
       }
     });
     const v2:2=resource.apiVersion;
-    const suite: Promise<readonly (readonly ResourceClaim[])[]> = testResources([{plugin:resource,input:{component:"card",value:8}}]);
+    const cases: readonly import("regpick/plugin").ResourceTestCase[] = [{plugin:resource,input:{component:"card",value:8}}];
+    const suite: Promise<readonly (readonly ResourceClaim[])[]> = testResources(cases);
+    const validationOptions: import("regpick").ValidationOptions = {format:"shadcn", components:["button"]};
+    const doctorOptions: import("regpick").DoctorOptions = {bases:true};
+    const displayOptions: import("regpick").ProjectDisplayOptions = {explain:true};
+    openProject().validate("public/r", validationOptions);
+    createRegpick().doctor(doctorOptions);
+    openProject().plan({kind:"update"}, displayOptions);
     const claims: Promise<readonly ResourceClaim[]> = testResource(resource, {component:"button", value:8});
     const names: Promise<readonly string[]> = testSource(defineSource({
       name:"demo",version:"1",scheme:"acme",load:async()=>"[]"
@@ -424,6 +432,10 @@ async function installPackage() {
   `,
   );
   await testExports(consumer, pkg);
+  const audit = await auditApi(installed);
+  console.log(
+    `Checked declarations against ${audit.baseline} across ${audit.entries.length} entry points.`,
+  );
   assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick help start/);
   console.log(`Verified installed package ${pkg.name}@${pkg.version} and public TypeScript API.`);
 }

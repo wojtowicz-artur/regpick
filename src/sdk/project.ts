@@ -107,7 +107,7 @@ export type UpdatePlan = ProjectPlan<"update">;
 export type AddPlan = ProjectPlan<"add">;
 export type TrackPlan = ProjectPlan<"track">;
 export type RemovePlan = ProjectPlan<"remove">;
-type Display = {
+export type ProjectDisplayOptions = {
   readonly diff?: boolean;
   /** Include component origins for updates. Never part of the approval. */
   readonly explain?: boolean;
@@ -115,7 +115,7 @@ type Display = {
 export interface Project extends Pick<RegpickClient, "status" | "doctor" | "list" | "validate"> {
   plan<K extends Kind>(
     request: Requests[K] & { readonly kind: K },
-    display?: Display,
+    display?: ProjectDisplayOptions,
   ): Promise<ProjectPlan<K>>;
   reviewConflicts<K extends Install>(
     request: Requests[K] & { readonly kind: K },
@@ -123,7 +123,7 @@ export interface Project extends Pick<RegpickClient, "status" | "doctor" | "list
   resolve<K extends Install>(
     draft: ProjectDraft<K>,
     answers: readonly (FileAnswer | FileAnswerGroup)[],
-    display?: Display,
+    display?: ProjectDisplayOptions,
   ): Promise<ProjectPlan<K>>;
   previewCandidate(
     input: UpdatePlanOptions & { readonly candidate: string; readonly registry: string },

@@ -46,15 +46,60 @@ it("keeps resource planning independent of filesystem, network and process adapt
       );
     for (const target of graph.get(file) ?? []) visit(target);
   }
-  visit("engine/handlers.ts");
-  visit("engine/resourcePlan.ts");
-  visit("engine/executionPlan.ts");
-  visit("engine/ownership.ts");
+  for (const file of graph.keys()) if (file.startsWith("engine/")) visit(file);
 });
 
 it("keeps the SDK independent and the domain free of adapters", () => {
   const allowed: Record<string, string[]> = {
     sdk: ["sdk"],
+    plugins: ["sdk", "plugins"],
+    integrations: ["integrations", "core", "domain", "engine", "sdk", "registry"],
+    interfaces: [
+      "interfaces",
+      "core",
+      "domain",
+      "sdk",
+      "project",
+      "engine",
+      "workflows",
+      "writer",
+      "execution",
+    ],
+    project: [
+      "project",
+      "domain",
+      "interfaces",
+      "workflows",
+      "core",
+      "execution",
+      "engine",
+      "registry",
+      "sdk",
+      "projectOptions.ts",
+      "registryLayer.ts",
+    ],
+    registry: ["registry", "domain", "sdk", "core", "execution"],
+    workflows: [
+      "workflows",
+      "domain",
+      "execution",
+      "core",
+      "interfaces",
+      "engine",
+      "sdk",
+      "integrations",
+      "registry",
+    ],
+    writer: [
+      "writer",
+      "domain",
+      "execution",
+      "core",
+      "engine",
+      "interfaces",
+      "workflows",
+      "project",
+    ],
     core: ["core"],
     engine: ["engine", "core", "domain"],
     review: ["review", "core", "domain"],
@@ -63,6 +108,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
   };
   for (const [file, imports] of graph) {
     const modules = allowed[file.split("/")[0]];
+    if (file.includes("/")) expect(modules, file).toBeDefined();
     for (const target of imports) {
       expect(graph.has(target), `Unresolved import from ${file} to ${target}`).toBe(true);
       if (modules) expect(modules, `${file} imports ${target}`).toContain(target.split("/")[0]);
@@ -86,7 +132,7 @@ it("has no cycles between source files", () => {
 
 it("keeps project planning and writing free of terminal dependencies, including indirect imports", () => {
   for (const root of [...graph.keys()].filter((file) =>
-    /^(engine\/|project\/|writer\/|integrations\/|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
+    /^(engine\/|project\/|writer\/|integrations\/|registry\/|config\.|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
       file,
     ),
   )) {
@@ -109,8 +155,12 @@ it("keeps project planning and writing free of terminal dependencies, including 
   }
 });
 
-it("keeps workflows independent of the project layer", () => {
-  for (const [file, imports] of graph)
-    if (file.startsWith("workflows/"))
-      for (const target of imports) expect(target, file).not.toMatch(/^project\//);
+it("keeps SDK declarations free of external dependencies", () => {
+  for (const [file, imports] of external)
+    if (file.startsWith("sdk/")) expect(imports, file).toEqual([]);
+});
+
+it("prevents package self-imports from bypassing the source graph", () => {
+  for (const [file, imports] of external)
+    for (const name of imports) expect(name, file).not.toMatch(/^regpick(?:\/|$)/);
 });

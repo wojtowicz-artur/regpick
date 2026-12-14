@@ -2,6 +2,11 @@ import { expect, expectTypeOf, it } from "vitest";
 import {
   defineConfig,
   type ConflictReport,
+  type Project,
+  type RegpickClient,
+  type DoctorOptions,
+  type ValidationOptions,
+  type ProjectDisplayOptions,
   type ResourceKind,
   type PackageExecution,
   type PluginConfig,
@@ -16,6 +21,7 @@ import {
 } from "@/domain/configModel.js";
 import type { PackageExecution as EngineExecution } from "@/engine/executionPlan.js";
 
+import type { ResourceTestCase, testResources } from "@/plugin.js";
 import type { Resource } from "@/domain/resources.js";
 
 it("keeps all engine kinds represented in the shared conflict report", () => {
@@ -58,4 +64,16 @@ it("keeps the public plugin settings compatible with the resolved configuration"
   expect(resolver.resolve({}, { type: "registry:file", name: "demo" }, file, config)).toBe(
     "src/components/ui/demo.ts",
   );
+});
+
+it("keeps named SDK options aligned with public method signatures", () => {
+  expectTypeOf<Parameters<RegpickClient["doctor"]>[0]>().toEqualTypeOf<DoctorOptions | undefined>();
+  expectTypeOf<Parameters<RegpickClient["validate"]>[1]>().toEqualTypeOf<
+    ValidationOptions | undefined
+  >();
+  expectTypeOf<Parameters<Project["plan"]>[1]>().toEqualTypeOf<ProjectDisplayOptions | undefined>();
+  expectTypeOf<Parameters<Project["resolve"]>[2]>().toEqualTypeOf<
+    ProjectDisplayOptions | undefined
+  >();
+  expectTypeOf<Parameters<typeof testResources>[0]>().toEqualTypeOf<readonly ResourceTestCase[]>();
 });

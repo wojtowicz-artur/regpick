@@ -11,6 +11,7 @@ import type {
   ResourceDefinition,
   ResourceClaim,
   ResourceInput,
+  ResourceTestCase,
   FileTransform,
   TransformInput,
   SourcePlugin,
@@ -80,9 +81,7 @@ export async function checkSource(plugin: SourcePlugin, { locator, responses }: 
   return items.map((item) => item.name);
 }
 
-export async function checkResources(
-  cases: readonly { readonly plugin: ResourceDefinition; readonly input: ResourceInput }[],
-) {
+export async function checkResources(cases: readonly ResourceTestCase[]) {
   if (!cases.length) throw new Error("Expected at least one resource case.");
   const results: (readonly ResourceClaim[])[] = [];
   const errors: Error[] = [];

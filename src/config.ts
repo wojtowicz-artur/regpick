@@ -2,6 +2,8 @@ import type { PluginConfig, RegpickPlugin } from "./sdk/index.js";
 export type { RegpickPlugin, PluginConfig, TransformContext } from "./sdk/index.js";
 export type { RegpickResult } from "./sdk/results.generated.js";
 export type {
+  DoctorOptions,
+  ValidationOptions,
   PlanOptions,
   RegpickClient,
   RegpickFailure,
@@ -22,6 +24,7 @@ export type {
   FileQuestion,
   Project,
   ProjectRequest,
+  ProjectDisplayOptions,
   ProjectPlan,
   ProjectReference,
   ProjectDraft,

@@ -4,6 +4,7 @@ import type {
   SourcePlugin,
   SourceFixture,
   ResourceInput,
+  ResourceTestCase,
   ResourceClaim,
   TransformInput,
 } from "./sdk/extensions.js";
@@ -12,6 +13,7 @@ export type {
   ResourceClaim,
   ResourceDefinition,
   ResourceInput,
+  ResourceTestCase,
   SourcePlugin,
   SourceFixture,
   SourceContext,
@@ -63,7 +65,7 @@ export async function testSource(
 
 /** Experimental. Check a set of declarations that will be installed together. */
 export async function testResources(
-  cases: readonly { readonly plugin: ResourceDefinition; readonly input: ResourceInput }[],
+  cases: readonly ResourceTestCase[],
 ): Promise<readonly (readonly ResourceClaim[])[]> {
   return (await import("./pluginTests.js")).checkResources(cases);
 }
