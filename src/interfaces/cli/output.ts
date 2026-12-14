@@ -3,7 +3,7 @@ import { explainOrigins, registryLabel } from "./explain.js";
 import { countLabel, terminalLabel } from "../terminal.js";
 import { isQualified, itemPattern } from "@/domain/namespaces.js";
 import { type AppError, ValidationError } from "@/core/errors.js";
-import type { RegpickResult } from "@/sdk/results.generated.js";
+import type { RegpickResult, ResourceConflict } from "@/sdk/results.generated.js";
 import { commandResult, failureResult } from "../result.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
 import type {
@@ -428,9 +428,38 @@ export const showRemovalPlan = (result: RemovalResult) =>
     yield* prompt.info("Packages and unselected components will stay installed.");
   });
 
+function conflictTarget(item: ResourceConflict) {
+  switch (item.kind) {
+    case "package":
+      return item.name;
+    case "file":
+      return item.path;
+    case "json-property":
+      return item.path + " " + item.pointer;
+    case "css-variable": {
+      const location = item.position ? `:${item.position.line}:${item.position.column}` : "";
+      return `${item.path}${location} ${item.selector} ${item.name}`;
+    }
+  }
+}
+
 const showResult = (result: CommandResult, explain: boolean) =>
   Effect.gen(function* () {
     switch (result.command) {
+      case "conflicts": {
+        const prompt = yield* PromptPort;
+        yield* prompt.info(
+          `Initial ${result.operation} review: ${countLabel(result.total, "conflict")}`,
+        );
+        for (const item of result.conflicts) {
+          const owners = item.kind === "file" ? item.component : item.owners.join(", ");
+          const target = conflictTarget(item);
+          yield* prompt.warn(terminalLabel(`${item.kind}  ${target} (${item.reason}, ${owners})`));
+        }
+        for (const name of result.unverifiedPackages)
+          yield* prompt.warn("Unverified package: " + terminalLabel(name));
+        return;
+      }
       case "cache": {
         const prompt = yield* PromptPort;
         for (const entry of result.entries)
@@ -519,6 +548,14 @@ const showResult = (result: CommandResult, explain: boolean) =>
 export const presentCommand = (intent: CommandIntent, result: CommandResult | void) =>
   Effect.gen(function* () {
     if (result) {
+      if (result.command === "conflicts" && intent.command === "conflicts") {
+        if (intent.flags.json) writeJson(commandResult(result));
+        else {
+          yield* showResult(result, false);
+          yield* (yield* PromptPort).outro("Initial review only. No changes applied.");
+        }
+        return intent.flags.check && result.total > 0 ? 2 : 0;
+      }
       const summary = result.command === "update" ? conflictSummary(result) : undefined;
       const failure =
         intent.command === "update" &&

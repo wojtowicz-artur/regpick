@@ -3,6 +3,17 @@ import { helpCommand, supportedOptions, updatePreviews, type OptionName } from "
 
 type Command = CommandIntent["command"];
 const commands: Record<Command, [string[], string]> = {
+  conflicts: [
+    [
+      "conflicts update [components...] [--registry <source>] [--exclude <names>] [--merge]",
+      "conflicts add <registry> <components...>",
+    ],
+    `Review file, CSS, JSON and package conflicts without writing.
+  regpick conflicts update --merge --check --json
+  regpick conflicts add ./registry.json button card
+With --check, conflicts exit 2. Errors exit 1. Unverified packages are warnings.
+An empty report does not approve an installation.`,
+  ],
   track: [
     [
       "track @namespace/item [--from <commit>] [--dry-run]",
@@ -107,6 +118,11 @@ const options: Record<OptionName, string> = {
   help: "--help                 Show help for the selected command",
 };
 
+const conflictOptions: Partial<Record<OptionName, string>> = {
+  check: "--check                Exit 2 when conflicts are found",
+  merge: "--merge                Try merging independent edits in memory for updates",
+};
+
 const groups: Record<string, Partial<Record<Command, string>>> = {
   Project: {
     init: "Create a configuration file",
@@ -118,6 +134,7 @@ const groups: Record<string, Partial<Record<Command, string>>> = {
   Review: {
     status: "Compare local files with recorded hashes",
     doctor: "Check project health and dependencies",
+    conflicts: "Report resource conflicts before add or update",
     update: "Review or apply upstream changes",
   },
   Maintenance: {
@@ -159,7 +176,10 @@ export function cliUsage(args: string[]) {
     description,
     "",
     "Options:",
-    ...keys.map((key) => "  " + options[key]),
+    ...keys.map(
+      (key) =>
+        "  " + (command === "conflicts" ? (conflictOptions[key] ?? options[key]) : options[key]),
+    ),
     "",
   ].join("\n");
 }

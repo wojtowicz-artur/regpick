@@ -86,6 +86,19 @@ export type PackIntent = {
 };
 
 export type CommandIntent =
+  | {
+      command: "conflicts";
+      request:
+        | { kind: "add"; registry: string; components: string[] }
+        | {
+            kind: "update";
+            registry?: string;
+            components?: string[];
+            exclude?: string[];
+            merge?: boolean;
+          };
+      flags: RegistryFlags & { check?: boolean };
+    }
   | { command: "status" | "doctor"; flags: { cwd: string; json?: boolean; bases?: boolean } }
   | ({ command: "cache" } & CacheIntent)
   | ({ command: "add" } & AddIntent)

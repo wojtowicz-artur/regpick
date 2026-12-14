@@ -43,6 +43,7 @@ export const updatePreviews = [...filePreviews, "check", "explain", "typecheck"]
 const previewFlags = updatePreviews.map((name) => "--" + name).join(", ");
 
 export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
+  conflicts: ["offline", "json", "check", "registry", "exclude", "merge"],
   cache: ["json", "yes"],
   doctor: ["bases", "json"],
   status: ["json"],
@@ -165,6 +166,39 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
       message: `Use ${command} --dry-run with --json to preview changes.`,
     });
   switch (command) {
+    case "conflicts": {
+      const flags = { cwd, json, offline: values.offline, check: values.check };
+      if (source === "add") {
+        const [registry, ...names] = rest;
+        if (!registry?.trim() || !names.length || values.registry || values.exclude || values.merge)
+          throw new ValidationError({
+            message:
+              "Use conflicts add <registry> <components...> without --registry, --exclude or --merge.",
+          });
+        return {
+          command,
+          flags,
+          request: { kind: "add", registry, components: [...new Set(names)] },
+        };
+      }
+      if (source !== "update")
+        throw new ValidationError({ message: "Expected conflicts update or conflicts add." });
+      if (values.exclude?.some((value) => !parseSelectedNames(value).length))
+        throw new ValidationError({ message: "Expected component names for --exclude." });
+      return {
+        command,
+        flags,
+        request: {
+          kind: "update",
+          ...(rest.length && { components: [...new Set(rest)] }),
+          ...(values.registry && { registry: values.registry }),
+          ...(values.exclude && {
+            exclude: [...new Set(values.exclude.flatMap(parseSelectedNames))],
+          }),
+          ...(values.merge && { merge: true }),
+        },
+      };
+    }
     case "cache":
       if (rest.length || (source !== "list" && source !== "clean"))
         throw new ValidationError({ message: "Expected cache list or cache clean." });

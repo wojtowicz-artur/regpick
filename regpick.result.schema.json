@@ -2,6 +2,189 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "regpick CLI result v1",
   "$defs": {
+    "ResourceConflict": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "file"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "component": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "local",
+                "untracked",
+                "deleted",
+                "missing_base",
+                "unsupported",
+                "too_large",
+                "overlap"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "component",
+            "path",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "css-variable"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "owners": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "selector": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "differing_requirements",
+                "local_value",
+                "modified",
+                "missing",
+                "important"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "column": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "line",
+                "column"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "owners",
+            "selector",
+            "name",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "json-property"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "owners": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pointer": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "differing_requirements",
+                "local_value",
+                "modified",
+                "missing"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "owners",
+            "pointer",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "package"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "owners": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "incompatible",
+                "ambiguous"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "owners",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "BaseReport": {
       "type": "object",
       "properties": {
@@ -1240,6 +1423,96 @@
     }
   },
   "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "enum": [
+            1
+          ]
+        },
+        "command": {
+          "type": "string",
+          "enum": [
+            "conflicts"
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "add",
+            "update"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "reviewed"
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "css-variable": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "json-property": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "package": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "file",
+            "css-variable",
+            "json-property",
+            "package"
+          ],
+          "additionalProperties": false
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResourceConflict"
+          }
+        },
+        "unverifiedPackages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "command",
+        "operation",
+        "status",
+        "total",
+        "counts",
+        "conflicts",
+        "unverifiedPackages"
+      ],
+      "additionalProperties": false
+    },
     {
       "type": "object",
       "properties": {

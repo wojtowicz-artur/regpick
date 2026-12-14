@@ -405,5 +405,8 @@ it("lists unverified project dependencies separately from blocking conflicts", a
     conflicts: [],
     unverifiedPackages: ["react"],
   });
+  const result = await cli("conflicts", "update", "--offline", "--check", "--json");
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ total: 0, unverifiedPackages: ["react"] });
   expect(await project.plan(request)).toMatchObject({ status: "ready" });
 });

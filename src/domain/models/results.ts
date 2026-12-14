@@ -405,7 +405,58 @@ export const cache = S.Struct({
 });
 export type CacheResult = typeof cache.Type;
 
+const owners = S.Array(text);
+const documentReasons = ["differing_requirements", "local_value", "modified", "missing"] as const;
+const resourceConflict = S.Union([
+  S.Struct({
+    kind: S.Literal("file"),
+    id: text,
+    component: text,
+    path: text,
+    reason: S.Literals([
+      "local",
+      "untracked",
+      "deleted",
+      "missing_base",
+      "unsupported",
+      "too_large",
+      "overlap",
+    ]),
+  }),
+  S.Struct({
+    kind: S.Literal("css-variable"),
+    path: text,
+    owners,
+    selector: text,
+    name: text,
+    reason: S.Literals([...documentReasons, "important"]),
+    position: S.optionalKey(S.Struct({ line: count, column: count })),
+  }),
+  S.Struct({
+    kind: S.Literal("json-property"),
+    path: text,
+    owners,
+    pointer: text,
+    reason: S.Literals(documentReasons),
+  }),
+  S.Struct({
+    kind: S.Literal("package"),
+    name: text,
+    owners,
+    reason: S.Literals(["incompatible", "ambiguous"]),
+  }),
+]).annotate({ identifier: "ResourceConflict" });
+const conflictReport = S.Struct({
+  command: S.Literal("conflicts"),
+  operation: S.Literals(["add", "update"]),
+  status: S.Literal("reviewed"),
+  total: count,
+  counts: S.Struct({ file: count, "css-variable": count, "json-property": count, package: count }),
+  conflicts: S.Array(resourceConflict),
+  unverifiedPackages: S.Array(text),
+});
 export const commandResults = [
+  conflictReport,
   list,
   inspection,
   add,

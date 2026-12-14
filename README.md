@@ -291,6 +291,21 @@ npm install --prefix /tmp/regpick-reference --ignore-scripts shadcn@4.24.1
 node scripts/test-shadcn.mjs /tmp/regpick-reference/node_modules/shadcn
 ```
 
+## Check conflicts in CI (0.53 preview)
+
+```bash
+npx regpick conflicts add ./registry.json button card
+npx regpick conflicts update --merge --check --json > conflicts.json
+```
+
+The report combines file, CSS variable, JSON property and package conflicts.
+With `--check`, exit 2 means conflicts, 1 means the review failed and 0 means
+no conflicts were found, even if an update is available. Without `--check`,
+both completed reviews exit 0. Unverified packages are warnings.
+An empty selection also returns zero. Check coverage with `update --dry-run --json`.
+See [resource conflicts](website/src/content/docs/COMMANDS_STORIES.md#review-resource-conflicts)
+for selection and output details.
+
 ## Inspect changes
 
 ```bash

@@ -43,6 +43,9 @@ import { applyRemoval } from "@/interfaces/cli/remove.js";
 import { applyTracking } from "@/interfaces/cli/track.js";
 import { assertNoPendingOperation } from "@/writer/track.js";
 import { planCliUpdate } from "@/interfaces/cli/update.js";
+import { collectConflicts } from "@/project/conflicts.js";
+import { installationInput } from "@/project/replay.js";
+import { decode, install } from "@/project/contract.js";
 import { previewUpdate } from "@/project/update.js";
 
 // Lock ownership covers service setup, recovery and the entire write operation.
@@ -62,6 +65,26 @@ export function commandProgram(
 ): Effect.Effect<CommandResult | void, AppError, FileSystemPort | PromptPort> {
   const { cwd } = intent.flags;
   switch (intent.command) {
+    case "conflicts": {
+      const request = decode(install, intent.request);
+      const input = installationInput({ cwd, offline: !!intent.flags.offline }, request);
+      return collectConflicts(request, input).pipe(
+        Effect.map(
+          ({ total, counts, conflicts, unverifiedPackages }) =>
+            ({
+              command: "conflicts",
+              operation: request.kind,
+              status: "reviewed",
+              total,
+              counts,
+              conflicts,
+              unverifiedPackages,
+            }) as const,
+        ),
+        Effect.provide(registryLayer(intent.flags, signal)),
+        Effect.provideService(LockfilePort, LockfileService),
+      );
+    }
     case "cache":
       return manageCache(intent, createProjectCache(cwd));
     case "status":

@@ -1,3 +1,4 @@
+import type { ResourceConflict } from "./results.generated.js";
 import type {
   PlanOptions,
   TrackingPlanOptions,
@@ -40,42 +41,11 @@ export type FileAnswerGroup = {
   readonly ids: readonly string[];
   readonly choice: FileAnswer["choice"];
 };
-type DocumentReason = "differing_requirements" | "local_value" | "modified" | "missing";
-export type DocumentConflict = {
-  readonly path: string;
-  readonly owners: readonly string[];
-} & (
-  | {
-      readonly kind: "css-variable";
-      readonly selector: string;
-      readonly name: string;
-      readonly reason: DocumentReason | "important";
-      readonly position?: { readonly line: number; readonly column: number };
-    }
-  | { readonly kind: "json-property"; readonly pointer: string; readonly reason: DocumentReason }
-);
-export type ResourceConflict =
-  | DocumentConflict
-  | {
-      readonly kind: "file";
-      readonly id: string;
-      readonly component: string;
-      readonly path: string;
-      readonly reason:
-        | "local"
-        | "untracked"
-        | "deleted"
-        | "missing_base"
-        | "unsupported"
-        | "too_large"
-        | "overlap";
-    }
-  | {
-      readonly kind: "package";
-      readonly name: string;
-      readonly owners: readonly string[];
-      readonly reason: "incompatible" | "ambiguous";
-    };
+export type { ResourceConflict };
+export type DocumentConflict = Extract<
+  ResourceConflict,
+  { kind: "css-variable" | "json-property" }
+>;
 /** Initial selection only. An empty review does not authorize an installation. */
 export type ConflictReview<K extends Install = Install> = {
   readonly version: 1;

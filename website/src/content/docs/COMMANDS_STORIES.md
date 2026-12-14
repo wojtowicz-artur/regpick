@@ -560,6 +560,39 @@ A project configured to skip existing files applies that policy automatically.
 
 ## Review resource conflicts
 
+### CLI and CI (0.53 preview)
+
+```bash
+regpick conflicts add ./registry.json button card
+regpick conflicts update --registry @team --exclude legacy --merge
+regpick conflicts update button --check --json > conflicts.json
+```
+
+For an add, supply a registry and one or more names. For an update, omit names
+to review all tracked components. Use `--registry` to select a source,
+`--exclude` to retain installed components and `--merge` to try a three-way
+merge in memory. Both commands accept `--cwd` and `--offline`.
+
+| Outcome | Default exit | With `--check` |
+| --- | --- | --- |
+| Review completed without conflicts | 0 | 0 |
+| Review found conflicts | 0 | 2 |
+| Invalid request or review failed | 1 | 1 |
+
+With `--json`, capture stdout even on a nonzero exit. A completed review has
+`schemaVersion: 1`, `command: "conflicts"`, `operation`, `status: "reviewed"`,
+`total`, `counts`, `conflicts` and `unverifiedPackages`. Each conflict has a
+`kind` and a `reason`. CSS positions are included when available. Unverified
+packages do not count toward the total. An error has `status: "error"`.
+The CLI omits file contents, diffs, replay drafts and approval references.
+
+A clean pending update and an empty selection can both return zero.
+Use `update --dry-run --json` to check coverage or `update --check` to fail on
+any pending change. The review leaves files and packages untouched. Review
+again after resolving shared values or changing the selection.
+
+### Project API
+
 In Regpick 0.52.0 and later, call `project.reviewConflicts` with an `add` or
 `update` request to see file questions, protected CSS and JSON values and
 package conflicts in a single report. The report covers the initial selection.

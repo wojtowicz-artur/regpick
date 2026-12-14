@@ -8,6 +8,7 @@ import { openProject, type ProjectReference, type ProjectPlan } from "@/config.j
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 import { createRegistryJsonSchema } from "@/registry/jsonSchema.js";
 import { openWriter } from "@/write.js";
+import { readResult } from "../helpers/jsonResult.js";
 import { interruptAfter } from "../helpers/interrupt.js";
 
 const bin = path.resolve("dist/index.mjs");
@@ -463,6 +464,26 @@ it("reviews a mixed selection before any answers without leaking values or autho
   );
   expect(report).not.toHaveProperty("ref");
   expect(JSON.stringify(report)).not.toMatch(/12345px|"radius":12345|private-|17\.0\.2/);
+  const args = ["conflicts", "add", registry, "button", "card", "--offline"];
+  const ci = await cli(...args, "--json", "--check");
+  expect(ci.exitCode).toBe(2);
+  expect(readResult(ci.stdout)).toEqual({
+    schemaVersion: 1,
+    command: "conflicts",
+    operation: "add",
+    status: "reviewed",
+    total: report.total,
+    counts: report.counts,
+    conflicts: report.conflicts,
+    unverifiedPackages: [],
+  });
+  const human = await cli(...args);
+  expect(human.exitCode).toBe(0);
+  expect(human.stdout).toContain("5 conflicts");
+  expect(human.stdout).toContain(css + ":1:9");
+  expect(human.stdout).toContain("/theme/radius");
+  expect(human.stdout).toContain("react");
+  expect(human.stdout).not.toMatch(/12345|private-|17\.0\.2/);
   const ids = report.draft.questions.map((q) => q.id);
   const answers = [{ ids, choice: "registry" }] as const;
   expect(await project.resolve(report.draft, answers)).toMatchObject({ status: "error" });
@@ -521,4 +542,54 @@ it("keeps target consent and input validation in read-only conflict reviews", as
     error: { message: expect.stringContaining("Targets") },
   });
   await original();
+});
+
+it("checks only selected update conflicts and leaves a clean pending update at exit zero", async () => {
+  await apply(ready(await plan("add", "button", "card")).ref);
+  await changeRadius(12);
+  const snapshot = () => Promise.all([css, json, LOCKFILE_NAME, registry].map(read));
+  const before = await snapshot();
+  const args = [
+    "conflicts",
+    "update",
+    "--offline",
+    "--json",
+    "--check",
+    "--merge",
+    "--registry",
+    registry,
+  ];
+  const clean = await cli(...args);
+  expect(clean.exitCode).toBe(0);
+  expect(readResult(clean.stdout)).toMatchObject({ operation: "update", total: 0 });
+  for (const selection of [["button"], ["--exclude", "card"]]) {
+    const selected = await cli(...args, ...selection);
+    expect(selected.exitCode).toBe(2);
+    expect(readResult(selected.stdout)).toMatchObject({
+      total: 2,
+      counts: { "css-variable": 1, "json-property": 1 },
+    });
+  }
+  expect(await snapshot()).toEqual(before);
+  await write(json, "{");
+  const invalid = await cli(...args);
+  expect(invalid.exitCode).toBe(1);
+  expect(readResult(invalid.stdout)).toMatchObject({ status: "error" });
+});
+
+it("rejects ambiguous selections and write flags before reviewing conflicts", async () => {
+  for (const args of [
+    ["add", registry],
+    ["update", "button", "--exclude", "button"],
+    ["update", "--overwrite"],
+    ["add", registry, "button", "--yes"],
+  ]) {
+    const result = await cli("conflicts", ...args, "--json");
+    expect(result.exitCode).toBe(1);
+    expect(readResult(result.stdout)).toMatchObject({
+      status: "error",
+      error: { code: "ValidationError" },
+    });
+  }
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
 });
