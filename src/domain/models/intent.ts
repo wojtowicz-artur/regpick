@@ -42,6 +42,7 @@ export type UpdateIntent = {
   flags: AddFlags & {
     registry?: string;
     exclude?: string[];
+    guidedUpdate?: boolean;
     merge?: boolean;
     explain?: boolean;
     expectPlan?: string;

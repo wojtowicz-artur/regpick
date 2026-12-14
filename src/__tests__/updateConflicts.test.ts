@@ -6,7 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { createProjectCache } from "@/execution/cache.js";
 import { commandProgram } from "@/bootstrap.js";
 import { computeHash } from "@/core/hash.js";
-import { LOCKFILE_NAME, type RegpickLockfile } from "@/domain/models/state.js";
+import { JOURNAL_NAME, LOCKFILE_NAME, type RegpickLockfile } from "@/domain/models/state.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -287,4 +287,68 @@ it("rejects unknown group IDs without applying earlier decisions", async () => {
   await expect(run("update", "card")).rejects.toThrow(/Invalid conflict selection/);
   expect(await read(LOCKFILE_NAME)).toBe(before);
   expect(await read("label.ts")).toBe("my label");
+});
+
+const guidedUpdate = () => {
+  const intent = parseCliArgs(["update"], true, "false")!;
+  intent.flags.cwd = cwd;
+  return Effect.runPromise(
+    commandProgram(intent).pipe(
+      Effect.provideService(PromptPort, prompt),
+      Effect.provide(createNodeFileSystemLive()),
+    ),
+  );
+};
+
+it("shows missing originals and allows cancellation after inspecting only planned writes", async () => {
+  const before = await state();
+  prompt.multiselect.mockReturnValueOnce(Effect.succeed(["0"]));
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("local"))
+    .mockReturnValueOnce(Effect.succeed("diff"))
+    .mockReturnValueOnce(Effect.succeed("cancel"));
+  await expect(guidedUpdate()).rejects.toThrow(/cancelled/);
+  expect(prompt.warn).toHaveBeenCalledWith(expect.stringContaining("doctor --bases"));
+  expect(prompt.info).toHaveBeenCalledWith(expect.stringContaining("1 file conflict"));
+  expect(prompt.log).toHaveBeenCalledWith(expect.stringContaining("+remote"));
+  expect(prompt.log).not.toHaveBeenCalledWith(expect.stringContaining("other.ts"));
+  expect(await state()).toEqual(before);
+  expect(await read("label.ts")).toBe("base");
+});
+
+it.each(["save", "apply"])(
+  "reviews the actual merge and respects private original choice %s",
+  async (choice) => {
+    vi.stubEnv("REGPICK_CACHE_DIR", path.join(cwd, "cache"));
+    try {
+      const cache = createProjectCache(cwd);
+      const original = "first\nmiddle\nlast\n";
+      await manifest(item("card", { "card.ts": original }), item("other", { "other.ts": "base" }));
+      await run("update", "card", "--overwrite", "--yes", "--save-base");
+      await write("card.ts", "local\nmiddle\nlast\n");
+      const incoming = "first\nmiddle\nnew\n";
+      await manifest(item("card", { "card.ts": incoming }), item("other", { "other.ts": "base" }));
+      prompt.select
+        .mockReturnValueOnce(Effect.succeed("diff"))
+        .mockReturnValueOnce(Effect.succeed(choice));
+      await guidedUpdate();
+      expect(prompt.info).toHaveBeenCalledWith(expect.stringContaining("1 automatic merge"));
+      expect(prompt.log).toHaveBeenCalledWith(expect.stringMatching(/ local[\s\S]*\+new/));
+      expect(await read("card.ts")).toBe("local\nmiddle\nnew\n");
+      expect(await cache.read("base", computeHash(incoming))).toBe(
+        choice === "save" ? incoming : undefined,
+      );
+      await guidedUpdate();
+      expect(prompt.select).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
+
+it("does not recover an interrupted write while opening the guide", async () => {
+  await write(JOURNAL_NAME, "pending");
+  await expect(guidedUpdate()).rejects.toThrow(/pending operation/);
+  expect(await read(JOURNAL_NAME)).toBe("pending");
+  expect(prompt.multiselect).not.toHaveBeenCalled();
 });

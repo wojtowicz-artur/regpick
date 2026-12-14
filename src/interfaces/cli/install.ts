@@ -3,12 +3,13 @@ import { installationExecution, type PackageExecution } from "@/engine/execution
 import { documentView } from "@/workflows/documents.js";
 import { showDocumentChanges } from "./output.js";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
-import type { AddFlags, DependencyPlan } from "@/domain/models/index.js";
+import type { AddFlags, DependencyPlan, UpdateIntent } from "@/domain/models/index.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel, terminalLabel } from "@/interfaces/terminal.js";
 import { preparePackages } from "@/project/packages.js";
 import type { Installation } from "@/workflows/changes.js";
 import { describeDependency } from "@/workflows/dependencies.js";
+import { fileDiff } from "@/workflows/diff.js";
 import { saveBases } from "@/writer/bases.js";
 import { checkInstallation, writeInstallation } from "@/writer/installation.js";
 
@@ -44,9 +45,47 @@ export const approveDependencies = (
     return false;
   });
 
+const reviewUpdate = (pending: Installation) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    const { changes, mutations } = pending.plan;
+    const privateWrites = changes.some(
+      (change) => !change.record.portableBases && change.files.some((file) => mutations.has(file)),
+    );
+    for (const change of changes) {
+      yield* prompt.info(terminalLabel(`${change.item.name} (${change.source})`));
+      for (const file of change.files)
+        if (mutations.has(file)) yield* prompt.log(terminalLabel(`  ${file.action} ${file.path}`));
+    }
+    while (true) {
+      const answer = yield* prompt.select({
+        message: `Update ${countLabel(changes.length, "component")}, write ${countLabel(mutations.size, "source file")} and update the lockfile?`,
+        options: [
+          ...(mutations.size ? [{ value: "diff", label: "Show planned file diffs" }] : []),
+          { value: "cancel", label: "Cancel update" },
+          ...(privateWrites
+            ? [{ value: "save", label: "Apply and save private originals for future merges" }]
+            : []),
+          {
+            value: "apply",
+            label: privateWrites ? "Apply without saving private originals" : "Apply update",
+          },
+        ],
+      });
+      if (answer === "apply" || (privateWrites && answer === "save")) return answer === "save";
+      if (answer !== "diff" || !mutations.size)
+        return yield* new UserCancelled({ message: "Update cancelled." });
+      for (const file of mutations.keys())
+        yield* prompt.log(
+          (yield* fileDiff(file)) ??
+            `Diff too large for ${terminalLabel(file.path)}. Review separately.`,
+        );
+    }
+  });
+
 export const applyInstallation = (
   command: "add" | "update",
-  flags: AddFlags,
+  flags: UpdateIntent["flags"],
   pending: Installation,
 ) =>
   Effect.gen(function* () {
@@ -88,6 +127,8 @@ export const applyInstallation = (
         pending.documents,
         yield* preparePackages(packages, flags),
       );
+    const autoBase =
+      command === "update" && flags.guidedUpdate ? yield* reviewUpdate(pending) : flags.autoBase;
     const approvePackages = yield* approveDependencies(packages, flags, executionPlan.packages);
     if (
       "expectPlan" in flags &&
@@ -105,6 +146,28 @@ export const applyInstallation = (
       !!flags.saveBase,
       approvePackages,
     );
+    if (autoBase && pending.plan.mutations.size) {
+      // Optional caching runs only after a successful commit. Portable originals
+      // and explicit --save-base remain mandatory in writeInstallation.
+      const privateChanges = changes
+        .filter((change) => !change.record.portableBases)
+        .map((change) => ({
+          ...change,
+          files: change.files.filter((file) => pending.plan.mutations.has(file)),
+        }));
+      yield* saveBases(flags.cwd, privateChanges).pipe(
+        Effect.matchEffect({
+          onSuccess: (count) =>
+            count
+              ? prompt.info(`Saved ${countLabel(count, "private original")} for future merges.`)
+              : Effect.void,
+          onFailure: () =>
+            prompt.warn(
+              "Installation succeeded but some private originals could not be saved. Check cache permissions and run regpick doctor --bases before editing.",
+            ),
+        }),
+      );
+    }
     if (command === "add" && prompt.interactive && !flags.yes) {
       const written = executionPlan.targets.filter(
         (target) => target.resource === "file" && target.kind === "write",
@@ -113,28 +176,6 @@ export const applyInstallation = (
         `Processed ${countLabel(changes.length, "component")}. Wrote ${countLabel(written.length, "source file")}.`,
       );
       for (const file of written) yield* prompt.info(terminalLabel(file.path));
-      if (flags.autoBase && written.length) {
-        // Optional caching runs only after a successful commit. Portable originals
-        // and explicit --save-base remain mandatory in writeInstallation.
-        const privateChanges = changes
-          .filter((change) => !change.record.portableBases)
-          .map((change) => ({
-            ...change,
-            files: change.files.filter((file) => pending.plan.mutations.has(file)),
-          }));
-        yield* saveBases(flags.cwd, privateChanges).pipe(
-          Effect.matchEffect({
-            onSuccess: (count) =>
-              count
-                ? prompt.info(`Saved ${countLabel(count, "private original")} for future merges.`)
-                : Effect.void,
-            onFailure: () =>
-              prompt.warn(
-                "Installation succeeded but some private originals could not be saved. Check cache permissions and run regpick doctor --bases before editing.",
-              ),
-          }),
-        );
-      }
       if (written.length && flags.saveBase)
         yield* prompt.info(
           flags.portable

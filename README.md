@@ -372,6 +372,19 @@ code between the CLI and Project API. Package conflicts now distinguish
 components with the same name from different registries by lockfile key.
 See the [report contract](website/src/content/docs/COMMANDS_STORIES.md#shared-conflict-report-types).
 
+## Review updates in a terminal
+
+Run `npx regpick update` without arguments outside CI. Regpick tries independent
+merges in memory, counts file conflicts and flags missing originals. Select
+components with Space and Enter, resolve file conflicts, then choose **Show
+planned file diffs** to inspect the proposed writes. You can cancel or apply
+the update. For files written without portable bases, you can save the
+incoming originals privately for the next merge. Package installation
+requires separate approval.
+
+For a read-only report, run `npx regpick preview update --merge --diff`.
+Commands with explicit arguments keep their existing behavior.
+
 ## Review several files (since 0.54.0)
 
 Run `regpick update` in a terminal and select the components. When at least

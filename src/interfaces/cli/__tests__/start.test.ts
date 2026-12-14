@@ -51,7 +51,7 @@ it("explains missing shadcn setup before requesting a component", async () => {
 it("keeps tracking and updates read only", async () => {
   for (const args of [
     await choose(["track", "catalog", "button card"], ["registry.json"]),
-    await choose(["update"], ["regpick.lock.json"]),
+    await choose(["preview-update"], ["regpick.lock.json"]),
   ])
     expect(parseCliArgs(args)?.flags).toMatchObject({ dryRun: true });
 });
@@ -88,4 +88,21 @@ it("offers local discovery only in the interactive tracking path", async () => {
   expect(await choose(["track", "scan"], ["components.json"])).toEqual(["track"]);
   for (const flag of ["--json", "--yes", "--dry-run", "@shadcn/button"])
     expect(needsMenu(["track", flag], true, undefined)).toBe(false);
+});
+
+it("guides only bare terminal updates and the matching menu entry", async () => {
+  const args = await choose(["update"], ["regpick.lock.json"]);
+  expect(args).toEqual(["update"]);
+  expect(parseCliArgs(args, true, "false")?.flags).toMatchObject({
+    guidedUpdate: true,
+    merge: true,
+  });
+  for (const flags of [
+    parseCliArgs(args, false, "false")?.flags,
+    parseCliArgs(args, true, "true")?.flags,
+    ...["card", "--merge", "--yes", "--all", "--diff"].map(
+      (arg) => parseCliArgs(["update", arg], true, "false")?.flags,
+    ),
+  ])
+    expect(flags).not.toHaveProperty("guidedUpdate");
 });

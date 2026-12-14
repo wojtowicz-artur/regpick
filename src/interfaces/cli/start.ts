@@ -32,7 +32,8 @@ export const start = (
           ...(project
             ? [
                 { value: "status", label: "Check local files" },
-                { value: "update", label: "Preview updates and merges" },
+                { value: "update", label: "Review and apply updates" },
+                { value: "preview-update", label: "Preview updates and merges", hint: "read only" },
                 { value: "doctor", label: "Check project health and originals" },
               ]
             : [{ value: "demo", label: "Try an offline demo", hint: "temporary project" }]),
@@ -47,6 +48,8 @@ export const start = (
       }));
     switch (action) {
       case "update":
+        return ["update"];
+      case "preview-update":
         return ["preview", "update", "--merge", "--diff"];
       case "doctor":
         return ["doctor", "--bases"];

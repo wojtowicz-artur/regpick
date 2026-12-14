@@ -30,7 +30,10 @@ Existing records stay unchanged. To share their bases, preview regpick update --
   ],
   update: [
     [`update [components...] [--merge] ${updatePreviews.map((name) => `[--${name}]`).join(" ")}`],
-    `Start with a read-only preview
+    `Run regpick update without arguments in a terminal outside CI to try merges,
+select components, inspect file diffs and approve or cancel the update.
+
+Start with a read-only preview
   regpick update --explain          Show origins, plugins and targets
   regpick update --merge --diff     Review changes and conflict guidance
   regpick update --merge --typecheck --tsconfig tsconfig.app.json
@@ -178,6 +181,7 @@ Existing shadcn component
 
 Already tracking components
   regpick status
+  regpick update                      Review and apply in a terminal
   regpick preview update --merge --diff
   regpick conflicts update --merge
 

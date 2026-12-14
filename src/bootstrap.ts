@@ -193,7 +193,7 @@ export function commandProgram(
       return withWriteServices(
         cwd,
         Effect.andThen(
-          intent.command === "update" && intent.flags.expectPlan
+          intent.command === "update" && (intent.flags.expectPlan || intent.flags.guidedUpdate)
             ? assertNoPendingOperation(cwd)
             : recoverPending(cwd),
           install,

@@ -380,6 +380,7 @@ export function parseCliArgs(
       };
     }
     case "update": {
+      const guidedUpdate = args.length === 1 && interactive && (!ci || ci === "false");
       const components = [...new Set(positionals.slice(1))];
       if (components.some((name) => !name.trim()))
         throw new ValidationError({ message: "Expected a non-empty component name." });
@@ -416,7 +417,8 @@ export function parseCliArgs(
           yes,
           all,
           overwrite,
-          merge: values.merge,
+          merge: guidedUpdate || values.merge,
+          ...(guidedUpdate && { guidedUpdate: true }),
           explain: values.explain,
           expectPlan,
           candidate: values.candidate,

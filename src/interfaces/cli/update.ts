@@ -7,7 +7,7 @@ import { changedPlan } from "@/project/approval.js";
 import { finishInstallation } from "@/project/installation.js";
 import { loadUpdate } from "@/project/update.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { terminalLabel } from "@/interfaces/terminal.js";
+import { countLabel, terminalLabel } from "@/interfaces/terminal.js";
 import { fileDiff } from "@/workflows/diff.js";
 import { describeFile } from "@/workflows/merge.js";
 
@@ -117,9 +117,29 @@ export const planCliUpdate = ({ flags }: UpdateIntent) =>
         return yield* new ValidationError({
           message: "Select updates by name or use --all or --yes in a non-interactive terminal.",
         });
+      if (flags.guidedUpdate) {
+        const files = updates.flatMap((change) => change.files);
+        const merges = files.filter((file) => file.action === "merge").length;
+        const conflicts = files.filter((file) => file.action === "conflict");
+        const missing = conflicts.filter((file) => file.mergeIssue === "missing_base").length;
+        yield* prompt.info(
+          `Available updates for ${countLabel(updates.length, "component")}. ${countLabel(merges, "automatic merge")}, ${countLabel(conflicts.length, "file conflict")}.`,
+        );
+        if (missing)
+          yield* prompt.warn(
+            `Missing verified originals for ${countLabel(missing, "file")}. Run regpick doctor --bases to investigate before replacing local edits.`,
+          );
+      }
       const selected = yield* prompt.multiselect({
         message: "Select components to update, including their required dependencies",
-        options: updates.map(({ item, source }, i) => ({
+        options: updates.map(({ item, source, files }, i) => ({
+          ...(flags.guidedUpdate && {
+            hint: files.some((f) => f.action === "conflict")
+              ? "Review file conflicts"
+              : files.some((f) => f.action === "merge")
+                ? "Includes automatic merges"
+                : undefined,
+          }),
           value: String(i),
           label: `${item.name} (${source})`,
         })),
