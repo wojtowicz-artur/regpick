@@ -198,7 +198,14 @@ it("binds unrelated stylesheet bytes to add, update and remove approvals", async
 it.each([
   ":root {} :root {}",
   ":root, html {}",
-  "@layer base { :root {} }",
+  "@layer components { :root {} }",
+  "@layer base.sub { :root {} }",
+  "@layer base, components { :root {} }",
+  "@media screen { @layer base { :root {} } }",
+  "@layer base { @supports (display: flex) { :root {} } }",
+  "@layer base { :root {} } :root {}",
+  "@layer base { :root {} } @layer base { :root {} }",
+  "@layer base { :root, html {} }",
   ":root { --radius: 8px; --radius: 8px; }",
   ":root { --radius: 1px !important; }",
   ":root { --radius: 9px; }",
@@ -509,7 +516,7 @@ const themed = (name: string, value = "var(--radius)") => ({
   },
 });
 
-it.each(["@theme", "@theme inline"])(
+it.each(["@theme", "@theme inline", "@theme static"])(
   "shares, updates and removes %s tokens in the same document",
   async (block) => {
     const initial = original + block + " {\r\n  /* keep */\r\n  --spacing: 2rem;\r\n}\r\n";
@@ -544,7 +551,8 @@ it.each([
   "@theme;",
   "@theme {} @theme inline {}",
   "@layer base { @theme {} }",
-  "@theme static {}",
+  "@theme static extra {}",
+  "@theme static {} @theme {}",
   "@theme { @keyframes pulse {} }",
   "@theme { --radius-card:1px; --radius-card:1px; }",
 ])("refuses ambiguous or unsupported theme block %s", async (css) => {
@@ -599,3 +607,91 @@ it("retains theme tokens in a packed candidate and rejects mixed unsafe function
   expect(await plan("update", "button")).toMatchObject({ status: "error" });
   expect(await read(sheet)).not.toContain("--radius-card");
 });
+
+it("manages base-layer light and dark tokens alongside a static theme and restores the original bytes", async () => {
+  const local =
+    "\uFEFF@layer base {\r\n  /* keep */\r\n  :root {\r\n    --mine: 1px;\r\n  }\r\n  .dark {\r\n  }\r\n  body { margin: 0 }\r\n}\r\n@theme static {}\r\n";
+  await write(sheet, local);
+  await write("components.json", v4);
+  for (const name of ["button", "card"]) await write("r/" + name + ".json", themed(name));
+  const preview = ready(await plan("add", "button", "card"));
+  expect(await read(sheet)).toBe(local);
+  expect(preview.view.cssVariables).toHaveLength(4);
+  expect(await apply(preview.ref)).toMatchObject({ status: "applied" });
+  const installed = await read(sheet);
+  expect(installed).toContain(":root {\r\n    --radius: 8px;\r\n    --mine: 1px;");
+  expect(installed).toContain(".dark {\r\n    --accent:");
+  expect(installed).toContain("@theme static { --color-card:");
+  expect(JSON.parse((await run("doctor", "--json")).stdout).issues).toEqual([]);
+  await commit("remove", "card");
+  expect(await read(sheet)).toBe(installed);
+  await write("r/button.json", {
+    ...themed("button"),
+    cssVars: { ...themed("button").cssVars, light: { radius: "12px" } },
+  });
+  await commit("update", "button");
+  expect(await read(sheet)).toBe(installed.replace("8px", "12px"));
+  await commit("remove", "button");
+  expect(await read(sheet)).toBe(local);
+});
+
+it("accepts independent selectors across layers but invalidates approvals if their location changes", async () => {
+  const local = "@layer base { :root {} }\n.dark {}";
+  await write(sheet, local);
+  const preview = ready(await plan("add", "button"));
+  await write(sheet, ":root {}\n.dark {}");
+  expect(await apply(preview.ref)).not.toMatchObject({ status: "applied" });
+  expect(await read(sheet)).toBe(":root {}\n.dark {}");
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  await write(sheet, local);
+  await commit("add", "button");
+  await commit("remove", "button");
+  expect(await read(sheet)).toBe(local);
+});
+
+it.each([
+  [
+    "@layer base {\n  :root {\n    --radius: private-value !important;\n  }\n}",
+    "globals.css:3:5 :root --radius (required by @acme/button). An !important",
+  ],
+  [":root { --radius: private-value; }", "This declaration belongs to the project"],
+  [":root {}\n@layer base { :root {} }", "2 matching blocks (lines 1, 2)"],
+  [
+    ":root {\n --radius: private-value;\n --radius: private-value; }",
+    "Duplicate custom property on lines 2 and 3",
+  ],
+  ["body {}", "Add one :root block"],
+])("explains an unsafe or missing target without leaking values from %s", async (css, message) => {
+  const local = css + "\n.dark {}";
+  await write(sheet, local);
+  const preview = await plan("add", "button");
+  expect(preview).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining(message) },
+  });
+  expect(JSON.stringify(preview)).not.toContain("private-value");
+  expect(await read(sheet)).toBe(local);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("identifies local drift in a base layer and protects missing or modified tokens even with --overwrite", async () => {
+  await write(sheet, "@layer base { :root {} .dark {} }");
+  await commit("add", "button");
+  await manifest("button", "12px");
+  const installed = await read(sheet);
+  for (const [value, hint] of [
+    ["--radius: private-value;", "edited locally"],
+    ["", "declaration is missing"],
+  ]) {
+    const edited = installed.replace("--radius: 8px;", value);
+    await write(sheet, edited);
+    const doctor = await run("doctor");
+    expect(doctor.exitCode).toBe(1);
+    expect(doctor.stdout + doctor.stderr).toContain("Compare the listed CSS declarations");
+    const result = await run("update", "--yes", "--overwrite", "--offline");
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout + result.stderr).toContain(hint);
+    expect(result.stdout + result.stderr).not.toContain("private-value");
+    expect(await read(sheet)).toBe(edited);
+  }
+}, 15000);

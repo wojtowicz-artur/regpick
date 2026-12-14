@@ -20,7 +20,7 @@ import type {
 } from "@/domain/models/results.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { describeDependency } from "@/workflows/dependencies.js";
-import { describeFile } from "@/workflows/merge.js";
+import { conflictGuidance, describeFile } from "@/workflows/merge.js";
 
 export function writeJson(result: RegpickResult) {
   process.stdout.write(JSON.stringify(result) + "\n");
@@ -30,7 +30,17 @@ export function writeJsonError(error: AppError) {
   writeJson(failureResult(error));
 }
 
-function failureMessage(result: CommandResult, check: boolean) {
+function conflictSummary(result: Extract<PreviewResult, { command: "update" }>) {
+  const blocked = result.components.flatMap((item) =>
+    item.files.details.filter((file) => file.action === "conflict"),
+  );
+  if (!blocked.length) return;
+  const missing = blocked.filter((file) => file.mergeIssue === "missing_base").length;
+  const bases = missing ? ` Missing verified merge bases for ${countLabel(missing, "file")}.` : "";
+  return `Update blocked by ${countLabel(blocked.length, "file conflict")}.${bases} ${conflictGuidance(blocked)}`;
+}
+
+function failureMessage(result: CommandResult, check: boolean, blocked: boolean) {
   if (result.command === "add" || result.command === "update") {
     if (result.typecheck?.status === "failed") return "The proposed project has TypeScript errors.";
     if (result.typecheck?.status === "incomplete")
@@ -44,15 +54,7 @@ function failureMessage(result: CommandResult, check: boolean) {
     return `Found ${countLabel(result.issues.length, "project issue")}. Review the entries above.`;
   if (check && result.status === "updates_available") {
     const available = `Updates available for ${countLabel(result.components.length, "component")}.`;
-    const blocked = result.components
-      .flatMap((item) => item.files.details)
-      .filter((file) => file.action === "conflict");
-    const missing = blocked.filter((file) => file.mergeIssue === "missing_base").length;
-    if (missing)
-      return `${available} Update blocked. Missing verified merge bases for ${countLabel(missing, "file")}. Review update --merge --diff.`;
-    if (blocked.length)
-      return `${available} Update blocked by ${countLabel(blocked.length, "file conflict")}. Review update --merge --diff.`;
-    return `${available} Review update --diff before applying changes.`;
+    return blocked ? available : `${available} Review update --diff before applying changes.`;
   }
 }
 
@@ -178,6 +180,10 @@ const showInspection = (result: InspectionResult) =>
         // File states and missing registry sources are visible in the component list.
       }
     }
+    if (result.issues.some((issue) => issue.code === "css_variable_drift"))
+      yield* prompt.info(
+        "Compare the listed CSS declarations with regpick.lock.json. --overwrite leaves local CSS intact.",
+      );
     for (const warning of result.warnings) yield* prompt.warn(describeDependency(warning));
     if (
       result.command === "doctor" &&
@@ -513,19 +519,27 @@ const showResult = (result: CommandResult, explain: boolean) =>
 export const presentCommand = (intent: CommandIntent, result: CommandResult | void) =>
   Effect.gen(function* () {
     if (result) {
+      const summary = result.command === "update" ? conflictSummary(result) : undefined;
       const failure =
         intent.command === "update" &&
         intent.flags.candidate &&
         result.command === "update" &&
         result.reason === "no_components"
           ? "The candidate could not be assessed without tracked components."
-          : failureMessage(result, "check" in intent.flags && !!intent.flags.check);
+          : failureMessage(result, "check" in intent.flags && !!intent.flags.check, !!summary);
       if ("json" in intent.flags && intent.flags.json) {
         writeJson(commandResult(result));
         return failure ? 1 : 0;
       }
       yield* showResult(result, intent.command === "update" && !!intent.flags.explain);
-      if (failure) return yield* new ValidationError({ message: failure });
+      if (failure)
+        return yield* new ValidationError({ message: summary ? failure + " " + summary : failure });
+      if (summary) {
+        const prompt = yield* PromptPort;
+        yield* prompt.warn(summary);
+        yield* prompt.outro("Preview complete. No changes applied.");
+        return 0;
+      }
     }
     const prompt = yield* PromptPort;
     yield* prompt.outro("Done.");

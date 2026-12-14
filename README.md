@@ -219,6 +219,13 @@ declaration created by Regpick. Matching pre-existing values stay in place.
 Projects with CSS claims use lockfile v4 unless JSON claims require v5. Upgrade the CLI in CI and for all contributors before
 committing that state. See the [examples and limits](website/src/content/docs/COMMANDS_STORIES.md#shared-css-variables).
 
+Development builds also accept standalone `:root` and `.dark` rules directly
+inside a top-level `@layer base`, plus a single top-level `@theme static`
+block for Tailwind v4. Upgrade all consumers and CI before adopting these
+layouts. Duplicate targets across layers still block the plan. A CSS conflict
+identifies the owners and the declaration location when available.
+Use `regpick doctor` to check local drift.
+
 ### Track files already in your project
 
 Use the commit that first installed the unmodified files. For an

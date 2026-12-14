@@ -16,6 +16,23 @@ const reasons: Record<MergeIssue, string> = {
   overlap: "overlapping edits",
 };
 
+const guidance: Record<MergeIssue | "local", string> = {
+  local:
+    "Review both versions with --diff. For updates, try --merge --diff to check for independent edits.",
+  missing_base: "Run regpick doctor --bases and recover the verified originals before merging.",
+  overlap: "Compare the overlapping edits with --diff and reconcile them manually.",
+  untracked: "Check who owns each untracked file before replacing it.",
+  deleted: "Confirm whether the local deletion was intentional before restoring the file.",
+  unsupported: "Compare the original and incoming files with a tool that supports their encoding.",
+  too_large: "Review files above the merge limit separately.",
+};
+
+// A single operation may need several remedies. Show each one once.
+export function conflictGuidance(files: readonly { mergeIssue?: MergeIssue }[]) {
+  const hints = new Set(files.map((file) => guidance[file.mergeIssue ?? "local"]));
+  return [...hints].join(" ");
+}
+
 export function describeFile(file: { path: string; mergeIssue?: MergeIssue }) {
   return file.mergeIssue ? `${file.path} (${reasons[file.mergeIssue]})` : file.path;
 }

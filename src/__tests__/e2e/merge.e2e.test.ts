@@ -252,3 +252,33 @@ it("explains the scope of a clean check and separates pending changes from block
   await expect(run("update", "--merge", "--check")).rejects.toThrow(/Missing verified merge bases/);
   expect(await read("card.ts")).toBe(local);
 }, 15000);
+
+it("groups conflict remedies once in text previews without changing JSON or check exit codes", async () => {
+  await registry(base, { "other.ts": base, "deleted.ts": base });
+  await add();
+  await registry(incoming, { "other.ts": incoming, "deleted.ts": incoming });
+  await write("card.ts", local);
+  await write("other.ts", local);
+  await rm(path.join(cwd, "deleted.ts"));
+  const lock = await read(LOCKFILE_NAME);
+  const { stdout, stderr } = await run("update", "--merge", "--diff");
+  const text = stdout + stderr;
+  expect(text).toContain("Update blocked by 3 file conflicts.");
+  expect(text).toContain("Preview complete. No changes applied.");
+  expect(text).toContain("Missing verified merge bases for 2 files.");
+  expect(text.match(/regpick doctor --bases/g)).toHaveLength(1);
+  expect(text).toContain("local deletion was intentional");
+  const check = await execa(process.execPath, [bin, "update", "--merge", "--check"], {
+    cwd,
+    env: { REGPICK_CACHE_DIR: cache },
+    reject: false,
+  });
+  expect(check.exitCode).toBe(1);
+  expect((check.stdout + check.stderr).match(/regpick doctor --bases/g)).toHaveLength(1);
+  const data = await json("update", "--merge", "--diff");
+  expect(data.components[0].files.conflicts).toBe(3);
+  expect(JSON.stringify(data)).not.toContain("regpick doctor --bases");
+  expect(await read(LOCKFILE_NAME)).toBe(lock);
+  expect(await read("card.ts")).toBe(local);
+  expect(await readdir(cwd)).not.toContain("deleted.ts");
+}, 15000);

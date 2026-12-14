@@ -17,16 +17,18 @@ Existing records stay unchanged. To share their bases, preview regpick update --
   ],
   update: [
     [`update [components...] [--merge] ${updatePreviews.map((name) => `[--${name}]`).join(" ")}`],
-    `Review incoming changes and conflicts before applying an update.
-  regpick update --explain
-  regpick update --merge --diff
-  regpick update --merge --check --json
+    `Start with a read-only preview
+  regpick update --explain          Show origins, plugins and targets
+  regpick update --merge --diff     Review changes and conflict guidance
   regpick update --merge --typecheck --tsconfig tsconfig.app.json
---check exits 1 for any pending update. A successful --diff can still contain conflicts.
-Run regpick doctor separately to check the local project.
-Compare a candidate and the external revisions used by each project with
+  regpick doctor --bases           Check local files and merge bases
+
+Check for pending updates in CI
+  regpick update --merge --check --json
   regpick update --registry @acme --candidate ./release.json --merge --check --json
-For a reviewed plan, repeat the selection and options with --expect-plan <id> instead of preview flags.`,
+--check exits 1 for any pending update. A successful --diff can still contain conflicts.
+
+To apply a reviewed plan, repeat the selection and options with --expect-plan <id> instead of preview flags.`,
   ],
   add: [
     ["add @namespace/item [@namespace/item...]", "add <registry-name-or-url> [components...]"],
@@ -39,7 +41,7 @@ For a reviewed plan, repeat the selection and options with --expect-plan <id> in
   status: [["status"], "Compare tracked files with recorded hashes without fetching a registry."],
   doctor: [
     ["doctor [--bases]"],
-    "Check local files, portable bases and package declarations. Issues exit 1. Check upstream changes separately with regpick update --check",
+    "Check files, shared CSS and JSON, merge bases and package declarations. Issues exit 1. Check upstream changes separately with regpick update --check",
   ],
   init: [["init"], "Create a Regpick project configuration in the working directory."],
   list: [["list [registry-name-or-url]"], "List available components without installing them."],
@@ -78,7 +80,8 @@ const options: Record<OptionName, string> = {
   components: "--components=a,b,c     Alias for --select",
   registry: "--registry=<source>    Select a registry or name a shadcn build namespace",
   exclude: "--exclude=a,b,c        Keep installed versions of selected components (repeatable)",
-  overwrite: "--overwrite            Replace conflicting files even when configured to skip",
+  overwrite:
+    "--overwrite            Replace conflicting files. Local CSS and JSON edits stay protected",
   from: "--from=<commit>        Verify files at the original installation commit",
   portable:
     "--portable             Save verified registry originals in .regpick/bases for the team",

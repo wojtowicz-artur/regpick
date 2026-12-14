@@ -8,18 +8,18 @@ import type { Installation } from "@/workflows/changes.js";
 import { commitChanges } from "@/workflows/commit.js";
 import { readDeclaredPackages } from "@/workflows/dependencies.js";
 import { saveBases } from "./bases.js";
-import { describeFile } from "@/workflows/merge.js";
+import { conflictGuidance, describeFile } from "@/workflows/merge.js";
 
 export function checkInstallation(pending: Installation) {
   if (pending.candidate)
     return Effect.fail(new ValidationError({ message: "Candidates are read-only." }));
   const conflicts = pending.plan.changes.flatMap((change) =>
-    change.files.filter((file) => file.action === "conflict").map(describeFile),
+    change.files.filter((file) => file.action === "conflict"),
   );
   return conflicts.length
     ? Effect.fail(
         new ValidationError({
-          message: `Local changes or untracked files conflict with registry files: ${conflicts.join(", ")}. Review them before retrying with --overwrite.`,
+          message: `Local changes or untracked files conflict with registry files: ${conflicts.map(describeFile).join(", ")}. ${conflictGuidance(conflicts)} Use --overwrite only to discard the conflicting local versions.`,
         }),
       )
     : Effect.void;

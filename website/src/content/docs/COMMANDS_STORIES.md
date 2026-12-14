@@ -222,7 +222,7 @@ Suppose `@acme/button` and `@acme/card` both include this field in their built s
 }
 ```
 
-Set `tailwind.css` in the project's `components.json` to a relative path such as `src/globals.css`. The UTF-8 stylesheet must already contain a single top-level rule for each requested mode. For example, start with the following blocks.
+Set `tailwind.css` in the project's `components.json` to a relative path such as `src/globals.css`. For the published release, the UTF-8 stylesheet must already contain a single top-level rule for each requested mode. For example, start with the following blocks.
 
 ```css
 :root {
@@ -255,6 +255,25 @@ The CLI JSON preview and the project API's `view` expose an optional `cssVariabl
 
 The adapter accepts simple names without the leading `--` and a restricted set of values such as `8px`, `var(--space)` and `oklch(0.7 0.1 120 / 50%)`. It rejects URLs, injected declarations, duplicate or nested target blocks, linked stylesheets and files already owned as a whole. It does not interpret arbitrary `css` rules, theme items or CSS in native registry manifests.
 
+### Base layers and conflict locations in development builds
+
+The development build also recognizes a standalone `:root` or `.dark` directly inside a top-level `@layer base`. Upgrade all consumers and CI together before using layered targets. Use the same `cssVars.light` and `cssVars.dark` maps with this stylesheet.
+
+```css
+@layer base {
+  :root {
+    --spacing: 4px;
+  }
+  .dark {}
+}
+```
+
+Each requested selector must have a single target across the entire stylesheet. A second target in another layer, a selector list, a conditional wrapper or a nested layer stops the plan. Regpick leaves unrelated rules and comments in place.
+
+If a local declaration blocks a change, check the file, line, column and requesting components in the error. A deleted declaration has no source coordinates. Run `regpick doctor` to see which tracked declarations differ, then compare the affected lines with the lockfile. Only reconcile a local override once you have reviewed its purpose. The CLI keeps `--overwrite` scoped to file conflicts.
+
+In development builds, `update --merge --diff` also summarizes file conflicts and groups the next steps by cause. For missing originals, start with `regpick doctor --bases`. Use `--check` to fail CI on pending updates. JSON consumers can continue to read `files.details[].mergeIssue`.
+
 ### Tailwind v4 theme tokens
 
 Use [Regpick 0.45.0](/changelog/#regpick-0450) or later in every application and CI job before enabling this feature. Regpick 0.44.0 cannot read claims with the new selector or color functions. The lockfile version still follows the types of managed resources.
@@ -265,7 +284,7 @@ With `tailwind.config` set to `""` in `components.json`, a shadcn item can inclu
 { "cssVars": { "theme": { "color-card": "var(--card)", "radius-card": "8px" } } }
 ```
 
-Start with exactly one top-level `@theme {}` or `@theme inline {}` in the configured stylesheet. Regpick preserves the block mode and reports both forms as `@theme`. A native resource plugin can also target `selector: "@theme"` in an allowed stylesheet. Only declarations and comments are supported inside the block. The editor rejects multiple blocks, nested rules and other parameters. Values can use `light-dark()` and `color-mix()` within the existing restricted grammar.
+Start with exactly one top-level `@theme {}` or `@theme inline {}` in the configured stylesheet. Regpick preserves the block mode and reports both forms as `@theme`. A native resource plugin can also target `selector: "@theme"` in an allowed stylesheet. Only declarations and comments are supported inside the block. The development build also accepts a single top-level `@theme static {}` block. Its selector in previews and the lockfile is still `@theme`. The editor rejects multiple blocks, nested rules and other parameters. Values can use `light-dark()` and `color-mix()` within the existing restricted grammar.
 
 ## Remove components
 

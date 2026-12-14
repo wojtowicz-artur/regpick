@@ -540,7 +540,8 @@ async function testResourcePlugin() {
   const read = (file) => readFile(path.join(cwd, file), "utf8");
   const cli = (...args) => execa(bin, args, { cwd });
   const json = await read("tokens.json");
-  const css = await read("theme.css");
+  const css = "@layer base {\n" + (await read("theme.css")) + "}\n";
+  await writeFile(path.join(cwd,"theme.css"),css);
   await cli("validate", "./registry.json", "--offline");
   await cli("add", "./registry.json", "button", "card", "--yes", "--offline");
   assert.equal(JSON.parse(await read("tokens.json")).theme.radius, 8);
