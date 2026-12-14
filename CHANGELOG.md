@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.55.0](https://github.com/akariworks-dev/regpick/compare/v0.54.0...v0.55.0) (2026-12-14)
+
+### Features
+
+* **review:** share conflict report types and distinguish package owners across registries ([c6a9f26](https://github.com/akariworks-dev/regpick/commit/c6a9f262b9da7546c5d9fc1cb7f4c4ea8db5a33f))
+
+### Documentation
+
+* link Regpick 0.54.0 and mirror the verified npm archive ([244740b](https://github.com/akariworks-dev/regpick/commit/244740b95d8ef1a1afa3de5770896993fbae2700))
+
 ## [0.54.0](https://github.com/akariworks-dev/regpick/compare/v0.53.0...v0.54.0) (2026-12-14)
 
 ### Features
