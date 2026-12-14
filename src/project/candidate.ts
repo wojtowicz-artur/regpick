@@ -8,7 +8,7 @@ import { decodeUtf8, parseJsonText } from "@/core/text.js";
 
 // A candidate is one complete, self-contained publication artifact. References
 // would let an unrelated endpoint supply different bytes under the same ID.
-export const readCandidate = (cwd: string, input: string, registry: string) =>
+export const readCandidateFile = (cwd: string, input: string) =>
   Effect.gen(function* () {
     if (!input.endsWith(".json") || /^[a-z][\w+.-]*:\/\//i.test(input))
       return yield* new ValidationError({ message: "--candidate requires a local JSON file." });
@@ -34,7 +34,7 @@ export const readCandidate = (cwd: string, input: string, registry: string) =>
       },
       catch: () => new RegistryError({ message: "Expected a valid JSON registry candidate." }),
     });
-    if (scope !== undefined && scope !== registry)
+    if (scope !== undefined && typeof scope !== "string")
       return yield* new RegistryError({
         message: "The packed shadcn build targets a different registry. Check --registry.",
       });
@@ -69,5 +69,15 @@ export const readCandidate = (cwd: string, input: string, registry: string) =>
     }
     if (!items.size)
       return yield* new RegistryError({ message: "The candidate has no registry items." });
-    return { id: computeHash(bytes), registry, items };
+    return { id: computeHash(bytes), scope, items };
+  });
+
+export const readCandidate = (cwd: string, input: string, registry: string) =>
+  Effect.gen(function* () {
+    const { id, scope, items } = yield* readCandidateFile(cwd, input);
+    if (scope !== undefined && scope !== registry)
+      return yield* new RegistryError({
+        message: "The packed shadcn build targets a different registry. Check --registry.",
+      });
+    return { id, registry, items };
   });

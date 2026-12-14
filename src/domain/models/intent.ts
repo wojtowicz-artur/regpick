@@ -106,7 +106,21 @@ export type CreateIntent = {
   flags: { cwd: string; yes?: boolean; dryRun?: boolean; guided: boolean };
 };
 
+export type ReviewIntent = {
+  command: "review";
+  roster: string;
+  flags: {
+    cwd: string;
+    candidate: string;
+    offline?: boolean;
+    check?: boolean;
+    format: "json" | "markdown";
+    maxRows?: number;
+  };
+};
+
 export type CommandIntent =
+  | ReviewIntent
   | CreateIntent
   | SettingsIntent
   | {

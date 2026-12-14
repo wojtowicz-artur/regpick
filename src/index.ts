@@ -81,7 +81,8 @@ function run() {
       else console.log(usage);
       return;
     }
-    if (!json) console.log(styleText("cyan", "regpick"));
+    if (intent.command === "review") globalThis.console = new Console(process.stderr);
+    else if (!json) console.log(styleText("cyan", "regpick"));
     process.exitCode = yield* runCommand(intent, abortController.signal);
   });
 }

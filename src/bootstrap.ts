@@ -63,9 +63,14 @@ function withWriteServices<R>(cwd: string, operation: Effect.Effect<void, AppErr
 export function commandProgram(
   intent: CommandIntent,
   signal?: AbortSignal,
-): Effect.Effect<CommandResult | void, AppError, FileSystemPort | PromptPort> {
+): Effect.Effect<CommandResult | void | number, AppError, FileSystemPort | PromptPort> {
   const { cwd } = intent.flags;
   switch (intent.command) {
+    case "review":
+      return Effect.gen(function* () {
+        const { reviewProjects } = yield* Effect.promise(() => import("./reviewProjects.js"));
+        return yield* reviewProjects(intent, signal);
+      });
     case "conflicts": {
       const request = decode(install, intent.request);
       const input = installationInput({ cwd, offline: !!intent.flags.offline }, request);
@@ -228,7 +233,9 @@ export function runCommand(intent: CommandIntent, signal: AbortSignal) {
       ? Layer.succeed(PromptPort, nonInteractive)
       : createClackPromptLive();
   return commandProgram(intent, signal).pipe(
-    Effect.flatMap((result) => presentCommand(intent, result)),
+    Effect.flatMap((result) =>
+      typeof result === "number" ? Effect.succeed(result) : presentCommand(intent, result),
+    ),
     Effect.provide(Layer.merge(createNodeFileSystemLive(), prompts)),
   );
 }

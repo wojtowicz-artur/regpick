@@ -120,6 +120,27 @@ try {
     { project: "Mobile", owner: "Apps" },
   ];
   const result = reviewReadiness(rows, expected);
+  // Mix local previews with CI summaries for the same candidate.
+  writeFileSync(join(root, "release.json"), candidate);
+  const projects = rows.map(({ project, owner, summary }, index) => {
+    if (index < 3) return { project, owner, cwd: project, registry: "catalog.json" };
+    const artifact = project + ".json";
+    if (summary) writeFileSync(join(root, artifact), JSON.stringify(summary));
+    return { project, owner, artifact };
+  });
+  const review = (roster, ...args) => {
+    writeFileSync(join(root, "projects.json"), JSON.stringify(roster));
+    return execFileSync(
+      process.execPath,
+      [cli, "review", "projects.json", "--candidate", "release.json", "--offline", ...args],
+      { cwd: root, encoding: "utf8" },
+    );
+  };
+  assert.equal(review(projects), result.markdown);
+  const passing = JSON.parse(review(projects.slice(0, 2), "--format", "json", "--check"));
+  assert.equal(passing.ok, true);
+  assert.equal(passing.ready, 1);
+  assert.equal(passing.current, 1);
   console.log(result.markdown);
   assert.deepEqual(
     result.rows.map((row) => row.decision),

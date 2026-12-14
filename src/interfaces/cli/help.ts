@@ -3,6 +3,16 @@ import { helpCommand, supportedOptions, updatePreviews, type OptionName } from "
 
 type Command = CommandIntent["command"];
 const commands: Record<Command, [string[], string]> = {
+  review: [
+    ["review <projects.json> --candidate <release.json>"],
+    `Compare one local candidate across trusted checkouts or v4 summary files.
+  regpick review projects.json --candidate release.json --check --format json
+Use a JSON array with project, owner, optional profile and either cwd plus registry
+or artifact. Resolve cwd and artifact from the roster directory.
+  [{"project":"Store","owner":"Web","cwd":"apps/store","registry":"@ui"}]
+Local checks run trusted config, plugins and TypeScript. No updates are applied.
+With --check, blocked or incomplete reports exit 2. Invalid inputs exit 1.`,
+  ],
   conflicts: [
     [
       "conflicts update [components...] [--registry <source>] [--exclude <names>] [--merge]",
@@ -140,6 +150,7 @@ const options: Record<OptionName, string> = {
   "http-only": "--http-only            Clear HTTP responses and keep private originals",
   "no-save-base": "--no-save-base         Skip automatic private originals on interactive add",
   "save-base": "--save-base            Store registry files for future merges",
+  "max-rows": "--max-rows=<n>         Limit Markdown rows, showing problems first",
   candidate: "--candidate=<file>     Preview a local registry release with --registry",
   "expect-plan": "--expect-plan=<id>     Apply only the reviewed update. Still requires approval.",
   merge: "--merge                Merge independent edits (implies --save-base)",
@@ -162,6 +173,12 @@ const options: Record<OptionName, string> = {
   help: "--help                 Show help for the selected command",
 };
 
+const reviewOptions: Partial<Record<OptionName, string>> = {
+  candidate: "--candidate=<file>     Self-contained local registry JSON",
+  format: "--format=markdown|json  Markdown table (default) or full ReadinessEvaluation",
+  check: "--check                Exit 2 for blocked or incomplete projects",
+};
+
 const conflictOptions: Partial<Record<OptionName, string>> = {
   check: "--check                Exit 2 when conflicts are found",
   merge: "--merge                Try merging independent edits in memory for updates",
@@ -179,6 +196,7 @@ const groups: Record<string, Partial<Record<Command, string>>> = {
     remove: "Remove tracked components",
   },
   Review: {
+    review: "Compare candidate readiness across applications",
     status: "Compare local files with recorded hashes",
     doctor: "Check project health and dependencies",
     conflicts: "Report resource conflicts before add or update",
@@ -265,6 +283,8 @@ Preview flags such as --diff still prevent writes when you omit preview.`;
     ].join("\n");
 
   const [examples, description] = commands[command];
+  const overrides =
+    command === "review" ? reviewOptions : command === "conflicts" ? conflictOptions : {};
   const keys: OptionName[] = ["cwd", ...supportedOptions[command], "help"];
   return [
     "",
@@ -274,10 +294,7 @@ Preview flags such as --diff still prevent writes when you omit preview.`;
     description,
     "",
     "Options:",
-    ...keys.map(
-      (key) =>
-        "  " + (command === "conflicts" ? (conflictOptions[key] ?? options[key]) : options[key]),
-    ),
+    ...keys.map((key) => "  " + (overrides[key] ?? options[key])),
     "",
   ].join("\n");
 }

@@ -543,6 +543,45 @@ and local results. `summarizeUpdate` returns version 1 for upstream-only clients
 
 ### Compare candidate readiness across applications
 
+Create a trusted `projects.json` listing every application you expect to check.
+
+```json
+[
+  { "project": "Store", "owner": "Commerce", "cwd": "apps/store", "registry": "@ui" },
+  { "project": "Docs", "owner": "Design", "cwd": "apps/docs", "registry": "@ui" }
+]
+```
+
+Use the registry identifier installed in each application. Pass one self-contained candidate with inline file contents.
+
+```bash
+npx regpick review projects.json --candidate release.json
+npx regpick review projects.json --candidate release.json --check --format json > readiness.json
+```
+
+Regpick resolves both command arguments from `--cwd` or the current directory.
+It resolves each checkout from the directory containing the roster. Local checks
+run project configuration, plugins and TypeScript. Use trusted checkouts only.
+Regpick previews merges, compares plugin versions and checks portable originals
+against Git HEAD. It leaves updates unapplied. Add `--offline` to use local or cached data.
+
+For a separate CI job, replace `cwd` and `registry` with
+`"artifact": "results/store.json"` pointing to its version 4
+`summarizeReadiness` output, relative to the roster. Keep project names unique
+and verify the origin of each file. The candidate hash identifies the release.
+It does not authenticate the reporting job. An optional `profile` groups applications
+that should share plugin and dependency revisions.
+
+The Markdown table shows the next step for each project. Use `--max-rows 10`
+to show problems first when the table is truncated. `--format json` returns the
+full `ReadinessEvaluation` from `regpick/review`. With `--check`, a blocked or
+incomplete project exits 2, including a missing report or a different candidate.
+A complete review exits 0 when all projects are current or ready for review.
+Invalid rosters or candidate files exit 1. Review the diff and run application
+tests before applying any update.
+
+**Using the TypeScript API**
+
 Regpick 0.49.0 and later export `summarizeReadiness` and `reviewReadiness` from
 `regpick/review`. Run each candidate preview with `--merge --explain --typecheck`
 and check the same checkout with `doctor --bases`. Share the version 4 summary

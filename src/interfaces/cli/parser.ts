@@ -6,6 +6,7 @@ import { isQualified, namespacePattern } from "@/domain/namespaces.js";
 import { parseSelectedNames, validateUpdateSelection } from "@/domain/selection.js";
 
 const options = {
+  "max-rows": { type: "string" },
   offline: { type: "boolean" },
   cache: { type: "boolean" },
   json: { type: "boolean" },
@@ -46,6 +47,7 @@ export const updatePreviews = [...filePreviews, "check", "explain", "typecheck"]
 const previewFlags = updatePreviews.map((name) => "--" + name).join(", ");
 
 export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
+  review: ["candidate", "offline", "check", "format", "max-rows"],
   conflicts: ["offline", "json", "check", "registry", "exclude", "merge"],
   cache: ["json", "yes", "http-only"],
   doctor: ["bases", "json"],
@@ -204,6 +206,41 @@ export function parseCliArgs(
       message: `Use ${command} --dry-run with --json to preview changes.`,
     });
   switch (command) {
+    case "review": {
+      const format = values.format ?? "markdown";
+      const limit = values["max-rows"];
+      if (
+        !source?.trim() ||
+        rest.length ||
+        !values.candidate ||
+        (format !== "json" && format !== "markdown")
+      )
+        throw new ValidationError({
+          message:
+            "Use regpick review projects.json --candidate release.json [--format markdown|json].",
+        });
+      if (
+        limit !== undefined &&
+        (format !== "markdown" ||
+          !/^[1-9][0-9]*$/.test(limit) ||
+          !Number.isSafeInteger(Number(limit)))
+      )
+        throw new ValidationError({
+          message: "Use --max-rows with a positive integer for Markdown only.",
+        });
+      return {
+        command,
+        roster: source,
+        flags: {
+          cwd,
+          candidate: values.candidate,
+          offline: values.offline,
+          check: values.check,
+          format,
+          maxRows: limit ? Number(limit) : undefined,
+        },
+      };
+    }
     case "create": {
       const guided = interactive && (!ci || ci === "false") && !yes;
       const plugin = values.type;

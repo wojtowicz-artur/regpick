@@ -237,6 +237,21 @@ async function installPackage() {
     assert.equal(renderMarkdown(evaluateRelease(roster,result.candidateId)),report.markdown);
   `,
   );
+  await writeJson(path.join(consumer, "projects.json"), [
+    { project: "app", owner: "UI", cwd: ".", registry: "@demo" },
+    { project: "docs", owner: "UI", artifact: "absent.json" },
+  ]);
+  const review = await execa(
+    bin,
+    ["review", "projects.json", "--candidate", "release.json", "--offline", "--format", "json", "--check"],
+    { cwd: consumer, reject: false },
+  );
+  assert.equal(review.exitCode, 2, review.stderr || review.stdout);
+  const assessment = JSON.parse(review.stdout);
+  assert.equal(assessment.candidate, checked.build.candidateId);
+  assert.deepEqual(assessment.rows.map((row) => row.decision), ["blocked", "incomplete"]);
+  assert.deepEqual(assessment.rows[0].blockers, ["bases"]);
+  console.log("Verified multi-project review with a local checkout and a missing CI summary.");
   await writeFile(
     path.join(consumer, "config.ts"),
     `

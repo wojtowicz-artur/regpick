@@ -1,0 +1,110 @@
+import { execa } from "execa";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, expect, it } from "vitest";
+import { computeHash } from "@/core/hash.js";
+import { parseCliArgs } from "@/interfaces/cli/parser.js";
+import { LOCKFILE_NAME } from "@/domain/models/state.js";
+
+const bin = path.resolve("bin/regpick.js");
+let cwd: string;
+const release = JSON.stringify({
+  name: "private-card",
+  files: [{ path: "card.ts", target: "card.ts", content: "export const a = 1\n" }],
+});
+const write = (file: string, value: string) => writeFile(path.join(cwd, file), value);
+const roster = (rows: unknown) => write("ci/projects.json", JSON.stringify(rows));
+const review = (...args: string[]) =>
+  execa(
+    process.execPath,
+    [
+      bin,
+      "review",
+      "ci/projects.json",
+      "--cwd",
+      cwd,
+      "--candidate",
+      "release.json",
+      "--offline",
+      ...args,
+    ],
+    { reject: false },
+  );
+const app = { project: "Shop", owner: "Web", cwd: "../shop", registry: "catalog.json" };
+const missing = { project: "Other", owner: "UI", artifact: "absent.json" };
+
+beforeEach(async () => {
+  cwd = await mkdtemp(path.join(tmpdir(), "regpick-review-"));
+  await mkdir(path.join(cwd, "ci"));
+  await write("release.json", release);
+  return () => rm(cwd, { recursive: true, force: true });
+});
+
+it("checks local projects and keeps missing CI jobs without leaking source details", async () => {
+  const dir = path.join(cwd, "shop");
+  await mkdir(dir);
+  await write("shop/catalog.json", release);
+  await execa(
+    process.execPath,
+    [bin, "add", "catalog.json", "private-card", "--offline", "--yes"],
+    { cwd: dir },
+  );
+  const lock = () => readFile(path.join(dir, LOCKFILE_NAME), "utf8");
+  const before = await lock();
+  await write("shop/regpick.mjs", 'console.log("private log"); export default {}');
+  await roster([missing, { ...app, profile: "stable" }]);
+  const result = await review("--format", "json", "--check");
+  expect(result.exitCode, result.stderr).toBe(2);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    ok: false,
+    candidate: computeHash(release),
+    total: 2,
+    rows: [
+      { project: "Other", decision: "incomplete" },
+      { project: "Shop", profile: "stable", status: "current" },
+    ],
+  });
+  expect(result.stdout).not.toMatch(/private|catalog|card.ts/);
+  expect(await lock()).toBe(before);
+  expect(await readFile(path.join(dir, "card.ts"), "utf8")).toBe("export const a = 1\n");
+});
+
+it("counts malformed and missing summaries even with truncated Markdown", async () => {
+  await write("ci/bad.json", "{");
+  await roster([missing, { project: "Docs", owner: "UI", artifact: "bad.json" }]);
+  const result = await review("--max-rows", "1");
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toMatch(/^## Regpick candidate readiness/);
+  expect(result.stdout).toContain("2 incomplete");
+  expect(result.stdout).toContain("Showing 1 of 2");
+});
+
+it.each([[[]], [[app, app]], [[{ ...app, artifact: "job.json" }]], [[{ ...missing, typo: true }]]])(
+  "rejects an invalid roster %j",
+  async (rows) => {
+    await roster(rows);
+    const result = await review();
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("ValidationError");
+  },
+);
+
+it("requires a self-contained candidate even for artifact-only reviews", async () => {
+  await roster([missing]);
+  await write("release.json", '{"items":[]}');
+  expect((await review()).exitCode).toBe(1);
+});
+
+it("rejects invalid limits, ambiguous formats and write options", () => {
+  const args = ["review", "projects.json", "--candidate", "release.json"];
+  for (const flags of [
+    ["--max-rows", "0"],
+    ["--max-rows", "1", "--format", "json"],
+    ["--format", "csv"],
+    ["--yes"],
+  ])
+    expect(() => parseCliArgs([...args, ...flags])).toThrow();
+  expect(() => parseCliArgs(args.slice(0, 2))).toThrow();
+});
