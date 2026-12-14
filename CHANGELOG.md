@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.59.0](https://github.com/akariworks-dev/regpick/compare/v0.58.0...v0.59.0) (2026-12-14)
+
+### Features
+
+* **benchmark:** compare local registry results and timings across CLI versions ([7c33ce7](https://github.com/akariworks-dev/regpick/commit/7c33ce74af18c3b904ca087d2c5a88418949bf6d))
+
+### Documentation
+
+* introduce guided previews and mirror Regpick 0.58.0 ([9a863e9](https://github.com/akariworks-dev/regpick/commit/9a863e99c001c4eaf537bec37faf2e76cc5d51b0))
+
+### Performance Improvements
+
+* **planning:** inspect and hash project files in bounded batches ([5c48ef8](https://github.com/akariworks-dev/regpick/commit/5c48ef8f6de3e4b56310674798c74e23de1e8544))
+
 ## [0.58.0](https://github.com/akariworks-dev/regpick/compare/v0.57.0...v0.58.0) (2026-12-14)
 
 ### Features
