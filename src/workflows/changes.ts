@@ -28,7 +28,7 @@ import type {
   RegpickLockfile,
 } from "@/domain/models/index.js";
 import { readPortableBase } from "@/execution/portableBases.js";
-import type { DocumentPlan } from "./documents.js";
+import type { DocumentPlan, DocumentAnswers } from "./documents.js";
 import { prepareResources } from "./resources.js";
 import { verifyImports } from "./verifyImports.js";
 import { prepareFiles } from "./files.js";
@@ -196,6 +196,7 @@ export const planInstallation = (
   previous: RegpickLockfile,
   scope: ComponentChange[],
   skipped: string[] = [],
+  answers?: DocumentAnswers,
 ) =>
   Effect.gen(function* () {
     const changes = scope.filter((change) => change.changed);
@@ -210,6 +211,7 @@ export const planInstallation = (
       previous,
       files.next,
       (yield* ConfigTag).install,
+      answers,
     );
     const mutations = planFileResources(resources.files, candidates);
     if (mutations instanceof ValidationError) return yield* mutations;

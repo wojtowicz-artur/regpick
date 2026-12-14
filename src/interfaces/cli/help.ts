@@ -32,6 +32,8 @@ Existing records stay unchanged. To share their bases, preview regpick update --
     [`update [components...] [--merge] ${updatePreviews.map((name) => `[--${name}]`).join(" ")}`],
     `Run regpick update without arguments in a terminal outside CI to try merges,
 select components, inspect file diffs and approve or cancel the update.
+Review CSS variables and JSON properties individually. Keep the local value,
+accept the registry value or skip the component. Owners must agree.
 
 Start with a read-only preview
   regpick update --explain          Show origins, plugins and targets

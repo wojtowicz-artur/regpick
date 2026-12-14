@@ -53,6 +53,14 @@ export function beginReview(
   const pending = new Map(questions.map((q) => [q.id, q]));
   if (pending.size !== questions.length) throw new Error("Ambiguous file conflicts.");
 
+  function skip(component: ComponentChange) {
+    skipped.add(component);
+    scope = selectUpdateScope(candidates, roots, skipped);
+    const before = included;
+    included = new Set(scope);
+    return [...before].filter((c) => c.changed && !included.has(c));
+  }
+
   function decide({ id, choice }: Decision) {
     const question = pending.get(id);
     if (!question || !included.has(question.component)) return undefined;
@@ -72,16 +80,18 @@ export function beginReview(
       files.size === component.files.length &&
       component.files.every((file) => files.get(file) === "local");
     if (choice === "skip-component" || allLocal) {
-      skipped.add(component);
-      scope = selectUpdateScope(candidates, roots, skipped);
-      const before = included;
-      included = new Set(scope);
-      return [...before].filter((c) => c.changed && !included.has(c));
+      return skip(component);
     }
     return [];
   }
   return {
     decide,
+    skip(change: ComponentChange) {
+      // File answers produce a new record but retain the resolved registry item.
+      const component = scope.find((c) => c.item === change.item && c.source === change.source);
+      if (!component) throw new Error("Cannot skip an inactive component.");
+      return skip(component);
+    },
     decisions,
     questions: () => questions.filter((q) => pending.has(q.id) && included.has(q.component)),
     active: (question: Conflict) => included.has(question.component) && pending.has(question.id),

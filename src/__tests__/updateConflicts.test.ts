@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -26,8 +26,12 @@ const item = (
   registryDependencies,
   files: Object.entries(files).map(([target, content]) => ({ path: target, target, content })),
 });
-const manifest = (...items: (ReturnType<typeof item> & { dependencies?: string[] })[]) =>
-  write("registry.json", JSON.stringify({ items }));
+const manifest = (
+  ...items: (ReturnType<typeof item> & {
+    dependencies?: string[];
+    jsonProperties?: { path: string; pointer: string; value: number }[];
+  })[]
+) => write("registry.json", JSON.stringify({ items }));
 const run = (...args: string[]) =>
   Effect.runPromise(
     commandProgram(parseCliArgs([...args, "--cwd", cwd])!).pipe(
@@ -351,4 +355,145 @@ it("does not recover an interrupted write while opening the guide", async () => 
   await expect(guidedUpdate()).rejects.toThrow(/pending operation/);
   expect(await read(JOURNAL_NAME)).toBe("pending");
   expect(prompt.multiselect).not.toHaveBeenCalled();
+});
+
+async function documentFixture() {
+  await rm(path.join(cwd, LOCKFILE_NAME));
+  await cp(path.resolve("examples/resource-plugin"), cwd, { recursive: true });
+  await run("add", "registry.json", "--all", "--yes");
+  await write(
+    "registry.json",
+    (await read("registry.json")).replaceAll('"value": 8', '"value": 12'),
+  );
+  await write("theme.css", ":root { --radius: 9px !important; --other: 1px; }");
+  await write("tokens.json", '{"theme":{"radius":9,"spacing":4.00},"private":"hidden"}');
+}
+
+it.each(["local", "registry"])(
+  "reviews a shared CSS conflict once (%s) and JSON separately",
+  async (choice) => {
+    await documentFixture();
+    const css = await read("theme.css");
+    const json = await read("tokens.json");
+    prompt.select
+      .mockReturnValueOnce(Effect.succeed(choice))
+      .mockReturnValueOnce(Effect.succeed(choice === "local" ? "registry" : "local"))
+      .mockReturnValueOnce(Effect.succeed("apply"));
+    await guidedUpdate();
+    expect(prompt.info).toHaveBeenCalledWith(
+      expect.stringContaining(":root --radius · Owners: button, card"),
+    );
+    expect(prompt.info).toHaveBeenCalledWith(expect.stringContaining("/theme/radius"));
+    expect(prompt.log.mock.calls.flat().join(" ")).not.toContain("hidden");
+    expect(await read("theme.css")).toBe(
+      choice === "local" ? css : css.replace("9px !important", "12px"),
+    );
+    expect(await read("tokens.json")).toBe(choice === "registry" ? json : json.replace("9", "12"));
+    for (const record of Object.values((await state()).components)) {
+      expect(record.cssVariables?.[0].managed).toBe(choice === "registry");
+      expect(record.jsonProperties?.[0].managed).toBe(choice === "local");
+    }
+    await run("remove", "button", "card", "--yes");
+    if (choice === "local") expect(await read("theme.css")).toBe(css);
+    else expect(await read("tokens.json")).toBe(json);
+  },
+);
+
+it("refuses stale document decisions before any write", async () => {
+  await documentFixture();
+  const before = await read(LOCKFILE_NAME);
+  const css = await read("theme.css");
+  prompt.select.mockReturnValueOnce(Effect.succeed("registry")).mockReturnValueOnce(
+    Effect.promise(async () => {
+      await write("theme.css", css + "\n");
+      return "local";
+    }),
+  );
+  await expect(guidedUpdate()).rejects.toThrow(/Local CSS|changed during review/);
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+  expect(await read("theme.css")).toBe(css + "\n");
+});
+
+it("offers only skips or cancellation for incompatible owners", async () => {
+  await documentFixture();
+  const before = await read(LOCKFILE_NAME);
+  prompt.multiselect.mockReturnValueOnce(Effect.succeed(["0"]));
+  prompt.select.mockReturnValueOnce(Effect.succeed("skip:0"));
+  await guidedUpdate();
+  expect(prompt.select.mock.calls[0][0].options.map((o) => o.value)).toEqual(["skip:0", "abort"]);
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+});
+
+it("does not offer to replace a nested JSON subtree or expose its fields", async () => {
+  await documentFixture();
+  const json = '{"theme":{"radius":{"secret":"hidden"}}}';
+  await write("tokens.json", json);
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("local"))
+    .mockReturnValueOnce(Effect.succeed("local"))
+    .mockReturnValueOnce(Effect.succeed("apply"));
+  await guidedUpdate();
+  expect(prompt.select.mock.calls[1][0].options.map((o) => o.value)).not.toContain("registry");
+  expect(prompt.log.mock.calls.flat().join(" ")).not.toContain("hidden");
+  expect(await read("tokens.json")).toBe(json);
+});
+
+it("keeps explicit overwrite and unattended updates from replacing shared values", async () => {
+  await documentFixture();
+  const before = await read(LOCKFILE_NAME);
+  await expect(run("update", "--all", "--yes", "--overwrite")).rejects.toThrow(/Local CSS/);
+  expect(prompt.select).not.toHaveBeenCalled();
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+});
+
+it("skips a component after its file answer and still applies independent updates", async () => {
+  await write("regpick.config.json", JSON.stringify({ install: { jsonTargets: ["tokens.json"] } }));
+  await write("tokens.json", '{"radius":9}');
+  await manifest(
+    {
+      ...item("card", { "card.ts": "remote" }),
+      jsonProperties: [{ path: "tokens.json", pointer: "/radius", value: 12 }],
+    },
+    item("other", { "other.ts": "remote" }),
+  );
+  const before = (await state()).components.card;
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("registry"))
+    .mockReturnValueOnce(Effect.succeed("skip:0"))
+    .mockReturnValueOnce(Effect.succeed("apply"));
+  await guidedUpdate();
+  expect((await state()).components.card).toEqual(before);
+  expect(await read("card.ts")).toBe("my card");
+  expect(await read("other.ts")).toBe("remote");
+});
+
+it("restores missing members only after shared document approval", async () => {
+  await documentFixture();
+  await write("tokens.json", '{"theme":{}}');
+  const before = await read(LOCKFILE_NAME);
+  prompt.confirm.mockReturnValueOnce(Effect.succeed(false));
+  prompt.select.mockReturnValue(Effect.succeed("registry"));
+  await expect(guidedUpdate()).rejects.toThrow(/cancelled/);
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+  expect(await read("tokens.json")).toBe('{"theme":{}}');
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("local"))
+    .mockReturnValueOnce(Effect.succeed("registry"))
+    .mockReturnValueOnce(Effect.succeed("apply"));
+  await guidedUpdate();
+  expect(JSON.parse(await read("tokens.json"))).toEqual({ theme: { radius: 12 } });
+});
+
+it("explains incompatible ranges and retains package declarations", async () => {
+  const pkg = '{"dependencies":{"react":"^18.0.0"}}';
+  await write("package.json", pkg);
+  await manifest(item("card", { "card.ts": "base", "label.ts": "base" }), {
+    ...item("other", { "other.ts": "remote" }),
+    dependencies: ["react@^19.0.0"],
+  });
+  await expect(guidedUpdate()).rejects.toThrow(
+    /react:[\s\S]*Project: \^18[\s\S]*other: \^19[\s\S]*compatible releases/,
+  );
+  expect(await read("package.json")).toBe(pkg);
+  expect(await read("other.ts")).toBe("base");
 });

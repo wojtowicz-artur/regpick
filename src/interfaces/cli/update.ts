@@ -4,7 +4,7 @@ import type { FileChange } from "@/domain/changeSet.js";
 import { beginReview, type Conflict } from "@/engine/review.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { changedPlan } from "@/project/approval.js";
-import { finishInstallation } from "@/project/installation.js";
+import { finishInstallation, reviewUpdateDocuments } from "@/project/installation.js";
 import { loadUpdate } from "@/project/update.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel, terminalLabel } from "@/interfaces/terminal.js";
@@ -98,6 +98,87 @@ const chooseGroup = (questions: readonly Conflict[]) =>
     }
   });
 
+const chooseDocuments = (
+  cwd: string,
+  previous: Parameters<typeof reviewUpdateDocuments>[1],
+  review: ReturnType<typeof beginReview>,
+) =>
+  Effect.gen(function* () {
+    const answers = new Map<string, "local" | "registry">();
+    const prompt = yield* PromptPort;
+    // Skipping an owner can change requirements even for earlier questions.
+    reviewScope: while (true) {
+      answers.clear();
+      const questions = yield* reviewUpdateDocuments(cwd, previous, review.changes());
+      for (const { id, conflict, local, incoming, missingParent, owners } of questions) {
+        const key =
+          conflict.kind === "css-variable"
+            ? conflict.selector + " " + conflict.name
+            : conflict.pointer;
+        yield* prompt.info(
+          terminalLabel(`${conflict.path} · ${key} · Owners: ${conflict.owners.join(", ")}`),
+        );
+        const disagreement = conflict.reason === "differing_requirements";
+        if (disagreement)
+          yield* prompt.warn(
+            "Owners require different values. Select compatible updates together.",
+          );
+        else {
+          yield* prompt.log(terminalLabel("Local: " + (local ?? "(missing)")));
+          if (incoming !== undefined) yield* prompt.log(terminalLabel("Registry: " + incoming));
+          else if (missingParent)
+            yield* prompt.warn("Create the missing parent object before restoring this property.");
+          else yield* prompt.warn("A scalar cannot replace a local object or array.");
+        }
+        const choice = yield* prompt.select({
+          message: "Resolve shared document conflict",
+          options: [
+            ...(!disagreement
+              ? [
+                  {
+                    value: "local",
+                    label: local === undefined ? "Keep missing" : "Keep local value",
+                    hint: "Leave this member unmanaged",
+                  },
+                ]
+              : []),
+            ...(incoming !== undefined
+              ? [
+                  {
+                    value: "registry",
+                    label: "Accept registry value",
+                    hint: "Regpick will manage this member",
+                  },
+                ]
+              : []),
+            ...owners.map(({ owner }, i) => ({
+              value: "skip:" + i,
+              label: terminalLabel("Skip component " + owner),
+              hint: "Also skip updates that require it",
+            })),
+            { value: "abort", label: "Cancel update" },
+          ],
+        });
+        const skipped = owners.find((_, i) => choice === "skip:" + i);
+        if (skipped) {
+          const removed = review.skip(skipped.change);
+          yield* prompt.warn(
+            terminalLabel("Skipped updates: " + removed.map((c) => c.item.name).join(", ")),
+          );
+          continue reviewScope;
+        }
+        if (
+          (choice === "local" && !disagreement) ||
+          (choice === "registry" && incoming !== undefined)
+        )
+          answers.set(id, choice);
+        else return yield* new UserCancelled({ message: "Update cancelled." });
+      }
+      break;
+    }
+    return answers;
+  });
+
 // Selection, menus and consent live at the terminal boundary.
 export const planCliUpdate = ({ flags }: UpdateIntent) =>
   Effect.gen(function* () {
@@ -173,7 +254,17 @@ export const planCliUpdate = ({ flags }: UpdateIntent) =>
         }
       }
     }
-    const pending = yield* finishInstallation(flags, session, review.changes(), review.decisions);
+    const answers =
+      flags.guidedUpdate && interactive && prompt.interactive
+        ? yield* chooseDocuments(flags.cwd, session.previous, review)
+        : undefined;
+    const pending = yield* finishInstallation(
+      flags,
+      session,
+      review.changes(),
+      review.decisions,
+      answers,
+    );
     if (flags.expectPlan) {
       if (!("planId" in pending) || pending.planId !== flags.expectPlan)
         return yield* changedPlan();

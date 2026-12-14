@@ -101,6 +101,27 @@ export type MemberDecision = { readonly owners: readonly string[] } & (
   | { readonly action: "delete"; readonly managed: false; readonly diff: string }
 );
 
+// An explicit local choice releases management for all owners. A subsequent
+// removal must never delete that value, even if it matches a later version.
+export function resolveMember(
+  resource: Member,
+  raw: string | undefined,
+  choice: "local" | "registry",
+): MemberDecision {
+  const owners = proposedOwners(resource);
+  if (choice === "local") return { action: "keep_modified", owners, managed: false };
+  const content = incomingContent(resource);
+  return raw === undefined
+    ? { action: "create", owners, managed: true, content, diff: "+ " + content }
+    : { action: "replace", owners, managed: true, content, diff: "- " + raw + "\n+ " + content };
+}
+
+export function incomingContent(resource: Member) {
+  return resource.kind === "css-variable"
+    ? resource.name + ": " + resource.next[0].variable.value + ";"
+    : JSON.stringify(resource.next[0].property.value);
+}
+
 // Editors supply semantic equality and the exact source representation.
 // Only an intact member created by Regpick can be replaced or deleted.
 export function decideMember(

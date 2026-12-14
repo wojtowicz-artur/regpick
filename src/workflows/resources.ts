@@ -4,7 +4,7 @@ import { componentsSource } from "@/domain/namespaces.js";
 import { indexResources } from "@/domain/resources.js";
 import { reconcileMembers } from "@/engine/members.js";
 import { ValidationError } from "@/core/errors.js";
-import { planDocuments } from "./documents.js";
+import { planDocuments, type DocumentAnswers } from "./documents.js";
 import { checkOwnership } from "./targets.js";
 
 // All consumer operations check the same index before reading declarations.
@@ -51,10 +51,15 @@ export const checkedResources = (
     return resources;
   });
 
-export const prepareResources = (...args: Parameters<typeof checkedResources>) =>
+export const prepareResources = (
+  cwd: string,
+  previous: RegpickLockfile,
+  proposed: RegpickLockfile,
+  access: Parameters<typeof checkedResources>[3],
+  answers?: DocumentAnswers,
+) =>
   Effect.gen(function* () {
-    const [cwd, , proposed] = args;
-    const resources = yield* checkedResources(...args);
-    const { ownership, documents } = yield* planDocuments(cwd, resources);
+    const resources = yield* checkedResources(cwd, previous, proposed, access);
+    const { ownership, documents } = yield* planDocuments(cwd, resources, answers);
     return { resources, documents, next: reconcileMembers(proposed, ownership) };
   });

@@ -16,7 +16,12 @@ import type { DocumentConflict } from "@/sdk/project.js";
 import type { LocalDeclaration } from "@/engine/css.js";
 import type { LocalProperty } from "@/engine/jsonProperties.js";
 import type { DocumentTarget } from "@/engine/executionPlan.js";
-import { groupMembers, type MemberDecision } from "@/engine/members.js";
+import {
+  groupMembers,
+  incomingContent,
+  resolveMember,
+  type MemberDecision,
+} from "@/engine/members.js";
 import { resourceHandlers } from "@/engine/handlers.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { stylesheet } from "@/integrations/stylesheet.js";
@@ -76,30 +81,82 @@ function documentConflict(member: Member, local: Local, disagreement: boolean): 
   };
 }
 
-type Inspection = { conflicts: DocumentConflict[]; disagreements: Set<Member> };
+export type DocumentQuestion = {
+  id: string;
+  conflict: DocumentConflict;
+  local?: string;
+  incoming?: string;
+  missingParent?: boolean;
+};
+export type DocumentAnswers = ReadonlyMap<string, "local" | "registry">;
+type Inspection = {
+  conflicts: DocumentConflict[];
+  disagreements: Set<Member>;
+  questions?: DocumentQuestion[];
+};
+type Review = { inspection?: Inspection; remaining?: Map<string, "local" | "registry"> };
 
 function editDocument(
   group: Group,
   relative: string,
   text: string,
   ownership: Map<string, boolean>,
-  inspection?: Inspection,
+  hash: string,
+  { inspection, remaining }: Review,
 ) {
   // Bind each handler to its own parser and identity. The host owns the
   // editing loop and only mutates a member on an explicit handler decision.
   function applyMembers<R extends Member, Evidence extends Local>(
     members: readonly R[],
     key: (member: R) => string,
-    lookup: (member: R) => { local: Evidence; set: (raw: string) => void; remove: () => void },
+    lookup: (member: R) => {
+      local: Evidence;
+      missingParent?: boolean;
+      set: (raw: string) => void;
+      remove: () => void;
+    },
     decide: (member: R, local: Evidence) => MemberDecision | ValidationError,
   ) {
     return members.flatMap<Change>((member) => {
       const target = lookup(member);
       const disagreement = inspection?.disagreements.has(member);
-      const decision = decide(member, target.local);
-      if (inspection && (disagreement || decision instanceof ValidationError)) {
-        inspection.conflicts.push(documentConflict(member, target.local, !!disagreement));
-        return [];
+      let decision = decide(member, target.local);
+      if (disagreement || decision instanceof ValidationError) {
+        const conflict = documentConflict(member, target.local, !!disagreement);
+        const id = computeHash(JSON.stringify(["regpick.member.v1", hash, member]));
+        const raw = target.local?.raw;
+        // A scalar claim cannot authorize replacing a whole subtree.
+        const structured =
+          member.kind === "json-property" &&
+          raw !== undefined &&
+          (raw.startsWith("{") || raw.startsWith("["));
+        if (inspection) {
+          inspection.conflicts.push(conflict);
+          inspection.questions?.push({
+            id,
+            conflict,
+            local: structured ? "(object or array)" : raw,
+            missingParent: target.missingParent,
+            incoming:
+              disagreement || structured || target.missingParent
+                ? undefined
+                : incomingContent(member),
+          });
+          return [];
+        }
+        const choice = remaining?.get(id);
+        if (!choice && remaining?.size)
+          throw new ValidationError({
+            message: "Shared document changed during review. Restart the update.",
+          });
+        if (
+          choice &&
+          !disagreement &&
+          !((structured || target.missingParent) && choice === "registry")
+        ) {
+          remaining!.delete(id);
+          decision = resolveMember(member, raw, choice);
+        }
       }
       if (decision instanceof ValidationError) throw decision;
       ownership.set(key(member), decision.managed);
@@ -139,8 +196,9 @@ function editDocument(
   return { changes, content: editor.render() };
 }
 
-const scanDocuments = (cwd: string, index: ResourceIndex, inspection?: Inspection) =>
+const scanDocuments = (cwd: string, index: ResourceIndex, review: Review = {}) =>
   Effect.gen(function* () {
+    const { inspection } = review;
     const groups = yield* Effect.try({
       try: () => {
         const groups = new Map<string, Group>();
@@ -160,7 +218,7 @@ const scanDocuments = (cwd: string, index: ResourceIndex, inspection?: Inspectio
     });
     const documents: DocumentPlan[] = [];
     const ownership = new Map<string, boolean>();
-    if (!groups.size) return { ownership, documents };
+    if (!groups.size && !review.remaining?.size) return { ownership, documents };
     const fs = yield* FileSystemPort;
     const { root, destinations } = yield* resolveTargets(
       cwd,
@@ -179,12 +237,13 @@ const scanDocuments = (cwd: string, index: ResourceIndex, inspection?: Inspectio
       const plan = yield* Effect.try({
         try: () => {
           const text = decodeUtf8(bytes);
-          const { changes, content } = editDocument(group, relative, text, ownership, inspection);
+          const hash = computeHash(bytes);
+          const { changes, content } = editDocument(group, relative, text, ownership, hash, review);
           return {
             resource: group.resource,
             id: path.resolve(cwd, relative),
             path: relative,
-            before: { resolved, hash: computeHash(bytes) },
+            before: { resolved, hash },
             changes,
             ...(content !== text && { content }),
           };
@@ -202,16 +261,30 @@ const scanDocuments = (cwd: string, index: ResourceIndex, inspection?: Inspectio
       });
       documents.push(plan);
     }
+    if (review.remaining?.size)
+      return yield* new ValidationError({
+        message: "Shared document changed during review. Restart the update.",
+      });
     return { ownership, documents };
   });
 
 // Inspection can continue after a blocked member. Its partial edits and
 // ownership decisions never leave this module or enter an execution plan.
-export const planDocuments = (cwd: string, index: ResourceIndex) => scanDocuments(cwd, index);
+export const planDocuments = (cwd: string, index: ResourceIndex, answers?: DocumentAnswers) =>
+  Effect.suspend(() => scanDocuments(cwd, index, { remaining: answers && new Map(answers) }));
+
+export const documentQuestions = (cwd: string, index: ResourceIndex) =>
+  Effect.gen(function* () {
+    const questions: DocumentQuestion[] = [];
+    yield* scanDocuments(cwd, index, {
+      inspection: { conflicts: [], disagreements: new Set(), questions },
+    });
+    return questions;
+  });
 
 export const reviewDocuments = (cwd: string, index: ResourceIndex) =>
   Effect.gen(function* () {
     const conflicts: DocumentConflict[] = [];
-    yield* scanDocuments(cwd, index, { conflicts, disagreements: new Set() });
+    yield* scanDocuments(cwd, index, { inspection: { conflicts, disagreements: new Set() } });
     return conflicts;
   });

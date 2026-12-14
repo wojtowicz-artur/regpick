@@ -21,6 +21,16 @@ export function describeDependency(issue: DependencyIssue) {
   if (issue.declared !== undefined) lines.push(`  Project: ${issue.declared}`);
   for (const { component, version, source } of issue.requirements)
     lines.push(`  ${component}: ${version ?? "*"}${source ? ` (${source})` : ""}`);
+  lines.push(
+    {
+      incompatible:
+        "  Review the ranges in package.json and each component. Choose compatible releases or omit the affected components.",
+      ambiguous:
+        "  Align the package specifications across components or select compatible releases.",
+      unverified:
+        "  Check the existing declaration with your package manager before relying on it.",
+    }[issue.reason],
+  );
   return lines.join("\n");
 }
 

@@ -393,7 +393,11 @@ Space and confirm the selection with Enter. Compare the selected diffs,
 keep local edits or accept the incoming versions. Replacing local changes
 requires confirmation. An empty selection returns to individual review.
 Abort cancels all decisions for the update before any files are written.
-CSS, JSON and package conflicts still require separate reconciliation.
+In the guided `regpick update` flow, review each conflicting CSS variable
+or JSON property after file decisions. Keep the local value unmanaged,
+accept the registry value or skip a component and its dependents.
+Owners must agree on one requirement. Incompatible package ranges still
+block writes. Review the listed components and ranges before retrying.
 
 ## Check conflicts in CI (since 0.53.0)
 

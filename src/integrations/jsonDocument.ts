@@ -44,6 +44,7 @@ export function jsonDocument(path: string, input: string) {
     const local = node && { raw: text.slice(node.offset, end(node)), value: node.value as unknown };
     return {
       local,
+      missingParent: parent?.type !== "object",
       remove() {
         if (!node || !parent)
           throw new ValidationError({ message: `Missing JSON property at ${path} ${pointer}.` });
