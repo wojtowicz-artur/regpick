@@ -77,8 +77,10 @@ assert.equal(pkg.author, 'AKARI Works (https://akariworks.dev/)')
 readme('README.md', [
   raw + 'assets/regpick-banner.svg', home, home + 'playground/', home + 'getting-started/',
   home + 'changelog/', site + 'ai/#regpick-update', 'https://www.npmjs.com/package/regpick',
+  github + '/blob/main/website/CLI.md', github + '/blob/main/website/DEVELOPMENT.md',
 ])
-
+readme('website/CLI.md', ['../README.md#quick-start', 'DEVELOPMENT.md'])
+readme('website/DEVELOPMENT.md', ['../README.md', 'CLI.md'])
 
 // Only request first-party pages, once per URL. PR checks never use the network.
 if (process.argv.includes('--live')) {
