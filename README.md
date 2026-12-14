@@ -16,13 +16,27 @@ configuration file.
 ## Quick Start
 
 Use Node.js 22.13.0 or newer. Install the latest stable version in your project
-and check that the CLI reports 0.58.0 or newer for the guided commands below.
+and check that the CLI reports 0.61.0 or newer for the guided commands below.
 
 ```bash
 npm install --save-dev --save-exact regpick@latest
 npx regpick --version
-npx regpick help start
+npx regpick demo
 ```
+
+The demo runs offline in a temporary directory after installation. It edits a
+local greeting, merges a punctuation change, shows a conflict and checks that
+removal preserves your edit. It cleans up the temporary project on completion.
+
+Run `npx regpick` in a terminal to choose a task, or `npx regpick add` to
+choose a registry. Preview is the first choice. For future merges, select
+the installation with private originals. An explicit `add` still needs
+`--save-base` or `--portable` to request originals. For shadcn, set up
+`components.json` in your app first. Regpick's optional `init` creates
+its own configuration.
+
+Outside an interactive terminal or with `CI=true`, use `npx regpick help start`
+and explicit commands. Scripts can keep their existing arguments and JSON output.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)

@@ -104,11 +104,12 @@ const previewCommands = new Set(["add", "track", "update", "remove"]);
 export function helpCommand(args: string[]) {
   const [name, topic] = parseOptions(args).positionals;
   if (name === "help") {
-    if (topic === "start" || topic === "preview" || isCommand(topic)) return topic;
+    if (topic === "demo" || topic === "start" || topic === "preview" || isCommand(topic))
+      return topic;
     return undefined;
   }
   if (name === "preview") return previewCommands.has(topic) && isCommand(topic) ? topic : "preview";
-  return isCommand(name) ? name : undefined;
+  return name === "demo" || isCommand(name) ? name : undefined;
 }
 
 export function parseCliArgs(args: string[], interactive = true): CommandIntent | null {
@@ -132,6 +133,8 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
   }
   const [command, source, ...rest] = positionals;
   if (!command || values.help) return null;
+  if (command === "demo")
+    throw new ValidationError({ message: "Run regpick demo without options or arguments." });
   if (!isCommand(command))
     throw new ValidationError({
       message: `Unknown command: ${command}. Run regpick --help for usage.`,

@@ -6,7 +6,7 @@ import {
   type RegpickConfig,
 } from "@/domain/configModel.js";
 import { configSources } from "./sources.js";
-import { Effect, Schema as S } from "effect";
+import { Context, Effect, Schema as S } from "effect";
 import fs from "node:fs/promises";
 import { readProjectModule } from "./module.js";
 import path from "node:path";
@@ -33,10 +33,16 @@ const configFiles = {
   ...configSources,
 };
 
+// Scope isolated runs to built-in defaults even if TMPDIR is inside another project.
+export const defaultsOnly = Context.Reference<boolean>("regpick/config/defaultsOnly", {
+  defaultValue: () => false,
+});
+
 export function readConfig(
   cwd: string,
 ): Effect.Effect<{ config: RegpickConfig; configPath: string | null }, AppError> {
   return Effect.gen(function* () {
+    if (yield* defaultsOnly) return { config: DEFAULT_CONFIG, configPath: null };
     const { config: loadedConfig, sources } = yield* Effect.tryPromise({
       try: async () => {
         const { loadConfig } = await import("unconfig");

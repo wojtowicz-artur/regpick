@@ -1,0 +1,63 @@
+import { Effect } from "effect";
+import { expect, it } from "vitest";
+import { PromptPort } from "../../prompt/port.js";
+import { nonInteractive } from "../../prompt/nonInteractive.js";
+import { needsMenu, start } from "../start.js";
+import { parseCliArgs } from "../parser.js";
+
+function choose(inputs: string[], files: string[] = []) {
+  const next = () => Effect.succeed(inputs.shift()!);
+  return Effect.runPromise(
+    start(false, (file) => files.includes(file)).pipe(
+      Effect.provideService(PromptPort, {
+        ...nonInteractive,
+        interactive: true,
+        select: next,
+        text: next,
+      }),
+    ),
+  );
+}
+
+it("only starts for bare interactive commands outside CI", () => {
+  for (const args of [[], ["add"]]) {
+    expect(needsMenu(args, true, undefined)).toBe(true);
+    expect(needsMenu(args, false, undefined)).toBe(false);
+    expect(needsMenu(args, true, "true")).toBe(false);
+  }
+  for (const arg of ["--json", "--help", "./registry.json", "--yes"])
+    expect(needsMenu(["add", arg], true, undefined)).toBe(false);
+});
+
+it("keeps registry input separate from approval flags", async () => {
+  const args = await choose(["add", "local", "--yes", "preview"]);
+  expect(parseCliArgs(args)).toMatchObject({
+    command: "add",
+    source: "--yes",
+    flags: { dryRun: true, yes: undefined },
+  });
+});
+
+it("explains missing shadcn setup before requesting a component", async () => {
+  expect(await choose(["add", "shadcn"])).toEqual(["help", "start"]);
+  expect(await choose(["add", "shadcn", "button", "save"], ["components.json"])).toEqual([
+    "add",
+    "--save-base",
+    "--",
+    "@shadcn/button",
+  ]);
+});
+
+it("keeps tracking and updates read only", async () => {
+  for (const args of [
+    await choose(["track", "catalog", "button card"], ["registry.json"]),
+    await choose(["update"], ["regpick.lock.json"]),
+  ])
+    expect(parseCliArgs(args)?.flags).toMatchObject({ dryRun: true });
+});
+
+it("cancels without dispatching a command", async () => {
+  await expect(
+    Effect.runPromise(start(false).pipe(Effect.provideService(PromptPort, nonInteractive))),
+  ).rejects.toThrow();
+});

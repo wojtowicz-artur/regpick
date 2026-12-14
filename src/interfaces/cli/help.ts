@@ -46,7 +46,7 @@ To apply a reviewed plan, repeat the selection and options with --expect-plan <i
   ],
   add: [
     ["add @namespace/item [@namespace/item...]", "add <registry-name-or-url> [components...]"],
-    "Install source files and dependencies. Preview with regpick add @shadcn/button --diff",
+    "Run regpick add interactively to choose a source. With components.json, preview with regpick add @shadcn/button --diff",
   ],
   remove: [
     ["remove <component> [components...] [--registry <source>] [--dry-run]"],
@@ -149,10 +149,18 @@ const groups: Record<string, Partial<Record<Command, string>>> = {
 
 export function cliUsage(args: string[]) {
   const command = helpCommand(args);
+  if (command === "demo")
+    return "Usage: regpick demo\nTry an offline install, merge, conflict and removal in a temporary project. No options required.";
   if (command === "start")
     return `Getting started with Regpick
 
-Choose a starting point. These examples leave project files unchanged.
+Choose a starting point. Preview commands leave project files unchanged.
+
+First time here?
+  regpick demo                     Try a temporary offline project
+  regpick                          Open the interactive menu
+  regpick add                      Choose a source and preview or install
+  Regpick init is optional. For @shadcn, set up components.json with shadcn first.
 
 New component from a local registry
   regpick list ./registry.json
@@ -191,7 +199,9 @@ Preview flags such as --diff still prevent writes when you omit preview.`;
       "",
       "Start here",
       "  regpick help start                Choose a workflow",
-      "  regpick preview add @shadcn/button --diff",
+      "  regpick demo                      Try an offline example",
+      "  regpick                           Interactive menu in a terminal",
+      "  regpick add                       Choose a registry interactively",
       "  regpick preview update --merge --json",
       ...Object.entries(groups).flatMap(([title, entries]) => [
         "",

@@ -9,7 +9,8 @@ import { cliUsage } from "@/interfaces/cli/help.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { writeJson, writeJsonError } from "@/interfaces/cli/output.js";
 import { schemaVersion } from "@/interfaces/result.js";
-import { hasInteractiveTerminal } from "@/interfaces/prompt/clack.js";
+import { start, needsMenu } from "@/interfaces/cli/start.js";
+import { createClackPromptLive, hasInteractiveTerminal } from "@/interfaces/prompt/clack.js";
 import { terminalText } from "@/interfaces/terminal.js";
 
 const args = process.argv.slice(2);
@@ -49,9 +50,17 @@ function run() {
       else console.log(version);
       return;
     }
-    const intent = parseCliArgs(args, hasInteractiveTerminal());
+    const interactive = hasInteractiveTerminal();
+    const selected = needsMenu(args, interactive, process.env.CI)
+      ? yield* start(args.length > 0).pipe(Effect.provide(createClackPromptLive()))
+      : args;
+    if (selected.length === 1 && selected[0] === "demo") {
+      const { demo } = yield* Effect.promise(() => import("./demo.js"));
+      return yield* demo(abortController.signal);
+    }
+    const intent = parseCliArgs(selected, interactive);
     if (!intent) {
-      const usage = cliUsage(args);
+      const usage = cliUsage(selected);
       if (json) writeJson({ schemaVersion, status: "help", usage });
       else console.log(usage);
       return;
@@ -68,6 +77,14 @@ function handleAppError(error: AppError, write: (message: string) => void): void
   }
 
   let msg = `[${error._tag || "Error"}] ${error.message}`;
+
+  if (error.message.startsWith("Unknown components:"))
+    msg += "\nRun regpick list <registry> to check names or regpick add to choose interactively.";
+  if (error.message.includes("requires components.json"))
+    msg +=
+      "\nSet up shadcn first (npx shadcn@latest init). Regpick init only configures Regpick. Try regpick demo without shadcn.";
+  if (error.message.startsWith("Specify a registry for list"))
+    msg += "\nTry regpick list ./registry.json or run regpick demo for an offline example.";
 
   if (error.cause) {
     if (error.cause instanceof Error) {

@@ -56,4 +56,25 @@ describe("argument validation before side effects", () => {
     );
     expect(await readdir(cwd)).toEqual([]);
   });
+
+  it("runs a real demo without loading or modifying the caller project", async () => {
+    await writeFile(path.join(cwd, "regpick.config.mjs"), 'throw new Error("config loaded")');
+    const before = await readdir(cwd);
+    const { stdout } = await execa(process.execPath, [cli, "demo"], {
+      cwd,
+      env: { TMPDIR: cwd, TMP: cwd, TEMP: cwd, REGPICK_CACHE_DIR: cwd },
+    });
+    expect(stdout).toContain("Merged src/greeting.ts");
+    expect(stdout).toContain("overlapping edits");
+    expect(stdout).toContain("keep_modified");
+    expect(stdout).toContain("Demo cleaned up");
+    expect(await readdir(cwd)).toEqual(before);
+  });
+
+  it("keeps piped help and demo help free of side effects", async () => {
+    expect((await run()).stdout).toContain("regpick demo");
+    expect((await run("demo", "--help")).stdout).toEqual((await run("help", "demo")).stdout);
+    await expect(run("demo", "--yes")).rejects.toThrow();
+    expect(await readdir(cwd)).toEqual([]);
+  });
 });

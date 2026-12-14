@@ -5,7 +5,7 @@ import { showDocumentChanges } from "./output.js";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { AddFlags, DependencyPlan } from "@/domain/models/index.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { countLabel } from "@/interfaces/terminal.js";
+import { countLabel, terminalLabel } from "@/interfaces/terminal.js";
 import { preparePackages } from "@/project/packages.js";
 import type { Installation } from "@/workflows/changes.js";
 import { describeDependency } from "@/workflows/dependencies.js";
@@ -104,6 +104,29 @@ export const applyInstallation = (
       !!flags.saveBase,
       approvePackages,
     );
+    if (command === "add" && prompt.interactive && !flags.yes) {
+      const written = executionPlan.targets.filter(
+        (target) => target.resource === "file" && target.kind === "write",
+      );
+      yield* prompt.success(
+        `Processed ${countLabel(changes.length, "component")}. Wrote ${countLabel(written.length, "source file")}.`,
+      );
+      for (const file of written) yield* prompt.info(terminalLabel(file.path));
+      if (written.length && flags.saveBase)
+        yield* prompt.info(
+          flags.portable
+            ? "Portable originals requested in .regpick/bases."
+            : "Private originals requested for future merges.",
+        );
+      yield* prompt.info(
+        "Check tracked files with regpick status and originals with regpick doctor --bases.",
+      );
+      if (written.length && !flags.saveBase)
+        yield* prompt.info(
+          "Before editing, preview regpick update --save-base --diff to prepare for future merges.",
+        );
+      else yield* prompt.info("Review future changes with regpick preview update --merge --diff.");
+    }
     if (command === "update") {
       for (const change of changes)
         for (const file of change.files)
