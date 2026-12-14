@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.49.0](https://github.com/akariworks-dev/regpick/compare/v0.48.0...v0.49.0) (2026-12-14)
+
+### Features
+
+* **review:** assess candidate readiness across applications ([9b034aa](https://github.com/akariworks-dev/regpick/commit/9b034aae45897334dd466b7435e59d34f75ac7dd))
+
+### Documentation
+
+* link Regpick 0.48.0 and mirror the verified npm archive ([0ab9952](https://github.com/akariworks-dev/regpick/commit/0ab9952dbddbfaab5fa0ec931d2c34538214f818))
+* prepare the 0.49.0 candidate readiness guide ([7d2f327](https://github.com/akariworks-dev/regpick/commit/7d2f3275fb4b118c61e6da89d2ddd32ec98feffb))
+
 ## [0.48.0](https://github.com/akariworks-dev/regpick/compare/v0.47.0...v0.48.0) (2026-12-13)
 
 ### Features
