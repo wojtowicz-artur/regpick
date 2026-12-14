@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.67.0](https://github.com/akariworks-dev/regpick/compare/v0.66.0...v0.67.0) (2026-12-14)
+
+### Features
+
+* **cli:** create registry and plugin projects with tested starter templates ([cf7608c](https://github.com/akariworks-dev/regpick/commit/cf7608c823306179fbcf90b5efe77eb75d1c16d0))
+
+### Documentation
+
+* demonstrate settings and registry aliases with Regpick 0.66.0 ([9f72ba7](https://github.com/akariworks-dev/regpick/commit/9f72ba7d15fe01b71aa9acd13568f7c18006c523))
+
 ## [0.66.0](https://github.com/akariworks-dev/regpick/compare/v0.65.0...v0.66.0) (2026-12-14)
 
 ### Features
