@@ -47,16 +47,34 @@ async function testArchive(root) {
   const cli = join(cwd, "node_modules/regpick/bin/regpick.js");
   const run = async (...args) =>
     (
-      await exec(process.execPath, [cli, ...args, ...(args[0] === "remove" ? [] : ["--offline"])], {
-        cwd,
-        timeout: 30000,
-        env: { ...process.env, REGPICK_CACHE_DIR: join(root, "cache"), CI: "1" },
-      })
+      await exec(
+        process.execPath,
+        [
+          cli,
+          ...args,
+          ...(["remove", "registry", "config"].includes(args[0]) ? [] : ["--offline"]),
+        ],
+        {
+          cwd,
+          timeout: 30000,
+          env: { ...process.env, REGPICK_CACHE_DIR: join(root, "cache"), CI: "1" },
+        },
+      )
     ).stdout;
   const download = (name) => copyFile(join(dist, name), join(cwd, "demo.json"));
   const button = join(cwd, "src/components/ui/button.tsx");
   await download("demo.json");
-  await run("add", "./demo.json", "button", "--save-base", "--yes");
+  await run("registry", "add", "ui", "./demo.json", "--dry-run");
+  assert.ok(!(await readdir(cwd)).includes("regpick.config.json"));
+  await run("registry", "add", "ui", "./demo.json", "--yes");
+  assert.match(await run("registry", "list"), /ui.*demo\.json/);
+  assert.match(await run("list", "ui"), /button/);
+  await run("config", "set", "install.overwritePolicy", "skip", "--yes");
+  assert.match(await run("config", "get", "install.overwritePolicy"), /"skip"/);
+  await run("config", "unset", "install.overwritePolicy", "--yes");
+  await run("add", "ui", "button", "--save-base", "--yes");
+  await run("registry", "remove", "ui", "--yes");
+  console.log("Verified settings, alias preview, installation and alias removal.");
   const source = await readFile(button, "utf8");
   assert.match(source, /px-3 py-2/);
   assert.match(source, /minHeight: 40/);
