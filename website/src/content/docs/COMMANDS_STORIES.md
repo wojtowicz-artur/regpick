@@ -132,6 +132,7 @@ When both copies changed, choose what happens before Regpick writes any files or
 | Show diff | Compare your current file with the incoming content after transforms, then return to the menu. |
 | Keep local changes | Preserve your edits or deletion. For tracked files, the new registry hash becomes the baseline for future updates. |
 | Accept registry version | Replace or restore this file only. |
+| Review several files (0.54 preview) | Select unresolved paths across components. Inspect their diffs together and keep or replace the selection. Replacing local edits requires confirmation. Return to individual review with an empty selection. |
 | Skip component | Leave its installed version untouched. Skip updates that require it and drop dependencies no longer needed by the selection. |
 | Abort | Cancel the entire update, including choices already made. |
 
