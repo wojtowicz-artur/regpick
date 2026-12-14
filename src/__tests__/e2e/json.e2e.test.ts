@@ -270,3 +270,32 @@ it("shows only the selected command's flags and safe follow-up previews", async 
   expect(doctor.usage).not.toContain("--portable");
   expect(doctor.usage).toContain("package declarations");
 });
+
+it("opens the starter guide without loading project configuration or recovering writes", async () => {
+  await write("regpick.mjs", 'throw new Error("unexpected config access")');
+  await write(JOURNAL_NAME, "pending");
+  expect(await json(["help", "start"])).toMatchObject({
+    status: "help",
+    usage: expect.stringContaining("preview track"),
+  });
+  expect(await read(JOURNAL_NAME)).toBe("pending");
+});
+
+it("keeps preview results and project files identical to dry runs even with --yes", async () => {
+  const compare = async (...args: string[]) => {
+    expect(await json(["preview", ...args, "--yes"])).toEqual(
+      await json(["--dry-run", ...args, "--yes"]),
+    );
+  };
+  await compare("add", "registry.json", "button");
+  expect(await readdir(cwd)).toEqual(["registry.json"]);
+  await install();
+  const lock = await read(LOCKFILE_NAME);
+  const original = await read("button.ts");
+  await compare("track", "registry.json", "button");
+  await manifest("2.0.0");
+  await compare("update");
+  await compare("remove", "button");
+  expect(await read(LOCKFILE_NAME)).toEqual(lock);
+  expect(await read("button.ts")).toEqual(original);
+});

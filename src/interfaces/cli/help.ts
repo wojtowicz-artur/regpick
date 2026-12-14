@@ -149,9 +149,50 @@ const groups: Record<string, Partial<Record<Command, string>>> = {
 
 export function cliUsage(args: string[]) {
   const command = helpCommand(args);
+  if (command === "start")
+    return `Getting started with Regpick
+
+Choose a starting point. These examples leave project files unchanged.
+
+New component from a local registry
+  regpick list ./registry.json
+  regpick preview add ./registry.json button --diff
+  Replace button with a name from the list. Configuration is optional.
+
+Existing shadcn component
+  regpick preview track @shadcn/button
+  If you edited the file, see regpick help track for --from.
+
+Already tracking components
+  regpick status
+  regpick preview update --merge --diff
+  regpick conflicts update --merge
+
+Publishing a registry
+  regpick validate ./registry.json
+
+After review, use regpick help <command> for write options.
+For example, regpick add ./registry.json button --save-base installs
+the component and saves the original for future merges.`;
+  if (command === "preview")
+    return `Usage: regpick preview <add|track|update|remove> [arguments] [options]
+
+Preview a change without applying it. Equivalent to adding --dry-run.
+  regpick preview add @shadcn/button --diff
+  regpick preview track @shadcn/button
+  regpick preview update --merge --json
+  regpick preview remove button
+
+Use regpick help <command> for supported options.
+Preview flags such as --diff still prevent writes when you omit preview.`;
   if (!command)
     return [
       "Usage: regpick <command> [options]",
+      "",
+      "Start here",
+      "  regpick help start                Choose a workflow",
+      "  regpick preview add @shadcn/button --diff",
+      "  regpick preview update --merge --json",
       ...Object.entries(groups).flatMap(([title, entries]) => [
         "",
         title,
@@ -160,10 +201,7 @@ export function cliUsage(args: string[]) {
         ),
       ]),
       "",
-      "Try a preview",
-      "  regpick add @shadcn/button --diff",
-      "  regpick update --explain",
-      "  regpick update --check --json",
+      "Run regpick help preview for all four preview commands.",
       "",
       "Use --cwd=<path> to select a project and --version to check the CLI.",
       "Run regpick <command> --help for examples and supported options.",

@@ -15,23 +15,14 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.52.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.52.0)
-in your project. Check the installed version before using the examples.
+Use Node.js 22.13.0 or newer. Install the latest stable version in your project
+and check that the CLI reports 0.58.0 or newer for the guided commands below.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.52.0
-npm ls regpick --depth=0
+npm install --save-dev --save-exact regpick@latest
+npx regpick --version
+npx regpick help start
 ```
-
-If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.52.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.52.0.tgz.sha256).
-
-```bash
-npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.52.0.tgz
-```
-
-Confirm that `npx regpick --version` prints `0.52.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
@@ -41,7 +32,7 @@ Point Regpick at a local catalog or a registry URL.
 
 ```bash
 npx regpick list ./catalog
-npx regpick add ./catalog button --dry-run
+npx regpick preview add ./catalog button --diff
 npx regpick add ./catalog button --save-base
 ```
 
@@ -49,6 +40,23 @@ Replace `button` with a name from your registry. Run `npx regpick init` if
 you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
+
+## What's new in 0.58.0
+
+Use `regpick help start` to choose a workflow or `regpick help update` for
+command-specific examples. Help works before you configure a project.
+
+```bash
+npx regpick preview add @shadcn/button
+npx regpick preview track @shadcn/button
+npx regpick preview update --merge --diff
+npx regpick preview remove button
+```
+
+Choose the command that fits your project. The `preview` prefix is equivalent
+to `--dry-run` and keeps the original command's JSON output and exit codes.
+Existing scripts can keep using the flag. To apply a change after review,
+omit both the prefix and any preview flags such as `--diff`.
 
 ## What's new in 0.56.0
 

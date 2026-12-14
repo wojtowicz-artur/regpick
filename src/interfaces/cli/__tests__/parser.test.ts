@@ -224,3 +224,38 @@ describe("CLI arguments", () => {
     expect(() => parseCliArgs(args)).toThrow(ValidationError);
   });
 });
+
+describe("guided CLI", () => {
+  it.each([
+    ["add", "registry.json", "button", "--diff"],
+    ["track", "@shadcn/button", "--from", "HEAD"],
+    ["update", "--merge", "--exclude", "card"],
+    ["remove", "--", "--preview"],
+  ])("normalizes preview %s to the existing dry run", (...args) => {
+    const global = ["--json", "--cwd", "nested"];
+    expect(parseCliArgs([...global, "preview", ...args], false)).toEqual(
+      parseCliArgs([...global, "--dry-run", ...args], false),
+    );
+  });
+
+  it.each(["init", "pack", "cache", "preview", "status"])("rejects preview %s", (command) => {
+    expect(() => parseCliArgs(["preview", command, "--yes"])).toThrow(/preview with/);
+  });
+
+  it("keeps plan approval separate from preview", () => {
+    expect(() =>
+      parseCliArgs(["preview", "update", "--expect-plan", "a".repeat(64), "--yes"]),
+    ).toThrow(/without preview/);
+  });
+
+  it("keeps command help identical across forms", () => {
+    for (const command of Object.keys(supportedOptions)) {
+      expect(parseCliArgs(["help", command])).toBeNull();
+      expect(cliUsage(["help", command])).toEqual(cliUsage([command, "--help"]));
+    }
+    expect(cliUsage(["preview", "update", "--help"])).toEqual(cliUsage(["help", "update"]));
+    expect(cliUsage(["preview"])).toEqual(cliUsage(["help", "preview"]));
+    expect(() => parseCliArgs(["help", "missing"])).toThrow(/help start/);
+    expect(() => parseCliArgs(["help", "add", "button"])).toThrow(/help start/);
+  });
+});

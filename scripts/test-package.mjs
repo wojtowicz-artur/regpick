@@ -424,7 +424,7 @@ async function installPackage() {
   `,
   );
   await testExports(consumer, pkg);
-  assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick add/);
+  assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick help start/);
   console.log(`Verified installed package ${pkg.name}@${pkg.version} and public TypeScript API.`);
 }
 

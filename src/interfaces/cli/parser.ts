@@ -99,13 +99,37 @@ function isCommand(value: string): value is CommandIntent["command"] {
   return Object.hasOwn(supportedOptions, value);
 }
 
+const previewCommands = new Set(["add", "track", "update", "remove"]);
+
 export function helpCommand(args: string[]) {
-  const [name] = parseOptions(args).positionals;
+  const [name, topic] = parseOptions(args).positionals;
+  if (name === "help") {
+    if (topic === "start" || topic === "preview" || isCommand(topic)) return topic;
+    return undefined;
+  }
+  if (name === "preview") return previewCommands.has(topic) && isCommand(topic) ? topic : "preview";
   return isCommand(name) ? name : undefined;
 }
 
 export function parseCliArgs(args: string[], interactive = true): CommandIntent | null {
   const { values, positionals } = parseOptions(args);
+  if (positionals[0] === "help") {
+    if (positionals.length > 2 || (positionals.length === 2 && !helpCommand(args)))
+      throw new ValidationError({
+        message:
+          "Use regpick help start or regpick help <command>. Run regpick --help for the list.",
+      });
+    return null;
+  }
+  if (positionals[0] === "preview") {
+    if (positionals.length === 1 || values.help) return null;
+    positionals.shift();
+    if (!previewCommands.has(positionals[0]))
+      throw new ValidationError({
+        message: "Use regpick preview with add, track, update or remove.",
+      });
+    values["dry-run"] = true;
+  }
   const [command, source, ...rest] = positionals;
   if (!command || values.help) return null;
   if (!isCommand(command))
