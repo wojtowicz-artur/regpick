@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import path from "node:path";
 import { ownershipConflict, resourcePaths } from "@/engine/ownership.js";
 import type { ResourceIndex } from "@/domain/resources.js";
@@ -10,6 +10,18 @@ import { isStatePath, type FileBackup } from "@/domain/models/state.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import type { CheckedWrite, Write } from "@/domain/models/plan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
+
+// Bound speculative reads and consume results in input order. A later I/O
+// failure must not mask an earlier policy error or change the approval digest.
+const batchSize = 8;
+function* batches<T>(items: readonly T[]) {
+  for (let start = 0; start < items.length; start += batchSize)
+    yield items.slice(start, start + batchSize);
+}
+
+function readBatch<T, A, E>(items: readonly T[], read: (item: T) => Effect.Effect<A, E>) {
+  return Effect.forEach(items, (item) => Effect.result(read(item)), { concurrency: batchSize });
+}
 
 // Validate the entire batch before opening the journal or creating directories.
 export const inspectInstallTargets = (
@@ -36,34 +48,41 @@ export const resolveTargets = <R>(
     const { resolved: root } = yield* fs.inspectPath(cwd);
     const paths = new Set<string>();
     const destinations = [];
-    for (const id of targets) {
-      const absolute = path.resolve(cwd, id);
-      const { resolved, exists, regular } = yield* fs.inspectPath(absolute);
-      const inside = isProjectFile(cwd, absolute) && isProjectFile(root, resolved);
-      if (!inside && !(yield* allowOutside)) {
-        return yield* new ValidationError({
-          message: `Refusing to access a path outside project: ${absolute}`,
-        });
+    for (const batch of batches(targets)) {
+      const results = yield* readBatch(batch, (id) => fs.inspectPath(path.resolve(cwd, id)));
+      for (const [index, id] of batch.entries()) {
+        const result = results[index];
+        if (Result.isFailure(result)) return yield* result.failure;
+        const absolute = path.resolve(cwd, id);
+        const { resolved, exists, regular } = result.success;
+        const inside = isProjectFile(cwd, absolute) && isProjectFile(root, resolved);
+        if (!inside && !(yield* allowOutside)) {
+          return yield* new ValidationError({
+            message: `Refusing to access a path outside project: ${absolute}`,
+          });
+        }
+        const relative = path.relative(cwd, absolute);
+        const physical = path.relative(root, resolved);
+        if (isGitMetadata(relative) || isGitMetadata(physical))
+          return yield* new ValidationError({
+            message: `Protected Git metadata path: ${absolute}`,
+          });
+        if (isStatePath(relative) || isStatePath(physical)) {
+          return yield* new ValidationError({
+            message: "Cannot install files over regpick state files.",
+          });
+        }
+        if (exists && !regular) {
+          return yield* new ValidationError({ message: `Expected a regular file: ${absolute}` });
+        }
+        if (paths.has(resolved)) {
+          return yield* new ValidationError({
+            message: `Multiple registry files target the same path: ${absolute}. Check resolve.targets and file targets.`,
+          });
+        }
+        paths.add(resolved);
+        destinations.push({ id, resolved, exists, inside });
       }
-      const relative = path.relative(cwd, absolute);
-      const physical = path.relative(root, resolved);
-      if (isGitMetadata(relative) || isGitMetadata(physical))
-        return yield* new ValidationError({ message: `Protected Git metadata path: ${absolute}` });
-      if (isStatePath(relative) || isStatePath(physical)) {
-        return yield* new ValidationError({
-          message: "Cannot install files over regpick state files.",
-        });
-      }
-      if (exists && !regular) {
-        return yield* new ValidationError({ message: `Expected a regular file: ${absolute}` });
-      }
-      if (paths.has(resolved)) {
-        return yield* new ValidationError({
-          message: `Multiple registry files target the same path: ${absolute}. Check resolve.targets and file targets.`,
-        });
-      }
-      paths.add(resolved);
-      destinations.push({ id, resolved, exists, inside });
     }
     for (const file of paths) {
       let parent = path.dirname(file);
@@ -93,24 +112,33 @@ export const inspectTargets = <R>(
     const snapshots = new Map<string, Snapshot>();
     let hasExternalFiles = false;
     const { root, destinations } = yield* resolveTargets(cwd, targets, allowOutside);
-    for (const { id, resolved, exists, inside } of destinations) {
-      const hash = exists ? computeHash(yield* fs.readFile(resolved)) : null;
-      snapshots.set(id, { resolved, hash });
-      const write = byId.get(id);
-      if (!write) continue;
-      checked.push({ id: resolved, content: write.content, expectedHash: hash });
-      // Only new files inside the project are eligible for automatic removal.
-      if (!inside) hasExternalFiles = true;
-      else if (hash === null)
-        plannedHashes[path.resolve(cwd, path.relative(root, resolved))] = computeHash(
-          write.content,
-        );
-      else
-        backups.push({
-          path: path.relative(root, resolved),
-          before: hash,
-          after: computeHash(write.content),
-        });
+    for (const batch of batches(destinations)) {
+      const hashes = yield* readBatch(batch, ({ exists, resolved }) =>
+        exists
+          ? Effect.map(fs.readFile(resolved), (content) => computeHash(content))
+          : Effect.succeed(null),
+      );
+      for (const [index, { id, resolved, inside }] of batch.entries()) {
+        const result = hashes[index];
+        if (Result.isFailure(result)) return yield* result.failure;
+        const hash = result.success;
+        snapshots.set(id, { resolved, hash });
+        const write = byId.get(id);
+        if (!write) continue;
+        checked.push({ id: resolved, content: write.content, expectedHash: hash });
+        // Only new files inside the project are eligible for automatic removal.
+        if (!inside) hasExternalFiles = true;
+        else if (hash === null)
+          plannedHashes[path.resolve(cwd, path.relative(root, resolved))] = computeHash(
+            write.content,
+          );
+        else
+          backups.push({
+            path: path.relative(root, resolved),
+            before: hash,
+            after: computeHash(write.content),
+          });
+      }
     }
     return { backups, snapshots, checked, plannedHashes, hasExternalFiles };
   });
@@ -121,9 +149,14 @@ export const checkOwnership = (cwd: string, resources: ResourceIndex) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const locations = new Map<string, string>();
-    for (const relative of resourcePaths(resources)) {
-      const { resolved } = yield* fs.inspectPath(path.resolve(cwd, relative));
-      locations.set(relative, resolved);
+    for (const batch of batches([...resourcePaths(resources)])) {
+      const results = yield* readBatch(batch, (relative) =>
+        fs.inspectPath(path.resolve(cwd, relative)),
+      );
+      for (const [index, result] of results.entries()) {
+        if (Result.isFailure(result)) return yield* result.failure;
+        locations.set(batch[index], result.success.resolved);
+      }
     }
     const error = ownershipConflict(resources, locations);
     if (error) return yield* error;
