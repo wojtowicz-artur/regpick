@@ -97,7 +97,17 @@ export type SettingsIntent = {
   | { operation: "add" | "set"; key: string; value: string }
 );
 
+export type PluginTemplate = "source" | "transform" | "resource";
+export type CreateIntent = {
+  command: "create";
+  kind?: "registry" | "plugin";
+  name?: string;
+  plugin?: PluginTemplate;
+  flags: { cwd: string; yes?: boolean; dryRun?: boolean; guided: boolean };
+};
+
 export type CommandIntent =
+  | CreateIntent
   | SettingsIntent
   | {
       command: "conflicts";

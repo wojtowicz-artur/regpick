@@ -30,6 +30,7 @@ const options = {
   "expect-plan": { type: "string" },
   candidate: { type: "string" },
   format: { type: "string" },
+  type: { type: "string" },
   registry: { type: "string" },
   exclude: { type: "string", multiple: true },
   select: { type: "string" },
@@ -67,6 +68,7 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
   ],
   track: ["bases", "portable", "from", ...filePreviews, "json", "yes", "offline", "cache"],
   init: ["yes", "force"],
+  create: ["type", "dry-run", "yes"],
   config: ["dry-run", "yes"],
   registry: ["dry-run", "yes"],
   list: ["cache", "offline", "json"],
@@ -202,6 +204,30 @@ export function parseCliArgs(
       message: `Use ${command} --dry-run with --json to preview changes.`,
     });
   switch (command) {
+    case "create": {
+      const guided = interactive && (!ci || ci === "false") && !yes;
+      const plugin = values.type;
+      if (
+        (source !== undefined && source !== "registry" && source !== "plugin") ||
+        rest.length > 1 ||
+        (rest.length && !rest[0].trim()) ||
+        (plugin !== undefined &&
+          (source !== "plugin" ||
+            (plugin !== "source" && plugin !== "transform" && plugin !== "resource"))) ||
+        (!guided && (!source || !rest.length || (source === "plugin" && !plugin)))
+      )
+        throw new ValidationError({
+          message:
+            "Use regpick create registry <name> or regpick create plugin <name> --type source|transform|resource. Run regpick help create.",
+        });
+      return {
+        command,
+        kind: source,
+        name: rest[0],
+        plugin,
+        flags: { cwd, yes, dryRun: values["dry-run"], guided },
+      };
+    }
     case "config":
     case "registry": {
       const flags = { cwd, yes, dryRun: values["dry-run"] };

@@ -64,6 +64,14 @@ To apply a reviewed plan, repeat the selection and options with --expect-plan <i
     ["doctor [--bases]"],
     "Check files, shared CSS and JSON, merge bases and package declarations. Issues exit 1. Check upstream changes separately with regpick update --check",
   ],
+  create: [
+    ["create", "create registry <name>", "create plugin <name> --type <source|transform|resource>"],
+    `Start a registry or plugin in a new directory. Run regpick create for a guided setup.
+  regpick create registry team-ui --dry-run
+  regpick create plugin team-tokens --type resource --yes
+Use a lowercase name, digits and hyphens, starting with a letter.
+No existing directory is replaced. Run npm install and npm test in the new directory.`,
+  ],
   config: [
     ["config [show]", "config get <key>", "config set <key> <value>", "config unset <key>"],
     `Show effective settings or edit local overrides. Use --dry-run before --yes.
@@ -135,6 +143,7 @@ const options: Record<OptionName, string> = {
   candidate: "--candidate=<file>     Preview a local registry release with --registry",
   "expect-plan": "--expect-plan=<id>     Apply only the reviewed update. Still requires approval.",
   merge: "--merge                Merge independent edits (implies --save-base)",
+  type: "--type=<kind>          Choose a source, transform or resource plugin",
   format: "--format=shadcn        Use a local shadcn document or build directory",
   cache: "--cache                Cache registry responses and revalidate stale entries",
   offline: "--offline              Use local or cached data and skip package installs",
@@ -161,6 +170,7 @@ const conflictOptions: Partial<Record<OptionName, string>> = {
 const groups: Record<string, Partial<Record<Command, string>>> = {
   Project: {
     init: "Create a configuration file",
+    create: "Start a registry or plugin project",
     config: "Inspect settings and edit local overrides",
     registry: "List, add, change or remove registry aliases",
     list: "Browse a registry",
@@ -213,7 +223,8 @@ Already tracking components
   regpick conflicts update --merge
 
 Publishing a registry
-  regpick validate ./registry.json
+  regpick create registry team-ui
+  regpick validate ./team-ui/registry.json
 
 After review, use regpick help <command> for write options.
 For example, regpick add ./registry.json button --save-base installs

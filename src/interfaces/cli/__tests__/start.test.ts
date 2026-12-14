@@ -135,3 +135,20 @@ it.each([
 ])("rejects malformed settings command %s", (args) => {
   expect(() => parseCliArgs(args.split(" "))).toThrow(/Invalid/);
 });
+
+it("opens the creator through the menu and avoids prompting in CI", async () => {
+  expect(await choose(["create"])).toEqual(["create"]);
+  expect(parseCliArgs(["create"], true, "false")).toMatchObject({
+    command: "create",
+    flags: { guided: true },
+  });
+  expect(() => parseCliArgs(["create"], true, "true")).toThrow(/help create/);
+  for (const args of [
+    "create registry x --type source",
+    "create plugin x --type unknown",
+    "create registry a b",
+    "create other x",
+    "create plugin x --force",
+  ])
+    expect(() => parseCliArgs(args.split(" "))).toThrow();
+});

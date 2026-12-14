@@ -54,6 +54,24 @@ Replace `button` with a name from your registry. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
+## Create a registry or plugin
+
+Run `npx regpick create` to choose a project in a terminal. To start a registry directly, run the following commands in the parent directory.
+
+```bash
+npx regpick create registry team-ui --dry-run
+npx regpick create registry team-ui
+cd team-ui
+npm install
+npm test
+npm run preview
+```
+
+For a plugin, run `npx regpick create plugin team-tokens --type resource`.
+Choose `source`, `transform` or `resource`. Each includes a working plugin, a contract test and a local demo.
+Regpick only creates new directories. Scripts must supply the name, template and `--yes` to write.
+See [starter projects](https://akariworks.dev/regpick/commands_stories/#create-a-registry-or-plugin).
+
 ## Manage settings and registry aliases
 
 Choose **Manage settings and registry aliases** in `npx regpick` or run these commands directly.

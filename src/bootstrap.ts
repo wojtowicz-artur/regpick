@@ -93,6 +93,11 @@ export function commandProgram(
       return inspectForProject(intent, signal).pipe(
         Effect.provideService(LockfilePort, LockfileService),
       );
+    case "create":
+      return Effect.gen(function* () {
+        const { createProject } = yield* Effect.promise(() => import("./interfaces/cli/create.js"));
+        yield* createProject(intent);
+      });
     case "config":
     case "registry":
       if (

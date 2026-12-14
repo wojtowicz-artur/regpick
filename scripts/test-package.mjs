@@ -440,6 +440,27 @@ async function installPackage() {
   console.log(`Verified installed package ${pkg.name}@${pkg.version} and public TypeScript API.`);
 }
 
+// Use the installed package in the parent directory. No dependency download
+// is needed to exercise the exact scripts shipped in each starter.
+async function testStarters() {
+  const pkg = await readJson(path.join(consumer, "node_modules", "regpick", "package.json"));
+  for (const kind of ["registry", "source", "transform", "resource"]) {
+    const name = "sample-" + kind;
+    const args = kind === "registry" ? ["registry", name] : ["plugin", name, "--type", kind];
+    await execa(bin, ["create", ...args, "--yes"], { cwd: consumer });
+    const cwd = path.join(consumer, name);
+    assert.equal(
+      (await readJson(path.join(cwd, "package.json"))).devDependencies.regpick,
+      pkg.version,
+    );
+    await execa("npm", ["test"], { cwd });
+    const preview = await execa("npm", ["run", "preview"], { cwd });
+    assert.match(preview.stdout, /label\.ts/);
+    assert.ok(!(await readdir(cwd)).includes("src"));
+  }
+  console.log("Verified all four starter projects with npm test and npm run preview.");
+}
+
 async function testProjectApi() {
   const cwd = path.join(consumer, "project");
   await mkdir(cwd);
@@ -838,6 +859,7 @@ async function testExamples(label, sources) {
 try {
   await installPackage();
   await testCompatibility(consumer, bin);
+  await testStarters();
   await testProjectApi();
   await testJsonProperties();
   await testResourcePlugin();

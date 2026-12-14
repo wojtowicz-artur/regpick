@@ -41,6 +41,7 @@ export const start = (
           { value: "add", label: "Install components" },
           { value: "track", label: "Review and track existing files" },
           ...(catalog ? [{ value: "validate", label: "Validate ./registry.json" }] : []),
+          { value: "create", label: "Create a registry or plugin" },
           { value: "pack", label: "Learn how to build a registry" },
           { value: "settings", label: "Manage settings and registry aliases" },
           {
