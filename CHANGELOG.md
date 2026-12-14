@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.54.0](https://github.com/akariworks-dev/regpick/compare/v0.53.0...v0.54.0) (2026-12-14)
+
+### Features
+
+* **cli:** review and resolve selected update files together ([9b8e933](https://github.com/akariworks-dev/regpick/commit/9b8e933638dfdf4654c950699b72a77d27dc4fc7))
+
+### Documentation
+
+* explain interactive group review in updates ([318631f](https://github.com/akariworks-dev/regpick/commit/318631f602dce4436fb9fa4d2f0d52997a25cba7))
+* link Regpick 0.53.0 and mirror the verified npm archive ([bd27a86](https://github.com/akariworks-dev/regpick/commit/bd27a867904128dda0155ff313d117cc0626e882))
+* mark group review available from 0.54.0 ([46c5011](https://github.com/akariworks-dev/regpick/commit/46c5011520dd1126f9bed9143b5107fb61f9cf12))
+
 ## [0.53.0](https://github.com/akariworks-dev/regpick/compare/v0.52.0...v0.53.0) (2026-12-14)
 
 ### Features
