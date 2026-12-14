@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.62.0](https://github.com/akariworks-dev/regpick/compare/v0.61.0...v0.62.0) (2026-12-14)
+
+### Features
+
+* **cli:** save interactive install originals and clean HTTP cache separately ([516401f](https://github.com/akariworks-dev/regpick/commit/516401fead8d5d2bc4dbed527d167d14e20f4868))
+
+### Documentation
+
+* introduce interactive onboarding and mirror Regpick 0.61.0 ([ce71795](https://github.com/akariworks-dev/regpick/commit/ce717956a8ff2b66a85f23373980215d68779d01))
+
+### Chores
+
+* use npm releases for documentation and compatibility checks ([03c09d6](https://github.com/akariworks-dev/regpick/commit/03c09d683a54add31a71d1608658e67297f86a45))
+
 ## [0.61.0](https://github.com/akariworks-dev/regpick/compare/v0.60.0...v0.61.0) (2026-12-14)
 
 ### Features
