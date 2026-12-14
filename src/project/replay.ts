@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
-import { beginReview, type Decision } from "@/engine/review.js";
+import { beginReview, type Conflict, type Decision } from "@/engine/review.js";
 import { validateUpdateSelection } from "@/domain/selection.js";
 import { fileDiff } from "@/workflows/diff.js";
 import { fingerprint } from "./approval.js";
@@ -14,25 +14,28 @@ export type Resume = {
   answers: readonly Decision[];
 };
 
-// Rebuild the graph from trusted inputs on every call. Nothing returned by
-// the UI can supply a file, command, package declaration or registry item.
-export const replayInstallation = (
+export function fileQuestion({ id, component, file }: Conflict) {
+  return {
+    id,
+    component: component.item.name,
+    source: component.source,
+    path: file.path,
+    ...(file.mergeIssue && { issue: file.mergeIssue }),
+  };
+}
+
+export const startReview = (
   request: Extract<Operation, { kind: "add" | "update" }>,
   input: InstallationInput,
-  previousAnswers: readonly Decision[],
-  resume?: Resume,
 ) =>
   Effect.gen(function* () {
     const { kind } = request;
-    const { diff, ...options } = input;
+    const { diff: _diff, ...options } = input;
     const session =
       kind === "update"
         ? yield* loadUpdate(input)
         : yield* loadAdd({ source: request.registry, flags: input });
-    if ("reason" in session) {
-      if (resume || previousAnswers.length) return { status: "stale" } as const;
-      return { status: "unchanged", pending: session } as const;
-    }
+    if ("reason" in session) return session;
     const review = beginReview(session.candidates, session.selectedRoots, kind);
     const draftId = () =>
       fingerprint({
@@ -48,6 +51,24 @@ export const replayInstallation = (
           files: c.files.map((f) => [f.path, f.before, f.hash, f.action, f.mergeIssue]),
         })),
       });
+    return { session, review, draftId };
+  });
+
+// Rebuild the graph from trusted inputs on every call. Nothing returned by
+// the UI can supply a file, command, package declaration or registry item.
+export const replayInstallation = (
+  request: Extract<Operation, { kind: "add" | "update" }>,
+  input: InstallationInput,
+  previousAnswers: readonly Decision[],
+  resume?: Resume,
+) =>
+  Effect.gen(function* () {
+    const started = yield* startReview(request, input);
+    if ("reason" in started) {
+      if (resume || previousAnswers.length) return { status: "stale" } as const;
+      return { status: "unchanged", pending: started } as const;
+    }
+    const { session, review, draftId } = started;
     for (const answer of previousAnswers)
       if (!review.decide(answer)) return { status: "stale" } as const;
     if (resume) {
@@ -60,15 +81,11 @@ export const replayInstallation = (
     }
     const remaining = review.questions();
     if (remaining.length) {
-      const questions = yield* Effect.forEach(remaining, ({ id, component, file }) =>
+      const questions = yield* Effect.forEach(remaining, (question) =>
         Effect.gen(function* () {
           return {
-            id,
-            component: component.item.name,
-            source: component.source,
-            path: file.path,
-            ...(file.mergeIssue && { issue: file.mergeIssue }),
-            ...(diff && { diff: yield* fileDiff(file) }),
+            ...fileQuestion(question),
+            ...(input.diff && { diff: yield* fileDiff(question.file) }),
           };
         }),
       );

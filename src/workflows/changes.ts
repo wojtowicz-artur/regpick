@@ -4,6 +4,7 @@ import { ConfigTag } from "@/interfaces/config/port.js";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec } from "@/domain/dependencies.js";
 import { planFileResources, planPackageResources } from "@/engine/resourcePlan.js";
+import type { ResourceIndex } from "@/domain/resources.js";
 import { installedGraph } from "@/domain/registryGraph.js";
 import type {
   DependencyIssue,
@@ -147,6 +148,49 @@ export function noChanges(
   return { reason, skipped, bases, candidate };
 }
 
+export const installationGraph = (
+  cwd: string,
+  proposed: RegpickLockfile,
+  previous: RegpickLockfile,
+) =>
+  Effect.gen(function* () {
+    // Reconciled document evidence may change on a retained owner. It does not
+    // make that owner a new root of the requested package operation.
+    const graph = installedGraph(cwd, proposed, previous);
+    const [cyclic] = graph.cycles;
+    if (cyclic)
+      return yield* new ValidationError({
+        message: `Cyclic registry dependency in the planned installation from ${cyclic.source}: ${cyclic.cycle.join(" -> ")}. Review excluded or skipped components and update them together.`,
+      });
+    const [missing] = graph.missing;
+    if (missing)
+      return yield* new ValidationError({
+        message: `Missing registry dependency in the planned installation from ${missing.component.source}: ${missing.component.name} requires ${JSON.stringify(missing.dependency)}.`,
+      });
+    for (const record of graph.required)
+      for (const spec of [...(record.dependencies ?? []), ...(record.devDependencies ?? [])])
+        if (!isPackageSpec(spec))
+          return yield* new ValidationError({
+            message: `Invalid dependency specification in registry for ${record.name}: ${JSON.stringify(spec)}`,
+          });
+    return graph;
+  });
+
+export const installationPackages = (
+  cwd: string,
+  graph: ReturnType<typeof installedGraph>,
+  resources: ResourceIndex,
+  changes: readonly ComponentChange[],
+) =>
+  Effect.gen(function* () {
+    const declarations = yield* readDeclaredPackages(cwd);
+    const result = planPackageResources(resources.packages, declarations, {
+      check: graph.required,
+      install: changes.map((change) => change.packages),
+    });
+    return { declarations, ...result };
+  });
+
 export const planInstallation = (
   cwd: string,
   previous: RegpickLockfile,
@@ -170,34 +214,13 @@ export const planInstallation = (
     const mutations = planFileResources(resources.files, candidates);
     if (mutations instanceof ValidationError) return yield* mutations;
     const plan: ChangeSet = { ...files, next, mutations };
-    // Reconciled document evidence may change on a retained owner. It does not
-    // make that owner a new root of the requested package operation.
-    const graph = installedGraph(cwd, files.next, previous);
-    const [cyclic] = graph.cycles;
-    if (cyclic)
-      return yield* new ValidationError({
-        message: `Cyclic registry dependency in the planned installation from ${cyclic.source}: ${cyclic.cycle.join(" -> ")}. Review excluded or skipped components and update them together.`,
-      });
-    const [missing] = graph.missing;
-    if (missing)
-      return yield* new ValidationError({
-        message: `Missing registry dependency in the planned installation from ${missing.component.source}: ${missing.component.name} requires ${JSON.stringify(missing.dependency)}.`,
-      });
-    for (const record of graph.required)
-      for (const spec of [...(record.dependencies ?? []), ...(record.devDependencies ?? [])])
-        if (!isPackageSpec(spec))
-          return yield* new ValidationError({
-            message: `Invalid dependency specification in registry for ${record.name}: ${JSON.stringify(spec)}`,
-          });
+    const graph = yield* installationGraph(cwd, files.next, previous);
     yield* verifyImports(plan);
-    const declarations = yield* readDeclaredPackages(cwd);
-    const { packages, conflicts, unverified } = planPackageResources(
-      resources.packages,
-      declarations,
-      {
-        check: graph.required,
-        install: changes.map((change) => change.packages),
-      },
+    const { declarations, packages, conflicts, unverified } = yield* installationPackages(
+      cwd,
+      graph,
+      resources,
+      changes,
     );
     if (conflicts.length)
       return yield* new ValidationError({

@@ -1,7 +1,8 @@
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import { runProject } from "@/project/runtime.js";
-import { decode, planInput, previewRequest } from "@/project/contract.js";
+import { collectConflicts } from "@/project/conflicts.js";
+import { decode, install, planInput, previewRequest } from "@/project/contract.js";
 import { planOperation } from "@/project/operations.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { LockfileService } from "@/execution/lockfile/service.js";
@@ -10,9 +11,22 @@ import { previewUpdate } from "@/project/update.js";
 import { installationInput } from "@/project/replay.js";
 import type { ProjectContext } from "./projectOptions.js";
 import { registryLayer } from "./registryLayer.js";
-import type { RegpickResponse } from "./sdk/client.js";
-import type { ProjectPlan } from "./sdk/project.js";
+import type { RegpickFailure, RegpickResponse } from "./sdk/client.js";
+import type { ConflictReview, ProjectPlan } from "./sdk/project.js";
 import { previewInstallation } from "@/workflows/preview.js";
+
+export function readConflicts(
+  context: ProjectContext,
+  input: unknown,
+): Promise<ConflictReview | RegpickFailure> {
+  return runProject(context, () => {
+    const request = decode(install, input);
+    return collectConflicts(request, installationInput(context, request)).pipe(
+      Effect.provide(registryLayer(context, context.signal)),
+      Effect.provideService(LockfilePort, LockfileService),
+    );
+  });
+}
 
 export function readPlan(context: ProjectContext, input: unknown): Promise<ProjectPlan> {
   return runProject(context, () => {
@@ -20,7 +34,14 @@ export function readPlan(context: ProjectContext, input: unknown): Promise<Proje
     const request = "draft" in args ? args.draft.replay.request : args.request;
     const answers = "draft" in args ? args.draft.replay.answers : [];
     const resume =
-      "draft" in args ? { draftId: args.draft.draftId, answers: args.answers } : undefined;
+      "draft" in args
+        ? {
+            draftId: args.draft.draftId,
+            answers: args.answers.flatMap((answer) =>
+              "ids" in answer ? answer.ids.map((id) => ({ id, choice: answer.choice })) : [answer],
+            ),
+          }
+        : undefined;
     return Effect.gen(function* () {
       const result = yield* planOperation(context, request, answers, resume, args.display.diff);
       if (result.status === "stale") return result;

@@ -47,7 +47,7 @@ const remove = S.Struct({
   registry: fields.registry,
   components: required.components,
 });
-const install = S.Union([add, update]);
+export const install = S.Union([add, update]);
 const request = S.Union([install, track, remove]);
 export type Operation = typeof request.Type;
 const replay = S.Struct({ version: S.Literal(1), request: install, answers: S.Array(answer) });
@@ -62,7 +62,9 @@ export const planInput = S.Union([
       // Presentation is never trusted or replayed.
       questions: S.Array(S.Unknown),
     }),
-    answers: S.NonEmptyArray(answer),
+    answers: S.NonEmptyArray(
+      S.Union([answer, S.Struct({ ids: S.NonEmptyArray(digest), choice: answer.fields.choice })]),
+    ),
     display,
   }),
 ]);

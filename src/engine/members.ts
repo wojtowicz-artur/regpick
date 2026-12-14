@@ -14,7 +14,10 @@ const requirement = (claim: Claim) => ("variable" in claim ? claim.variable : cl
 
 // Validate both complete sets before reading a document. A newly proposed
 // owner starts unmanaged, then inherits the decision for the shared member.
-export function groupMembers<R extends Member>(resources: Iterable<R>) {
+export function groupMembers<R extends Member>(
+  resources: Iterable<R>,
+  onDisagreement?: (member: R) => void,
+) {
   const groups = new Map<string, R[]>();
   const pointers = new Map<string, Set<string>>();
   for (const resource of resources) {
@@ -22,6 +25,7 @@ export function groupMembers<R extends Member>(resources: Iterable<R>) {
     const label = resource.kind === "css-variable" ? "cssVars" : "jsonProperties";
     const key =
       resource.kind === "css-variable" ? resource.selector + " " + resource.name : resource.pointer;
+    let disagreement = false;
     for (const claims of [resource.previous, resource.next]) {
       const owners = new Set<string>();
       for (const claim of claims) {
@@ -32,6 +36,10 @@ export function groupMembers<R extends Member>(resources: Iterable<R>) {
         owners.add(claim.owner);
         const first = requirement(claims[0]);
         const member = requirement(claim);
+        if (onDisagreement && claims === resource.next && member.value !== first.value) {
+          disagreement = true;
+          continue;
+        }
         if (
           member.value !== first.value ||
           (claims === resource.previous && member.managed !== first.managed)
@@ -46,6 +54,7 @@ export function groupMembers<R extends Member>(resources: Iterable<R>) {
       keys.add(resource.pointer);
       pointers.set(path, keys);
     }
+    if (disagreement) onDisagreement?.(resource);
     if (!resource.affected) continue;
     const group = groups.get(path) ?? [];
     group.push(resource);

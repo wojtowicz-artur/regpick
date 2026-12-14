@@ -1,6 +1,6 @@
 import { projectOptions } from "./projectOptions.js";
-import type { Project, ProjectPlan, ProjectRequest } from "./sdk/project.js";
-import type { RegpickClient, RegpickOptions } from "./sdk/client.js";
+import type { ConflictReview, Project, ProjectPlan, ProjectRequest } from "./sdk/project.js";
+import type { RegpickFailure, RegpickClient, RegpickOptions } from "./sdk/client.js";
 import type { ReadCommand } from "./query.js";
 
 // Query options contain primitives and two possible arrays of names. Preserve
@@ -43,9 +43,15 @@ export function createRegpick(options: RegpickOptions = {}): RegpickClient {
 export function openProject(options: RegpickOptions = {}): Project {
   const context = projectOptions(options);
   const { status, doctor, list, validate } = createRegpick(context);
-  const plan = async <K extends ProjectRequest["kind"]>(
+  function read<K extends "add" | "update">(
+    method: "readConflicts",
     input: unknown,
-  ): Promise<ProjectPlan<K>> => {
+  ): Promise<ConflictReview<K> | RegpickFailure>;
+  function read<K extends ProjectRequest["kind"]>(
+    method: "readPlan",
+    input: unknown,
+  ): Promise<ProjectPlan<K>>;
+  async function read(method: "readPlan" | "readConflicts", input: unknown) {
     let snapshot;
     try {
       snapshot = structuredClone(input);
@@ -56,17 +62,18 @@ export function openProject(options: RegpickOptions = {}): Project {
         error: { code: "ValidationError", message: "Project inputs must contain only data." },
       } as const;
     }
-    // readPlan validates the envelope, reconstructs the operation and checks
-    // the preview command against the request before returning to this caller.
-    return (await import("./projectApi.js")).readPlan(context, snapshot) as Promise<ProjectPlan<K>>;
-  };
+    // Each reader validates the request and preserves its operation kind.
+    return (await import("./projectApi.js"))[method](context, snapshot);
+  }
   return {
     status,
     doctor,
     list,
     validate,
-    plan: (request, display = {}) => plan({ request, display }),
-    resolve: (draft, answers, display = {}) => plan({ draft, answers, display }),
+    reviewConflicts: (request) => read<typeof request.kind>("readConflicts", request),
+    plan: (request, display = {}) => read<typeof request.kind>("readPlan", { request, display }),
+    resolve: (draft, answers, display = {}) =>
+      read<typeof draft.replay.request.kind>("readPlan", { draft, answers, display }),
     previewCandidate: async (input) => {
       const request = captureInput(input);
       return (await import("./projectApi.js")).readUpdatePreview(context, request, true);

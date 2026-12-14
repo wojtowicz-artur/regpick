@@ -619,6 +619,37 @@ per-file conflict decisions. Review the final preview and
 package commands before passing a ready reference to `openWriter` from
 `regpick/write`. Candidates are preview-only.
 
+**Development builds.** Call `reviewConflicts` before an `add` or `update`
+to see file questions, blocked CSS variables, JSON properties and incompatible
+or ambiguous package requirements together. The report covers the initial
+selection. Skipping a component can also drop its dependencies.
+
+```js
+import { openProject } from "regpick";
+
+const project = openProject();
+const report = await project.reviewConflicts({ kind: "update" });
+if (report.status === "error") throw new Error(report.error.message);
+console.table(report.conflicts);
+console.log(report.counts, report.unverifiedPackages);
+
+if (report.draft) {
+  // Keep the local version of each listed file after reviewing the selection.
+  const ids = report.draft.questions.map(({ id }) => id);
+  const plan = await project.resolve(report.draft, [{ ids, choice: "local" }]);
+  console.log(plan.status);
+}
+```
+
+You can combine groups with individual answers. Use each active ID once.
+For `skip-component`, answer one question per skipped component. A stale
+draft requires a fresh review. Reconcile document and package conflicts
+manually and repeat the check. Invalid documents and disallowed targets
+return errors. Unverified package names are listed separately from conflicts.
+Keep drafts private because they contain source identifiers. Conflict rows
+omit file contents and document values. Even with zero conflicts, use
+`project.plan` and inspect the resulting plan before approving a write.
+
 The [release review API](website/src/content/docs/COMMANDS_STORIES.md#check-approved-external-revisions)
 can verify one consumer against approved revisions or compare groups of
 applications by profile. For private registries, [`regpick/plugin`](website/src/content/docs/CONFIGURATION_REFERENCE.md#source-and-file-extensions)

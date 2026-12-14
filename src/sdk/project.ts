@@ -36,6 +36,56 @@ export type FileAnswer = {
   readonly id: string;
   readonly choice: "local" | "registry" | "skip-component";
 };
+export type FileAnswerGroup = {
+  readonly ids: readonly string[];
+  readonly choice: FileAnswer["choice"];
+};
+type DocumentReason = "differing_requirements" | "local_value" | "modified" | "missing";
+export type DocumentConflict = {
+  readonly path: string;
+  readonly owners: readonly string[];
+} & (
+  | {
+      readonly kind: "css-variable";
+      readonly selector: string;
+      readonly name: string;
+      readonly reason: DocumentReason | "important";
+      readonly position?: { readonly line: number; readonly column: number };
+    }
+  | { readonly kind: "json-property"; readonly pointer: string; readonly reason: DocumentReason }
+);
+export type ResourceConflict =
+  | DocumentConflict
+  | {
+      readonly kind: "file";
+      readonly id: string;
+      readonly component: string;
+      readonly path: string;
+      readonly reason:
+        | "local"
+        | "untracked"
+        | "deleted"
+        | "missing_base"
+        | "unsupported"
+        | "too_large"
+        | "overlap";
+    }
+  | {
+      readonly kind: "package";
+      readonly name: string;
+      readonly owners: readonly string[];
+      readonly reason: "incompatible" | "ambiguous";
+    };
+/** Initial selection only. An empty review does not authorize an installation. */
+export type ConflictReview<K extends Install = Install> = {
+  readonly version: 1;
+  readonly status: "reviewed";
+  readonly total: number;
+  readonly counts: Readonly<Record<ResourceConflict["kind"], number>>;
+  readonly conflicts: readonly ResourceConflict[];
+  readonly unverifiedPackages: readonly string[];
+  readonly draft?: ProjectDraft<K>;
+};
 export type FileQuestion = {
   readonly id: string;
   readonly component: string;
@@ -96,9 +146,12 @@ export interface Project extends Pick<RegpickClient, "status" | "doctor" | "list
     request: Requests[K] & { readonly kind: K },
     display?: Display,
   ): Promise<ProjectPlan<K>>;
+  reviewConflicts<K extends Install>(
+    request: Requests[K] & { readonly kind: K },
+  ): Promise<ConflictReview<K> | RegpickFailure>;
   resolve<K extends Install>(
     draft: ProjectDraft<K>,
-    answers: readonly FileAnswer[],
+    answers: readonly (FileAnswer | FileAnswerGroup)[],
     display?: Display,
   ): Promise<ProjectPlan<K>>;
   previewCandidate(

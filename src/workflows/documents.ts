@@ -11,6 +11,9 @@ import {
   type VariableResource,
   type ResourceIndex,
 } from "@/domain/resources.js";
+import type { DocumentConflict } from "@/sdk/project.js";
+import type { LocalDeclaration } from "@/engine/css.js";
+import type { LocalProperty } from "@/engine/jsonProperties.js";
 import type { DocumentTarget } from "@/engine/executionPlan.js";
 import { groupMembers, type MemberDecision } from "@/engine/members.js";
 import { resourceHandlers } from "@/engine/handlers.js";
@@ -41,23 +44,62 @@ type Group =
   | { resource: "stylesheet"; members: VariableResource[] }
   | { resource: "json"; members: PropertyResource[] };
 
+type Member = VariableResource | PropertyResource;
+type Local = LocalDeclaration | LocalProperty | undefined;
+
+function documentConflict(member: Member, local: Local, disagreement: boolean): DocumentConflict {
+  const { kind, path } = member;
+  const owners = member.next.map((claim) => claim.owner).sort();
+  const previous = member.previous[0];
+  const managed =
+    previous && ("variable" in previous ? previous.variable : previous.property).managed;
+  const reason = disagreement
+    ? "differing_requirements"
+    : !local
+      ? "missing"
+      : managed
+        ? "modified"
+        : "local_value";
+  if (kind === "json-property") return { kind, path, owners, pointer: member.pointer, reason };
+  const declaration = local && "important" in local ? local : undefined;
+  return {
+    kind,
+    path,
+    owners,
+    selector: member.selector,
+    name: member.name,
+    reason: !disagreement && declaration?.important ? "important" : reason,
+    ...(declaration?.position && {
+      position: { line: declaration.position.line, column: declaration.position.column },
+    }),
+  };
+}
+
+type Inspection = { conflicts: DocumentConflict[]; disagreements: Set<Member> };
+
 function editDocument(
   group: Group,
   relative: string,
   text: string,
   ownership: Map<string, boolean>,
+  inspection?: Inspection,
 ) {
   // Bind each handler to its own parser and identity. The host owns the
   // editing loop and only mutates a member on an explicit handler decision.
-  function applyMembers<R extends VariableResource | PropertyResource, Evidence>(
+  function applyMembers<R extends Member, Evidence extends Local>(
     members: readonly R[],
     key: (member: R) => string,
     lookup: (member: R) => { local: Evidence; set: (raw: string) => void; remove: () => void },
     decide: (member: R, local: Evidence) => MemberDecision | ValidationError,
   ) {
-    return members.map((member) => {
+    return members.flatMap<Change>((member) => {
       const target = lookup(member);
+      const disagreement = inspection?.disagreements.has(member);
       const decision = decide(member, target.local);
+      if (inspection && (disagreement || decision instanceof ValidationError)) {
+        inspection.conflicts.push(documentConflict(member, target.local, !!disagreement));
+        return [];
+      }
       if (decision instanceof ValidationError) throw decision;
       ownership.set(key(member), decision.managed);
       if (decision.action === "delete") target.remove();
@@ -96,14 +138,17 @@ function editDocument(
   return { changes, content: editor.render() };
 }
 
-export const planDocuments = (cwd: string, index: ResourceIndex) =>
+const scanDocuments = (cwd: string, index: ResourceIndex, inspection?: Inspection) =>
   Effect.gen(function* () {
     const groups = yield* Effect.try({
       try: () => {
         const groups = new Map<string, Group>();
-        for (const [path, members] of groupMembers(index.variables.values()))
+        const record = inspection
+          ? (member: Member) => inspection.disagreements.add(member)
+          : undefined;
+        for (const [path, members] of groupMembers(index.variables.values(), record))
           groups.set(path, { resource: "stylesheet", members });
-        for (const [path, members] of groupMembers(index.properties.values()))
+        for (const [path, members] of groupMembers(index.properties.values(), record))
           groups.set(path, { resource: "json", members });
         return groups;
       },
@@ -133,7 +178,7 @@ export const planDocuments = (cwd: string, index: ResourceIndex) =>
       const plan = yield* Effect.try({
         try: () => {
           const text = decodeUtf8(bytes);
-          const { changes, content } = editDocument(group, relative, text, ownership);
+          const { changes, content } = editDocument(group, relative, text, ownership, inspection);
           return {
             resource: group.resource,
             id: path.resolve(cwd, relative),
@@ -157,4 +202,15 @@ export const planDocuments = (cwd: string, index: ResourceIndex) =>
       documents.push(plan);
     }
     return { ownership, documents };
+  });
+
+// Inspection can continue after a blocked member. Its partial edits and
+// ownership decisions never leave this module or enter an execution plan.
+export const planDocuments = (cwd: string, index: ResourceIndex) => scanDocuments(cwd, index);
+
+export const reviewDocuments = (cwd: string, index: ResourceIndex) =>
+  Effect.gen(function* () {
+    const conflicts: DocumentConflict[] = [];
+    yield* scanDocuments(cwd, index, { conflicts, disagreements: new Set() });
+    return conflicts;
   });

@@ -360,3 +360,50 @@ it.each(["mjs", "cjs"])(
     expect(await read("card.ts")).toBe("base");
   },
 );
+
+it("expands file groups into replayable individual decisions and rejects invalid batches", async () => {
+  const project = openProject({ cwd });
+  await write("card.ts", "my card");
+  await write("other.ts", "my other");
+  const input = { kind: "update" as const, components: ["card", "other"] };
+  const pending = project.reviewConflicts(input);
+  input.components.pop();
+  const report = await pending;
+  if (report.status !== "reviewed" || !report.draft) throw new Error(JSON.stringify(report));
+  expect(report.draft).toEqual(draft(await project.plan(request)));
+  const ids = report.draft.questions.map((q) => q.id);
+  expect(report.conflicts.map((c) => c.kind === "file" && c.id)).toEqual(ids);
+  const choice = "registry";
+  const answers = ids.map((id) => ({ id, choice }) as const);
+  const batch = ready(await project.resolve(report.draft, [{ ids, choice }]));
+  expect(batch.ref).toEqual(ready(await project.resolve(report.draft, answers)).ref);
+  expect(batch.ref.answers).toEqual(answers);
+  for (const invalid of [[], [ids[0], ids[0]], [ids[0], "0".repeat(64)]])
+    expect(await project.resolve(report.draft, [{ ids: invalid, choice }])).toMatchObject({
+      status: "error",
+    });
+  expect(await project.resolve(report.draft, [{ ids, choice }, answers[0]])).toMatchObject({
+    status: "error",
+  });
+  await write("other.ts", "new edit");
+  expect(await project.resolve(report.draft, [{ ids, choice }])).toEqual({ status: "stale" });
+  expect(await read("card.ts")).toBe("my card");
+});
+
+it("lists unverified project dependencies separately from blocking conflicts", async () => {
+  await manifest(
+    { ...item("card", "next"), dependencies: ["react@^18.0.0"] },
+    item("other", "next"),
+  );
+  await write("package.json", JSON.stringify({ dependencies: { react: "workspace:*" } }));
+  const project = openProject({ cwd, offline: true });
+  expect(await project.reviewConflicts(request)).toEqual({
+    status: "reviewed",
+    version: 1,
+    total: 0,
+    counts: { file: 0, "css-variable": 0, "json-property": 0, package: 0 },
+    conflicts: [],
+    unverifiedPackages: ["react"],
+  });
+  expect(await project.plan(request)).toMatchObject({ status: "ready" });
+});

@@ -416,3 +416,109 @@ it("explains current and pending updates without applying or changing the JSON p
   expect(check.stdout).toContain("12px");
   expect(await snapshot()).toEqual(before);
 });
+
+it("reviews a mixed selection before any answers without leaking values or authorizing writes", async () => {
+  const project = openProject({ cwd, offline: true });
+  const request = { kind: "add", registry, components: ["button", "card"] } as const;
+  const items = JSON.parse(await read(registry)).items;
+  for (const item of items) {
+    const path = item.name + ".ts";
+    item.files = [{ path, target: path, content: "private-registry" }];
+    item.dependencies = ["react@^18.0.0"];
+    await write(path, "private-local");
+  }
+  await write(registry, { items });
+  await write("package.json", { dependencies: { react: "17.0.2" } });
+  await write(css, ":root { --radius: 12345px !important; }");
+  await write(json, { theme: { radius: 12345 } });
+  const report = await project.reviewConflicts(request);
+  if (report.status !== "reviewed" || !report.draft) throw new Error(JSON.stringify(report));
+  expect(report).toMatchObject({
+    version: 1,
+    total: 5,
+    counts: { file: 2, "css-variable": 1, "json-property": 1, package: 1 },
+    unverifiedPackages: [],
+  });
+  const owners = ["button", "card"];
+  expect(report.conflicts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: "css-variable",
+        path: css,
+        selector: ":root",
+        name: "--radius",
+        reason: "important",
+        owners,
+        position: { line: 1, column: 9 },
+      }),
+      {
+        kind: "json-property",
+        path: json,
+        pointer: "/theme/radius",
+        reason: "local_value",
+        owners,
+      },
+      { kind: "package", name: "react", reason: "incompatible", owners },
+    ]),
+  );
+  expect(report).not.toHaveProperty("ref");
+  expect(JSON.stringify(report)).not.toMatch(/12345px|"radius":12345|private-|17\.0\.2/);
+  const ids = report.draft.questions.map((q) => q.id);
+  const answers = [{ ids, choice: "registry" }] as const;
+  expect(await project.resolve(report.draft, answers)).toMatchObject({ status: "error" });
+  expect(await read("button.ts")).toBe("private-local");
+  expect(await read(json)).toContain("12345");
+  expect(await read(css)).toContain("12345px");
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  await write(css, ":root {}");
+  await write(json, { theme: {} });
+  expect(await project.resolve(report.draft, answers)).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("Dependency conflict") },
+  });
+  await write("package.json", { dependencies: { react: "18.0.0" } });
+  const plan = ready(await project.resolve(report.draft, answers));
+  expect(await apply(plan.ref)).toMatchObject({ status: "applied" });
+  expect(await read("button.ts")).toBe("private-registry");
+  expect(await project.reviewConflicts({ kind: "update" })).toMatchObject({
+    total: 0,
+    conflicts: [],
+  });
+});
+
+it("reports each disputed shared requirement once and keeps planning strict", async () => {
+  await apply(ready(await plan("add", "button", "card")).ref);
+  await changeRadius(12);
+  const project = openProject({ cwd, offline: true });
+  const request = { kind: "update", components: ["button"] } as const;
+  const report = await project.reviewConflicts(request);
+  if (report.status !== "reviewed") throw new Error(JSON.stringify(report));
+  expect(report.total).toBe(2);
+  expect(report.draft).toBeUndefined();
+  for (const row of report.conflicts)
+    expect(row).toMatchObject({ owners: ["button", "card"], reason: "differing_requirements" });
+  expect(await project.plan(request)).toMatchObject({ status: "error" });
+  await write(css, ":root { --radius: 13px; }");
+  await write(json, { theme: {} });
+  expect(await project.reviewConflicts({ kind: "update" })).toMatchObject({
+    conflicts: expect.arrayContaining([
+      expect.objectContaining({ kind: "css-variable", reason: "modified" }),
+      expect.objectContaining({ kind: "json-property", reason: "missing" }),
+    ]),
+  });
+  await write(json, "{");
+  expect(await project.reviewConflicts({ kind: "update" })).toMatchObject({ status: "error" });
+});
+
+it("keeps target consent and input validation in read-only conflict reviews", async () => {
+  const project = openProject({ cwd, offline: true });
+  const request = { kind: "add", registry, components: ["button"] } as const;
+  const invalid = { ...request, candidate: "local.json" };
+  expect(await project.reviewConflicts(invalid)).toMatchObject({ status: "error" });
+  await write(config, { plugins: ["./radius.mjs"] });
+  expect(await project.reviewConflicts(request)).toMatchObject({
+    status: "error",
+    error: { message: expect.stringContaining("Targets") },
+  });
+  await original();
+});

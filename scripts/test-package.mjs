@@ -271,6 +271,22 @@ async function installPackage() {
     ]});
     const reader = openProject();
     const writer = openWriter();
+    const review = await reader.reviewConflicts({kind:"update",components:["button"]});
+    if (review.status === "reviewed") {
+      const conflicts: readonly import("regpick").ResourceConflict[] = review.conflicts;
+      for (const conflict of conflicts) {
+        // @ts-expect-error Raw content is private.
+        conflict.value;
+      }
+      if (review.draft) {
+        const ids = review.draft.questions.map((q) => q.id);
+        const plan: import("regpick").UpdatePlan = await reader.resolve(review.draft, [{ids,choice:"local"}]);
+      }
+      // @ts-expect-error A review cannot authorize a write.
+      writer.apply(review,{project:true,packages:"deny"});
+    }
+    // @ts-expect-error Only additions and updates produce file questions.
+    reader.reviewConflicts({kind:"remove",components:["button"]});
     const update = await reader.plan({kind:"update",components:["button"]});
     if (update.status === "ready") {
       for (const property of update.view.jsonProperties ?? []) {
@@ -435,6 +451,7 @@ async function testProjectApi() {
   await execa(bin, ["add", "acme://ui", "tag", "--yes", "--offline"], { cwd });
   assert.equal(await readFile(file, "utf8"), "TAG/TAG.TS/INITIAL");
   await registry("updated");
+  await writeFile(file, "local edit");
   await execa(
     process.execPath,
     [
@@ -445,7 +462,11 @@ async function testProjectApi() {
     import {openProject} from "regpick";
     import {openWriter} from "regpick/write";
     const project=openProject({offline:true});
-    const plan=await project.plan({kind:"update"});
+    const report=await project.reviewConflicts({kind:"update"});
+    assert.equal(report.status,"reviewed",JSON.stringify(report));
+    assert.equal(report.counts.file,1);
+    const ids=report.draft.questions.map((q)=>q.id);
+    const plan=await project.resolve(report.draft,[{ids,choice:"registry"}]);
     assert.equal(plan.status,"ready",JSON.stringify(plan));
     const ref=JSON.parse(JSON.stringify(plan.ref));
     const receipt=await openWriter({offline:true}).apply(ref,{project:true,packages:"deny"});

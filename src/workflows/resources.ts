@@ -10,7 +10,7 @@ import { checkOwnership } from "./targets.js";
 // All consumer operations check the same index before reading declarations.
 // Keep the original proposal for dependency selection, and the reconciled
 // snapshot for the writer. Inspection passes the same state on both sides.
-export const prepareResources = (
+export const checkedResources = (
   cwd: string,
   previous: RegpickLockfile,
   proposed: RegpickLockfile,
@@ -48,6 +48,13 @@ export const prepareResources = (
       }
     }
     yield* checkOwnership(cwd, resources);
+    return resources;
+  });
+
+export const prepareResources = (...args: Parameters<typeof checkedResources>) =>
+  Effect.gen(function* () {
+    const [cwd, , proposed] = args;
+    const resources = yield* checkedResources(...args);
     const { ownership, documents } = yield* planDocuments(cwd, resources);
     return { resources, documents, next: reconcileMembers(proposed, ownership) };
   });
