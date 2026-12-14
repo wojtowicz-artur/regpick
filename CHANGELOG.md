@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.48.0](https://github.com/akariworks-dev/regpick/compare/v0.47.0...v0.48.0) (2026-12-13)
+
+### Features
+
+* report local merge bases and verify portable originals against Git HEAD ([d91aeec](https://github.com/akariworks-dev/regpick/commit/d91aeecf528012388e99df2888662cfd4f67391d))
+
+### Documentation
+
+* link Regpick 0.47.0 and mirror the verified npm archive ([9ce2457](https://github.com/akariworks-dev/regpick/commit/9ce24571aa32d112b700a10965f43ed83275f5f8))
+* prepare the 0.48.0 merge base guide ([67e4dae](https://github.com/akariworks-dev/regpick/commit/67e4daede40992696a0b5ad7d582ce1ae7b02d00))
+
 ## [0.47.0](https://github.com/akariworks-dev/regpick/compare/v0.46.0...v0.47.0) (2026-12-13)
 
 ### Features
