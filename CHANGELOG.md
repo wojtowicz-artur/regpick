@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.52.0](https://github.com/akariworks-dev/regpick/compare/v0.51.0...v0.52.0) (2026-12-14)
+
+### Features
+
+* review resource conflicts together and group file decisions ([7042b3f](https://github.com/akariworks-dev/regpick/commit/7042b3f7ed414f6a39587af652d6dfafa4984f0a))
+
+### Documentation
+
+* link Regpick 0.51.0 and mirror the verified npm archive ([d265caf](https://github.com/akariworks-dev/regpick/commit/d265caf7b52d4b5ba4d72cd448e66701b69cfe23))
+* prepare the 0.52.0 resource conflict guide ([cad6e6d](https://github.com/akariworks-dev/regpick/commit/cad6e6d9e380b4d72ea828203956a66a4437f4e8))
+
 ## [0.51.0](https://github.com/akariworks-dev/regpick/compare/v0.50.0...v0.51.0) (2026-12-14)
 
 ### Features
