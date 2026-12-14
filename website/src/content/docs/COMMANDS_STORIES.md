@@ -3,7 +3,7 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.61.0 for previews]
+:::caution[Use Regpick 0.62.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
@@ -16,7 +16,7 @@ Run `npx regpick help start` to pick a workflow. For a single command, `npx regp
 - `npx regpick demo` runs an offline walkthrough in a temporary project. Its automatic approvals apply only to the sample. Run it without flags.
 - `npx regpick` opens a menu. A local `regpick.lock.json` adds project checks and an update preview. A local `registry.json` adds validation and a shortcut in the source picker.
 - `npx regpick add` asks for a local path, URL, configured alias or shadcn component. With shadcn, prepare `components.json` first. `regpick init` creates only the optional Regpick configuration.
-- Choose preview to see a diff. To install, run the picker again and choose whether to save private originals. An explicit `add` keeps its existing defaults. Use `--save-base` for private originals or `--portable` to share originals with your team.
+- Choose preview to see a diff. To install, run the picker again and choose whether to save private originals. The picker also offers portable copies in `.regpick/bases` for your team.
 
 The new menus require both terminal input and output and are disabled with `CI=true`. With piped output, bare `regpick` prints help. For automation, pass explicit sources, names and flags.
 
@@ -114,7 +114,7 @@ If package installation failed after the files and lockfile were saved, both sta
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.61.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.62.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 <details>
 <summary>Explain the origin of an update</summary>
@@ -170,7 +170,8 @@ In scripts, select names or use `--all` or `--yes`. Use `--yes` to approve new p
 
 Already edited the file? Check `npx regpick update button --diff` first. To merge changes automatically, Regpick needs a copy of the original.
 
-- **New install** — use `npx regpick add ./demo.json button --save-base`.
+- **Interactive install** — `npx regpick add ./demo.json button` saves private originals for files it writes. If the cache is unavailable, the installation finishes with a warning. Check `npx regpick doctor --bases` before editing. To opt out, pass `--no-save-base`. Existing portable components keep using the project’s shared originals.
+- **Required storage** — `--save-base` requires originals before installation. Use it with `--yes` or in CI, where automatic private copies are disabled. Use `--portable` to share originals with the team. Neither option combines with `--no-save-base`.
 - **Already installed** — run `npx regpick update button --check`. If it’s up to date, `npx regpick update button --save-base` saves the registry copy even if you edited yours. If updates are available, that command also applies them. Regpick can’t reconstruct the old original from a newer release.
 
 Preview the merge.
@@ -194,7 +195,7 @@ Overlapping edits, ambiguous repeated lines, missing or corrupt originals, delet
 
 In JSON, `action: "merge"` counts as modified. A conflict can include `mergeIssue` with `overlap`, `missing_base`, `deleted`, `untracked`, `unsupported` or `too_large`. Only `--diff` includes patch text.
 
-Saved originals contain registry code after transforms, which may be private. Regpick stores them separately from HTTP responses in the project’s user cache. It saves selected components and their required dependencies, including unchanged files, excluding skipped items. Previews never save originals. Local edits stay out of the cache. The lockfile records hashes.
+Saved originals contain registry code after transforms, which may be private. Regpick stores them separately from HTTP responses in the project’s user cache. Explicit `--save-base` also covers unchanged selected files and required dependencies. Skipped items stay excluded. Previews never save originals. Local edits stay out of the cache. The lockfile records hashes.
 
 </details>
 
@@ -221,7 +222,7 @@ The first update may record missing dependency information even when files haven
 
 ### Check proposed TypeScript changes
 
-Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.61.0/examples/ci#check-proposed-typescript-in-memory).
+Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.62.0/examples/ci#check-proposed-typescript-in-memory).
 
 ```bash frame=none wrap
 npx regpick add ./catalog button --typecheck
@@ -230,7 +231,7 @@ npx regpick update --merge --typecheck --tsconfig tsconfig.app.json --json
 
 Use this option only in trusted projects. It loads the project's installed TypeScript and checks existing callers against the planned files in memory, including merged edits. It always previews, even with `--yes`. The default is `tsconfig.json`. Choose one project-relative config without project references.
 
-Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.61.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
+Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.62.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
 
 ## Shared CSS variables
 
@@ -436,6 +437,8 @@ npx regpick add https://akariworks.dev/regpick/demo.json button --offline
 ```
 
 `--offline` uses cached responses or local files. Missing or corrupt entries stop the install before writes. Regpick skips package installation even with `--yes`. Run `doctor` when back online to find missing packages. Plugins and config scripts can still make their own network requests.
+
+Run `npx regpick cache clean --http-only` to clear cached responses while keeping private merge originals. Use `npx regpick cache list` to see separate counts and byte totals for both groups.
 
 **`npx regpick cache clean` removes cached responses and private merge originals for this project.** It asks first unless you pass `--yes`. [Portable originals](/preview/#share-a-review) in `.regpick/bases/` stay in the project.
 

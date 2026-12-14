@@ -8,18 +8,18 @@ Try [the interactive update](/#update-demo) or follow along in a new project. Yo
 Already installed a component with shadcn? [Track it from Git](/preview/).
 If you maintain a registry, [try the two-file example](/registry_format/#try-a-built-registry). For team reviews, [compare external items in two apps](/preview/#compare-external-revisions).
 
-## Install Regpick 0.61.0
+## Install Regpick 0.62.0
 
 Use Node.js 22.13.0 or newer. In an empty project folder, run `npm init -y` first.
 
 ```bash frame=none wrap
-npm install --save-dev --save-exact regpick@0.61.0
+npm install --save-dev --save-exact regpick@0.62.0
 npm ls regpick --depth=0
 ```
 
-Confirm `npx regpick --version` prints `0.61.0`. For a local archive, run `npm pack regpick@0.61.0 --ignore-scripts`.
+Confirm `npx regpick --version` prints `0.62.0`. For a local archive, run `npm pack regpick@0.62.0 --ignore-scripts`.
 
-:::caution[Check for regpick@0.61.0]
+:::caution[Check for regpick@0.62.0]
 On [0.22.0](/changelog/#upgrading-from-0220), `--dry-run` and `--diff` can still write files.
 :::
 
@@ -27,7 +27,9 @@ On [0.22.0](/changelog/#upgrading-from-0220), `--dry-run` and `--diff` can still
 
 Run `npx regpick demo`. The offline walkthrough installs a greeting in a temporary project, changes the name locally and merges a punctuation update. When the registry edits the same name, the demo shows the conflict, accepts the incoming name manually and checks that removal preserves a later edit. It uses built-in defaults and cleans up on completion.
 
-Run `npx regpick` to choose a task in your own project. With a lockfile present, the menu starts with a local status check. To go straight to the registry picker, run `npx regpick add`. Preview is the first choice. Select the option to save private originals if you plan to merge future updates.
+Run `npx regpick` to choose a task in your own project. With a lockfile present, the menu starts with a local status check. To go straight to the registry picker, run `npx regpick add`. Preview is the first choice. Choose private originals to merge on this machine, portable originals to share with your team, or skip new private copies.
+
+When you enter a source directly, interactive `add` saves private copies of the registry files it writes. Use `--no-save-base` to opt out. With `--yes` or in CI, pass `--save-base` to request originals. Run `npx regpick doctor --bases` to check availability.
 
 Run `npx regpick help start` to see the steps for a new component, an existing installation or a registry you maintain. You can read the guide before creating a configuration file.
 
