@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.57.0](https://github.com/akariworks-dev/regpick/compare/v0.56.0...v0.57.0) (2026-12-14)
+
+### Features
+
+* **plugin:** test resource declarations together and report registry conflicts ([b8c6225](https://github.com/akariworks-dev/regpick/commit/b8c622506a7f244712cb5c763b41cd76f473dc0a))
+
+### Documentation
+
+* link Regpick 0.56.0 and mirror the verified npm archive ([42a79ee](https://github.com/akariworks-dev/regpick/commit/42a79eede0ef07d8af82c4f2b137d926e8e8e1f1))
+
 ## [0.56.0](https://github.com/akariworks-dev/regpick/compare/v0.55.0...v0.56.0) (2026-12-14)
 
 ### Features
