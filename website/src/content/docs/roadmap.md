@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.59.0](/changelog/) checks files, CSS variables, JSON properties and packages together in [resource contract tests](/architecture/#resource-contract-tests). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.60.0](/changelog/) checks files, CSS variables, JSON properties and packages together in [resource contract tests](/architecture/#resource-contract-tests). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Define the public API
 
@@ -20,6 +20,10 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 **Experimental** features include `openProject`, `regpick/write`, `regpick/plugin`, resource declarations, `install.cssTargets` along with plugin reports and `--explain`. Plan IDs are opaque. Recompute a plan after upgrading, then review it before approving a write.
 
 **Proposed deprecation policy for 1.x** — Announce a replacement in the changelog and mark deprecated TypeScript declarations with `@deprecated`. Keep the old form working through the rest of the major version. Document the migration before removing it in a new major. A breaking change to default JSON results also requires a new schema version. Diagnostics must keep JSON stdout machine-readable.
+
+### Check public declarations against 0.59.0
+
+Run `npm run build` and `npm run --silent audit:api` to compare a checkout with the published baseline. The [0.60.0 audit](/architecture/#architecture-and-api-audit-for-0600) covers four entry points, three JSON schemas and the dependency rules for all source directories. The same declaration checks run as part of the installed package tests.
 
 ### Check a package against 0.44.0
 
