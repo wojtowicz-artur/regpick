@@ -4,11 +4,13 @@ on:
   push:
     branches:
       - main
-    # Skip site, README, banner and release workflow edits unless other files change.
+    # Skip site, README, banner and related CI edits unless other files change.
     paths-ignore:
       - 'website/**'
       - 'README.md'
       - 'assets/regpick-banner.svg'
+      - '.github/check-package-docs.mjs'
+      - '.github/workflows/package-docs.yml'
       - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
