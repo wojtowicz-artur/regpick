@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.50.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.50.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.51.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.51.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.50.0
+npm install --save-dev --save-exact regpick@0.51.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.50.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.50.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.51.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.51.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.50.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.51.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.50.0`.
+Confirm that `npx regpick --version` prints `0.51.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
@@ -49,6 +49,14 @@ Replace `button` with a name from your registry. Run `npx regpick init` if
 you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
+
+## What's new in 0.51.0
+
+Manage [shared CSS variables](#shared-css-variables) in top-level `@layer base`
+rules and Tailwind v4 tokens in `@theme static`. CSS conflicts identify the
+location and requesting components. Run `regpick update --merge --diff` to
+see file conflicts grouped by cause, or `regpick doctor --bases` to check
+the originals before merging.
 
 ## What's new in 0.50.0
 
@@ -219,7 +227,7 @@ declaration created by Regpick. Matching pre-existing values stay in place.
 Projects with CSS claims use lockfile v4 unless JSON claims require v5. Upgrade the CLI in CI and for all contributors before
 committing that state. See the [examples and limits](website/src/content/docs/COMMANDS_STORIES.md#shared-css-variables).
 
-Development builds also accept standalone `:root` and `.dark` rules directly
+Regpick 0.51.0 and later also accept standalone `:root` and `.dark` rules directly
 inside a top-level `@layer base`, plus a single top-level `@theme static`
 block for Tailwind v4. Upgrade all consumers and CI before adopting these
 layouts. Duplicate targets across layers still block the plan. A CSS conflict

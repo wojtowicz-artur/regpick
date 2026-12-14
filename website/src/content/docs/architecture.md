@@ -205,7 +205,7 @@ Regpick treats a [CSS variable](/commands_stories/#shared-css-variables)
 as a resource inside a file. The shadcn adapter maps light and dark tokens to
 `:root` and `.dark`, and resolves the stylesheet from `components.json`.
 Regpick 0.45.0 also accepts Tailwind v4 theme tokens in a single
-`@theme` or `@theme inline` block. Development builds support a single
+`@theme` or `@theme inline` block. Regpick 0.51.0 and later support a single
 `@theme static` block and light or dark selectors directly inside a top-level
 `@layer base`. The editor checks uniqueness across the whole stylesheet.
 Layer placement and line numbers do not change resource identity. Approval
