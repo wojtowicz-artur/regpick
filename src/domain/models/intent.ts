@@ -18,6 +18,7 @@ export type AddFlags = PlanFlags &
     yes?: boolean;
     overwrite?: boolean;
     saveBase?: boolean;
+    autoBase?: boolean;
     portable?: boolean;
     all?: boolean;
     components?: string[];
@@ -76,7 +77,7 @@ export type ValidateIntent = {
 
 export type CacheIntent = {
   operation: "list" | "clean";
-  flags: { cwd: string; json?: boolean; yes?: boolean };
+  flags: { cwd: string; json?: boolean; yes?: boolean; httpOnly?: boolean };
 };
 
 export type PackIntent = {

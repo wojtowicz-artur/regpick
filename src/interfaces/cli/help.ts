@@ -46,7 +46,7 @@ To apply a reviewed plan, repeat the selection and options with --expect-plan <i
   ],
   add: [
     ["add @namespace/item [@namespace/item...]", "add <registry-name-or-url> [components...]"],
-    "Run regpick add interactively to choose a source. With components.json, preview with regpick add @shadcn/button --diff",
+    "Interactive add saves private originals by default. With --yes or in CI, use --save-base to opt in. Run regpick add to choose a source. With components.json, preview with regpick add @shadcn/button --diff",
   ],
   remove: [
     ["remove <component> [components...] [--registry <source>] [--dry-run]"],
@@ -60,7 +60,7 @@ To apply a reviewed plan, repeat the selection and options with --expect-plan <i
   init: [["init"], "Create a Regpick project configuration in the working directory."],
   list: [["list [registry-name-or-url]"], "List available components without installing them."],
   cache: [
-    ["cache list [--json]", "cache clean [--yes]"],
+    ["cache list [--json]", "cache clean [--http-only] [--yes]"],
     "Inspect or clear private cache entries for this project. Clearing private merge bases can prevent future merges.",
   ],
   validate: [
@@ -99,6 +99,8 @@ const options: Record<OptionName, string> = {
   from: "--from=<commit>        Verify files at the original installation commit",
   portable:
     "--portable             Save verified registry originals in .regpick/bases for the team",
+  "http-only": "--http-only            Clear HTTP responses and keep private originals",
+  "no-save-base": "--no-save-base         Skip automatic private originals on interactive add",
   "save-base": "--save-base            Store registry files for future merges",
   candidate: "--candidate=<file>     Preview a local registry release with --registry",
   "expect-plan": "--expect-plan=<id>     Apply only the reviewed update. Still requires approval.",

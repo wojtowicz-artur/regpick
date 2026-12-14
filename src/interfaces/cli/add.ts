@@ -11,7 +11,13 @@ export const approveInstallation = (plan: InstallPlan, flags: AddFlags, selectio
     const prompt = yield* PromptPort;
     const { skipped } = yield* prompt.resolveConflicts(targets.conflicts, targets.policy);
     const approved = yield* targets.approve(skipped, targets.policy !== "skip");
-    if (approved.plannedWrites.length) yield* prompt.confirmInstall(approved);
+    if (approved.plannedWrites.length) {
+      if (flags.autoBase)
+        yield* prompt.info(
+          "Regpick will save private originals in your user cache for future merges. Cancel and use --no-save-base to opt out.",
+        );
+      yield* prompt.confirmInstall(approved);
+    }
     return approved;
   });
 

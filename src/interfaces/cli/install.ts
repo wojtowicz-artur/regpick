@@ -9,6 +9,7 @@ import { countLabel, terminalLabel } from "@/interfaces/terminal.js";
 import { preparePackages } from "@/project/packages.js";
 import type { Installation } from "@/workflows/changes.js";
 import { describeDependency } from "@/workflows/dependencies.js";
+import { saveBases } from "@/writer/bases.js";
 import { checkInstallation, writeInstallation } from "@/writer/installation.js";
 
 export const approveDependencies = (
@@ -112,6 +113,28 @@ export const applyInstallation = (
         `Processed ${countLabel(changes.length, "component")}. Wrote ${countLabel(written.length, "source file")}.`,
       );
       for (const file of written) yield* prompt.info(terminalLabel(file.path));
+      if (flags.autoBase && written.length) {
+        // Optional caching runs only after a successful commit. Portable originals
+        // and explicit --save-base remain mandatory in writeInstallation.
+        const privateChanges = changes
+          .filter((change) => !change.record.portableBases)
+          .map((change) => ({
+            ...change,
+            files: change.files.filter((file) => pending.plan.mutations.has(file)),
+          }));
+        yield* saveBases(flags.cwd, privateChanges).pipe(
+          Effect.matchEffect({
+            onSuccess: (count) =>
+              count
+                ? prompt.info(`Saved ${countLabel(count, "private original")} for future merges.`)
+                : Effect.void,
+            onFailure: () =>
+              prompt.warn(
+                "Installation succeeded but some private originals could not be saved. Check cache permissions and run regpick doctor --bases before editing.",
+              ),
+          }),
+        );
+      }
       if (written.length && flags.saveBase)
         yield* prompt.info(
           flags.portable
@@ -121,7 +144,7 @@ export const applyInstallation = (
       yield* prompt.info(
         "Check tracked files with regpick status and originals with regpick doctor --bases.",
       );
-      if (written.length && !flags.saveBase)
+      if (written.length && !flags.saveBase && !flags.autoBase)
         yield* prompt.info(
           "Before editing, preview regpick update --save-base --diff to prepare for future merges.",
         );

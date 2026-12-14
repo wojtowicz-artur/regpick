@@ -94,7 +94,7 @@ const showBases = (report: BaseReport) =>
         yield* prompt.warn(
           report.storage === "portable"
             ? "  Restore the matching original in .regpick/bases from a trusted checkout."
-            : "  Recover the original cache or review regpick update --portable --diff before editing.",
+            : "  Recover the original cache. If the registry still matches, review regpick update --save-base --diff and then run regpick update --save-base. A newer release cannot restore a previous original.",
         );
     }
   });
@@ -467,6 +467,18 @@ const showResult = (result: CommandResult, explain: boolean) =>
             `${entry.name}  ${countLabel(entry.bytes, "byte")}  ${entry.modifiedAt}`,
           );
         yield* prompt.info(`Cached entries for this project: ${result.entries.length}`);
+        for (const [prefix, label] of [
+          ["base-", "Private originals"],
+          ["http-", "HTTP responses"],
+        ]) {
+          const group = result.entries.filter((entry) => entry.name.startsWith(prefix));
+          yield* prompt.info(
+            `${label}: ${group.length} (${countLabel(
+              group.reduce((sum, entry) => sum + entry.bytes, 0),
+              "byte",
+            )})`,
+          );
+        }
         return;
       }
       case "track": {

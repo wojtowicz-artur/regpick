@@ -61,3 +61,25 @@ it("cancels without dispatching a command", async () => {
     Effect.runPromise(start(false).pipe(Effect.provideService(PromptPort, nonInteractive))),
   ).rejects.toThrow();
 });
+
+it("offers portable storage and an explicit private opt-out", async () => {
+  for (const [mode, flag] of [
+    ["portable", "--portable"],
+    ["install", "--no-save-base"],
+  ]) {
+    expect(await choose(["add", "catalog", mode], ["registry.json"])).toEqual([
+      "add",
+      flag,
+      "--",
+      "./registry.json",
+    ]);
+  }
+});
+
+it("keeps automatic caching out of CI and rejects ambiguous options", () => {
+  const args = ["add", "ui", "button"];
+  expect(parseCliArgs(args, true, "true")?.flags).not.toHaveProperty("autoBase");
+  for (const flag of ["--portable", "--save-base"])
+    expect(() => parseCliArgs([...args, flag, "--no-save-base"])).toThrow(/Choose/);
+  expect(() => parseCliArgs(["cache", "list", "--http-only"])).toThrow(/cache clean/);
+});

@@ -110,12 +110,19 @@ export const start = (directAdd: boolean, exists: (file: string) => boolean = ex
       options: [
         { value: "preview", label: "Preview changes only" },
         { value: "save", label: "Install and save private originals for merges" },
-        { value: "install", label: "Install without saving new originals" },
+        { value: "portable", label: "Install with shared originals in .regpick/bases" },
+        { value: "install", label: "Install without new private originals" },
       ],
     });
     return [
       "add",
-      ...(mode === "preview" ? ["--diff"] : mode === "save" ? ["--save-base"] : []),
+      mode === "preview"
+        ? "--diff"
+        : mode === "save"
+          ? "--save-base"
+          : mode === "portable"
+            ? "--portable"
+            : "--no-save-base",
       "--",
       target,
     ];

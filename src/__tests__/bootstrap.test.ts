@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commandProgram } from "@/bootstrap.js";
 import { computeHash } from "@/core/hash.js";
 import { LOCKFILE_NAME } from "@/domain/models/state.js";
+import { createProjectCache } from "@/execution/cache.js";
 import * as writer from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import * as http from "@/execution/http/fetch.js";
@@ -27,7 +28,46 @@ beforeEach(async () => {
   return () => rm(cwd, { force: true, recursive: true });
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+const install = (prompt: ReturnType<typeof createMockPrompt>, ...args: string[]) =>
+  Effect.runPromise(
+    commandProgram(
+      parseCliArgs(["add", "registry.json", "demo", "--cwd", cwd, ...args], true, "false")!,
+    ).pipe(Effect.provideService(PromptPort, prompt), Effect.provide(createNodeFileSystemLive())),
+  );
+
+it("saves an interactive installation's verified original without opting into HTTP caching", async () => {
+  vi.stubEnv("REGPICK_CACHE_DIR", path.join(cwd, "cache"));
+  const prompt = createMockPrompt();
+  await install(prompt);
+  const cache = createProjectCache(cwd);
+  expect(await cache.read("base", computeHash("demo"))).toBe("demo");
+  expect(await cache.list()).toHaveLength(1);
+  expect(prompt.info).toHaveBeenCalledWith(expect.stringContaining("Saved 1 private original"));
+});
+
+it.each(["--no-save-base", "--yes", "--diff", "--portable"])(
+  "does not automatically retain private code for %s",
+  async (flag) => {
+    vi.stubEnv("REGPICK_CACHE_DIR", path.join(cwd, "cache"));
+    await install(createMockPrompt(), flag);
+    expect(await createProjectCache(cwd).list()).toEqual([]);
+  },
+);
+
+it("warns after an optional cache failure, while --save-base fails before writing", async () => {
+  vi.stubEnv("REGPICK_CACHE_DIR", path.join(cwd, "demo.ts"));
+  const prompt = createMockPrompt();
+  await expect(install(prompt, "--save-base")).rejects.toThrow(/cache/);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  await install(prompt);
+  expect(await readdir(cwd)).toContain(LOCKFILE_NAME);
+  expect(prompt.warn).toHaveBeenCalledWith(expect.stringContaining("could not be saved"));
+});
 
 it.each(["decline", "edit", "change lockfile"])(
   "guards the removal confirmation on %s",

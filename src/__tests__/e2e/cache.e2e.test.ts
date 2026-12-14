@@ -335,3 +335,19 @@ it("scopes reads and cleanup to the project and ignores unrelated files", async 
   await run("list", url, "--offline", "--cwd", other);
   expect(requests).toHaveLength(4);
 }, 15000);
+
+it("reports cache sizes and clears HTTP entries without removing private originals", async () => {
+  await run("list", url, "--cache");
+  await writeFile(
+    path.join(cwd, "local.json"),
+    JSON.stringify({ items: [{ name: "sample", files: [{ path: "file.ts", content: "hello" }] }] }),
+  );
+  await run("add", "local.json", "sample", "--save-base", "--yes");
+  const { stdout } = await run("cache", "list");
+  expect(stdout).toMatch(/Private originals: 1 \(70 bytes\)/);
+  expect(stdout).toMatch(/HTTP responses: [1-9]/);
+  await run("cache", "clean", "--http-only", "--yes");
+  expect((await list()).entries).toEqual([
+    expect.objectContaining({ name: expect.stringMatching(/^base-/) }),
+  ]);
+});

@@ -16,7 +16,7 @@ configuration file.
 ## Quick Start
 
 Use Node.js 22.13.0 or newer. Install the latest stable version in your project
-and check that the CLI reports 0.61.0 or newer for the guided commands below.
+and check that the CLI reports 0.62.0 or newer for the guided commands below.
 
 ```bash
 npm install --save-dev --save-exact regpick@latest
@@ -29,9 +29,9 @@ local greeting, merges a punctuation change, shows a conflict and checks that
 removal preserves your edit. It cleans up the temporary project on completion.
 
 Run `npx regpick` in a terminal to choose a task, or `npx regpick add` to
-choose a registry. Preview is the first choice. For future merges, select
-the installation with private originals. An explicit `add` still needs
-`--save-base` or `--portable` to request originals. For shadcn, set up
+choose a registry. Preview is the first choice. Choose private originals for
+local merges, portable originals for a team, or skip new private copies.
+For shadcn, set up
 `components.json` in your app first. Regpick's optional `init` creates
 its own configuration.
 
@@ -54,6 +54,19 @@ Replace `button` with a name from your registry. Run `npx regpick init` if
 you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
+
+## What's new in 0.62.0
+
+Interactive `regpick add ./catalog button` now saves private originals for
+newly written files after installation. These copies contain transformed
+registry code. Use `--no-save-base` to skip automatic copies. If the cache
+is unavailable, installation still succeeds with a warning. Run
+`regpick doctor --bases` before editing.
+
+Scripts using `--yes`, CI, previews and the SDK keep their existing defaults.
+Use `--save-base` to require private storage or `--portable` to share originals.
+Continue updating with `--merge` to refresh them. Use `regpick cache list`
+for size totals and `regpick cache clean --http-only` to keep originals.
 
 ## What's new in 0.60.0
 
@@ -677,7 +690,7 @@ npx regpick add ui button --offline --yes
 npx regpick cache list
 ```
 
-The cache is opt-in and scoped to the current project. Offline mode skips
+HTTP caching is opt-in and scoped to the current project. Offline mode skips
 package installs. See the [cache guide](website/src/content/docs/COMMANDS_STORIES.md#work-offline)
 for freshness and cleanup rules.
 
@@ -790,8 +803,8 @@ After `npm run build`, use `npm run test:package` to pack the CLI, install it in
 a temporary consumer project, check its public types and run it with npm.
 For each JavaScript entry point, the test compares runtime exports against the
 values declared by TypeScript. Missing and unexpected names both fail the test.
-This test also uses `tar` to unpack the verified 0.44.0 archive from
-`website/public/releases/`. It compiles [one consumer](scripts/consumer-0.44.mts)
+Compatibility checks fetch 0.44.0 and 0.59.0 from npm with `--prefer-offline`,
+verify pinned SHA-256 digests and unpack with `tar` in temporary directories. It compiles [one consumer](scripts/consumer-0.44.mts)
 against each package separately and checks current, pending and error results
 against both JSON schemas. See the [compatibility and migration notes](website/src/content/docs/roadmap.md).
 Use `npm run test:package -- npm pnpm yarn bun` with those tools on your PATH

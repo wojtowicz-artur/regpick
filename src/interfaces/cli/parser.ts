@@ -21,6 +21,8 @@ const options = {
   all: { type: "boolean", short: "a" },
   force: { type: "boolean", short: "f" },
   overwrite: { type: "boolean" },
+  "http-only": { type: "boolean" },
+  "no-save-base": { type: "boolean" },
   "save-base": { type: "boolean" },
   portable: { type: "boolean" },
   from: { type: "string" },
@@ -44,11 +46,12 @@ const previewFlags = updatePreviews.map((name) => "--" + name).join(", ");
 
 export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
   conflicts: ["offline", "json", "check", "registry", "exclude", "merge"],
-  cache: ["json", "yes"],
+  cache: ["json", "yes", "http-only"],
   doctor: ["bases", "json"],
   status: ["json"],
   add: [
     "save-base",
+    "no-save-base",
     "portable",
     "cache",
     "offline",
@@ -112,7 +115,11 @@ export function helpCommand(args: string[]) {
   return name === "demo" || isCommand(name) ? name : undefined;
 }
 
-export function parseCliArgs(args: string[], interactive = true): CommandIntent | null {
+export function parseCliArgs(
+  args: string[],
+  interactive = true,
+  ci = process.env.CI,
+): CommandIntent | null {
   const { values, positionals } = parseOptions(args);
   if (positionals[0] === "help") {
     if (positionals.length > 2 || (positionals.length === 2 && !helpCommand(args)))
@@ -229,9 +236,15 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
     case "cache":
       if (rest.length || (source !== "list" && source !== "clean"))
         throw new ValidationError({ message: "Expected cache list or cache clean." });
-      if ((source === "list" && yes) || (source === "clean" && json))
-        throw new ValidationError({ message: "Use cache list [--json] or cache clean [--yes]." });
-      return { command, operation: source, flags: { cwd, json, yes } };
+      if ((source === "list" && (yes || values["http-only"])) || (source === "clean" && json))
+        throw new ValidationError({
+          message: "Use cache list [--json] or cache clean [--http-only] [--yes].",
+        });
+      return {
+        command,
+        operation: source,
+        flags: { cwd, json, yes, httpOnly: values["http-only"] },
+      };
     case "status":
     case "doctor":
       if (source !== undefined)
@@ -313,7 +326,28 @@ export function parseCliArgs(args: string[], interactive = true): CommandIntent 
           message:
             "Review add --dry-run, then use --yes for a non-interactive install. Use --overwrite to replace conflicting files.",
         });
-      return { command, source, flags: { cwd, yes, all, overwrite, components, ...preview } };
+      if (values["no-save-base"] && preview.saveBase)
+        throw new ValidationError({ message: "Choose --no-save-base, --save-base or --portable." });
+      const autoBase =
+        interactive &&
+        (!ci || ci === "false") &&
+        !yes &&
+        !preview.dryRun &&
+        !preview.saveBase &&
+        !values["no-save-base"];
+      return {
+        command,
+        source,
+        flags: {
+          cwd,
+          yes,
+          all,
+          overwrite,
+          components,
+          ...preview,
+          ...(autoBase && { autoBase: true }),
+        },
+      };
     }
     case "pack":
       if (!source || rest.length > 1)
