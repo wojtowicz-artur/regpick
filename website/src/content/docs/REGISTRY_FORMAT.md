@@ -131,7 +131,7 @@ module whose filename matches an external item is reported separately in
 are outside the candidate digest. [Compare their revisions](/preview/#compare-external-revisions)
 in each project with Regpick 0.38.0 or later. Test the result with your own
 aliases, dependencies, TypeScript compiler and runtime tests. The
-[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.60.0/examples/ci#build-one-candidate-for-two-projects)
+[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.61.0/examples/ci#build-one-candidate-for-two-projects)
 shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources
