@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - main
-    # Site deployments and changes to this workflow do not publish a new CLI.
+    # Skip site, README, banner and release workflow edits unless other files change.
     paths-ignore:
       - 'website/**'
+      - 'README.md'
+      - 'assets/regpick-banner.svg'
       - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
