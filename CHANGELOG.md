@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.51.0](https://github.com/akariworks-dev/regpick/compare/v0.50.0...v0.51.0) (2026-12-14)
+
+### Features
+
+* support base-layer CSS variables and explain update conflicts ([7ff42dd](https://github.com/akariworks-dev/regpick/commit/7ff42dd1348132f0617d04f3983d2c311d3e96d0))
+
+### Documentation
+
+* link Regpick 0.50.0 and mirror the verified npm archive ([49ce65a](https://github.com/akariworks-dev/regpick/commit/49ce65a58ce6047ec75e3a542562baddd84162ab))
+* prepare the 0.51.0 CSS and conflict guide ([3725dca](https://github.com/akariworks-dev/regpick/commit/3725dca337117e6537ea2c0c93ac823b35c7319e))
+
 ## [0.50.0](https://github.com/akariworks-dev/regpick/compare/v0.49.0...v0.50.0) (2026-12-14)
 
 ### Features
