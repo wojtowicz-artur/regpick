@@ -12,6 +12,8 @@ import { execa } from "execa";
 
 const { values } = parseArgs({
   options: {
+    local: { type: "boolean" },
+    compare: { type: "string" },
     size: { type: "string", default: "1000" },
     runs: { type: "string", default: "3" },
     latency: { type: "string", default: "20" },
@@ -24,6 +26,8 @@ assert.ok(Number.isSafeInteger(size) && size > 0, "Expected a positive --size");
 assert.ok(Number.isSafeInteger(runs) && runs > 0, "Expected a positive --runs");
 assert.ok(Number.isSafeInteger(latency) && latency >= 0, "Expected non-negative --latency");
 
+const baseline = values.compare && path.resolve(values.compare);
+assert.ok(!baseline || values.local, "Use --compare with --local for identical project snapshots");
 const bin = path.resolve("bin/regpick.js");
 const root = await mkdtemp(path.join(tmpdir(), "regpick-bench-"));
 const empty = path.join(root, "empty");
@@ -58,18 +62,24 @@ const server = createServer((request, response) => {
   setTimeout(() => response.end(data), latency);
 });
 
+function median(times) {
+  times.sort((a, b) => a - b);
+  return (times[Math.floor((times.length - 1) / 2)] + times[Math.floor(times.length / 2)]) / 2;
+}
+
 async function measure(label, cwd, args, expected, repetitions = runs) {
   const times = [];
+  const previous = [];
   requests = 0;
-  for (let i = 0; i < repetitions; i++) {
+  async function sample(entry, timings) {
     const start = performance.now();
-    const result = await execa(process.execPath, [bin, ...args, "--json"], {
+    const result = await execa(process.execPath, [entry, ...args, "--json"], {
       cwd,
       env: { REGPICK_CACHE_DIR: path.join(root, "cache") },
       reject: false,
       timeout: 180000,
     });
-    times.push(Math.round(performance.now() - start));
+    timings.push(Math.round(performance.now() - start));
     assert.equal(
       result.exitCode,
       expected === "updates_available" ? 1 : 0,
@@ -78,12 +88,18 @@ async function measure(label, cwd, args, expected, repetitions = runs) {
     const output = JSON.parse(result.stdout);
     assert.equal(output.status, expected);
     assert.equal(output.componentCount ?? output.components.length, size);
+    return output;
   }
-  times.sort((a, b) => a - b);
-  const median =
-    (times[Math.floor((repetitions - 1) / 2)] + times[Math.floor(repetitions / 2)]) / 2;
+  for (let i = 0; i < repetitions; i++) {
+    // Alternate execution order to limit filesystem warmup bias.
+    const before = baseline && i % 2 === 0 ? await sample(baseline, previous) : undefined;
+    const current = await sample(bin, times);
+    if (baseline)
+      assert.deepStrictEqual(current, before ?? (await sample(baseline, previous)), label);
+  }
+  const comparison = baseline ? `   baseline ${median(previous)} ms, JSON identical` : "";
   console.log(
-    `${label.padEnd(27)} ${String(median).padStart(6)} ms   ${requests / repetitions} HTTP requests/run`,
+    `${label.padEnd(27)} ${String(median(times)).padStart(6)} ms   ${requests / repetitions} HTTP requests/run${comparison}`,
   );
 }
 
@@ -108,11 +124,8 @@ try {
     JSON.stringify({ lockfileVersion: 3, components }),
   );
   await writeFile(path.join(installed, "registry.json"), inline.replaceAll("first", "next"));
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const url = "http://127.0.0.1:" + server.address().port;
   console.log(
-    `Node ${process.version} on ${process.platform}, ${size} components, median of ${runs} runs, ${latency} ms simulated HTTP latency`,
+    `Node ${process.version} on ${process.platform}, ${size} components, median of ${runs} runs${values.local ? ", local only" : `, ${latency} ms simulated HTTP latency`}`,
   );
   await measure("list (local)", empty, ["list", "registry.json"], "ok");
   await measure(
@@ -124,27 +137,32 @@ try {
   await measure("update --check (local)", installed, ["update", "--check"], "updates_available");
   await measure("doctor (local)", installed, ["doctor"], "ok");
   await measure("validate (local)", empty, ["validate", "registry.json"], "ok");
-  await measure("validate (HTTP inline)", empty, ["validate", url + "/inline.json"], "ok");
-  await measure("validate (HTTP split)", empty, ["validate", url + "/separate.json"], "ok");
-  await measure(
-    "cache fill (one run)",
-    empty,
-    ["validate", url + "/separate.json", "--cache"],
-    "ok",
-    1,
-  );
-  await measure(
-    "validate (warm cache)",
-    empty,
-    ["validate", url + "/separate.json", "--cache"],
-    "ok",
-  );
-  await measure(
-    "validate (offline)",
-    empty,
-    ["validate", url + "/separate.json", "--offline"],
-    "ok",
-  );
+  if (!values.local) {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const url = "http://127.0.0.1:" + server.address().port;
+    await measure("validate (HTTP inline)", empty, ["validate", url + "/inline.json"], "ok");
+    await measure("validate (HTTP split)", empty, ["validate", url + "/separate.json"], "ok");
+    await measure(
+      "cache fill (one run)",
+      empty,
+      ["validate", url + "/separate.json", "--cache"],
+      "ok",
+      1,
+    );
+    await measure(
+      "validate (warm cache)",
+      empty,
+      ["validate", url + "/separate.json", "--cache"],
+      "ok",
+    );
+    await measure(
+      "validate (offline)",
+      empty,
+      ["validate", url + "/separate.json", "--offline"],
+      "ok",
+    );
+  }
 } finally {
   server.close();
   server.closeAllConnections();

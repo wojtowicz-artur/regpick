@@ -503,6 +503,27 @@ registries serve the same source code. The split registry uses a separate
 HTTP request for each file. The script measures the first cache fill separately,
 then compares warm and offline reads against the same split registry.
 
+For a local comparison, extract a trusted earlier package under the repository
+so its CLI can use the installed dependencies. The following commands assume
+a clean benchmark directory and the dependencies installed by `npm ci`.
+
+```bash
+mkdir -p dist-preview
+tar -xzf website/public/releases/regpick-0.58.0.tgz -C dist-preview
+npm run benchmark:registry -- --local --size=5000 --runs=5 --compare dist-preview/package/bin/regpick.js
+```
+
+`--local` skips the HTTP server. With `--compare`, the script alternates
+which CLI runs first on the same fixtures, checks expected exit codes and
+compares complete JSON results, including plan IDs. A difference fails the run.
+For timing alone, omit `--compare`.
+
+Regpick inspects up to eight paths concurrently and checks the results in
+input order. It validates all destinations before reading file contents.
+The same limit applies when hashing existing files, so eight files can be
+in memory at once. Each inspection reads fresh metadata. Writes and recovery
+retain their existing sequence.
+
 The planner indexes installed components by normalized registry source and
 name. It keeps the original storage key for updates and the previous record
 for previews, avoiding repeated scans of the full lockfile.
