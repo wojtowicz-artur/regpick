@@ -50,6 +50,15 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
+## What's new in 0.56.0
+
+Manage motion tokens alongside existing Tailwind v4 keyframes. Regpick
+supports `@theme inline static` and `@theme static inline` as well as either
+modifier alone. Use `cubic-bezier()`, `steps()` and `linear()` in token values.
+The project owns the keyframes. Regpick edits only direct token declarations.
+Upgrade all consumers and CI to 0.56.0 before using these functions in tracked
+values. See the [motion token example](website/src/content/docs/COMMANDS_STORIES.md#motion-tokens).
+
 ## What's new in 0.52.0
 
 Use [`project.reviewConflicts`](#experimental-project-api) to check files,

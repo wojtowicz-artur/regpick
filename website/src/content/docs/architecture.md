@@ -208,6 +208,8 @@ Regpick 0.45.0 also accepts Tailwind v4 theme tokens in a single
 `@theme` or `@theme inline` block. Regpick 0.51.0 and later support a single
 `@theme static` block and light or dark selectors directly inside a top-level
 `@layer base`. The editor checks uniqueness across the whole stylesheet.
+Since 0.56.0 the two theme modifiers can appear together. The editor indexes
+only direct declarations and leaves project-owned `@keyframes` blocks intact.
 Layer placement and line numbers do not change resource identity. Approval
 still covers all bytes of the stylesheet. The engine rejects different logical paths
 resolving to the same file before editing shared documents.

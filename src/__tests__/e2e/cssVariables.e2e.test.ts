@@ -516,35 +516,38 @@ const themed = (name: string, value = "var(--radius)") => ({
   },
 });
 
-it.each(["@theme", "@theme inline", "@theme static"])(
-  "shares, updates and removes %s tokens in the same document",
-  async (block) => {
-    const initial = original + block + " {\r\n  /* keep */\r\n  --spacing: 2rem;\r\n}\r\n";
-    await write(sheet, initial);
-    await write("components.json", v4);
-    for (const name of ["button", "card"]) await write("r/" + name + ".json", themed(name));
-    const add = await commit("add", "button", "card");
-    expect(add.cssVariables).toContainEqual(
-      expect.objectContaining({
-        selector: "@theme",
-        name: "--radius-card",
-        action: "create",
-        owners: ["@acme/button", "@acme/card"],
-      }),
-    );
-    expect((await read(sheet)).match(/--radius-card:/g)).toHaveLength(1);
-    expect(await read(sheet)).toContain(
-      "--color-card: color-mix(in oklab, red 20%, light-dark(white, black));",
-    );
-    for (const name of ["button", "card"]) await write("r/" + name + ".json", themed(name, "12px"));
-    expect(await plan("update", "card")).toMatchObject({ status: "error" });
-    await commit("update", "button", "card");
-    await commit("remove", "button");
-    expect(await read(sheet)).toContain("--radius-card: 12px;");
-    await commit("remove", "card");
-    expect(await read(sheet)).toBe(initial);
-  },
-);
+it.each([
+  "@theme",
+  "@theme inline",
+  "@theme static",
+  "@theme inline static",
+  "@theme static  inline",
+])("shares, updates and removes %s tokens in the same document", async (block) => {
+  const initial = original + block + " {\r\n  /* keep */\r\n  --spacing: 2rem;\r\n}\r\n";
+  await write(sheet, initial);
+  await write("components.json", v4);
+  for (const name of ["button", "card"]) await write("r/" + name + ".json", themed(name));
+  const add = await commit("add", "button", "card");
+  expect(add.cssVariables).toContainEqual(
+    expect.objectContaining({
+      selector: "@theme",
+      name: "--radius-card",
+      action: "create",
+      owners: ["@acme/button", "@acme/card"],
+    }),
+  );
+  expect((await read(sheet)).match(/--radius-card:/g)).toHaveLength(1);
+  expect(await read(sheet)).toContain(
+    "--color-card: color-mix(in oklab, red 20%, light-dark(white, black));",
+  );
+  for (const name of ["button", "card"]) await write("r/" + name + ".json", themed(name, "12px"));
+  expect(await plan("update", "card")).toMatchObject({ status: "error" });
+  await commit("update", "button", "card");
+  await commit("remove", "button");
+  expect(await read(sheet)).toContain("--radius-card: 12px;");
+  await commit("remove", "card");
+  expect(await read(sheet)).toBe(initial);
+});
 
 it.each([
   "",
@@ -553,7 +556,15 @@ it.each([
   "@layer base { @theme {} }",
   "@theme static extra {}",
   "@theme static {} @theme {}",
-  "@theme { @keyframes pulse {} }",
+  "@theme inline inline {}",
+  "@theme static static {}",
+  "@theme static inline extra {}",
+  "@theme { @keyframes pulse; }",
+  "@theme { @keyframes { to { opacity: 1 } } }",
+  "@theme { @keyframes pulse { @media print {} } }",
+  "@theme { @media print {} }",
+  "@theme { .child { --color-card: red; } }",
+  "@theme { @keyframes pulse {} --gap: 1px; --gap: 2px; }",
   "@theme { --radius-card:1px; --radius-card:1px; }",
 ])("refuses ambiguous or unsupported theme block %s", async (css) => {
   await write("components.json", v4);
@@ -695,3 +706,78 @@ it("identifies local drift in a base layer and protects missing or modified toke
     expect(await read(sheet)).toBe(edited);
   }
 }, 15000);
+
+const motion = (name: string, duration = "250ms") => ({
+  ...item(name),
+  cssVars: {
+    theme: {
+      "animate-enter": `enter ${duration} cubic-bezier(0.2, 0, 0, 1)`,
+      "ease-tick": "steps(4, jump-end)",
+      "ease-ramp": "linear(0, 0.4 50%, 1)",
+    },
+  },
+});
+
+it("isolates shared motion tokens from local keyframes throughout their lifecycle", async () => {
+  const frames =
+    "@keyframes enter {\r\n    /* local */\r\n    from { --animate-enter: none; opacity: 0 }\r\n    80%, to { opacity: 1 }\r\n  }";
+  const initial =
+    original +
+    "@theme inline static {\r\n  " +
+    frames +
+    "\r\n  @keyframes exit { to { opacity: 0 } }\r\n}\r\n";
+  await write(sheet, initial);
+  await write("components.json", v4);
+  for (const name of ["button", "card"]) await write("r/" + name + ".json", motion(name));
+  const pending = ready(await plan("add", "button", "card"));
+  expect(await read(sheet)).toBe(initial);
+  expect(pending.view.cssVariables).toHaveLength(3);
+  expect(JSON.stringify(pending.view)).not.toContain("opacity");
+  expect(await apply(pending.ref)).toMatchObject({ status: "applied" });
+  expect(await read(sheet)).toContain(frames);
+  expect((await run("doctor", "--json")).exitCode).toBe(0);
+  for (const name of ["button", "card"]) await write("r/" + name + ".json", motion(name, "500ms"));
+  await commit("update", "button", "card");
+  await commit("remove", "button");
+  expect(await read(sheet)).toContain("--animate-enter: enter 500ms cubic-bezier(0.2, 0, 0, 1);");
+  await commit("remove", "card");
+  expect(await read(sheet)).toBe(initial);
+});
+
+it("invalidates approval on keyframe edits and leaves local motion overrides untouched", async () => {
+  await write("components.json", v4);
+  await write(sheet, original + "@theme { @keyframes enter { to { opacity: 1 } } }");
+  await write("r/button.json", motion("button"));
+  const pending = ready(await plan("add", "button"));
+  const changed = (await read(sheet)).replace("opacity: 1", "opacity: .8");
+  await write(sheet, changed);
+  expect(await apply(pending.ref)).toMatchObject({ status: "stale" });
+  expect(await read(sheet)).toBe(changed);
+  await commit("add", "button");
+  const local = (await read(sheet)).replace("250ms", "1s");
+  await write(sheet, local);
+  await write("r/button.json", motion("button", "500ms"));
+  expect(await openProject(options()).reviewConflicts({ kind: "update" })).toMatchObject({
+    total: 1,
+    conflicts: [
+      { kind: "css-variable", name: "--animate-enter", reason: "modified", selector: "@theme" },
+    ],
+  });
+  expect(await plan("update", "button")).toMatchObject({ status: "error" });
+  expect(await read(sheet)).toBe(local);
+  await commit("remove", "button");
+  expect(await read(sheet)).toContain("enter 1s");
+  expect(await read(sheet)).toContain("opacity: .8");
+});
+
+it.each([
+  "steps(2, url(private))",
+  "linear(0, env(private), 1)",
+  "cubic-bezier(0, 0, 1, 1); color: red",
+])("rejects unsafe motion token %s", async (value) => {
+  await write("components.json", v4);
+  await write(sheet, original + "@theme {}");
+  await write("r/button.json", { ...item("button"), cssVars: { theme: { "ease-test": value } } });
+  expect(await plan("add", "button")).toMatchObject({ status: "error" });
+  expect(await read(sheet)).toBe(original + "@theme {}");
+});

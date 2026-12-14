@@ -285,7 +285,53 @@ With `tailwind.config` set to `""` in `components.json`, a shadcn item can inclu
 { "cssVars": { "theme": { "color-card": "var(--card)", "radius-card": "8px" } } }
 ```
 
-Start with exactly one top-level `@theme {}` or `@theme inline {}` in the configured stylesheet. Regpick preserves the block mode and reports both forms as `@theme`. A native resource plugin can also target `selector: "@theme"` in an allowed stylesheet. Only declarations and comments are supported inside the block. Regpick 0.51.0 and later also accept a single top-level `@theme static {}` block. Its selector in previews and the lockfile is still `@theme`. The editor rejects multiple blocks, nested rules and other parameters. Values can use `light-dark()` and `color-mix()` within the existing restricted grammar.
+Use exactly one top-level `@theme` block in the configured stylesheet. Regpick preserves the block mode and uses `@theme` in previews and the lockfile. A native resource plugin can also target `selector: "@theme"` in an allowed stylesheet. Values can use `light-dark()` and `color-mix()` within the restricted grammar.
+
+| Block | Minimum Regpick version |
+| --- | --- |
+| `@theme`, `@theme inline` | 0.45.0 |
+| `@theme static` | 0.51.0 |
+| `@theme inline static`, `@theme static inline`, or any supported mode containing keyframes | 0.56.0 |
+
+### Motion tokens
+
+Upgrade all contributors and CI to 0.56.0 first. Older versions can reject
+the new functions when reading tracked values. Define the animation in the
+application stylesheet before installing the token.
+
+```css
+@theme inline static {
+  @keyframes enter {
+    from { opacity: 0 }
+    to { opacity: 1 }
+  }
+}
+```
+
+A registry item can supply the duration and easing through theme tokens.
+
+```json
+{
+  "cssVars": {
+    "theme": {
+      "animate-enter": "enter 250ms cubic-bezier(0.2, 0, 0, 1)",
+      "ease-tick": "steps(4, jump-end)",
+      "ease-ramp": "linear(0, 0.4 50%, 1)"
+    }
+  }
+}
+```
+
+Preview with `regpick add @acme/card --diff`. The `animate-enter` utility
+uses the local `enter` keyframes. Regpick preserves the frames, including
+custom properties inside them, when updating or removing tokens. Editing
+a frame after approving a plan invalidates the plan because the stylesheet
+has changed. Run a fresh preview.
+
+Keep keyframes directly inside the theme block. Other nested rules, repeated
+modifiers and multiple theme blocks stop the plan. The value filter limits
+allowed functions and nesting. Use your CSS build to validate the animation
+syntax and references.
 
 ## Remove components
 

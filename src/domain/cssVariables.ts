@@ -13,7 +13,7 @@ export const cssVariableFields = {
   value: S.String.check(S.makeFilter(validCssValue)),
 };
 
-// Support a deliberately small value grammar. A registry can supply color and
+// Support a deliberately small value grammar. A registry can supply color, motion and
 // dimension tokens, never additional declarations, URLs or arbitrary functions.
 export function validCssValue(value: string) {
   if (
@@ -30,7 +30,7 @@ export function validCssValue(value: string) {
       if (--depth < 0) return false;
     } else if (
       ++depth > 8 ||
-      !/^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color-mix|light-dark|var|calc|min|max|clamp)\($/i.test(
+      !/^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color-mix|light-dark|cubic-bezier|steps|linear|var|calc|min|max|clamp)\($/i.test(
         token,
       )
     )
