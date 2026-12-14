@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.63.0](https://github.com/akariworks-dev/regpick/compare/v0.62.0...v0.63.0) (2026-12-14)
+
+### Features
+
+* **cli:** guide tracking with local shadcn discovery and Git history ([52a147e](https://github.com/akariworks-dev/regpick/commit/52a147eb043fb4e2505169d0e8e1ffa4ef060579))
+
+### Documentation
+
+* explain automatic originals and pin npm release 0.62.0 ([ddb3381](https://github.com/akariworks-dev/regpick/commit/ddb3381b170c12183cf0f3b433f999b650930402))
+
 ## [0.62.0](https://github.com/akariworks-dev/regpick/compare/v0.61.0...v0.62.0) (2026-12-14)
 
 ### Features
