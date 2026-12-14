@@ -560,7 +560,7 @@ A project configured to skip existing files applies that policy automatically.
 
 ## Review resource conflicts
 
-### CLI and CI (0.53 preview)
+### CLI and CI (since 0.53.0)
 
 ```bash
 regpick conflicts add ./registry.json button card

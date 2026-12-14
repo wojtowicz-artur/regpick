@@ -291,7 +291,7 @@ npm install --prefix /tmp/regpick-reference --ignore-scripts shadcn@4.24.1
 node scripts/test-shadcn.mjs /tmp/regpick-reference/node_modules/shadcn
 ```
 
-## Check conflicts in CI (0.53 preview)
+## Check conflicts in CI (since 0.53.0)
 
 ```bash
 npx regpick conflicts add ./registry.json button card
