@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.60.0](https://github.com/akariworks-dev/regpick/compare/v0.59.0...v0.60.0) (2026-12-14)
+
+### Features
+
+* **sdk:** expose named options and audit public contracts against 0.59.0 ([1ab7657](https://github.com/akariworks-dev/regpick/commit/1ab7657644cb261c842740ec928866ebe9492025))
+
+### Documentation
+
+* publish large registry measurements and mirror Regpick 0.59.0 ([6e6370a](https://github.com/akariworks-dev/regpick/commit/6e6370aa987034227833d5886d2dac4af122bd46))
+
 ## [0.59.0](https://github.com/akariworks-dev/regpick/compare/v0.58.0...v0.59.0) (2026-12-14)
 
 ### Features
