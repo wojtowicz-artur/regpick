@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.64.0](https://github.com/akariworks-dev/regpick/compare/v0.63.0...v0.64.0) (2026-12-14)
+
+### Features
+
+* **cli:** guide interactive updates through merge review and approval ([1ae3541](https://github.com/akariworks-dev/regpick/commit/1ae3541af986db99d1153a29d2067662c8190ec3))
+
+### Documentation
+
+* guide existing projects through tracking with Regpick 0.63.0 ([cd3c014](https://github.com/akariworks-dev/regpick/commit/cd3c014dadab237757216b2546b96944aa6bbffe))
+
 ## [0.63.0](https://github.com/akariworks-dev/regpick/compare/v0.62.0...v0.63.0) (2026-12-14)
 
 ### Features
