@@ -556,7 +556,8 @@ a clean benchmark directory and the dependencies installed by `npm ci`.
 
 ```bash
 mkdir -p dist-preview
-tar -xzf website/public/releases/regpick-0.58.0.tgz -C dist-preview
+npm pack regpick@0.58.0 --ignore-scripts --pack-destination dist-preview
+tar -xzf dist-preview/regpick-0.58.0.tgz -C dist-preview
 npm run benchmark:registry -- --local --size=5000 --runs=5 --compare dist-preview/package/bin/regpick.js
 ```
 

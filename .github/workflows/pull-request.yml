@@ -105,7 +105,7 @@ jobs:
           cache-dependency-path: website/package-lock.json
       - run: npm ci --prefix website
       - run: npm run docs:build
-      - name: Replay the update demo with the downloadable packages
+      - name: Replay the update demo with the documented npm version
         run: |
           npm install --prefix "$RUNNER_TEMP/reference" --ignore-scripts --no-audit --no-fund shadcn@4.24.1
           npm run test:demo --prefix website -- "$RUNNER_TEMP/reference/node_modules/shadcn"

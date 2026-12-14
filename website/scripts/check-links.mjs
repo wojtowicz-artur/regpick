@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "parse5";
@@ -54,13 +53,3 @@ for (const [file, { links }] of pages) {
 
 if (broken.length) throw new Error(`Broken documentation links\n${broken.join("\n")}`);
 console.log(`Checked ${checked} local links on ${pages.size} documentation pages.`);
-
-for (const file of files) {
-  if (!file.startsWith("releases/") || !file.endsWith(".tgz")) continue;
-  const digest = createHash("sha256").update(await readFile(new URL(file, dist))).digest("hex");
-  const checksum = await readFile(new URL(`${file}.sha256`, dist), "utf8");
-  if (checksum.trim() !== `${digest}  ${path.basename(file)}`) {
-    throw new Error(`Invalid release checksum for ${file}`);
-  }
-  console.log(`Verified SHA-256 for ${file}.`);
-}

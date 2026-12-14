@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { releaseBaseline } from "./release-baseline.mjs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -10,9 +10,8 @@ import { execa } from "execa";
 export async function testCompatibility(consumer, bin) {
   const baseline = join(consumer, "baseline");
   const released = join(baseline, "node_modules", "regpick");
-  const archive = await readFile("website/public/releases/regpick-0.44.0.tgz");
-  assert.equal(
-    createHash("sha256").update(archive).digest("hex"),
+  const archive = await releaseBaseline(
+    "0.44.0",
     "a27c636eec3feef443a20e4614b943f880be411209e7065813e09a061da4db06",
   );
   await mkdir(released, { recursive: true });

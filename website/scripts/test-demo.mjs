@@ -1,5 +1,4 @@
-// Exercise the website downloads in a clean consumer, using each CLI that the
-// site ships. Keep installs out of the documentation build and deployment.
+// Test the exact npm version documented by the site or a local candidate.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -11,18 +10,17 @@ import { testTrack } from "./test-track.mjs";
 
 const exec = promisify(execFile);
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
-const releases = join(dist, "releases");
+
 const { values, positionals } = parseArgs({
   options: { archive: { type: "string" } },
   allowPositionals: true,
 });
 const candidate = values.archive && resolve(values.archive);
-const archives = candidate
-  ? [basename(candidate)]
-  : (await readdir(releases)).filter((file) => file.endsWith(".tgz"));
-assert.ok(archives.length, "Run the documentation build first.");
+const pin = await readFile(new URL("../src/data/release.ts", import.meta.url), "utf8");
+const version = pin.match(/export const version = "(\d+\.\d+\.\d+)"/)?.[1];
+assert.ok(version, "Expected an exact documented release version");
 
-async function testArchive(archive, root) {
+async function testArchive(root) {
   const cwd = join(root, "consumer");
   await mkdir(cwd);
   await writeFile(
@@ -42,7 +40,7 @@ async function testArchive(archive, root) {
       "--ignore-scripts",
       "--no-audit",
       "--no-fund",
-      candidate || join(releases, archive),
+      candidate || "regpick@" + version,
     ],
     { cwd, timeout: 120000 },
   );
@@ -107,14 +105,12 @@ async function testArchive(archive, root) {
   assert.equal(await readFile(button, "utf8"), local.replace("minHeight: 40", "minHeight: 44"));
   const result = JSON.parse(await run("update", "button", "--check", "--json"));
   assert.equal(result.reason, "no_updates");
-  console.log("Verified merge, conflict and repeat check with " + archive);
-  if (archive !== "regpick-0.34.0.tgz") {
-    const expected = archive.slice("regpick-".length, -".tgz".length);
-    const version = (await exec(process.execPath, [cli, "--version"], { cwd })).stdout.trim();
-    assert.equal(version, expected);
-    if (candidate) await testLocalMerge({ root, cli });
-    await testTrack({ cli, root, dist, version, shadcn: positionals[0] });
-  }
+  console.log("Verified merge, conflict and repeat check with " + (candidate || version));
+  const expected = candidate ? basename(candidate).slice("regpick-".length, -4) : version;
+  const installed = (await exec(process.execPath, [cli, "--version"], { cwd })).stdout.trim();
+  assert.equal(installed, expected);
+  await testLocalMerge({ root, cli });
+  await testTrack({ cli, root, dist, version: installed, shadcn: positionals[0] });
 }
 
 // Use the guide's own snippets so edits to the example are exercised too.
@@ -156,11 +152,9 @@ async function testLocalMerge({ root, cli }) {
   console.log("Verified the local label merge from HOW_TO.md.");
 }
 
-for (const archive of archives) {
-  const root = await mkdtemp(join(tmpdir(), "regpick-demo-"));
-  try {
-    await testArchive(archive, root);
-  } finally {
-    await rm(root, { recursive: true, force: true, maxRetries: 3 });
-  }
+const root = await mkdtemp(join(tmpdir(), "regpick-demo-"));
+try {
+  await testArchive(root);
+} finally {
+  await rm(root, { recursive: true, force: true, maxRetries: 3 });
 }

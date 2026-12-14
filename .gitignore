@@ -5,3 +5,5 @@ dist-preview
 .DS_Store
 coverage
 *.log
+regpick-*.tgz
+regpick-*.tgz.sha256

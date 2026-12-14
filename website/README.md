@@ -4,7 +4,7 @@ The AKARI site builds this product from a pinned Git commit. Edit the existing
 guide sources, examples and release data alongside the library. Configure the
 header links and demo entry in `src/data/akari.json`. Paths start at the manual
 root. Keep the documented version in `src/data/release.ts` aligned with the
-published package and include the matching archives and checksums.
+published npm package.
 
 The shared site owns layout, styles, search and interactive controls. The local
 Astro application remains a compatibility preview during migration. Its Worker
@@ -22,8 +22,8 @@ npm run dev
 ## Verify a change
 
 - `npm run check` checks Astro components and TypeScript.
-- `npm run build` runs the type checker, generates the static site and Pagefind index, then verifies links, anchors and release checksums.
-- `npm run test:demo` installs the downloadable archives in temporary projects and replays the merge, conflict and tracking walkthroughs. Run after the build. Supply a local shadcn 4.24.1 installation with `npm run test:demo -- /path/to/node_modules/shadcn` to install the sample through the reference CLI, as CI does.
+- `npm run build` runs the type checker, generates the static site and Pagefind index, then verifies links and anchors.
+- `npm run test:demo` installs the documented npm version in temporary projects and replays the merge, conflict and tracking walkthroughs. Run after the build. Supply a local shadcn 4.24.1 installation with `npm run test:demo -- /path/to/node_modules/shadcn` to install the sample through the reference CLI, as CI does.
 - `npm run preview` serves the production build. Use it to test search, the package manager selector, copying commands and the demo on desktop and mobile.
 
 ## Observe a walkthrough
@@ -41,7 +41,7 @@ Use `npm outdated` and `npm audit` to review dependencies. Check Starlight’s A
 
 Edit guides in `src/content/docs/` and sidebar entries in `astro.config.mjs`. The demo reads `src/data/demo.json`. The sample registry comes from `../examples/simple-utils-registry/`.
 
-The homepage uses the downloadable build specified in `src/data/release.ts`. When changing it, update the getting started guide and provide the matching archive and SHA-256 file in `public/releases/`. Keep previous downloads available for projects that reference them. The archive on the changelog page reads `../CHANGELOG.md`.
+Publish the CLI through npm. Pin the verified release in `src/data/release.ts` and update the guides. Use `npm pack regpick@VERSION --ignore-scripts` for local copies. Keep generated archives out of Git. The changelog reads `../CHANGELOG.md`.
 
 ## Deployment
 

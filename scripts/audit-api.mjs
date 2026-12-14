@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { releaseBaseline } from "./release-baseline.mjs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,9 +12,8 @@ const readPackage = async (dir) => JSON.parse(await readFile(join(dir, "package.
 // Use separate declaration roots rather than package-name resolution. Both
 // manifests can still say 0.59.0 before release-it bumps the candidate.
 export async function auditApi(candidate) {
-  const archive = await readFile("website/public/releases/regpick-0.59.0.tgz");
-  assert.equal(
-    createHash("sha256").update(archive).digest("hex"),
+  const archive = await releaseBaseline(
+    "0.59.0",
     "02997afa66648d40662c2eb74697616c6ea79e8e807f27cdb644077c30f4508c",
   );
   const baseline = await mkdtemp(join(tmpdir(), "regpick-api-"));
