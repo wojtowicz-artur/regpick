@@ -3,11 +3,28 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.57.0 for previews]
+:::caution[Use Regpick 0.58.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
 Run `npx regpick --version` to check your local installation. Use `npx regpick track --help` or `npx regpick update --help` for command-specific examples. The [shadcn guide](/preview/) covers tracking, portable originals, approved plans and release candidates.
+
+Run `npx regpick help start` to pick a workflow. For a single command, `npx regpick help update` shows the same options as `npx regpick update --help`.
+
+### Preview a change
+
+From 0.58.0, place `preview` before the command to run it with `--dry-run`. Pick one example for your project.
+
+```bash
+npx regpick preview add ./registry.json button
+npx regpick preview track @shadcn/button
+npx regpick preview update --merge --diff
+npx regpick preview remove button --json
+```
+
+The same selection rules, JSON output and exit codes apply. Even with `--yes`, a preview cannot approve a write. To apply a reviewed change, remove the prefix and any preview flags such as `--diff`. Use `--expect-plan` only when applying an update.
+
+### Command reference
 
 | Command | What it does |
 | --- | --- |
@@ -88,7 +105,7 @@ If package installation failed after the files and lockfile were saved, both sta
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.57.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.58.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 <details>
 <summary>Explain the origin of an update</summary>
@@ -195,7 +212,7 @@ The first update may record missing dependency information even when files haven
 
 ### Check proposed TypeScript changes
 
-Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.57.0/examples/ci#check-proposed-typescript-in-memory).
+Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.58.0/examples/ci#check-proposed-typescript-in-memory).
 
 ```bash frame=none wrap
 npx regpick add ./catalog button --typecheck
@@ -204,7 +221,7 @@ npx regpick update --merge --typecheck --tsconfig tsconfig.app.json --json
 
 Use this option only in trusted projects. It loads the project's installed TypeScript and checks existing callers against the planned files in memory, including merged edits. It always previews, even with `--yes`. The default is `tsconfig.json`. Choose one project-relative config without project references.
 
-Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.57.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
+Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.58.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
 
 ## Shared CSS variables
 
