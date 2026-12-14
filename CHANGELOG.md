@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.50.0](https://github.com/akariworks-dev/regpick/compare/v0.49.0...v0.50.0) (2026-12-14)
+
+### Features
+
+* **review:** evaluate readiness independently and limit CI tables ([da65998](https://github.com/akariworks-dev/regpick/commit/da65998a74c9de6d3122ee2c3517597a510c539a))
+
+### Documentation
+
+* link Regpick 0.49.0 and mirror the verified npm archive ([de891bb](https://github.com/akariworks-dev/regpick/commit/de891bb16b47fd369671f993f83dfb922aa70233))
+* prepare the 0.50.0 CI reporting guide ([5a73dd3](https://github.com/akariworks-dev/regpick/commit/5a73dd3ab244d7e4468be19aeeafd031cc6f66d9))
+
 ## [0.49.0](https://github.com/akariworks-dev/regpick/compare/v0.48.0...v0.49.0) (2026-12-14)
 
 ### Features
