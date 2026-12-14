@@ -15,23 +15,23 @@ configuration file.
 
 ## Quick Start
 
-Use Node.js 22.13.0 or newer. Install [Regpick 0.51.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.51.0)
+Use Node.js 22.13.0 or newer. Install [Regpick 0.52.0](https://github.com/akariworks-dev/regpick/releases/tag/v0.52.0)
 in your project. Check the installed version before using the examples.
 
 ```bash
-npm install --save-dev --save-exact regpick@0.51.0
+npm install --save-dev --save-exact regpick@0.52.0
 npm ls regpick --depth=0
 ```
 
 If your registry cannot resolve that version, install the same release from
-[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.51.0.tgz) instead.
-[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.51.0.tgz.sha256).
+[GitHub](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.52.0.tgz) instead.
+[Check the SHA-256 checksum](https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.52.0.tgz.sha256).
 
 ```bash
-npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.51.0.tgz
+npm install --save-dev https://raw.githubusercontent.com/akariworks-dev/regpick/main/website/public/releases/regpick-0.52.0.tgz
 ```
 
-Confirm that `npx regpick --version` prints `0.51.0`.
+Confirm that `npx regpick --version` prints `0.52.0`.
 
 **Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
 Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
@@ -49,6 +49,13 @@ Replace `button` with a name from your registry. Run `npx regpick init` if
 you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
+
+## What's new in 0.52.0
+
+Use [`project.reviewConflicts`](#experimental-project-api) to check files,
+CSS variables, JSON properties and package requirements together before an
+add or update. Reviewers can now apply one choice to several file questions
+in a single call to `project.resolve`. Existing individual answers still work.
 
 ## What's new in 0.51.0
 
@@ -619,7 +626,7 @@ per-file conflict decisions. Review the final preview and
 package commands before passing a ready reference to `openWriter` from
 `regpick/write`. Candidates are preview-only.
 
-**Development builds.** Call `reviewConflicts` before an `add` or `update`
+**Since 0.52.0.** Call `reviewConflicts` before an `add` or `update`
 to see file questions, blocked CSS variables, JSON properties and incompatible
 or ambiguous package requirements together. The report covers the initial
 selection. Skipping a component can also drop its dependencies.

@@ -558,6 +558,42 @@ it outside Regpick ownership. Declining every file of a new component drops
 that component and dependencies that no other selected component needs.
 A project configured to skip existing files applies that policy automatically.
 
+## Review resource conflicts
+
+In Regpick 0.52.0 and later, call `project.reviewConflicts` with an `add` or
+`update` request to see file questions, protected CSS and JSON values and
+package conflicts in a single report. The report covers the initial selection.
+It lists unverified package names separately from blocking conflicts.
+
+```ts
+import { openProject } from "regpick";
+
+const project = openProject();
+const request = { kind: "update", merge: true } as const;
+const report = await project.reviewConflicts(request);
+if (report.status === "error") throw new Error(report.error.message);
+
+console.table(report.conflicts);
+console.log(report.counts, report.unverifiedPackages);
+
+if (report.draft) {
+  // Example policy for this review only. Preserve all listed local files.
+  const ids = report.draft.questions.map((question) => question.id);
+  const plan = await project.resolve(report.draft, [{ ids, choice: "local" }]);
+  console.log(plan.status);
+}
+```
+
+Only files accept answers. You can mix groups and single answers in one call.
+Use each active ID once. For `skip-component`, answer one question per skipped
+component and refresh the remaining questions. Reconcile conflicting document
+values and package requirements in the project or registry and repeat the check.
+Invalid documents and disallowed targets return errors.
+
+Keep the draft private because it contains source identifiers. A review has
+no write reference. If there are no file questions, call `project.plan(request)`
+to run the remaining checks and inspect the proposed operation before approval.
+
 ## Resolve and apply an update
 
 The experimental project API separates review from write access. Open the
