@@ -55,6 +55,22 @@ you want to configure aliases or output paths. The
 [local walkthrough](website/src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
 
+## What's new in 0.63.0
+
+Run `npx regpick track` in a terminal to start tracking existing code.
+With `components.json`, the picker suggests names from direct `.ts` and
+`.tsx` files in the configured UI directory. Select only components from
+the chosen registry. You can also enter a source and names manually.
+
+Review file matches. For local edits, choose a suggested installation
+commit or enter a revision. Regpick checks the selected group and its
+dependencies against registry originals. If upstream has changed, you
+may need a matching historical registry. Finish without writes or review
+private or portable storage. Confirm to save verified originals and lock
+records. Tracking leaves source files and package declarations unchanged.
+
+Scripts still require explicit arguments. See `npx regpick help track`.
+
 ## What's new in 0.62.0
 
 Interactive `regpick add ./catalog button` now saves private originals for

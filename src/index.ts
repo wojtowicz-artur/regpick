@@ -3,6 +3,7 @@ import { Console } from "node:console";
 import { createRequire } from "node:module";
 import { styleText } from "node:util";
 
+import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { runCommand } from "@/bootstrap.js";
 import { type AppError, toAppError } from "@/core/errors.js";
 import { cliUsage } from "@/interfaces/cli/help.js";
@@ -51,12 +52,27 @@ function run() {
       return;
     }
     const interactive = hasInteractiveTerminal();
-    const selected = needsMenu(args, interactive, process.env.CI)
-      ? yield* start(args.length > 0).pipe(Effect.provide(createClackPromptLive()))
+    const guided = needsMenu(args, interactive, process.env.CI);
+    const selected = guided
+      ? yield* start(args[0] === "add" || args[0] === "track" ? args[0] : undefined).pipe(
+          Effect.provide(createClackPromptLive()),
+        )
       : args;
     if (selected.length === 1 && selected[0] === "demo") {
       const { demo } = yield* Effect.promise(() => import("./demo.js"));
       return yield* demo(abortController.signal);
+    }
+    if (
+      guided &&
+      (selected[0] === "track" || (selected[0] === "preview" && selected[1] === "track"))
+    ) {
+      const { guideTracking } = yield* Effect.promise(() => import("./trackGuide.js"));
+      const track = yield* guideTracking(selected, abortController.signal).pipe(
+        Effect.provide(createClackPromptLive()),
+        Effect.provide(createNodeFileSystemLive()),
+      );
+      if (track) process.exitCode = yield* runCommand(track, abortController.signal);
+      return;
     }
     const intent = parseCliArgs(selected, interactive);
     if (!intent) {

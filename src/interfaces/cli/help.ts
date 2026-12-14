@@ -16,10 +16,12 @@ An empty report does not approve an installation.`,
   ],
   track: [
     [
+      "track                             Interactive review in a terminal",
       "track @namespace/item [--from <commit>] [--dry-run]",
       "track <registry> <components...> [--from <commit>]",
     ],
     `Verify originals and save merge bases while leaving your code and packages unchanged.
+Run regpick track to discover local shadcn candidates, review changes and choose a Git commit.
 Start with regpick track @shadcn/button --diff
 For local edits or a retained "use client" with rsc disabled, supply the installation commit.
   regpick track @shadcn/button --from <install-commit> --portable --dry-run --json
@@ -170,6 +172,7 @@ New component from a local registry
   Replace button with a name from the list. Configuration is optional.
 
 Existing shadcn component
+  regpick track                    Review existing files interactively
   regpick preview track @shadcn/button
   If you edited the file, see regpick help track for --from.
 

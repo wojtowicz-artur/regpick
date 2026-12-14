@@ -8,7 +8,7 @@ import { parseCliArgs } from "../parser.js";
 function choose(inputs: string[], files: string[] = []) {
   const next = () => Effect.succeed(inputs.shift()!);
   return Effect.runPromise(
-    start(false, (file) => files.includes(file)).pipe(
+    start(undefined, (file) => files.includes(file)).pipe(
       Effect.provideService(PromptPort, {
         ...nonInteractive,
         interactive: true,
@@ -20,7 +20,7 @@ function choose(inputs: string[], files: string[] = []) {
 }
 
 it("only starts for bare interactive commands outside CI", () => {
-  for (const args of [[], ["add"]]) {
+  for (const args of [[], ["add"], ["track"]]) {
     expect(needsMenu(args, true, undefined)).toBe(true);
     expect(needsMenu(args, false, undefined)).toBe(false);
     expect(needsMenu(args, true, "true")).toBe(false);
@@ -58,7 +58,7 @@ it("keeps tracking and updates read only", async () => {
 
 it("cancels without dispatching a command", async () => {
   await expect(
-    Effect.runPromise(start(false).pipe(Effect.provideService(PromptPort, nonInteractive))),
+    Effect.runPromise(start(undefined).pipe(Effect.provideService(PromptPort, nonInteractive))),
   ).rejects.toThrow();
 });
 
@@ -82,4 +82,10 @@ it("keeps automatic caching out of CI and rejects ambiguous options", () => {
   for (const flag of ["--portable", "--save-base"])
     expect(() => parseCliArgs([...args, flag, "--no-save-base"])).toThrow(/Choose/);
   expect(() => parseCliArgs(["cache", "list", "--http-only"])).toThrow(/cache clean/);
+});
+
+it("offers local discovery only in the interactive tracking path", async () => {
+  expect(await choose(["track", "scan"], ["components.json"])).toEqual(["track"]);
+  for (const flag of ["--json", "--yes", "--dry-run", "@shadcn/button"])
+    expect(needsMenu(["track", flag], true, undefined)).toBe(false);
 });

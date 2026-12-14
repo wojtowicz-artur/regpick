@@ -5,11 +5,13 @@ import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import { itemPattern } from "@/domain/namespaces.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
 
+type SettingsContext = { cwd: string; fs: Pick<AdapterContext["fs"], "existsSync" | "readFile"> };
+
 export function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && !!value && !Array.isArray(value);
 }
 
-export async function readDocument(ctx: AdapterContext, file: string) {
+export async function readDocument(ctx: SettingsContext, file: string) {
   const bytes = await ctx.fs.readFile(path.resolve(ctx.cwd, file));
   try {
     return parseJsonText(decodeUtf8(bytes));
@@ -33,7 +35,7 @@ export function safeRelative(file: string) {
 
 // Read data only. Don't import project code to resolve paths or guess
 // whether a missing alias should point at the project root or at src.
-async function readPaths(ctx: AdapterContext) {
+async function readPaths(ctx: SettingsContext) {
   for (const file of ["tsconfig.json", "tsconfig.app.json", "jsconfig.json"]) {
     const absolute = path.join(ctx.cwd, file);
     if (!ctx.fs.existsSync(absolute)) continue;
@@ -54,7 +56,7 @@ async function readPaths(ctx: AdapterContext) {
   );
 }
 
-export async function projectSettings(ctx: AdapterContext) {
+export async function projectSettings(ctx: SettingsContext) {
   if (!ctx.fs.existsSync(path.join(ctx.cwd, "components.json")))
     throw new Error("A shadcn registry name requires components.json in the project root.");
   const config = await readDocument(ctx, "components.json");
@@ -172,7 +174,7 @@ export async function projectSettings(ctx: AdapterContext) {
       throw new Error("cssVars requires a project-relative tailwind.css in components.json.");
     return path.posix.normalize(css);
   };
-  return { location, layout, cssPath };
+  return { location, layout, cssPath, namespaces: Object.keys(registries) };
 }
 
 export type ShadcnLayout = Awaited<

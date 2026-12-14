@@ -1,3 +1,9 @@
+import { Effect } from "effect";
+import { guideTracking, discoverUI } from "@/trackGuide.js";
+import { installationCandidates } from "@/execution/history.js";
+import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { PromptPort } from "@/interfaces/prompt/port.js";
+import { createMockPrompt } from "../helpers/integration.js";
 import { execa } from "execa";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -566,3 +572,85 @@ it("never marks an empty, skipped or unverifiable set of originals as ready", as
   });
   expect(legacy.components[0].mergeBases.files[0].status).toBe("unknown_hash");
 }, 15000);
+
+it("discovers only direct TypeScript candidates under the configured UI alias", async () => {
+  await write("components.json", {
+    ...components,
+    aliases: { ...components.aliases, ui: "~/design" },
+  });
+  await mkdir(path.join(cwd, "src/design/nested"), { recursive: true });
+  for (const name of [
+    "button.tsx",
+    "button.ts",
+    "card.tsx",
+    "types.d.ts",
+    "button.css",
+    "nested/icon.ts",
+    "-bad.ts",
+  ])
+    await write("src/design/" + name, "");
+  expect(await discoverUI(cwd)).toEqual({
+    directory: "src/design",
+    names: ["button", "card"],
+    scopes: ["@shadcn", "@team"],
+  });
+});
+
+const guide = (prompt: ReturnType<typeof createMockPrompt>) =>
+  Effect.runPromise(
+    guideTracking(["preview", "track", "--cwd", cwd, "--", "@team/button"]).pipe(
+      Effect.provideService(PromptPort, prompt),
+      Effect.provide(createNodeFileSystemLive()),
+    ),
+  );
+
+it("offers the adding commit before later edits and verifies it without writing", async () => {
+  const sha = await saveCommit();
+  await write(button, local);
+  await git("add", "--", button);
+  await git("commit", "-qm", "local edit");
+  const latest = await git("rev-parse", "HEAD");
+  expect((await installationCandidates(cwd, [button])).map((row) => row.value)).toEqual([
+    sha,
+    latest,
+  ]);
+  const prompt = createMockPrompt();
+  prompt.select
+    .mockImplementationOnce(({ options }) => {
+      expect(options.map((o) => o.value)).toContain(sha);
+      return Effect.succeed(latest);
+    })
+    .mockReturnValueOnce(Effect.succeed(sha))
+    .mockReturnValueOnce(Effect.succeed("portable"));
+  expect(await guide(prompt)).toMatchObject({
+    command: "track",
+    flags: { portable: true, from: sha, dryRun: false },
+  });
+  expect(await read(button)).toBe(local);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  expect(await readdir(cwd)).not.toContain(".regpick");
+});
+
+it("leaves a verified preview untouched when the user stops", async () => {
+  const prompt = createMockPrompt();
+  prompt.select.mockReturnValueOnce(Effect.succeed("stop"));
+  expect(await guide(prompt)).toBeUndefined();
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("does not assume a local edit is an original when Git is unavailable", async () => {
+  await write(button, local);
+  const prompt = createMockPrompt();
+  prompt.select.mockImplementationOnce(({ options }) => {
+    expect(options.map((o) => o.value)).toEqual(["stop", "manual"]);
+    return Effect.succeed("stop");
+  });
+  expect(await guide(prompt)).toBeUndefined();
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
+it("requires explicit track arguments for automation", async () => {
+  await expect(cli("track")).rejects.toThrow(/Expected track/);
+  expect((await json("track")).code).toBe(1);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});

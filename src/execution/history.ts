@@ -10,10 +10,8 @@ import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
 
 const run = promisify(execFile);
 
-// Resolve the revision once. All subsequent requests use immutable object IDs.
-// No checkout, filters, shell interpolation, submodules or historical plugins.
-async function openTree(cwd: string, revision: string, signal?: AbortSignal, paths = ["."]) {
-  const git = async (...args: string[]) => {
+function gitReader(cwd: string, signal?: AbortSignal) {
+  return async (...args: string[]) => {
     const { stdout } = await run(
       "git",
       [
@@ -34,6 +32,40 @@ async function openTree(cwd: string, revision: string, signal?: AbortSignal, pat
     );
     return stdout;
   };
+}
+
+// Only suggest commits. A chosen revision still has to pass full track verification.
+export async function installationCandidates(cwd: string, files: string[], signal?: AbortSignal) {
+  if (!files.length) return [];
+  const git = gitReader(cwd, signal);
+  const paths = [...new Set(files)].slice(0, 32);
+  const rows = new Map<string, string>();
+  for (const filter of [["--diff-filter=A"], []]) {
+    const log = await git(
+      "--literal-pathspecs",
+      "log",
+      "--no-show-signature",
+      "--no-renames",
+      "-6",
+      "--format=%H%x09%cs%x09%s",
+      ...filter,
+      "HEAD",
+      "--",
+      ...paths,
+    );
+    for (const line of log.toString().split("\n")) {
+      const [id, date, ...subject] = line.split("\t");
+      if (/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(id))
+        rows.set(id, id.slice(0, 12) + " " + date + " " + subject.join(" ").slice(0, 90));
+    }
+  }
+  return [...rows].map(([value, label]) => ({ value, label }));
+}
+
+// Resolve the revision once. All subsequent requests use immutable object IDs.
+// No checkout, filters, shell interpolation, submodules or historical plugins.
+async function openTree(cwd: string, revision: string, signal?: AbortSignal, paths = ["."]) {
+  const git = gitReader(cwd, signal);
   if (!revision.trim() || revision.startsWith("-") || /[\0\n\r]/.test(revision)) throw new Error();
   const commit = (await git("rev-parse", "--verify", "--end-of-options", revision + "^{commit}"))
     .toString()
