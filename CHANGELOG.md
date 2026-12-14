@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.58.0](https://github.com/akariworks-dev/regpick/compare/v0.57.0...v0.58.0) (2026-12-14)
+
+### Features
+
+* **cli:** guide first-time users and preview changes with one command ([ab999b7](https://github.com/akariworks-dev/regpick/commit/ab999b737cbfed12ead32bd592fa642c5d60da07))
+
+### Documentation
+
+* fix Reserve Worker link validation and mirror Regpick 0.57.0 ([b45987e](https://github.com/akariworks-dev/regpick/commit/b45987e28dce95b642c1811e5db1f763cbdba950))
+
 ## [0.57.0](https://github.com/akariworks-dev/regpick/compare/v0.56.0...v0.57.0) (2026-12-14)
 
 ### Features
