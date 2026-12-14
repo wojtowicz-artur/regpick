@@ -3,7 +3,11 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.64.0](/changelog/) checks files, CSS variables, JSON properties and packages together in [resource contract tests](/architecture/#resource-contract-tests). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.65.0](/changelog/) checks files, CSS variables, JSON properties and packages together in [resource contract tests](/architecture/#resource-contract-tests). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+
+## Validate guided updates
+
+Exercise [shared value review](/commands_stories/#review-shared-values) in projects with several owners. Verify that local overrides survive removal, that skipping a dependency excludes its consumers and that changing a document during review prevents stale writes. Package conflicts still require compatible requirements.
 
 ## Define the public API
 

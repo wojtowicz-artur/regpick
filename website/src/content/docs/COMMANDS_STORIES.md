@@ -3,7 +3,7 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.64.0 for previews]
+:::caution[Use Regpick 0.65.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
@@ -116,7 +116,7 @@ If package installation failed after the files and lockfile were saved, both sta
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.64.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.65.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 <details>
 <summary>Explain the origin of an update</summary>
@@ -156,11 +156,24 @@ Regpick compares the installed hash, your copy and the incoming file after trans
 Run `npx regpick update` without arguments in a terminal outside CI. You can also choose **Review and apply updates** in the project menu. For a read-only report, choose **Preview updates and merges** or run `npx regpick preview update --merge --diff`.
 
 1. Check how many components have updates. Regpick tries independent merges in memory and counts remaining file conflicts. A missing original prevents a three-way merge. Run `npx regpick doctor --bases` to investigate.
-2. Select components with Space and press Enter. Regpick includes their required dependencies. Resolve the file conflicts below. Shared CSS, JSON and package conflicts can still block the plan.
+2. Select components with Space and press Enter. Regpick includes their required dependencies. Resolve file conflicts, then review conflicting CSS variables and JSON properties individually.
 3. Check the selected components and paths. Choose **Show planned file diffs** to compare your files with the proposed writes, including the result of each automatic merge. You can cancel even after resolving conflicts.
 4. Choose whether to apply the update. If you save private originals, Regpick caches incoming registry content for files it writes after a successful update. Portable components keep their project originals. Package installation requires separate approval.
 
 Passing names or flags keeps the explicit command behavior. For example, `npx regpick update button` can write files immediately. Add `--merge --diff` to preview a merge first.
+
+### Review shared values
+
+In 0.65.0, the guided update shows the file, owners and either a selector and variable such as `:root --radius` or a JSON pointer such as `/theme/radius`. Compare the local and proposed values before choosing.
+
+- **Keep local value** leaves the member unmanaged for all owners. Removing the last owner leaves it in place. You can also keep a missing member absent.
+- **Accept registry value** writes and manages just this member. Replacing a CSS declaration removes any local `!important`. Regpick cannot replace a JSON object or array with a scalar or create a missing parent object.
+- **Skip component** also skips updates that depend on it. Regpick checks shared values again for the remaining selection.
+- **Cancel update** leaves the project unchanged. Shared document edits need confirmation before the final update approval.
+
+Owners that require different values must agree before the update can proceed. Check whether a shared owner was left out of the selection. For incompatible packages, compare the project declaration and each component’s requirement. Select compatible releases or omit the affected components. Regpick does not force a new version.
+
+Explicit commands, CI and `--overwrite` cannot resolve shared value conflicts. Use `regpick conflicts update --merge --json` for a report without local values.
 
 ### Review conflicting files
 
@@ -177,7 +190,7 @@ When both copies changed, choose what happens before Regpick writes any files or
 
 A new target you keep stays untracked. Use `add --overwrite` to track it later. Tracked edits still show as modified in `status`. Regpick asks again when the registry file changes.
 
-In scripts, select names or use `--all` or `--yes`. Use `--yes` to approve new packages. Unresolved conflicts block the update unless you explicitly pass `--overwrite`, which replaces local changes. Missing components and unreachable registries stop the update before writes.
+In scripts, select names or use `--all` or `--yes`. Use `--yes` to approve new packages. Unresolved file conflicts block the update unless you explicitly pass `--overwrite`, which replaces local file changes. Missing components and unreachable registries stop the update before writes.
 
 ### Merge local edits
 
@@ -235,7 +248,7 @@ The first update may record missing dependency information even when files haven
 
 ### Check proposed TypeScript changes
 
-Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.64.0/examples/ci#check-proposed-typescript-in-memory).
+Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.65.0/examples/ci#check-proposed-typescript-in-memory).
 
 ```bash frame=none wrap
 npx regpick add ./catalog button --typecheck
@@ -244,7 +257,7 @@ npx regpick update --merge --typecheck --tsconfig tsconfig.app.json --json
 
 Use this option only in trusted projects. It loads the project's installed TypeScript and checks existing callers against the planned files in memory, including merged edits. It always previews, even with `--yes`. The default is `tsconfig.json`. Choose one project-relative config without project references.
 
-Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.64.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
+Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.65.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
 
 ## Shared CSS variables
 
