@@ -1,16 +1,17 @@
 import { Effect } from "effect";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { FileChange } from "@/domain/changeSet.js";
-import { beginReview } from "@/engine/review.js";
+import { beginReview, type Conflict } from "@/engine/review.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { changedPlan } from "@/project/approval.js";
 import { finishInstallation } from "@/project/installation.js";
 import { loadUpdate } from "@/project/update.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
+import { terminalLabel } from "@/interfaces/terminal.js";
 import { fileDiff } from "@/workflows/diff.js";
 import { describeFile } from "@/workflows/merge.js";
 
-const chooseFile = (file: FileChange, component: string) =>
+const chooseFile = (file: FileChange, component: string, remaining: number) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     while (true) {
@@ -20,14 +21,80 @@ const chooseFile = (file: FileChange, component: string) =>
           { value: "diff", label: "Show diff" },
           { value: "local", label: "Keep local changes", hint: "Leave this path untouched" },
           { value: "registry", label: "Accept registry version", hint: "Write this file" },
+          ...(remaining > 1
+            ? [
+                {
+                  value: "group",
+                  label: "Review several files",
+                  hint: `Choose from ${remaining} unresolved files`,
+                },
+              ]
+            : []),
           { value: "skip", label: "Skip component", hint: "Also skip updates that require it" },
           { value: "abort", label: "Abort", hint: "Cancel the entire update" },
         ],
       });
-      if (choice === "local" || choice === "registry" || choice === "skip") return choice;
+      if (choice === "local" || choice === "registry" || choice === "skip" || choice === "group")
+        return choice;
       if (choice !== "diff") return yield* new UserCancelled({ message: "Update cancelled." });
       const patch = yield* fileDiff(file);
       yield* prompt.log(patch ?? "Diff too large. Review this file separately.");
+    }
+  });
+
+const chooseGroup = (questions: readonly Conflict[]) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    const ids = yield* prompt.multiselect({
+      message: "Select conflicts to review together (empty selection goes back)",
+      required: false,
+      options: questions.map(({ id, file, component }) => ({
+        value: id,
+        label: describeFile(file),
+        hint: component.item.name + " from " + component.source,
+      })),
+    });
+    if (!ids.length) return;
+    const selected = new Set(ids);
+    const files = questions.filter((q) => selected.has(q.id));
+    if (files.length !== ids.length)
+      return yield* new ValidationError({ message: "Invalid conflict selection." });
+    for (const { file, component } of files)
+      yield* prompt.info(
+        terminalLabel(`${describeFile(file)} (${component.item.name} from ${component.source})`),
+      );
+    while (true) {
+      const choice = yield* prompt.select({
+        message: `Review selected conflicts (${files.length})`,
+        options: [
+          { value: "diff", label: "Show selected diffs" },
+          { value: "local", label: "Keep local changes for selected files" },
+          { value: "registry", label: "Accept registry versions for selected files" },
+          { value: "back", label: "Back to individual review" },
+          { value: "abort", label: "Abort update" },
+        ],
+      });
+      if (choice === "back") return;
+      if (choice === "diff") {
+        for (const { file } of files) {
+          yield* prompt.info(terminalLabel(describeFile(file)));
+          yield* prompt.log(
+            (yield* fileDiff(file)) ?? "Diff too large. Review this file separately.",
+          );
+        }
+        continue;
+      }
+      if (choice !== "registry" && choice !== "local")
+        return yield* new UserCancelled({ message: "Update cancelled." });
+      if (
+        choice === "registry" &&
+        !(yield* prompt.confirm({
+          message: `Replace local changes in the selected files (${files.length}) with registry versions?`,
+          initialValue: false,
+        }))
+      )
+        return;
+      return files.map(({ id }) => ({ id, choice }) as const);
     }
   });
 
@@ -61,16 +128,29 @@ export const planCliUpdate = ({ flags }: UpdateIntent) =>
     }
     const review = beginReview(candidates, roots);
     if (interactive && prompt.interactive && !flags.overwrite) {
-      for (const question of review.questions()) {
-        if (!review.active(question)) continue;
-        const { id, component, file } = question;
-        const choice = yield* chooseFile(file, component.item.name + " from " + component.source);
+      // Rebuild the queue only when a group or a skip changes the remaining selection.
+      let pending = review.questions().reverse();
+      while (pending.length) {
+        const { id, component, file } = pending.pop()!;
+        const choice = yield* chooseFile(
+          file,
+          component.item.name + " from " + component.source,
+          pending.length + 1,
+        );
+        if (choice === "group") {
+          const decisions = yield* chooseGroup(review.questions());
+          for (const decision of decisions ?? []) review.decide(decision);
+          pending = review.questions().reverse();
+          continue;
+        }
         const removed = review.decide({
           id,
           choice: choice === "skip" ? "skip-component" : choice,
         });
-        if (removed?.length)
+        if (removed?.length) {
+          pending = review.questions().reverse();
           yield* prompt.warn("Skipped updates: " + removed.map((c) => c.item.name).join(", "));
+        }
       }
     }
     const pending = yield* finishInstallation(flags, session, review.changes(), review.decisions);

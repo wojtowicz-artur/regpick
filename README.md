@@ -291,6 +291,16 @@ npm install --prefix /tmp/regpick-reference --ignore-scripts shadcn@4.24.1
 node scripts/test-shadcn.mjs /tmp/regpick-reference/node_modules/shadcn
 ```
 
+## Review several files (0.54 preview)
+
+Run `regpick update` in a terminal and select the components. When at least
+two file conflicts remain, choose **Review several files**. Select paths with
+Space and confirm the selection with Enter. Compare the selected diffs,
+keep local edits or accept the incoming versions. Replacing local changes
+requires confirmation. An empty selection returns to individual review.
+Abort cancels all decisions for the update before any files are written.
+CSS, JSON and package conflicts still require separate reconciliation.
+
 ## Check conflicts in CI (since 0.53.0)
 
 ```bash

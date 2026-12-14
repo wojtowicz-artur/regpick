@@ -34,6 +34,9 @@ Existing records stay unchanged. To share their bases, preview regpick update --
   regpick update --merge --typecheck --tsconfig tsconfig.app.json
   regpick doctor --bases           Check local files and merge bases
 
+In an interactive update with multiple conflicts, choose Review several files
+to compare selected diffs and keep local edits or accept registry versions together.
+
 Check for pending updates in CI
   regpick update --merge --check --json
   regpick update --registry @acme --candidate ./release.json --merge --check --json

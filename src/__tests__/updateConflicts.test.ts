@@ -193,3 +193,98 @@ it("never prompts or overwrites in batch mode, in previews or with redirected in
   expect(await read("card.ts")).toBe("my card");
   expect(await read(LOCKFILE_NAME)).toBe(before);
 });
+
+it("reviews selected diffs across components and keeps the remaining choice individual", async () => {
+  await write("label.ts", "my label");
+  await write("other.ts", "my other");
+  prompt.multiselect.mockImplementationOnce(({ options }) =>
+    Effect.succeed(options.filter((o) => !o.label.includes("label.ts")).map((o) => o.value)),
+  );
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("group"))
+    .mockReturnValueOnce(Effect.succeed("diff"))
+    .mockReturnValueOnce(Effect.succeed("local"))
+    .mockReturnValueOnce(Effect.succeed("registry"));
+  await run("update", "card", "other");
+  expect(prompt.log).toHaveBeenCalledTimes(2);
+  expect(prompt.log).toHaveBeenCalledWith(expect.stringContaining("-my other"));
+  expect(prompt.log).toHaveBeenCalledWith(expect.stringContaining("-my card"));
+  expect(await read("label.ts")).toBe("remote");
+  expect(await read("card.ts")).toBe("my card");
+  expect(await read("other.ts")).toBe("my other");
+  expect((await state()).components.card.files[0].hash).toBe(computeHash("remote"));
+});
+
+it("requires explicit consent before accepting a group of incoming files", async () => {
+  await write("label.ts", "my label");
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("group"))
+    .mockReturnValueOnce(Effect.succeed("registry"));
+  await run("update", "card");
+  expect(prompt.confirm).toHaveBeenCalledWith(
+    expect.objectContaining({ initialValue: false, message: expect.stringContaining("(2)") }),
+  );
+  expect(await read("label.ts")).toBe("remote");
+  expect(await read("card.ts")).toBe("remote");
+});
+
+it.each(["back", "decline", "empty", "abort"])(
+  "leaves no group decisions after %s",
+  async (mode) => {
+    await write("label.ts", "my label");
+    const before = await read(LOCKFILE_NAME);
+    prompt.select.mockReturnValueOnce(Effect.succeed("group"));
+    if (mode === "empty") prompt.multiselect.mockReturnValueOnce(Effect.succeed([]));
+    else prompt.select.mockReturnValueOnce(Effect.succeed(mode === "decline" ? "registry" : mode));
+    prompt.confirm.mockReturnValueOnce(Effect.succeed(false));
+    await expect(run("update", "card")).rejects.toThrow(/Update cancelled/);
+    expect(prompt.select).toHaveBeenCalledTimes(mode === "empty" || mode === "abort" ? 2 : 3);
+    expect(await read("label.ts")).toBe("my label");
+    expect(await read("card.ts")).toBe("my card");
+    expect(await read(LOCKFILE_NAME)).toBe(before);
+  },
+);
+
+it("rejects a stale group after an edit during confirmation", async () => {
+  await write("label.ts", "my label");
+  const before = await read(LOCKFILE_NAME);
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("group"))
+    .mockReturnValueOnce(Effect.succeed("registry"));
+  prompt.confirm.mockReturnValueOnce(
+    Effect.promise(async () => {
+      await write("card.ts", "concurrent");
+      return true;
+    }),
+  );
+  await expect(run("update", "card")).rejects.toThrow(/Target changed while planning/);
+  expect(await read("card.ts")).toBe("concurrent");
+  expect(await read("label.ts")).toBe("my label");
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+});
+
+it("does not offer already answered conflicts to a group", async () => {
+  await write("label.ts", "my label");
+  await write("other.ts", "my other");
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("local"))
+    .mockReturnValueOnce(Effect.succeed("group"))
+    .mockReturnValueOnce(Effect.succeed("registry"));
+  await run("update", "card", "other");
+  const selection = prompt.multiselect.mock.calls[0][0].options;
+  expect(selection).toHaveLength(2);
+  for (const name of ["label.ts", "other.ts", "card.ts"])
+    expect(await read(name)).toBe(
+      selection.some((o) => o.label.includes(name)) ? "remote" : "my " + name.slice(0, -3),
+    );
+});
+
+it("rejects unknown group IDs without applying earlier decisions", async () => {
+  await write("label.ts", "my label");
+  const before = await read(LOCKFILE_NAME);
+  prompt.select.mockReturnValueOnce(Effect.succeed("group"));
+  prompt.multiselect.mockReturnValueOnce(Effect.succeed(["unknown"]));
+  await expect(run("update", "card")).rejects.toThrow(/Invalid conflict selection/);
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+  expect(await read("label.ts")).toBe("my label");
+});
