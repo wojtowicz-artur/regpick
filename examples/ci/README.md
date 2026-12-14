@@ -126,7 +126,7 @@ deletes the temporary projects.
 
 ### Limit the CI table
 
-Use the development build with `evaluateReadiness` and the matching
+Use Regpick 0.50.0 or later with `evaluateReadiness` and the matching
 `review.mjs` example. The exporter still produces a version 4 summary.
 Provide the SHA-256 of the original candidate bytes from the trusted producer
 as `CANDIDATE_ID` in both jobs. Keep the two raw results in the consumer.
