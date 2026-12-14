@@ -1,0 +1,40 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="name">
+<title id="name">AKARI Works — Regpick</title>
+<rect width="1200" height="340" rx="18" fill="#fff5e5"/>
+<path fill="#ff5325" d="M0 18Q0 0 18 0V340Q0 340 0 322Z"/>
+<g transform="translate(80 58) scale(.134)"><path fill-rule="evenodd" fill="#ED300B" transform="scale(.36)" d="M344 0 344,284.508 416.995,242.364 524,304.144 524,416.144 590,454.249 656,416.144V0Z M1000 538.542 704,367.646 704,451.933 596.995,513.713 500,457.713 434,495.818 434,572.028 742.256 750H1000Z M0 750H257.744 L452,637.846 379.005,595.703 379.005,472.144 476,416.144 476,339.933 410,301.828 0 538.542Z"/><path fill-rule="evenodd" fill="#100F0E" transform="translate(412 30)" d="M0 210 97 0H190L262 144V0H340V71L407 0H497L413 93L475 165L545 0H638L712 144V0H846C898 0 931 25 931 70C931 103 914 123 884 135L937 210V0H1016V210H846L789 140V210H655L641 178H555L541 210H403L340 134V210H202L189 178H100L86 210Z M117 131H171L144 70Z M571 131H625L598 70Z M786 55H833C861 55 861 87 833 87H786Z"/></g>
+<g transform="translate(80 149) scale(.8)"><g transform="translate(0 3) scale(1)"><path fill-rule="evenodd" fill="#100F0E" transform="translate(0 0)" d="M0 100V0H64Q105 0 105 35Q105 59 82 66L110 100H65L38 66V100Z M38 27V44H56Q67 44 67 35.5T56 27Z"/><path fill-rule="evenodd" fill="#100F0E" transform="translate(112 0)" d="M0 0H89V26H37V37H83V62H37V74H89V100H0Z"/><path fill-rule="evenodd" fill="#100F0E" transform="translate(205 0)" d="M112 34H71Q68 26 56 26Q39 26 39 50Q39 75 58 75Q72 75 75 64H55V43H112V100H87L84 91Q74 102 52 102Q0 102 0 50T57 -2Q105 -2 112 34Z"/><path fill-rule="evenodd" fill="#100F0E" transform="translate(323 0)" d="M0 100V0H61Q101 0 101 37T61 74H38V100Z M38 27V47H53Q64 47 64 37T53 27Z"/><path fill-rule="evenodd" fill="#100F0E" transform="translate(427 0)" d="M0 0H38V100H0Z"/><path fill-rule="evenodd" fill="#100F0E" transform="translate(469 0)" d="M110 42H70Q68 29 56 29Q39 29 39 50T56 71Q68 71 70 58H110Q105 102 56 102Q0 102 0 50T56 -2Q105 -2 110 42Z"/><path fill-rule="evenodd" fill="#100F0E" transform="translate(583 0)" d="M0 0H38V34L68 0H112L71 46L114 100H66L38 63V100H0Z"/></g></g>
+<g transform="translate(725 11) scale(.65)">
+<defs>
+<pattern id="grid" width="68" height="39.25981830489456" patternUnits="userSpaceOnUse">
+<path d="M0 0L68 39.25981830489456M0 39.25981830489456L68 0" fill="none" stroke="#100f0e" stroke-opacity=".16" stroke-width=".7"></path></pattern>
+<pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+<path d="M0 0V5" stroke="#100f0e" stroke-width="2" opacity="1"></path></pattern>
+<g id="wafer" stroke="#100f0e" stroke-width="2.5" stroke-linejoin="round">
+<path fill="#fff5e5" d="M-202 0L0 -116.6 202 0 0 116.6Z"></path>
+<path fill="#100f0e" d="M-202 0L0 116.6V143L-202 26.4Z"></path>
+<path fill="#fff5e5" d="M202 0L0 116.6V143L202 26.4Z"></path>
+<path fill="url(#hatch)" d="M202 0L0 116.6V143L202 26.4Z"></path>
+<path d="M-182 22l30 17.32" stroke="#fff5e5" stroke-width="4"></path></g>
+<g id="piece" stroke="#100f0e" stroke-width="2.4" stroke-linejoin="round">
+<path d="M-65 0L0 37.53V68L-65 30.47Z" fill="#100f0e"></path>
+<path d="M65 0L0 37.53V68L65 30.47Z"></path>
+<path d="M-65 0L0 -37.53 65 0 0 37.53Z"></path></g></defs>
+<rect x="4" y="12" width="592" height="466" fill="url(#grid)"></rect>
+<g stroke="#100f0e" stroke-dasharray="5 5" fill="none">
+<path d="M86 200V306M490 200V306M288 324V450"></path></g>
+<use xlink:href="#wafer" x="288" y="306"></use>
+<use xlink:href="#wafer" x="288" y="254"></use>
+<path d="M359 198.52V84M489 198.52V84M424 236V121" stroke="#100f0e" stroke-width="1.4" stroke-dasharray="5 5"></path>
+<use xlink:href="#piece" x="288" y="120" fill="#fff5e5"></use>
+<use xlink:href="#piece" x="356" y="159.25981830489457" fill="#fff5e5"></use>
+<g>
+<use xlink:href="#piece" x="424" y="84" fill="#ff5325"></use>
+<g transform="matrix(.26 .15 -.26 .15 424 52)">
+<path fill="#100f0e" d="M7 68 96 17 133 38 87 65 134 92 96 114Z M120 59 158 37 196 59 158 81Z M7 81 96 132 185 81V107L96 158 7 107Z M7 120 96 171 185 120V146L96 197 7 146Z"></path></g></g>
+<use xlink:href="#piece" x="220" y="159.25981830489457" fill="#fff5e5"></use>
+<use xlink:href="#piece" x="288" y="198.51963660978913" fill="#fff5e5"></use>
+<use xlink:href="#piece" x="356" y="237.77945491468367" fill="#fff5e5"></use>
+<use xlink:href="#piece" x="152" y="198.51963660978913" fill="#fff5e5"></use>
+<use xlink:href="#piece" x="220" y="237.77945491468367" fill="#fff5e5"></use>
+<use xlink:href="#piece" x="288" y="277.03927321957826" fill="#fff5e5"></use></g></svg>

@@ -1,4 +1,4 @@
-# regpick
+[![AKARI Works — Regpick](https://raw.githubusercontent.com/akariworks-dev/regpick/main/assets/regpick-banner.svg)](https://akariworks.dev/regpick/)
 
 [![npm version](https://img.shields.io/npm/v/regpick.svg)](https://www.npmjs.com/package/regpick)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
@@ -9,7 +9,7 @@ configuration file.
 
 ## Documentation
 
-[Documentation and guides](https://akariworks.dev/regpick/)
+[Documentation](https://akariworks.dev/regpick/) · [Playground](https://akariworks.dev/regpick/playground/) · [AI & Agents](https://akariworks.dev/ai/#regpick-update)
 
 [Getting started](https://akariworks.dev/regpick/getting-started/) · [Changelog](https://akariworks.dev/regpick/changelog/)
 
