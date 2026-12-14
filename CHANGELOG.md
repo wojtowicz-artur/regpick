@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.61.0](https://github.com/akariworks-dev/regpick/compare/v0.60.0...v0.61.0) (2026-12-14)
+
+### Features
+
+* **cli:** guide interactive setup and demonstrate offline updates ([3fdc954](https://github.com/akariworks-dev/regpick/commit/3fdc954796088d8df0bfae92ba7472723632eb3e))
+
+### Documentation
+
+* link the API audit and mirror Regpick 0.60.0 ([78e9c17](https://github.com/akariworks-dev/regpick/commit/78e9c17029165315816335ce9562bbc8a0be6eb6))
+
 ## [0.60.0](https://github.com/akariworks-dev/regpick/compare/v0.59.0...v0.60.0) (2026-12-14)
 
 ### Features
