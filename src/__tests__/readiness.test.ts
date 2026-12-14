@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
   reviewReadiness,
+  evaluateReadiness,
+  renderReadinessMarkdown,
   reviewTable,
   summarizeReadiness,
   summarizeCandidate,
@@ -249,3 +251,114 @@ it("reports local health problems, unavailable checks and external drift indepen
   });
   expect(JSON.stringify([broken, withoutCompiler, drift])).not.toContain("private-");
 });
+
+it("keeps the v4 decision independent of formatting and preserves the 0.49 wrapper", () => {
+  const options = { approval: { candidateId: digest, projects: [] } };
+  const evaluation = evaluateReadiness([web], digest, options);
+  expect(evaluation).not.toHaveProperty("markdown");
+  expect(evaluation.rows[0].blockers).toEqual(["approval"]);
+  const markdown = renderReadinessMarkdown(evaluation);
+  expect(reviewReadiness([web], digest, options)).toEqual({ ...evaluation, markdown });
+  expect(renderReadinessMarkdown(JSON.parse(JSON.stringify(evaluation)))).toBe(markdown);
+  expect(renderReadinessMarkdown(evaluation, { maxRows: 1 })).toBe(markdown);
+  expect(evaluateReadiness([], digest)).toMatchObject({ ok: false, total: 0 });
+});
+
+it("limits only the rendered rows, prioritizing missing results and blockers in roster order", () => {
+  const roster = [
+    web,
+    project("absent", undefined),
+    project("mobile", { ...summary, bases: "not_ready" }),
+    project("last", summary),
+  ];
+  const evaluation = evaluateReadiness(roster, digest);
+  const original = JSON.stringify(evaluation);
+  const markdown = renderReadinessMarkdown(evaluation, { maxRows: 2 });
+  expect(markdown).toContain("Showing 2 of 4");
+  expect(markdown).toContain("2 ready for review");
+  expect(markdown).toContain("1 blocked · 1 incomplete");
+  expect(markdown).not.toMatch(/`web`|`last`/);
+  expect(markdown).toMatch(/absent[\s\S]*mobile/);
+  expect(renderReadinessMarkdown(evaluation, { maxRows: 3 })).toMatch(/mobile[\s\S]*`web`/);
+  expect(JSON.stringify(evaluation)).toBe(original);
+  expect(evaluation.ok).toBe(false);
+  for (const maxRows of [0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])
+    expect(() => renderReadinessMarkdown(evaluation, { maxRows })).toThrow(/maxRows/);
+});
+
+it("rejects malformed or contradictory nested evidence before indexing shared revisions", () => {
+  for (const candidate of [
+    { ...summary.candidate, version: 2 },
+    { ...summary.candidate, doctor: { status: "ok", issues: 1, warnings: 0 } },
+    { ...summary.candidate, merges: 2, outcome: "merge" },
+    { ...summary.candidate, scope: { components: 0, registries: 1 } },
+    { ...summary.candidate, externalDependencies: [{ id: digest, revision: digest }] },
+  ]) {
+    const other = project("other", {
+      ...summary,
+      candidate,
+      provenance: { version: 1, plugins: [{ id: pluginId("private-plugin"), revision: digest }] },
+    });
+    expect(evaluateReadiness([web, other], digest)).toMatchObject({
+      ready: 1,
+      incomplete: 1,
+      blocked: 0,
+    });
+  }
+});
+
+it("reports shared plugin drift across the entire roster even when only one row is displayed", () => {
+  const roster = Array.from({ length: 1000 }, (_, i) => project(String(i), summary));
+  roster.push(project("last", summarizeReadiness(preview("replace", "2"), doctor)));
+  const report = evaluateReadiness(roster, digest);
+  expect(report).toMatchObject({ ok: false, total: 1001, blocked: 1001 });
+  expect(renderReadinessMarkdown(report, { maxRows: 1 })).toContain("Align shared plugin versions");
+  expect(report.rows[1000].blockers).toEqual(["drift"]);
+});
+
+it("exports v4 evidence and collects trusted files with bounded output and full JSON", async () => {
+  const { execa } = await import("execa");
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join, resolve } = await import("node:path");
+  const cwd = await mkdtemp(join(tmpdir(), "review-ci-"));
+  const run = (...args: string[]) =>
+    execa(
+      process.execPath,
+      [resolve("examples/ci/review.mjs"), "--readiness", "--candidate-id", digest, ...args],
+      { cwd, input: JSON.stringify(preview()), reject: false },
+    );
+  try {
+    await writeFile(join(cwd, "doctor.json"), JSON.stringify(doctor));
+    const local = await run("--export", "--doctor", "doctor.json");
+    expect(local.exitCode).toBe(0);
+    expect(JSON.parse(local.stdout)).toEqual(summary);
+    const projects = Array.from({ length: 34 }, (_, i) => ({
+      project: "app" + i,
+      owner: "Team",
+      profile: "web",
+      artifact: i + ".json",
+    }));
+    await writeFile(join(cwd, "roster.json"), JSON.stringify(projects));
+    for (const row of projects.slice(0, 32)) await writeFile(join(cwd, row.artifact), local.stdout);
+    await writeFile(join(cwd, "33.json"), "{bad-json");
+    const collect = (...args: string[]) => run("--collect", "roster.json", ...args);
+    const result = await collect("--json");
+    expect(result.exitCode).toBe(1);
+    const full = JSON.parse(result.stdout);
+    expect(full).toMatchObject({ total: 34, ready: 32, incomplete: 2 });
+    expect(full.rows[0].profile).toBe("web");
+    expect(full).not.toHaveProperty("markdown");
+    const limited = await collect("--max-rows", "1");
+    expect(limited.exitCode).toBe(1);
+    expect(limited.stdout).toContain("`app32`");
+    expect(limited.stdout).not.toContain("`app0`");
+    for (const row of projects.slice(32)) await writeFile(join(cwd, row.artifact), local.stdout);
+    expect((await collect("--json")).exitCode).toBe(0);
+    projects[1].artifact = projects[0].artifact;
+    await writeFile(join(cwd, "roster.json"), JSON.stringify(projects));
+    expect((await collect("--json")).stderr).toContain("distinct artifact");
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}, 30000);

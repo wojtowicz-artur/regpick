@@ -364,6 +364,11 @@ and external dependency revisions within each trusted profile. See the
 [CI example](examples/ci/README.md#compare-candidate-readiness) or run
 `node examples/ci/readiness.mjs` after building the checkout.
 
+Development builds also export `evaluateReadiness` for JSON consumers and
+`renderReadinessMarkdown` for a [limited CI table](examples/ci/README.md#limit-the-ci-table).
+The full roster always determines the result. Run `npm run benchmark:review`
+after building to compare synthetic rosters of 100, 1,000 and 10,000 projects.
+
 ### Check proposed TypeScript changes
 
 With Regpick 0.47.0 or later, use

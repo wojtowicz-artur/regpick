@@ -45,6 +45,12 @@ export {
 export {
   summarizeReadiness,
   reviewReadiness,
+  evaluateReadiness,
+  renderReadinessMarkdown,
+  type ReadinessEvaluation,
+  type ReadinessRow,
+  type ReadinessDecision,
+  type ReadinessBlocker,
   type ReadinessSummary,
   type ReadinessReport,
 } from "./review/readiness.js";

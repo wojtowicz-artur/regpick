@@ -212,7 +212,7 @@ async function installPackage() {
     `
     import assert from "node:assert/strict";
     import {createRegpick} from "regpick";
-    import {summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown,reviewReadiness,summarizeReadiness} from "regpick/review";
+    import {summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown,reviewReadiness,summarizeReadiness,evaluateReadiness,renderReadinessMarkdown} from "regpick/review";
     const client=createRegpick({cwd:process.cwd(),offline:true});
     const result=await client.planUpdate({registry:"@demo",candidate:"release.json"});
     assert.equal(result.reason,"no_updates",JSON.stringify(result));
@@ -228,6 +228,8 @@ async function installPackage() {
     assert.equal(details.version,4);
     assert.equal(details.typecheck,"no_changes");
     const readiness = reviewReadiness([{project:"app",owner:"UI",summary:details}],result.candidateId);
+    const assessment = evaluateReadiness([{project:"app",owner:"UI",summary:details}],result.candidateId);
+    assert.deepEqual({...assessment,markdown:renderReadinessMarkdown(assessment)},readiness);
     assert.equal(readiness.ok,false);
     assert.deepEqual(readiness.rows[0].blockers,["bases"]);
     const roster = [{project:"app",owner:"UI",summary}];
@@ -336,6 +338,12 @@ async function installPackage() {
     const {summarizeReadiness, reviewReadiness} = await import("regpick/review");
     const detail:import("regpick/review").ReadinessSummary = summarizeReadiness(preview, inspection);
     const readiness:import("regpick/review").ReadinessReport = reviewReadiness([{project:"web",owner:"Web",summary:detail}],"a".repeat(64));
+    const {evaluateReadiness,renderReadinessMarkdown} = await import("regpick/review");
+    const evaluation:import("regpick/review").ReadinessEvaluation=evaluateReadiness([{project:"web",owner:"Web",summary:detail}],"a".repeat(64));
+    const entry: import("regpick/review").ReadinessRow = evaluation.rows[0];
+    const decision: import("regpick/review").ReadinessDecision = entry.decision;
+    const blockers: readonly import("regpick/review").ReadinessBlocker[] = evaluation.rows[0].blockers;
+    const markdown: string = renderReadinessMarkdown(evaluation,{maxRows:10});
     const safe:import("regpick/review").CandidateSummary=summarizeCandidate(preview,await client.doctor());
     const comparison=reviewTable([{project:"web",owner:"Team",summary:safe}],undefined,{requireExternalRevisions:true});
     const count: number|undefined = comparison.external?.different;

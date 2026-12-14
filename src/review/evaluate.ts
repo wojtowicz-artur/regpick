@@ -1,5 +1,5 @@
 import { approvedRevisions, type RevisionApproval } from "./approval.js";
-import { checked, compared, type Outcome } from "./summary.js";
+import { checked, compared, type Outcome, type Summary } from "./summary.js";
 import { compareRevisions, type SharedRevision } from "./external.js";
 
 export type ReviewProject = {
@@ -24,6 +24,24 @@ export function evaluateRelease(
   expectedCandidate?: string,
   options: ReleasePolicy = {},
 ) {
+  return evaluateSummaries(
+    roster.map(({ project, owner, profile, summary }) => ({
+      project,
+      owner,
+      profile,
+      summary: checked(summary),
+    })),
+    expectedCandidate,
+    options,
+  );
+}
+
+// Internal entry point for collectors that have already validated their artifacts.
+export function evaluateSummaries(
+  input: readonly (ReviewProject & { readonly summary: Summary })[],
+  expectedCandidate: string | undefined,
+  options: ReleasePolicy,
+) {
   if (
     expectedCandidate !== undefined &&
     (typeof expectedCandidate !== "string" || !/^[a-f0-9]{64}$/.test(expectedCandidate))
@@ -33,12 +51,6 @@ export function evaluateRelease(
     options.approval === undefined ? undefined : approvedRevisions(options.approval);
   if (options.approval && expectedCandidate && options.approval.candidateId !== expectedCandidate)
     throw new Error("Revision approval belongs to another candidate.");
-  const input = roster.map(({ project, owner, profile, summary }) => ({
-    project,
-    owner,
-    profile,
-    summary: checked(summary),
-  }));
   const ids = new Set(
     input.flatMap(({ summary }) => (summary.candidateId ? [summary.candidateId] : [])),
   );

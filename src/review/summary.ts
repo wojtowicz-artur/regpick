@@ -290,7 +290,11 @@ export function summarizeCandidate(updateResult: unknown, doctorResult: unknown)
 }
 
 export function checked(input: unknown): Summary {
-  if (!isSummary(input)) return empty("not_checked");
+  return isSummary(input) ? checkSummaryInvariants(input) : empty("not_checked");
+}
+
+// Both the standalone and nested v4 schemas have already checked the shape.
+export function checkSummaryInvariants(input: Summary): Summary {
   if (input.version === 1 && "doctor" in input) return empty("not_checked");
   if (input.version !== 3 && "externalDependencies" in input) return empty("not_checked");
   if (

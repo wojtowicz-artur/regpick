@@ -1,18 +1,15 @@
 import { Schema as S } from "effect";
 import { inspection, update } from "../domain/models/results.js";
 import type { RevisionApproval } from "./approval.js";
-import { evaluateRelease, type ReviewProject } from "./evaluate.js";
+import { evaluateSummaries, type ReviewProject, type ReleaseReport } from "./evaluate.js";
 import { safeLabel } from "./markdown.js";
-import {
-  type ProvenanceSummary,
-  comparePluginVersions,
-  provenanceSummary,
-  summarizeProvenance,
-} from "./provenance.js";
+import { revisionIndex } from "./revisions.js";
+import { type ProvenanceSummary, provenanceSummary, summarizeProvenance } from "./provenance.js";
 import {
   type CandidateSummary,
   candidateSummary,
   checked,
+  checkSummaryInvariants,
   compared,
   summarizeCandidate,
 } from "./summary.js";
@@ -120,7 +117,7 @@ export function summarizeReadiness(preview: unknown, doctor: unknown): Readiness
 }
 
 function readSummary(value: unknown): ReadinessSummary | undefined {
-  if (!valid(value) || checked(value.candidate).version !== 3) return;
+  if (!valid(value) || checkSummaryInvariants(value.candidate).version !== 3) return;
   const { candidate: c, provenance } = value;
   if (provenance && new Set(provenance.plugins.map((p) => p.id)).size !== provenance.plugins.length)
     return;
@@ -147,36 +144,64 @@ const actions = {
   approval: "Review revision approval",
   failed: "Inspect failed check",
 } as const;
-type Blocker = keyof typeof actions;
-export type ReadinessReport = ReturnType<typeof reviewReadiness>;
+export type ReadinessBlocker = keyof typeof actions;
+export type ReadinessDecision = "current" | "ready" | "blocked" | "incomplete";
+export type ReadinessRow = {
+  readonly project: string;
+  readonly owner: string;
+  readonly profile: string | undefined;
+  readonly status: CandidateSummary["outcome"];
+  readonly decision: ReadinessDecision;
+  readonly blockers: ReadinessBlocker[];
+  readonly counts: ReleaseReport["rows"][number]["counts"];
+  readonly bases: ReadinessSummary["bases"];
+  readonly typecheck: ReadinessSummary["typecheck"];
+  readonly doctor: CandidateSummary["doctor"]["status"];
+  readonly differentPluginIds: string[];
+  readonly pluginCount: number | null;
+};
+
+export type ReadinessEvaluation = {
+  ok: boolean;
+  candidate: string;
+  total: number;
+  current: number;
+  ready: number;
+  blocked: number;
+  incomplete: number;
+  rows: ReadinessRow[];
+};
+export type ReadinessReport = ReadinessEvaluation & { markdown: string };
 
 /** Readiness for review, never a write approval. The caller supplies the full trusted roster. */
-export function reviewReadiness(
+export function evaluateReadiness(
   roster: readonly ReviewProject[],
   expectedCandidate: string,
   options: { readonly approval?: RevisionApproval } = {},
-) {
+): ReadinessEvaluation {
   if (typeof expectedCandidate !== "string") throw new Error("Expected a candidate SHA-256.");
   const summaries = roster.map((row) => readSummary(row.summary));
-  const release = evaluateRelease(
-    roster.map((row, i) => ({ ...row, summary: summaries[i]?.candidate })),
+  const missing = checked(undefined);
+  const release = evaluateSummaries(
+    roster.map(({ project, owner, profile }, i) => ({
+      project,
+      owner,
+      profile,
+      summary: summaries[i]?.candidate ?? missing,
+    })),
     expectedCandidate,
     { requireExternalRevisions: true, approval: options.approval },
   );
-  const groups = new Map<string | undefined, NonNullable<ReadinessSummary["provenance"]>[]>();
+  // The v4 decoder has validated plugin hashes and uniqueness once per project.
+  const groups = new Map<string | undefined, ReturnType<typeof revisionIndex>>();
   for (const [i, row] of release.rows.entries()) {
     const report = summaries[i]?.provenance;
     if (!report || !compared(row.status)) continue;
-    const entries = groups.get(row.profile) ?? [];
-    entries.push(report);
-    groups.set(row.profile, entries);
+    const index = groups.get(row.profile) ?? revisionIndex();
+    for (const { id, revision } of report.plugins) index.add(id, revision);
+    groups.set(row.profile, index);
   }
-  const drift = new Map(
-    [...groups].map(([profile, entries]) => [
-      profile,
-      new Set(comparePluginVersions(entries).differentPluginIds),
-    ]),
-  );
+  const totals = { current: 0, ready: 0, blocked: 0, incomplete: 0 };
   const rows = release.rows.map((row, i) => {
     const report = summaries[i];
     const { project, owner, profile, status, counts } = row;
@@ -185,11 +210,11 @@ export function reviewReadiness(
     const plugins = compared(status) ? report?.provenance?.plugins : undefined;
     const differentPluginIds = (plugins ?? [])
       .map((p) => p.id)
-      .filter((id) => drift.get(profile)?.has(id))
+      .filter((id) => groups.get(profile)?.different.has(id))
       .sort();
-    const blockers: Blocker[] = [];
+    const blockers: ReadinessBlocker[] = [];
     let blocked = false;
-    function flag(reason: Blocker, definite = true) {
+    function flag(reason: ReadinessBlocker, definite = true) {
       blockers.push(reason);
       blocked ||= definite;
     }
@@ -211,13 +236,14 @@ export function reviewReadiness(
     if (differentPluginIds.length) flag("drift");
     if (row.external?.problems.length) flag("external");
     if (row.approval?.length) flag("approval");
-    const decision = blocked
+    const decision: ReadinessDecision = blocked
       ? "blocked"
       : blockers.length
         ? "incomplete"
         : status === "current"
           ? "current"
           : "ready";
+    totals[decision]++;
     return {
       project,
       owner,
@@ -233,13 +259,26 @@ export function reviewReadiness(
       pluginCount: plugins?.length ?? null,
     } as const;
   });
-  const count = (decision: (typeof rows)[number]["decision"]) =>
-    rows.filter((r) => r.decision === decision).length;
-  const current = count("current"),
-    ready = count("ready"),
-    blocked = count("blocked"),
-    incomplete = count("incomplete");
-  const markdown = [
+  return {
+    ok: rows.length > 0 && !totals.blocked && !totals.incomplete,
+    candidate: expectedCandidate,
+    total: rows.length,
+    ...totals,
+    rows,
+  };
+}
+
+/** Limit display only. When truncated, show blocked and incomplete projects first. */
+export function renderReadinessMarkdown(
+  report: ReadinessEvaluation,
+  options: { readonly maxRows?: number } = {},
+) {
+  const { candidate: expectedCandidate, current, ready, blocked, incomplete, rows } = report;
+  const { maxRows } = options;
+  if (maxRows !== undefined && (!Number.isSafeInteger(maxRows) || maxRows < 1))
+    throw new Error("maxRows must be a positive safe integer.");
+  const visible = maxRows !== undefined && maxRows < rows.length ? prioritize(rows, maxRows) : rows;
+  return [
     "## Regpick candidate readiness",
     "",
     "Candidate `" + expectedCandidate + "`",
@@ -248,7 +287,7 @@ export function reviewReadiness(
     "",
     "| Project | Owner | Decision | Update | Doctor | Bases | TypeScript | Plugins | Next step |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ...rows.map(
+    ...visible.map(
       (r) =>
         "| " +
         [
@@ -270,18 +309,35 @@ export function reviewReadiness(
         " |",
     ),
     "",
+    ...(visible.length < rows.length
+      ? [
+          `Showing ${visible.length} of ${rows.length} applications. Blocked and incomplete applications appear first. Totals include all applications.`,
+          "",
+        ]
+      : []),
     "Ready means the proposed changes passed the requested checks. Review the diff and run application tests before applying them.",
     "",
   ].join("\n");
-  return {
-    ok: rows.length > 0 && !blocked && !incomplete,
-    candidate: expectedCandidate,
-    total: rows.length,
-    current,
-    ready,
-    blocked,
-    incomplete,
-    rows,
-    markdown,
-  };
+}
+
+function prioritize(rows: readonly ReadinessRow[], limit: number) {
+  const result: ReadinessRow[] = [];
+  for (const urgent of [true, false]) {
+    for (const row of rows) {
+      if ((row.decision === "blocked" || row.decision === "incomplete") !== urgent) continue;
+      result.push(row);
+      if (result.length === limit) return result;
+    }
+  }
+  return result;
+}
+
+/** Compatibility wrapper for consumers that need both the decision and the full table. */
+export function reviewReadiness(
+  roster: readonly ReviewProject[],
+  expectedCandidate: string,
+  options: { readonly approval?: RevisionApproval } = {},
+): ReadinessReport {
+  const report = evaluateReadiness(roster, expectedCandidate, options);
+  return { ...report, markdown: renderReadinessMarkdown(report) };
 }

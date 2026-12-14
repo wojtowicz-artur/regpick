@@ -124,6 +124,54 @@ Run `node examples/ci/readiness.mjs` in a built checkout for seven temporary
 projects and one missing job. The demo asserts the expected blockers and
 deletes the temporary projects.
 
+### Limit the CI table
+
+Use the development build with `evaluateReadiness` and the matching
+`review.mjs` example. The exporter still produces a version 4 summary.
+Provide the SHA-256 of the original candidate bytes from the trusted producer
+as `CANDIDATE_ID` in both jobs. Keep the two raw results in the consumer.
+
+```bash
+node examples/ci/review.mjs --readiness --candidate-id "$CANDIDATE_ID" \
+  --doctor doctor.json --export < update.json > store.json
+```
+
+Upload only `store.json` internally, including when the check exits 1.
+At the collector, use a trusted [roster](projects.json) with distinct artifact
+paths relative to the roster file and an optional `profile` per application.
+Keep each project's artifact separate. Missing or malformed files retain
+their row. The collector reads at most 32 files at a time.
+
+```bash
+node examples/ci/review.mjs --readiness --candidate-id "$CANDIDATE_ID" \
+  --collect examples/ci/projects.json --max-rows 20 >> "$GITHUB_STEP_SUMMARY"
+```
+
+Use `--json` instead of `--max-rows 20` to write the full evaluation to a
+private artifact. Both formats exit 1 if any application is blocked or
+incomplete. The existing command without `--readiness` still checks that
+applications are already current.
+
+To produce both outputs from the same evaluation in a trusted collector:
+
+```js
+import { evaluateReadiness, renderReadinessMarkdown } from "regpick/review";
+
+export function checkReadiness(roster, expectedCandidate) {
+  const evaluation = evaluateReadiness(roster, expectedCandidate);
+  console.log(renderReadinessMarkdown(evaluation, { maxRows: 20 }));
+  if (!evaluation.ok) process.exitCode = 1;
+  return JSON.stringify(evaluation);
+}
+```
+
+The optional positive integer `maxRows` limits the displayed projects.
+When truncated, blocked and incomplete applications come first, in roster
+order. Totals and decisions cover every application. Use the complete
+`ReadinessEvaluation` for automation. Each `ReadinessRow` exposes a
+`ReadinessDecision` and `ReadinessBlocker` codes. Keep using `reviewReadiness`
+for the complete Markdown and evaluation in one call.
+
 ## Check merge bases in a clone
 
 With Regpick 0.48.0 or later, run this after
