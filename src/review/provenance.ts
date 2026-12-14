@@ -35,7 +35,7 @@ export function reviewProvenance(input: unknown) {
 }
 
 const hash = S.String.check(S.isPattern(/^[a-f0-9]{64}$/));
-const summary = S.Struct({
+export const provenanceSummary = S.Struct({
   version: S.Literal(1),
   plugins: S.Array(S.Struct({ id: hash, revision: hash })),
 });
@@ -63,7 +63,7 @@ export function summarizeProvenance(input: unknown): ProvenanceSummary | undefin
   };
 }
 
-const valid = S.is(summary);
+const valid = S.is(provenanceSummary);
 /** Compare only plugins used by multiple projects. Missing reports are never a match. */
 export function comparePluginVersions(reports: readonly unknown[]) {
   const { add, different } = revisionIndex();

@@ -14,7 +14,7 @@ const decisions: Record<Outcome, [string, string]> = {
   wrong_candidate: ["Different release", "Check the requested candidate"],
 };
 
-function safeLabel(value: string) {
+export function safeLabel(value: string) {
   // Code spans suppress mentions and linkification. Exclude pipes, code
   // delimiters, HTML, newlines and invisible direction controls.
   const text = value

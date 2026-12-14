@@ -212,7 +212,7 @@ async function installPackage() {
     `
     import assert from "node:assert/strict";
     import {createRegpick} from "regpick";
-    import {summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown} from "regpick/review";
+    import {summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown,reviewReadiness,summarizeReadiness} from "regpick/review";
     const client=createRegpick({cwd:process.cwd(),offline:true});
     const result=await client.planUpdate({registry:"@demo",candidate:"release.json"});
     assert.equal(result.reason,"no_updates",JSON.stringify(result));
@@ -223,6 +223,13 @@ async function installPackage() {
     const report=reviewTable([{project:"app",owner:"UI",summary}],result.candidateId,{requireExternalRevisions:true});
     assert.equal(report.ok,true);
     assert.equal(report.external.different,0);
+    const plan = await client.planUpdate({registry:"@demo",candidate:"release.json",explain:true,typecheck:true});
+    const details = summarizeReadiness(plan,await client.doctor({bases:true}));
+    assert.equal(details.version,4);
+    assert.equal(details.typecheck,"no_changes");
+    const readiness = reviewReadiness([{project:"app",owner:"UI",summary:details}],result.candidateId);
+    assert.equal(readiness.ok,false);
+    assert.deepEqual(readiness.rows[0].blockers,["bases"]);
     const roster = [{project:"app",owner:"UI",summary}];
     assert.equal(renderMarkdown(evaluateRelease(roster,result.candidateId)),report.markdown);
   `,
@@ -326,6 +333,9 @@ async function installPackage() {
       for (const plugin of component.plugins) pluginId(plugin.name);
     const provenance: import("regpick/review").ProvenanceSummary | undefined = summarizeProvenance(preview);
     comparePluginVersions([provenance]);
+    const {summarizeReadiness, reviewReadiness} = await import("regpick/review");
+    const detail:import("regpick/review").ReadinessSummary = summarizeReadiness(preview, inspection);
+    const readiness:import("regpick/review").ReadinessReport = reviewReadiness([{project:"web",owner:"Web",summary:detail}],"a".repeat(64));
     const safe:import("regpick/review").CandidateSummary=summarizeCandidate(preview,await client.doctor());
     const comparison=reviewTable([{project:"web",owner:"Team",summary:safe}],undefined,{requireExternalRevisions:true});
     const count: number|undefined = comparison.external?.different;

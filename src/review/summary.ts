@@ -51,7 +51,7 @@ const projectSummary = S.Struct({
 // Opt in to v3 when collecting a candidate across projects. Older collectors
 // reject this version rather than treating unchecked revisions as equivalent.
 const hash = S.String.check(S.isPattern(digest));
-const candidateSummary = S.Struct({
+export const candidateSummary = S.Struct({
   ...projectSummary.fields,
   version: S.Literal(3),
   externalDependencies: S.Array(S.Struct({ id: hash, revision: S.NullOr(hash) })),

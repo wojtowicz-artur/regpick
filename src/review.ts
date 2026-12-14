@@ -41,3 +41,10 @@ export {
   comparePluginVersions,
   type ProvenanceSummary,
 } from "./review/provenance.js";
+
+export {
+  summarizeReadiness,
+  reviewReadiness,
+  type ReadinessSummary,
+  type ReadinessReport,
+} from "./review/readiness.js";

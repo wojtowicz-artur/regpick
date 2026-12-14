@@ -51,6 +51,80 @@ the returned plan ID only after reading the changes. A shared review omits
 source names, file paths, registry URLs, patch text, package specs, plan IDs
 and raw errors. Never share the raw CLI JSON as a summary.
 
+## Compare candidate readiness
+
+With a development build that exports `summarizeReadiness` and
+`reviewReadiness`, test the same inline candidate in each trusted consumer.
+Use one checkout for both calls. The compiler option runs the installed
+TypeScript. Choose a single application config without project references.
+The preview can use a project-relative config path instead of `true`.
+
+```js
+import { createRegpick } from "regpick";
+import { summarizeReadiness } from "regpick/review";
+
+const client = createRegpick({ offline: true });
+const preview = await client.planUpdate({
+  registry: "@acme",
+  candidate: "./release.json",
+  merge: true,
+  explain: true,
+  typecheck: true,
+});
+const doctor = await client.doctor({ bases: true });
+const summary = summarizeReadiness(preview, doctor);
+process.stdout.write(JSON.stringify(summary));
+```
+
+With the CLI, use `update --registry @acme --candidate ./release.json --merge
+--explain --typecheck --json` and `doctor --bases --json`. Pass both parsed
+results to the same exporter even when the CLI exits 1. Send only the v4
+summary to the collector. The comparison hashes can reveal equality across
+projects. Keep them within your organization.
+
+At the collector, load each summary from its own trusted job. Supply the
+complete roster and the SHA-256 of the original candidate bytes from the
+release producer. A missing job must keep its place in the roster. A map
+lookup can return `undefined` for that project.
+
+```js
+import { reviewReadiness } from "regpick/review";
+
+export function checkConsumers(artifacts, expectedCandidate) {
+  const result = reviewReadiness([
+    { project: "Store", owner: "Commerce", summary: artifacts.get("Store") },
+    { project: "Docs", owner: "Design", summary: artifacts.get("Docs") },
+  ], expectedCandidate);
+  console.log(result.markdown);
+  if (!result.ok) process.exitCode = 1;
+  return result.rows;
+}
+```
+
+| Decision | Interpretation |
+| --- | --- |
+| `current` | No update is pending. The compiler reported `no_changes` and did not run. |
+| `ready` | Review a proposed update or merge that passed the checks. |
+| `blocked` | At least one check found a blocker, such as a conflict, TypeScript errors, local-only bases or inconsistent shared revisions. |
+| `incomplete` | Evidence is missing or incompatible, or the candidate differs. Check `blockers` for the required follow-up. |
+
+A nonempty roster passes only when every row is current or ready. Both
+decisions require a successful doctor check, portable bases verified against
+HEAD and complete plugin evidence. The report compares shared plugin versions
+and external items inside each roster `profile`. Set different profiles only
+for intentionally separate configurations. The optional third argument
+`{ approval }` applies the same external revision baseline as `evaluateRelease`.
+A v4 summary binds the evidence in a single document. It cannot authenticate
+its producer. Trust only your own exporters.
+
+The existing `reviewTable` gate still requires every application to be
+current. Keep using summaries v1–v3 there. A ready decision in the new report
+still requires human review, application tests and the normal write approval.
+
+Run `node examples/ci/readiness.mjs` in a built checkout for seven temporary
+projects and one missing job. The demo asserts the expected blockers and
+deletes the temporary projects.
+
 ## Check merge bases in a clone
 
 With Regpick 0.48.0 or later, run this after

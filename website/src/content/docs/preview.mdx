@@ -124,9 +124,29 @@ Use `--portable` on the first `track` or `add` for files you can share. For a co
 
 Review the **plain-text registry originals** and their licenses. Commit `.regpick/bases/` with `regpick.lock.json`. Add `/.regpick/bases/** -text` to `.gitattributes` to preserve the hashes. Run `doctor` to verify them. Cache cleanup keeps portable originals.
 
-Use the optional [TypeScript check](https://github.com/akariworks-dev/regpick/tree/main/examples/ci#check-proposed-typescript-in-memory) to catch missing imports and changes that break existing callers. It reads a fresh `--diff --json` preview and checks your project in memory. Keep diagnostics local.
+Use the optional [TypeScript check](/commands_stories/#check-proposed-typescript-changes) to catch missing imports and changes that break existing callers. It checks the proposed files in memory. Keep diagnostics local.
 
 The [GitHub Actions examples](https://github.com/akariworks-dev/regpick/tree/v0.48.0/examples/ci) check `doctor` and `update --merge --check` separately. For live registries, version 2 summaries from `regpick/review` show upstream coverage and local issue counts. A missing file, broken portable original or incompatible package declaration fails the review even when the registry is current. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
+
+### Compare candidate readiness
+
+Development builds of `regpick/review` provide a separate readiness check for teams preparing an update. Run both commands in the same trusted application checkout.
+
+```bash frame=none wrap
+regpick update --registry @demo --candidate ./next.json --merge --explain --typecheck --json
+regpick doctor --bases --json
+```
+
+Pass the parsed results to `summarizeReadiness(preview, doctor)`. Share only this version 4 summary within your organization. The collector calls `reviewReadiness(roster, expectedCandidate)` with every expected application and the SHA-256 from the release producer. Missing reports stay on the roster.
+
+| Decision | Next step |
+| --- | --- |
+| `current` | No update is pending. No compiler check ran. |
+| `ready` | Review the proposed changes and test the application before approval. |
+| `blocked` | Resolve the listed issues, such as a file conflict, a compiler error or different shared plugin versions. |
+| `incomplete` | Collect the missing evidence or rerun the comparison against the same candidate. |
+
+Only a nonempty roster of current or ready projects passes. The collector checks portable originals and compares shared plugin versions and external revisions within each trusted profile. Use the existing `reviewTable` for the stricter requirement that every consumer must already be current.
 
 ## Compare external revisions
 

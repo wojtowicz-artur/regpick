@@ -342,6 +342,20 @@ Keep raw CLI output local. Update all exporters and the collector together.
 For live updates, `summarizeProject` returns version 2 with separate upstream
 and local results. `summarizeUpdate` returns version 1 for upstream-only clients.
 
+### Compare candidate readiness across applications
+
+Development builds export `summarizeReadiness` and `reviewReadiness` from
+`regpick/review`. Run each candidate preview with `--merge --explain --typecheck`
+and check the same checkout with `doctor --bases`. Share the version 4 summary
+with the collector. Keep full diagnostics, Git commits, plugin names and
+source paths in the consumer.
+
+The collector distinguishes current applications, proposed updates ready
+for review, blocked applications and incomplete checks. It compares plugin
+and external dependency revisions within each trusted profile. See the
+[CI example](examples/ci/README.md#compare-candidate-readiness) or run
+`node examples/ci/readiness.mjs` after building the checkout.
+
 ### Check proposed TypeScript changes
 
 With Regpick 0.47.0 or later, use
