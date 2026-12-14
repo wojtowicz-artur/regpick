@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.53.0](https://github.com/akariworks-dev/regpick/compare/v0.52.0...v0.53.0) (2026-12-14)
+
+### Features
+
+* **cli:** report add and update conflicts for local review and CI ([63f0339](https://github.com/akariworks-dev/regpick/commit/63f03394961201a3231fd79cbce88584b96ca415))
+
+### Documentation
+
+* link Regpick 0.52.0 and mirror the verified npm archive ([d3d78b4](https://github.com/akariworks-dev/regpick/commit/d3d78b43df0666944d81895022dce4583578467d))
+* prepare the 0.53.0 conflict reporting guide ([232a78d](https://github.com/akariworks-dev/regpick/commit/232a78df61da8e2ab4413931c662df5e1e1dd363))
+
 ## [0.52.0](https://github.com/akariworks-dev/regpick/compare/v0.51.0...v0.52.0) (2026-12-14)
 
 ### Features
