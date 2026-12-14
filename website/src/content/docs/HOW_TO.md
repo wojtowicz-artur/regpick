@@ -3,7 +3,7 @@ title: How-to guides
 description: Try a local merge, use a registry folder, change import paths or install components in CI.
 ---
 
-:::caution[Use Regpick 0.47.0]
+:::caution[Use Regpick 0.48.0]
 [Install it in the project](/getting-started/) before running previews. Version 0.22.0 can ignore `--dry-run` and `--diff` and write files.
 :::
 
