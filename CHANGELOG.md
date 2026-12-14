@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.68.0](https://github.com/akariworks-dev/regpick/compare/v0.67.0...v0.68.0) (2026-12-14)
+
+### Features
+
+* **cli:** review candidate readiness across applications ([7766caf](https://github.com/akariworks-dev/regpick/commit/7766caf056bab297427833c33f056361d9e454a3))
+
+### Documentation
+
+* introduce registry and plugin starters in Regpick 0.67.0 ([7b57f17](https://github.com/akariworks-dev/regpick/commit/7b57f1751478031fad179c9ff20dd14467c6e862))
+* refresh the Regpick README and skip CLI releases for README and banner edits ([#21](https://github.com/akariworks-dev/regpick/issues/21)) ([9919131](https://github.com/akariworks-dev/regpick/commit/991913190dba313a74c058bc8c855d7d409c9bfa))
+
 ## [0.67.0](https://github.com/akariworks-dev/regpick/compare/v0.66.0...v0.67.0) (2026-12-14)
 
 ### Features
