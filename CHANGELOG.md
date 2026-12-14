@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.66.0](https://github.com/akariworks-dev/regpick/compare/v0.65.0...v0.66.0) (2026-12-14)
+
+### Features
+
+* **cli:** manage project settings and registry aliases from the terminal ([a9c8c4d](https://github.com/akariworks-dev/regpick/commit/a9c8c4d605f34d9b2eea706aff53e41c2da98575))
+
+### Documentation
+
+* explain shared value review in Regpick 0.65.0 ([58f2d65](https://github.com/akariworks-dev/regpick/commit/58f2d65a1622c448414b10363875f5451ff5bfc1))
+
 ## [0.65.0](https://github.com/akariworks-dev/regpick/compare/v0.64.0...v0.65.0) (2026-12-14)
 
 ### Features
