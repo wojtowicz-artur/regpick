@@ -524,6 +524,19 @@ The same limit applies when hashing existing files, so eight files can be
 in memory at once. Each inspection reads fresh metadata. Writes and recovery
 retain their existing sequence.
 
+The following medians include CLI startup on macOS with Node.js 24.22.3.
+The 0.59.0 candidate and the published 0.58.0 CLI used the same dependencies.
+Each comparison returned identical JSON. These synthetic local results depend
+on the filesystem and file sizes. They do not measure network or write speed.
+
+| Command | 5,000 components, 5 runs (0.58 → 0.59) | 10,000 components, 3 runs (0.58 → 0.59) |
+| --- | ---: | ---: |
+| `list` | 148 → 149 ms | 211 → 209 ms |
+| `add --dry-run` | 723 → 514 ms | 1,569 → 956 ms |
+| `update --check` | 1,028 → 745 ms | 2,123 → 1,278 ms |
+| `doctor` | 804 → 505 ms | 1,424 → 864 ms |
+| `validate` | 514 → 388 ms | 865 → 673 ms |
+
 The planner indexes installed components by normalized registry source and
 name. It keeps the original storage key for updates and the previous record
 for previews, avoiding repeated scans of the full lockfile.

@@ -1,13 +1,20 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.58.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.59.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.59.0
+
+[Install 0.59.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.59.0) · [Release package](/releases/regpick-0.59.0.tgz) · [SHA-256](/releases/regpick-0.59.0.tgz.sha256) · [Compare with 0.58.0](https://github.com/akariworks-dev/regpick/compare/v0.58.0...v0.59.0)
+
+- Regpick checks paths and hashes existing files in batches of up to eight, preserving target order and reporting the earliest error in that order.
+- Use the [local registry benchmark](/architecture/#measuring-larger-registries) to compare CLI timings and verify that two builds produce identical JSON on the same fixtures.
+
 ## Regpick 0.58.0
 
-[Install 0.58.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.58.0) · [Release package](/releases/regpick-0.58.0.tgz) · [SHA-256](/releases/regpick-0.58.0.tgz.sha256) · [Compare with 0.57.0](https://github.com/akariworks-dev/regpick/compare/v0.57.0...v0.58.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.58.0) · [Release package](/releases/regpick-0.58.0.tgz) · [SHA-256](/releases/regpick-0.58.0.tgz.sha256) · [Compare with 0.57.0](https://github.com/akariworks-dev/regpick/compare/v0.57.0...v0.58.0)
 
 - Choose a workflow with `regpick help start` or read command-specific help with `regpick help update`.
 - [Preview a change](/commands_stories/#preview-a-change) with `regpick preview` before `add`, `track`, `update` or `remove`. Existing `--dry-run` commands keep working.
@@ -270,7 +277,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.58.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.59.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
 3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3, v4 for shared CSS variables or v5 for projects with JSON properties. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
