@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.56.0](https://github.com/akariworks-dev/regpick/compare/v0.55.0...v0.56.0) (2026-12-14)
+
+### Features
+
+* **css:** support motion tokens alongside Tailwind theme keyframes ([d2066e3](https://github.com/akariworks-dev/regpick/commit/d2066e3145d1de8b67cdab49790eed11987c1391))
+
+### Documentation
+
+* link Regpick 0.55.0 and mirror the verified npm archive ([1120694](https://github.com/akariworks-dev/regpick/commit/11206942d01528f77d12db038f1e2831ca51adff))
+
 ## [0.55.0](https://github.com/akariworks-dev/regpick/compare/v0.54.0...v0.55.0) (2026-12-14)
 
 ### Features
