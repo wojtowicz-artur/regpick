@@ -291,7 +291,7 @@ npm install --prefix /tmp/regpick-reference --ignore-scripts shadcn@4.24.1
 node scripts/test-shadcn.mjs /tmp/regpick-reference/node_modules/shadcn
 ```
 
-## Review several files (0.54 preview)
+## Review several files (since 0.54.0)
 
 Run `regpick update` in a terminal and select the components. When at least
 two file conflicts remain, choose **Review several files**. Select paths with
