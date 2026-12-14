@@ -1,6 +1,6 @@
 {
   "name": "regpick",
-  "version": "0.64.0",
+  "version": "0.65.0",
   "description": "Install source files from registries, track local edits and review upstream updates.",
   "repository": {
     "type": "git",

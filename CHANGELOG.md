@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.65.0](https://github.com/akariworks-dev/regpick/compare/v0.64.0...v0.65.0) (2026-12-14)
+
+### Features
+
+* **cli:** resolve shared CSS and JSON conflicts in guided updates ([55001f5](https://github.com/akariworks-dev/regpick/commit/55001f52ea85dc7d28cb9b84dfa4f7c7b4b41b6b))
+
+### Documentation
+
+* explain interactive updates in Regpick 0.64.0 ([04c94cc](https://github.com/akariworks-dev/regpick/commit/04c94cc7af22679512a076d813deb64ac369594e))
+
 ## [0.64.0](https://github.com/akariworks-dev/regpick/compare/v0.63.0...v0.64.0) (2026-12-14)
 
 ### Features
