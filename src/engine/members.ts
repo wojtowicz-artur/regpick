@@ -1,6 +1,7 @@
 import type { RegpickLockfile } from "@/domain/models/state.js";
 import {
   cssKey,
+  proposedOwners,
   propertyKey,
   type PropertyResource,
   type VariableResource,
@@ -95,7 +96,7 @@ export function decideMember(
   render: (value: ReturnType<typeof requirement>["value"]) => string,
 ): MemberDecision | undefined {
   const { previous, next } = resource;
-  const owners = next.map((c) => c.owner).sort();
+  const owners = proposedOwners(resource);
   const former = new Set(previous.map((c) => c.owner));
   const added = owners.some((owner) => !former.has(owner));
   const old = previous.length ? requirement(previous[0]) : undefined;

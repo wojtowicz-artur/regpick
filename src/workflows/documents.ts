@@ -6,6 +6,7 @@ import { decodeUtf8 } from "@/core/text.js";
 import type { CssVariableChange, JsonPropertyChange } from "@/domain/models/results.js";
 import {
   cssKey,
+  proposedOwners,
   propertyKey,
   type PropertyResource,
   type VariableResource,
@@ -49,7 +50,7 @@ type Local = LocalDeclaration | LocalProperty | undefined;
 
 function documentConflict(member: Member, local: Local, disagreement: boolean): DocumentConflict {
   const { kind, path } = member;
-  const owners = member.next.map((claim) => claim.owner).sort();
+  const owners = proposedOwners(member);
   const previous = member.previous[0];
   const managed =
     previous && ("variable" in previous ? previous.variable : previous.property).managed;

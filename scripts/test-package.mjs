@@ -273,7 +273,11 @@ async function installPackage() {
     const writer = openWriter();
     const review = await reader.reviewConflicts({kind:"update",components:["button"]});
     if (review.status === "reviewed") {
-      const conflicts: readonly import("regpick").ResourceConflict[] = review.conflicts;
+      const report: import("regpick").ConflictReport = review;
+      const conflicts: readonly import("regpick").ResourceConflict[] = report.conflicts;
+      const counts: Readonly<Record<import("regpick").ResourceKind, number>> = report.counts;
+      // @ts-expect-error The common report has no replay capability.
+      report.draft;
       for (const conflict of conflicts) {
         // @ts-expect-error Raw content is private.
         conflict.value;

@@ -12,6 +12,8 @@ export type {
   UpdatePlanOptions,
 } from "./sdk/client.js";
 export type {
+  ConflictReport,
+  ResourceKind,
   ConflictReview,
   ResourceConflict,
   DocumentConflict,

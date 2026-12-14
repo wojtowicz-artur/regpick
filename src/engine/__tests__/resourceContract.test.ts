@@ -39,7 +39,22 @@ const proposal = state({
 // The same ownership transitions have different legal outcomes. In particular
 // a remaining owner blocks a file transfer, can share a document member and
 // can still require an absent package.
+const incoming = { ...file, content: "updated", hash: computeHash("updated") };
+const update = indexResources(
+  installed,
+  state({
+    [owner]: {
+      ...item,
+      files: [{ path: file.path, hash: incoming.hash }],
+      cssVariables: item.cssVariables?.map((v) => ({ ...v, value: "12px" })),
+      jsonProperties: item.jsonProperties?.map((v) => ({ ...v, value: 12 })),
+      dependencies: ["tokens@^3"],
+    },
+  }),
+);
 const transitions = {
+  update,
+  conflictingUpdate: update,
   add: indexResources(empty, proposal),
   unchanged: indexResources(installed, installed),
   release: indexResources(installed, empty),
@@ -101,6 +116,26 @@ const suites = {
       },
       "preserve",
     ],
+    update: [
+      {
+        operation: "install",
+        owner,
+        file: { ...incoming, action: "replace", before: { resolved: file.id, hash: file.hash } },
+      },
+      "write",
+    ],
+    conflictingUpdate: [
+      {
+        operation: "install",
+        owner,
+        file: {
+          ...incoming,
+          action: "conflict",
+          before: { resolved: file.id, hash: computeHash("local") },
+        },
+      },
+      "preserve",
+    ],
     release: [sameFile, "delete"],
     editedRelease: [{ ...sameFile, localHash: computeHash("local") }, "keep_modified"],
     otherOwner: [sameFile, "invalid"],
@@ -111,6 +146,8 @@ const suites = {
     {
       add: [undefined, "create"],
       unchanged: [css, "preserve"],
+      update: [css, "replace"],
+      conflictingUpdate: [{ ...css, raw: "--gap: 9px;", value: "9px" }, "invalid"],
       release: [css, "delete"],
       editedRelease: [{ ...css, raw: "--gap:8px;" }, "keep_modified"],
       otherOwner: [css, "share"],
@@ -122,6 +159,8 @@ const suites = {
     {
       add: [undefined, "create"],
       unchanged: [json, "preserve"],
+      update: [json, "replace"],
+      conflictingUpdate: [{ raw: "9", value: 9 }, "invalid"],
       release: [json, "delete"],
       editedRelease: [{ ...json, raw: "8.0" }, "keep_modified"],
       otherOwner: [json, "share"],
@@ -130,6 +169,8 @@ const suites = {
   package: contract(resourceHandlers.package, (index) => index.packages.get("tokens")!, {
     add: [missing, "install"],
     unchanged: [declared, "keep"],
+    update: [missing, "install"],
+    conflictingUpdate: [declared, "issue"],
     release: [declared, "keep"],
     editedRelease: [packageContext(new Map([["tokens", "^3"]])), "keep"],
     otherOwner: [missing, "install"],

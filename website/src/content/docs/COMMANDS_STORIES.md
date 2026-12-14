@@ -592,6 +592,26 @@ Use `update --dry-run --json` to check coverage or `update --check` to fail on
 any pending change. The review leaves files and packages untouched. Review
 again after resolving shared values or changing the selection.
 
+### Shared conflict report types
+
+Since 0.55.0, use `ConflictReport` for the common fields of a successful
+CLI or Project API report. Check `status === "reviewed"` first. Validate
+external JSON against the result schema before passing it to typed code.
+
+```ts
+import type { ConflictReport, ResourceKind } from "regpick";
+
+function count(report: ConflictReport, kind: ResourceKind) {
+  return report.counts[kind];
+}
+```
+
+For CSS, JSON and package conflicts, `owners` lists the distinct, sorted
+component keys in the proposed lockfile. Two registries can each supply
+a component named `button`. Its keys might be `button` and `button#2`.
+A new key is provisional until the plan is applied. Use file question IDs
+for decisions. The shared type does not expose a draft or grant write access.
+
 ### Project API
 
 In Regpick 0.52.0 and later, call `project.reviewConflicts` with an `add` or

@@ -49,6 +49,12 @@ export type VariableResource = ResourceState<
 export type PackageResource = ResourceState<{ kind: "package"; name: string }, PackageClaim>;
 export type Resource = FileResource | VariableResource | PropertyResource | PackageResource;
 
+// A package can be required by the same component in both dependency sections.
+// Use lockfile keys so equal display names across sources remain distinct.
+export function proposedOwners(resource: Resource): string[] {
+  return [...new Set(resource.next.map(({ owner }) => owner))].sort();
+}
+
 export type ResourceIndex = {
   files: ReadonlyMap<string, FileResource>;
   properties: ReadonlyMap<string, PropertyResource>;

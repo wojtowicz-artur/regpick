@@ -46,14 +46,15 @@ export type DocumentConflict = Extract<
   ResourceConflict,
   { kind: "css-variable" | "json-property" }
 >;
+export type ResourceKind = ResourceConflict["kind"];
+/** Shared read-only fields of successful CLI and Project API conflict reviews. */
+export type ConflictReport = Pick<
+  Exclude<RegpickResponse<"conflicts">, RegpickFailure>,
+  "status" | "total" | "counts" | "conflicts" | "unverifiedPackages"
+>;
 /** Initial selection only. An empty review does not authorize an installation. */
-export type ConflictReview<K extends Install = Install> = {
+export type ConflictReview<K extends Install = Install> = ConflictReport & {
   readonly version: 1;
-  readonly status: "reviewed";
-  readonly total: number;
-  readonly counts: Readonly<Record<ResourceConflict["kind"], number>>;
-  readonly conflicts: readonly ResourceConflict[];
-  readonly unverifiedPackages: readonly string[];
   readonly draft?: ProjectDraft<K>;
 };
 export type FileQuestion = {

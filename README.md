@@ -291,6 +291,13 @@ npm install --prefix /tmp/regpick-reference --ignore-scripts shadcn@4.24.1
 node scripts/test-shadcn.mjs /tmp/regpick-reference/node_modules/shadcn
 ```
 
+## Conflict report types (since 0.55.0)
+
+Import `ConflictReport` and `ResourceKind` from `regpick` to share reporting
+code between the CLI and Project API. Package conflicts now distinguish
+components with the same name from different registries by lockfile key.
+See the [report contract](website/src/content/docs/COMMANDS_STORIES.md#shared-conflict-report-types).
+
 ## Review several files (since 0.54.0)
 
 Run `regpick update` in a terminal and select the components. When at least

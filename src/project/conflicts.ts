@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
+import { proposedOwners } from "@/domain/resources.js";
 import { buildChangeSet } from "@/domain/changeSet.js";
 import { installationGraph, installationPackages } from "@/workflows/changes.js";
 import { checkedResources } from "@/workflows/resources.js";
@@ -48,13 +49,13 @@ export const collectConflicts = (
     conflicts.push(...(yield* reviewDocuments(cwd, resources)));
     const graph = yield* installationGraph(cwd, next, previous);
     const packages = yield* installationPackages(cwd, graph, resources, changes);
-    for (const { package: name, reason, requirements } of packages.conflicts)
+    for (const { package: name, reason } of packages.conflicts)
       if (reason !== "unverified")
         conflicts.push({
           kind: "package",
           name,
           reason,
-          owners: [...new Set(requirements.map((r) => r.component))].sort(),
+          owners: proposedOwners(resources.packages.get(name)!),
         });
     for (const conflict of conflicts) counts[conflict.kind]++;
     return {

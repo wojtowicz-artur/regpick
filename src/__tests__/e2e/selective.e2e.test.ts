@@ -227,3 +227,25 @@ it("checks dependencies of the installed version kept by an exclusion", async ()
   expect(await read("button.ts")).toBe("button1");
   expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
 });
+
+it("reports distinct package owner keys for equal names across registries", async () => {
+  const button = (version: string, range: string, target: string) => ({
+    ...item("button", version, [], target),
+    dependencies: ["tokens@" + range],
+    devDependencies: ["tokens@" + range],
+  });
+  await manifest("catalog/registry.json", button("2", "^1", "button.ts"));
+  await run("update", "button", "--registry", "ui", "--offline", "--yes");
+  await manifest("other.json", button("1", "^1", "second.ts"));
+  await run("add", "other", "button", "--offline", "--yes");
+  const before = await lock();
+  await manifest("other.json", button("2", "^2", "second.ts"));
+  const result = await run("conflicts", "update", "--registry", "other", "--json", "--offline");
+  expect(readResult(result.stdout)).toMatchObject({
+    total: 1,
+    conflicts: [
+      { kind: "package", name: "tokens", reason: "incompatible", owners: ["button", "button#2"] },
+    ],
+  });
+  expect(await lock()).toEqual(before);
+}, 20000);

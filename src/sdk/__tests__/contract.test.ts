@@ -1,6 +1,8 @@
 import { expect, expectTypeOf, it } from "vitest";
 import {
   defineConfig,
+  type ConflictReport,
+  type ResourceKind,
   type PackageExecution,
   type PluginConfig,
   type RegpickPlugin,
@@ -13,6 +15,13 @@ import {
   type RegpickConfigSchema,
 } from "@/domain/configModel.js";
 import type { PackageExecution as EngineExecution } from "@/engine/executionPlan.js";
+
+import type { Resource } from "@/domain/resources.js";
+
+it("keeps all engine kinds represented in the shared conflict report", () => {
+  expectTypeOf<ResourceKind>().toEqualTypeOf<Resource["kind"]>();
+  expectTypeOf<ConflictReport["counts"]>().toEqualTypeOf<Readonly<Record<ResourceKind, number>>>();
+});
 
 it("keeps the public and planned package commands mutually assignable", () => {
   expectTypeOf<PackageExecution>().toExtend<EngineExecution>();

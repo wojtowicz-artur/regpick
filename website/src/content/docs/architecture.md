@@ -153,8 +153,8 @@ Run `npm test -- resourceContract` to exercise the handler table and a mixed
 project. The two suites require a fixture for every kind in the `Resource`
 union, so the type checker flags a missing case when a new kind is added.
 
-- `src/engine/__tests__/resourceContract.test.ts` replays five transitions
-  for each handler. It checks the decision and verifies that the resource
+- `src/engine/__tests__/resourceContract.test.ts` replays seven transitions
+  for each handler, including clean and conflicting updates. It checks the decision and verifies that the resource
   and evidence stay unchanged, including maps and sets.
 - `src/__tests__/e2e/resourceContract.e2e.test.ts` combines a shadcn file
   and CSS declaration with a native JSON property and package requirement.
