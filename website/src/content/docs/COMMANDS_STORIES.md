@@ -3,7 +3,7 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.66.0 for previews]
+:::caution[Use Regpick 0.67.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
@@ -116,7 +116,7 @@ If package installation failed after the files and lockfile were saved, both sta
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.66.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.67.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 <details>
 <summary>Explain the origin of an update</summary>
@@ -248,7 +248,7 @@ The first update may record missing dependency information even when files haven
 
 ### Check proposed TypeScript changes
 
-Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.66.0/examples/ci#check-proposed-typescript-in-memory).
+Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.67.0/examples/ci#check-proposed-typescript-in-memory).
 
 ```bash frame=none wrap
 npx regpick add ./catalog button --typecheck
@@ -257,7 +257,7 @@ npx regpick update --merge --typecheck --tsconfig tsconfig.app.json --json
 
 Use this option only in trusted projects. It loads the project's installed TypeScript and checks existing callers against the planned files in memory, including merged edits. It always previews, even with `--yes`. The default is `tsconfig.json`. Choose one project-relative config without project references.
 
-Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.66.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
+Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.67.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
 
 ## Shared CSS variables
 
@@ -438,6 +438,32 @@ Previews run configured registry and transform plugins. They leave conflicts for
 `status` and `doctor` work locally without contacting registries or running recovery. For files inside the project, both work even with a broken config. External paths require checking `install.allowOutsideProject`, which may execute a JavaScript or TypeScript config. These checks skip listed plugin modules.
 
 `doctor` checks `package.json` declarations. It skips `node_modules`. Problems return exit code 1. Unverifiable package specs alone only produce warnings. A JSON `dependency_cycle` issue includes the registry and the chain of names.
+
+## Create a registry or plugin
+
+Run `npx regpick create` in a terminal outside CI or choose **Create a registry or plugin** from the main menu. Pick a template and name a new directory. Review the file list and confirm. The default answer is **No**.
+
+| Project | Direct command | What to edit |
+| --- | --- | --- |
+| [Registry](/registry_format/#start-a-local-registry) | `regpick create registry team-ui` | `label.ts` and its entry in `registry.json` |
+| [Source plugin](/configuration_reference/#create-a-plugin) | `regpick create plugin team-source --type source` | The inline manifest returned by `load` |
+| Transform plugin | `regpick create plugin team-banner --type transform` | The TypeScript banner in `transform` |
+| Resource plugin | `regpick create plugin team-tokens --type resource` | The CSS and JSON claims returned by `resolve` |
+
+Use `--cwd` to select an existing parent directory. Use one name starting with a lowercase ASCII letter, followed by lowercase letters, digits or hyphens, up to 64 characters. Existing destinations, symbolic links, reserved names and nested paths are rejected.
+
+In scripts, supply a complete command and use `--dry-run` to inspect the file list. Repeat with `--yes` to create the directory. A preview never writes, even with `--yes`. Creation uses local templates and leaves dependency installation to you.
+
+```bash frame=none wrap
+npx regpick create plugin team-tokens --type resource --dry-run
+npx regpick create plugin team-tokens --type resource --yes
+cd team-tokens
+npm install
+npm test
+npm run preview
+```
+
+The generated private package pins the CLI version that created it. The preview shows the proposed installation of `label` without writing it. Run `npx regpick add demo label` inside the new directory to try the installation.
 
 ## Initialize a project
 

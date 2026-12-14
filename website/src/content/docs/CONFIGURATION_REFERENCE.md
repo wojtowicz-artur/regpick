@@ -93,6 +93,16 @@ With the default `"prompt"` policy, `add --yes` stops before writing any file if
 
 Only enable external writes for trusted registries and plugins. [Recovery](/architecture/#recovery-limits) leaves external files in place.
 
+## Create a plugin
+
+Run `npx regpick create plugin` and choose a [template](/commands_stories/#create-a-registry-or-plugin). Each project registers `./plugin.mjs` locally and includes a test in `plugin.test.mjs`. Inspect the code before running it. Plugins are experimental and have the permissions of your Node.js process.
+
+- **Source** uses `defineSource` and `testSource`. The project name becomes the URL scheme. The example serves inline files without network access.
+- **Transform** uses `defineTransform` and `testTransform`. It modifies TypeScript files and returns `null` for other extensions.
+- **Resource** uses `defineResource` and `testResource`. A radius of `8` produces `--radius: 8px` in `theme.css` and `/theme/radius` in `tokens.json`. Both files are explicitly allowed by the local config.
+
+Run `npm install` in the generated directory, then `npm test` to check the plugin contract and validate the demo. When you change the implementation, update its test and increment the plugin version. Run `npm run preview` to inspect the new result.
+
 ## Plugins and TypeScript
 
 In JSON, `plugins` is an array of module names or paths such as `["./plugins/banner.mjs"]`.

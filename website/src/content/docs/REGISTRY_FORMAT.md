@@ -7,6 +7,20 @@ A registry lists components and the files each one needs. Regpick reads shadcn-c
 
 Use [`validate ./registry.json --format shadcn`](/preview/#check-a-registry) to check a local document against the shadcn JSON Schema. Use `add --diff` to inspect how a selected item would install. A valid document can request unsupported global changes.
 
+## Start a local registry
+
+```bash frame=none wrap
+npx regpick create registry team-ui
+cd team-ui
+npm install
+npm test
+npm run preview
+```
+
+The [creator](/commands_stories/#create-a-registry-or-plugin) writes a native manifest and a separate TypeScript utility. Open `label.ts` and change the implementation. Run `npm test` to validate the registry and `npm run preview` to see how the utility would install at `src/label.ts`. The `demo` alias in `regpick.config.json` points to `./registry.json`.
+
+Keep the utility alongside the manifest when sharing this directory. From a sibling application, run `npx regpick preview add ../team-ui label --diff` to review the result with that application's configuration.
+
 ## Check a shadcn build
 
 A complete registry can hide a missing dependency. Suppose `dialog` imports
@@ -131,7 +145,7 @@ module whose filename matches an external item is reported separately in
 are outside the candidate digest. [Compare their revisions](/preview/#compare-external-revisions)
 in each project with Regpick 0.38.0 or later. Test the result with your own
 aliases, dependencies, TypeScript compiler and runtime tests. The
-[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.66.0/examples/ci#build-one-candidate-for-two-projects)
+[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.67.0/examples/ci#build-one-candidate-for-two-projects)
 shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources
