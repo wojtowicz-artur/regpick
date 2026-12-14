@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { ValidationError } from "@/core/errors.js";
 import { isQualified } from "@/domain/namespaces.js";
 import { LOCKFILE_NAME } from "@/domain/models/state.js";
+import { settingChoices } from "../config/settings.js";
 import { PromptPort } from "../prompt/port.js";
 
 export function needsMenu(args: string[], interactive: boolean, ci: string | undefined) {
@@ -41,12 +42,54 @@ export const start = (
           { value: "track", label: "Review and track existing files" },
           ...(catalog ? [{ value: "validate", label: "Validate ./registry.json" }] : []),
           { value: "pack", label: "Learn how to build a registry" },
-          { value: "init", label: "Configure Regpick", hint: "optional, separate from shadcn" },
+          { value: "settings", label: "Manage settings and registry aliases" },
+          {
+            value: "init",
+            label: "Create a Regpick config",
+            hint: "optional, separate from shadcn",
+          },
           ...(project ? [{ value: "demo", label: "Try an offline demo" }] : []),
           { value: "help", label: "Show all commands" },
         ],
       }));
     switch (action) {
+      case "settings": {
+        const action = yield* prompt.select({
+          message: "Project settings",
+          options: [
+            { value: "config", label: "Show effective configuration" },
+            { value: "registry", label: "List registry aliases" },
+            { value: "add", label: "Add a registry alias" },
+            { value: "set", label: "Change a registry alias" },
+            { value: "remove", label: "Remove a registry alias" },
+            { value: "edit", label: "Change an install setting" },
+          ],
+        });
+        if (action === "config" || action === "registry") return [action];
+        if (action === "edit") {
+          const key = yield* prompt.select({
+            message: "Setting",
+            options: [
+              { value: "install.packageManager", label: "Package manager" },
+              { value: "install.overwritePolicy", label: "Existing file policy" },
+              { value: "registry.preferManifestTarget", label: "Prefer manifest targets" },
+            ],
+          });
+          const choices = settingChoices(key)!;
+          const choice = yield* prompt.select({
+            message: key,
+            options: [
+              ...choices.map((value) => ({ value, label: value })),
+              { value: "unset", label: "Remove local override" },
+            ],
+          });
+          return choice === "unset" ? ["config", "unset", key] : ["config", "set", key, choice];
+        }
+        const alias = (yield* prompt.text({ message: "Registry alias" })).trim();
+        if (action === "remove") return ["registry", "remove", "--", alias];
+        const source = (yield* prompt.text({ message: "Registry path or URL" })).trim();
+        return ["registry", action, "--", alias, source];
+      }
       case "update":
         return ["update"];
       case "preview-update":

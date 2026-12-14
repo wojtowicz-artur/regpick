@@ -87,7 +87,18 @@ export type PackIntent = {
   flags: { cwd: string; force?: boolean } & BuildFlags;
 };
 
+export type SettingsIntent = {
+  command: "config" | "registry";
+  flags: { cwd: string; yes?: boolean; dryRun?: boolean };
+} & (
+  | { operation: "show" | "list" }
+  | { operation: "get"; key: string }
+  | { operation: "unset" | "remove"; key: string }
+  | { operation: "add" | "set"; key: string; value: string }
+);
+
 export type CommandIntent =
+  | SettingsIntent
   | {
       command: "conflicts";
       request:

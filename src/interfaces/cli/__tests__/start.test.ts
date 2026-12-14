@@ -106,3 +106,32 @@ it("guides only bare terminal updates and the matching menu entry", async () => 
   ])
     expect(flags).not.toHaveProperty("guidedUpdate");
 });
+
+it("keeps menu source input separate from write approval", async () => {
+  const args = await choose(["settings", "add", "ui", "--yes"]);
+  expect(parseCliArgs(args)).toMatchObject({
+    command: "registry",
+    operation: "add",
+    key: "ui",
+    value: "--yes",
+    flags: { yes: undefined },
+  });
+  expect(await choose(["settings", "edit", "install.overwritePolicy", "unset"])).toEqual([
+    "config",
+    "unset",
+    "install.overwritePolicy",
+  ]);
+});
+
+it.each([
+  "registry add ui",
+  "registry set",
+  "registry remove ui extra",
+  "registry get ui --yes",
+  "config add ui path",
+  "config set x",
+  "config unset x extra",
+  "config show --dry-run",
+])("rejects malformed settings command %s", (args) => {
+  expect(() => parseCliArgs(args.split(" "))).toThrow(/Invalid/);
+});

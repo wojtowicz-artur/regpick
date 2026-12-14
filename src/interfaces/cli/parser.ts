@@ -67,6 +67,8 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
   ],
   track: ["bases", "portable", "from", ...filePreviews, "json", "yes", "offline", "cache"],
   init: ["yes", "force"],
+  config: ["dry-run", "yes"],
+  registry: ["dry-run", "yes"],
   list: ["cache", "offline", "json"],
   validate: ["cache", "offline", "format", "registry", "select", "components", "json"],
   remove: ["registry", "yes", ...basicPreview, "json"],
@@ -200,6 +202,33 @@ export function parseCliArgs(
       message: `Use ${command} --dry-run with --json to preview changes.`,
     });
   switch (command) {
+    case "config":
+    case "registry": {
+      const flags = { cwd, yes, dryRun: values["dry-run"] };
+      const read = command === "config" ? "show" : "list";
+      if ((source === undefined || source === read) && !rest.length && !yes && !flags.dryRun)
+        return { command, operation: read, flags };
+      const [key, value] = rest;
+      if (key?.trim() && rest.length === 1) {
+        if (source === "get" && !yes && !flags.dryRun)
+          return { command, operation: source, key, flags };
+        if (
+          (command === "config" && source === "unset") ||
+          (command === "registry" && source === "remove")
+        )
+          return { command, operation: source, key, flags };
+      }
+      if (
+        key?.trim() &&
+        value?.trim() &&
+        rest.length === 2 &&
+        (source === "set" || (command === "registry" && source === "add"))
+      )
+        return { command, operation: source, key, value, flags };
+      throw new ValidationError({
+        message: `Invalid ${command} arguments. Run regpick help ${command}.`,
+      });
+    }
     case "conflicts": {
       const flags = { cwd, json, offline: values.offline, check: values.check };
       if (source === "add") {

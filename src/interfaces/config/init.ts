@@ -29,23 +29,28 @@ function formatOf(filePath: string): ConfigFormat {
   return "mjs";
 }
 
+export function localConfigFiles(directory: string, multiple = true) {
+  return Effect.tryPromise({
+    try: async () => {
+      const { createConfigLoader } = await import("unconfig");
+      return createConfigLoader({
+        sources: [configSources],
+        merge: multiple,
+        cwd: directory,
+        stopAt: path.dirname(directory),
+      }).findConfigs();
+    },
+    catch: (cause) => new ConfigError({ message: "Failed to resolve config sources", cause }),
+  });
+}
+
 function createInitConfig(fs: FileSystem) {
   return InitConfigPort.of({
     prepare: (cwd) =>
       Effect.gen(function* () {
         // Only discover the local file. Init must work even when loading it would fail.
         const directory = path.resolve(cwd);
-        const [existing] = yield* Effect.tryPromise({
-          try: async () => {
-            const { createConfigLoader } = await import("unconfig");
-            return createConfigLoader({
-              sources: [configSources],
-              cwd: directory,
-              stopAt: path.dirname(directory),
-            }).findConfigs();
-          },
-          catch: (cause) => new ConfigError({ message: "Failed to resolve config sources", cause }),
-        });
+        const [existing] = yield* localConfigFiles(directory, false);
         const filePath =
           existing ?? path.join(directory, `regpick.config.${yield* defaultFormat(fs, directory)}`);
         const exists = Boolean(existing);

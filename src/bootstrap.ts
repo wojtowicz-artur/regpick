@@ -30,6 +30,7 @@ import { createClackPromptLive } from "@/interfaces/prompt/clack.js";
 import { nonInteractive } from "@/interfaces/prompt/nonInteractive.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { registryLayer } from "./registryLayer.js";
+import { settings } from "@/interfaces/cli/settings.js";
 import { planCliAdd } from "@/interfaces/cli/add.js";
 import { manageCache } from "@/workflows/cache.js";
 import { applyInstallation } from "@/interfaces/cli/install.js";
@@ -91,6 +92,19 @@ export function commandProgram(
     case "doctor":
       return inspectForProject(intent, signal).pipe(
         Effect.provideService(LockfilePort, LockfileService),
+      );
+    case "config":
+    case "registry":
+      if (
+        intent.operation === "show" ||
+        intent.operation === "list" ||
+        intent.operation === "get" ||
+        intent.flags.dryRun
+      )
+        return settings(intent);
+      return withWriteServices(
+        cwd,
+        Effect.andThen(assertNoPendingOperation(cwd), settings(intent)),
       );
     case "init":
       return withWriteServices(

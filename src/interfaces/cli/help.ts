@@ -64,6 +64,29 @@ To apply a reviewed plan, repeat the selection and options with --expect-plan <i
     ["doctor [--bases]"],
     "Check files, shared CSS and JSON, merge bases and package declarations. Issues exit 1. Check upstream changes separately with regpick update --check",
   ],
+  config: [
+    ["config [show]", "config get <key>", "config set <key> <value>", "config unset <key>"],
+    `Show effective settings or edit local overrides. Use --dry-run before --yes.
+  regpick config set install.packageManager pnpm
+  regpick config set install.overwritePolicy skip
+  regpick config set registry.preferManifestTarget false
+  regpick config unset install.overwritePolicy
+Edit other settings directly in your config. Use regpick registry for aliases.`,
+  ],
+  registry: [
+    [
+      "registry [list]",
+      "registry get <alias>",
+      "registry add <alias> <source>",
+      "registry set <alias> <source>",
+      "registry remove <alias>",
+    ],
+    `Manage registry.sources without downloading components. Use set to replace an alias.
+  regpick registry add ui ./registry.json --dry-run
+  regpick registry add ui ./registry.json --yes
+  regpick list ui
+Removal only clears a local alias. Installed components stay tracked.`,
+  ],
   init: [["init"], "Create a Regpick project configuration in the working directory."],
   list: [["list [registry-name-or-url]"], "List available components without installing them."],
   cache: [
@@ -138,6 +161,8 @@ const conflictOptions: Partial<Record<OptionName, string>> = {
 const groups: Record<string, Partial<Record<Command, string>>> = {
   Project: {
     init: "Create a configuration file",
+    config: "Inspect settings and edit local overrides",
+    registry: "List, add, change or remove registry aliases",
     list: "Browse a registry",
     add: "Install components and dependencies",
     track: "Record originals for existing files",
