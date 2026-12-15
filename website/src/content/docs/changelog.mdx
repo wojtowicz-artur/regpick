@@ -1,13 +1,20 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.71.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.72.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.72.0
+
+[Install 0.72.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.72.0) · [Compare with 0.71.0](https://github.com/akariworks-dev/regpick/compare/v0.71.0...v0.72.0)
+
+- [Recover an interrupted write](/architecture/#recovery-limits) with the original lockfile bytes, including key order, line endings and the previous format version.
+- Full rollback checks both lockfile hashes before changing project files. If you edited the lockfile after the interruption or a required backup is missing or corrupt, Regpick keeps the journal for review. Retry with the same temporary directory.
+
 ## Regpick 0.71.0
 
-[Install 0.71.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.71.0) · [Compare with 0.70.0](https://github.com/akariworks-dev/regpick/compare/v0.70.0...v0.71.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.71.0) · [Compare with 0.70.0](https://github.com/akariworks-dev/regpick/compare/v0.70.0...v0.71.0)
 
 - [Check shared CSS variables](/commands_stories/#shared-css-variables) when a target is missing or grouped with other selectors. Regpick points to import lines without following imports or printing their contents.
 - Run [`regpick doctor --bases`](/preview/#check-merge-bases-in-another-checkout) to count extra portable originals and see how many paths exist in Git HEAD. The text report leaves files, JSON output and exit codes unchanged.
@@ -365,7 +372,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.71.0`.
+1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.72.0`.
 2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
 3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3, v4 for shared CSS variables or v5 for projects with JSON properties. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
 4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
