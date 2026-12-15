@@ -27,7 +27,7 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 
 ### Check public declarations against 0.59.0
 
-Run `npm run build` and `npm run --silent audit:api` to compare a checkout with the published baseline. The [0.60.0 audit](/architecture/#architecture-and-api-audit-for-0600) covers four entry points, three JSON schemas and the dependency rules for all source directories. The same declaration checks run as part of the installed package tests.
+Run `npm run build` and `npm run --silent audit:api` to compare a checkout with both 0.59.0 and 0.72.0. The [follow-up audit](/architecture/#architecture-and-api-audit-for-0750) covers four entry points, three JSON schemas and the dependency rules for source directories and root files. The same declaration checks run as part of the installed package tests.
 
 ### Check a package against 0.44.0
 

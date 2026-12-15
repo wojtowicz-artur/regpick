@@ -45,8 +45,10 @@ After `npm run build`, use `npm run test:package` to pack the CLI, install it in
 a temporary consumer project, check its public types and run it with npm.
 For each JavaScript entry point, the test compares runtime exports against the
 values declared by TypeScript. Missing and unexpected names both fail the test.
-Compatibility checks fetch 0.44.0 and 0.59.0 from npm with `--prefer-offline`,
-verify pinned SHA-256 digests and unpack with `tar` in temporary directories. It compiles [one consumer](../scripts/consumer-0.44.mts)
+Compatibility checks fetch 0.44.0, 0.59.0 and 0.72.0 from npm with `--prefer-offline`,
+verify pinned SHA-256 digests and unpack with `tar` in temporary directories.
+The declaration audit compares both 0.59.0 and 0.72.0 with the candidate using the
+[generic consumer](../scripts/consumer-0.59.mts). The 0.44.0 check compiles [one consumer](../scripts/consumer-0.44.mts)
 against each package separately and checks current, pending and error results
 against both JSON schemas. See the [compatibility and migration notes](src/content/docs/roadmap.md).
 Use `npm run test:package -- npm pnpm yarn bun` with those tools on your PATH

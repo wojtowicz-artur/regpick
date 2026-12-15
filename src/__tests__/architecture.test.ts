@@ -35,7 +35,7 @@ function sourceGraph() {
 
 const { graph, external } = sourceGraph();
 
-it("keeps resource planning independent of filesystem, network and process adapters", () => {
+it("keeps resource planning and release review independent of filesystem, network and process adapters", () => {
   const seen = new Set<string>();
   function visit(file: string) {
     if (seen.has(file)) return;
@@ -46,11 +46,75 @@ it("keeps resource planning independent of filesystem, network and process adapt
       );
     for (const target of graph.get(file) ?? []) visit(target);
   }
-  for (const file of graph.keys()) if (file.startsWith("engine/")) visit(file);
+  for (const file of graph.keys())
+    if (file.startsWith("engine/") || file.startsWith("review/") || file === "review.ts")
+      visit(file);
 });
 
 it("keeps the SDK independent and the domain free of adapters", () => {
   const allowed: Record<string, string[]> = {
+    // Root entry points and adapters are also part of the graph.
+    "bootstrap.ts": [
+      "core",
+      "domain",
+      "project",
+      "execution",
+      "interfaces",
+      "registryLayer.ts",
+      "workflows",
+      "writer",
+      "reviewProjects.ts",
+    ],
+    "client.ts": ["projectOptions.ts", "sdk", "query.ts", "projectApi.ts"],
+    "config.ts": ["sdk", "client.ts"],
+    "demo.ts": ["bootstrap.ts", "interfaces"],
+    "index.ts": ["execution", "bootstrap.ts", "core", "interfaces", "demo.ts", "trackGuide.ts"],
+    "plugin.ts": ["sdk", "pluginTests.ts"],
+    "pluginTests.ts": ["domain", "engine", "registry", "sdk"],
+    "projectApi.ts": [
+      "core",
+      "project",
+      "execution",
+      "interfaces",
+      "projectOptions.ts",
+      "registryLayer.ts",
+      "sdk",
+      "workflows",
+    ],
+    "projectOptions.ts": ["execution", "sdk"],
+    "query.ts": [
+      "execution",
+      "project",
+      "registryLayer.ts",
+      "workflows",
+      "core",
+      "domain",
+      "interfaces",
+      "sdk",
+      "projectOptions.ts",
+    ],
+    "registryLayer.ts": ["integrations", "core", "domain", "execution", "interfaces", "registry"],
+    "review.ts": ["review"],
+    "reviewProjects.ts": [
+      "client.ts",
+      "core",
+      "domain",
+      "execution",
+      "review",
+      "project",
+      "review.ts",
+    ],
+    "trackGuide.ts": ["core", "domain", "execution", "integrations", "interfaces", "project"],
+    "write.ts": [
+      "core",
+      "domain",
+      "execution",
+      "interfaces",
+      "project",
+      "writer",
+      "projectOptions.ts",
+      "sdk",
+    ],
     sdk: ["sdk"],
     plugins: ["sdk", "plugins"],
     integrations: ["integrations", "core", "domain", "engine", "sdk", "registry"],
@@ -108,10 +172,10 @@ it("keeps the SDK independent and the domain free of adapters", () => {
   };
   for (const [file, imports] of graph) {
     const modules = allowed[file.split("/")[0]];
-    if (file.includes("/")) expect(modules, file).toBeDefined();
+    if (file.endsWith(".ts")) expect(modules, file).toBeDefined();
     for (const target of imports) {
       expect(graph.has(target), `Unresolved import from ${file} to ${target}`).toBe(true);
-      if (modules) expect(modules, `${file} imports ${target}`).toContain(target.split("/")[0]);
+      expect(modules, `${file} imports ${target}`).toContain(target.split("/")[0]);
     }
   }
 });
@@ -132,7 +196,7 @@ it("has no cycles between source files", () => {
 
 it("keeps project planning and writing free of terminal dependencies, including indirect imports", () => {
   for (const root of [...graph.keys()].filter((file) =>
-    /^(engine\/|project\/|writer\/|integrations\/|registry\/|config\.|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
+    /^(engine\/|review\/|project\/|writer\/|integrations\/|registry\/|config\.|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
       file,
     ),
   )) {
@@ -141,7 +205,7 @@ it("keeps project planning and writing free of terminal dependencies, including 
       if (seen.has(file)) return;
       seen.add(file);
       expect(file, root).not.toMatch(/^interfaces\/(cli\/|prompt\/|terminal\.)/);
-      if (root.startsWith("engine/") || root === "review.ts")
+      if (root.startsWith("engine/") || root.startsWith("review/") || root === "review.ts")
         expect(file, root).not.toMatch(
           /^(sdk|execution|interfaces|project|integrations|registry|workflows)\//,
         );

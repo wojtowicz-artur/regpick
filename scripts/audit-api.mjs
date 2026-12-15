@@ -9,18 +9,30 @@ import ts from "typescript";
 
 const readPackage = async (dir) => JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
 
-// Use separate declaration roots rather than package-name resolution. Both
-// manifests can still say 0.59.0 before release-it bumps the candidate.
+// Compare independent declaration roots even when release-it has not bumped the version.
 export async function auditApi(candidate) {
-  const archive = await releaseBaseline(
+  const legacy = await compareApi(
+    candidate,
     "0.59.0",
     "02997afa66648d40662c2eb74697616c6ea79e8e807f27cdb644077c30f4508c",
   );
+  const recent = await compareApi(
+    candidate,
+    "0.72.0",
+    "e132e25d4b9ccd5dec6f06b07fc31c1a11fa9f4471400f225c9e9adfdd3c5c14",
+  );
+  return { ...legacy, recent };
+}
+
+async function compareApi(candidate, version, digest) {
+  const archive = await releaseBaseline(version, digest);
   const baseline = await mkdtemp(join(tmpdir(), "regpick-api-"));
   try {
     await execa("tar", ["-xzf", "-", "--strip-components=1"], { cwd: baseline, input: archive });
     const old = await readPackage(baseline);
     const current = await readPackage(candidate);
+    assert.equal(old.version, version);
+    assert.equal(current.name, old.name);
     const entries = [];
     for (const [key, target] of Object.entries(old.exports)) {
       const next = current.exports[key];

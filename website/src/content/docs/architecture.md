@@ -16,6 +16,33 @@ upstream license and notices into `dist/licenses/effect`. Consumers do not
 need Effect to run Regpick or to type-check their configuration. The packed
 package test checks both use cases outside the development checkout.
 
+## Architecture and API audit for 0.75.0
+
+The development checkout contains 202 production TypeScript files across
+13 directories and 15 files at the root of `src` (included in the total).
+The import graph has no file-level cycles, including type-only imports.
+The directory rules previously left root files unchecked. Each root file
+now has an explicit list of allowed dependencies. For example, importing
+`write.ts` from `config.ts` fails the architecture test.
+
+The same check for filesystem, network and process adapters now starts at
+every release review module as well as every engine module. The CLI adapter
+`reviewProjects.ts` can read reports. The evaluator in `regpick/review`
+works with the supplied data.
+
+The candidate retains all 25 runtime exports and 69 type-only exports
+from 0.72.0 across four entry points. All three JSON schemas match.
+The 0.59.0 comparison alone could miss removal of the four types added
+in 0.60.0. The installed package test now checks both published versions.
+In the JSON output of `npm run --silent audit:api`, the top-level comparison
+still uses 0.59.0. The `recent` field contains the 0.72.0 comparison.
+
+In isolated copies, the checks rejected a removed `ResourceTestCase` export,
+a writer import in the configuration entry point and a `node:fs` import in
+the review entry point. The checks cover literal imports and structural
+types. The [proposed 1.x commitments](/roadmap/#define-the-public-api)
+still leave the plugin and write APIs experimental.
+
 ## Architecture and API audit for 0.60.0
 
 Regpick keeps one package with four JavaScript entry points. The audit found

@@ -456,7 +456,7 @@ async function installPackage() {
   await testExports(consumer, pkg);
   const audit = await auditApi(installed);
   console.log(
-    `Checked declarations against ${audit.baseline} across ${audit.entries.length} entry points.`,
+    `Checked declarations against ${audit.baseline} and ${audit.recent.baseline} across ${audit.entries.length} entry points.`,
   );
   assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick help start/);
   console.log(`Verified installed package ${pkg.name}@${pkg.version} and public TypeScript API.`);
