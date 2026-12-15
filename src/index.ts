@@ -82,7 +82,7 @@ function run() {
       return;
     }
     if (intent.command === "review") globalThis.console = new Console(process.stderr);
-    else if (!json) console.log(styleText("cyan", "regpick"));
+    else if (!json && intent.command !== "completion") console.log(styleText("cyan", "regpick"));
     process.exitCode = yield* runCommand(intent, abortController.signal);
   });
 }

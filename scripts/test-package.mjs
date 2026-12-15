@@ -78,6 +78,11 @@ async function installPackage() {
     "Expected " + expected.version + ", installed " + pkg.version + " from " + source,
   );
   assert.equal((await execa(bin, ["--version"], { cwd: consumer })).stdout, expected.version);
+  for (const shell of ["bash", "zsh"]) {
+    const { stdout } = await execa(bin, ["completion", shell], { cwd: consumer });
+    assert.ok(stdout.startsWith("# Regpick completion for " + shell + "\n"));
+    assert.ok(stdout.endsWith(shell === "bash" ? "complete -F _regpick regpick" : "compdef _regpick regpick"));
+  }
   const version = await execa(bin, ["-v", "--json"], { cwd: consumer });
   assert.deepEqual(JSON.parse(version.stdout), {
     schemaVersion: 1,

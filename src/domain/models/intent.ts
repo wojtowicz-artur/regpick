@@ -119,7 +119,10 @@ export type ReviewIntent = {
   };
 };
 
+export type CompletionShell = "bash" | "zsh";
+
 export type CommandIntent =
+  | { command: "completion"; shell: CompletionShell; flags: { cwd: string } }
   | ReviewIntent
   | CreateIntent
   | SettingsIntent

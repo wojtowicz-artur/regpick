@@ -47,6 +47,7 @@ export const updatePreviews = [...filePreviews, "check", "explain", "typecheck"]
 const previewFlags = updatePreviews.map((name) => "--" + name).join(", ");
 
 export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
+  completion: [],
   review: ["candidate", "offline", "check", "format", "max-rows"],
   conflicts: ["offline", "json", "check", "registry", "exclude", "merge"],
   cache: ["json", "yes", "http-only"],
@@ -108,7 +109,34 @@ function isCommand(value: string): value is CommandIntent["command"] {
   return Object.hasOwn(supportedOptions, value);
 }
 
-const previewCommands = new Set(["add", "track", "update", "remove"]);
+export const previewCommands = new Set(["add", "track", "update", "remove"]);
+
+export const commandNames = [...Object.keys(supportedOptions), "demo", "preview", "help"];
+export const valueOptions = Object.entries(options)
+  .filter(([, spec]) => spec.type === "string")
+  .map(([name]) => "--" + name);
+
+// Only suggest a unique one-edit match. Never reinterpret the user's command.
+function suggestion(input: string) {
+  if (!/^[a-z]{2,16}$/.test(input)) return "";
+  const matches = commandNames.filter((name) => {
+    if (Math.abs(input.length - name.length) > 1) return false;
+    let i = 0;
+    while (i < input.length && input[i] === name[i]) i++;
+    if (input.length !== name.length)
+      return (
+        input.slice(i + Number(input.length > name.length)) ===
+        name.slice(i + Number(name.length > input.length))
+      );
+    return (
+      input.slice(i + 1) === name.slice(i + 1) ||
+      (input[i] === name[i + 1] &&
+        input[i + 1] === name[i] &&
+        input.slice(i + 2) === name.slice(i + 2))
+    );
+  });
+  return matches.length === 1 ? ` Did you mean regpick ${matches[0]}?` : "";
+}
 
 export function helpCommand(args: string[]) {
   const [name, topic] = parseOptions(args).positionals;
@@ -150,13 +178,15 @@ export function parseCliArgs(
     throw new ValidationError({ message: "Run regpick demo without options or arguments." });
   if (!isCommand(command))
     throw new ValidationError({
-      message: `Unknown command: ${command}. Run regpick --help for usage.`,
+      message: `Unknown command: ${command}.${suggestion(command)} Run regpick --help for usage.`,
     });
 
   const supported = new Set<string>(["cwd", "help", ...supportedOptions[command]]);
   for (const [option, value] of Object.entries(values)) {
     if (!supported.has(option))
-      throw new ValidationError({ message: `Unsupported option --${option} for ${command}.` });
+      throw new ValidationError({
+        message: `Unsupported option --${option} for ${command}. Run regpick help ${command}.`,
+      });
     if (typeof value === "string" && !value.trim())
       throw new ValidationError({ message: `Expected a value for --${option}.` });
   }
@@ -206,6 +236,12 @@ export function parseCliArgs(
       message: `Use ${command} --dry-run with --json to preview changes.`,
     });
   switch (command) {
+    case "completion":
+      if ((source !== "bash" && source !== "zsh") || rest.length)
+        throw new ValidationError({
+          message: "Use regpick completion bash or regpick completion zsh.",
+        });
+      return { command, shell: source, flags: { cwd } };
     case "review": {
       const format = values.format ?? "markdown";
       const limit = values["max-rows"];

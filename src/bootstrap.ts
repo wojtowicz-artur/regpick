@@ -66,6 +66,14 @@ export function commandProgram(
 ): Effect.Effect<CommandResult | void | number, AppError, FileSystemPort | PromptPort> {
   const { cwd } = intent.flags;
   switch (intent.command) {
+    case "completion":
+      return Effect.gen(function* () {
+        const { completionScript } = yield* Effect.promise(
+          () => import("./interfaces/cli/completion.js"),
+        );
+        process.stdout.write(completionScript(intent.shell));
+        return 0;
+      });
     case "review":
       return Effect.gen(function* () {
         const { reviewProjects } = yield* Effect.promise(() => import("./reviewProjects.js"));

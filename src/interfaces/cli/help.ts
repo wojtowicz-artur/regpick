@@ -3,6 +3,14 @@ import { helpCommand, supportedOptions, updatePreviews, type OptionName } from "
 
 type Command = CommandIntent["command"];
 const commands: Record<Command, [string[], string]> = {
+  completion: [
+    ["completion <bash|zsh>"],
+    `Print a completion script for the regpick command. Load it in the current shell.
+  Bash   source <(regpick completion bash)
+  Zsh    source <(regpick completion zsh)
+Enable compinit first in Zsh. Tab completes commands, options and common values.
+No startup files are modified. Regenerate saved scripts after upgrading.`,
+  ],
   review: [
     ["review <projects.json> --candidate <release.json>"],
     `Compare one local candidate across trusted checkouts or v4 summary files.
@@ -203,6 +211,7 @@ const groups: Record<string, Partial<Record<Command, string>>> = {
     update: "Review or apply upstream changes",
   },
   Maintenance: {
+    completion: "Generate Bash or Zsh completions",
     validate: "Check a registry or shadcn build",
     pack: "Build a registry manifest or review candidate",
     cache: "Inspect or clear the project cache",

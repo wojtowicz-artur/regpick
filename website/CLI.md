@@ -2,6 +2,7 @@
 
 [Quick start](../README.md#quick-start) · [Online documentation](https://akariworks.dev/regpick/) · [Development](DEVELOPMENT.md)
 
+- [Enable shell completion](#enable-shell-completion) in Bash or Zsh.
 - [Create a registry or plugin](#create-a-registry-or-plugin) and [configure aliases](#manage-settings-and-registry-aliases).
 - [Install components](#install-and-track-components) or [track existing files](#track-files-already-in-your-project).
 - [Inspect an update](#inspect-changes), [merge local edits](#merge-local-edits) or [remove components](#remove-components).
@@ -49,6 +50,42 @@ npx regpick add ./catalog button --save-base
 Replace `button` with a name from your registry. The
 [local walkthrough](src/content/docs/HOW_TO.md#try-a-local-update)
 includes a complete registry, a local edit and an upstream update.
+
+## Enable shell completion
+
+The upcoming 0.69.0 release adds completion for the `regpick` command.
+Generate the script with a trusted installation. Load it in the current
+shell to try it without editing your startup files.
+
+**Bash**
+
+```bash
+source <(regpick completion bash)
+```
+
+**Zsh**
+
+Run `autoload -Uz compinit && compinit` once if your shell has not already
+initialized completion. Then load the script.
+
+```zsh
+source <(regpick completion zsh)
+```
+
+If you installed Regpick in a project, you can use
+`./node_modules/.bin/regpick` in place of `regpick` when generating the script.
+The script registers the `regpick` command. It leaves the completion settings
+for `npx` and other package runners untouched.
+
+Try pressing Tab after `regpick preview update --mer` or
+`regpick create plugin team --type res`. You can also complete configuration
+keys, common values and local paths. Tab uses the generated script and your
+shell's file completion. It does not run Regpick, load project configuration
+or contact a registry. Regenerate saved scripts after upgrading.
+
+For a typo such as `regpick udpate`, the CLI suggests `regpick update` when
+there is one clear match. The original command exits with an error and
+nothing is applied.
 
 ## Create a registry or plugin
 

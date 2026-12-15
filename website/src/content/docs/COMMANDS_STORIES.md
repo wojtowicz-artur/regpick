@@ -22,6 +22,42 @@ Run `npx regpick help start` to pick a workflow. For a single command, `npx regp
 
 The new menus require both terminal input and output and are disabled with `CI=true`. With piped output, bare `regpick` prints help. For automation, pass explicit sources, names and flags.
 
+### Enable shell completion
+
+The upcoming 0.69.0 release adds completion for the `regpick` command.
+Generate the script with a trusted installation. Load it in the current
+shell to try it without editing your startup files.
+
+**Bash**
+
+```bash
+source <(regpick completion bash)
+```
+
+**Zsh**
+
+Run `autoload -Uz compinit && compinit` once if your shell has not already
+initialized completion. Then load the script.
+
+```zsh
+source <(regpick completion zsh)
+```
+
+If you installed Regpick in a project, you can use
+`./node_modules/.bin/regpick` in place of `regpick` when generating the script.
+The script registers the `regpick` command. It leaves the completion settings
+for `npx` and other package runners untouched.
+
+Try pressing Tab after `regpick preview update --mer` or
+`regpick create plugin team --type res`. You can also complete configuration
+keys, common values and local paths. Tab uses the generated script and your
+shell's file completion. It does not run Regpick, load project configuration
+or contact a registry. Regenerate saved scripts after upgrading.
+
+For a typo such as `regpick udpate`, the CLI suggests `regpick update` when
+there is one clear match. The original command exits with an error and
+nothing is applied.
+
 ### Preview a change
 
 From 0.58.0, place `preview` before the command to run it with `--dry-run`. Pick one example for your project.
