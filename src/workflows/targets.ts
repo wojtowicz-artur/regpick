@@ -7,7 +7,7 @@ import { type AppError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { Snapshot } from "@/domain/changeSet.js";
 import { isStatePath, type FileBackup } from "@/domain/models/state.js";
-import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
+import { isGitMetadata, isProjectRelativePath } from "@/domain/pathPolicy.js";
 import type { CheckedWrite, Write } from "@/domain/models/plan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 
@@ -49,20 +49,21 @@ export const resolveTargets = <R>(
     const paths = new Set<string>();
     const destinations = [];
     for (const batch of batches(targets)) {
-      const results = yield* readBatch(batch, (id) => fs.inspectPath(path.resolve(cwd, id)));
+      const absolutePaths = batch.map((id) => path.resolve(cwd, id));
+      const results = yield* readBatch(absolutePaths, (file) => fs.inspectPath(file));
       for (const [index, id] of batch.entries()) {
         const result = results[index];
         if (Result.isFailure(result)) return yield* result.failure;
-        const absolute = path.resolve(cwd, id);
+        const absolute = absolutePaths[index];
         const { resolved, exists, regular } = result.success;
-        const inside = isProjectFile(cwd, absolute) && isProjectFile(root, resolved);
+        const relative = path.relative(cwd, absolute);
+        const physical = path.relative(root, resolved);
+        const inside = isProjectRelativePath(relative) && isProjectRelativePath(physical);
         if (!inside && !(yield* allowOutside)) {
           return yield* new ValidationError({
             message: `Refusing to access a path outside project: ${absolute}`,
           });
         }
-        const relative = path.relative(cwd, absolute);
-        const physical = path.relative(root, resolved);
         if (isGitMetadata(relative) || isGitMetadata(physical))
           return yield* new ValidationError({
             message: `Protected Git metadata path: ${absolute}`,
@@ -84,14 +85,19 @@ export const resolveTargets = <R>(
         destinations.push({ id, resolved, exists, inside });
       }
     }
+    // The full set is known. Siblings share the same already checked ancestors.
+    const directories = new Set<string>();
     for (const file of paths) {
       let parent = path.dirname(file);
-      while (parent !== path.dirname(parent)) {
+      while (!directories.has(parent)) {
+        const next = path.dirname(parent);
+        if (next === parent) break;
         if (paths.has(parent))
           return yield* new ValidationError({
             message: `A file is also required as a directory: ${parent}`,
           });
-        parent = path.dirname(parent);
+        directories.add(parent);
+        parent = next;
       }
     }
     return { root, destinations };

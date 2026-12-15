@@ -38,7 +38,8 @@ export async function inspectPath(file: string) {
     info = await statIfPresent(ancestor);
   }
   const real = await realpath(ancestor);
-  const resolved = path.resolve(real, path.relative(ancestor, absolute));
+  const resolved =
+    ancestor === absolute ? real : path.resolve(real, path.relative(ancestor, absolute));
   return {
     resolved,
     exists: ancestor === absolute,

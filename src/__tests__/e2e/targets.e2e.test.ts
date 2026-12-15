@@ -124,6 +124,28 @@ describe("installation targets", () => {
     },
   );
 
+  it("checks a late directory collision across batches even after visiting siblings", async () => {
+    const siblings = Array.from({ length: 10 }, (_, i) => `ui/icons/icon-${i}.ts`);
+    await expect(install(...siblings, "ui/forms/nested/input.ts", "ui/forms")).rejects.toThrow(
+      /also required as a directory/,
+    );
+    await unchanged();
+    expect(await readdir(cwd)).not.toContain("ui");
+  });
+
+  it("rechecks a changed directory alias on the next operation", async () => {
+    await mkdir(path.join(cwd, "ui"));
+    const alias = path.join(cwd, "linked");
+    await symlink(path.join(cwd, "ui"), alias, "junction");
+    await install("linked/button.ts");
+    const lock = await readFile(path.join(cwd, "regpick.lock.json"), "utf8");
+    await rm(alias);
+    await symlink(other, alias, "junction");
+    await expect(install("linked/button.ts")).rejects.toThrow(/outside project/);
+    expect(await readdir(other)).toEqual([]);
+    expect(await readFile(path.join(cwd, "regpick.lock.json"), "utf8")).toBe(lock);
+  });
+
   it("rejects a file that a later target would need as its parent directory", async () => {
     await expect(install("first.ts", "ui", "ui/child/button.ts")).rejects.toThrow(
       /also required as a directory/,

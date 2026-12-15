@@ -14,7 +14,11 @@ export function isGitMetadata(relative: string): boolean {
 }
 
 export function isProjectFile(projectRoot: string, file: string): boolean {
-  const relative = path.relative(projectRoot, file);
+  return isProjectRelativePath(path.relative(projectRoot, file));
+}
+
+// Only pass the normalized result of path.relative, never a raw registry path.
+export function isProjectRelativePath(relative: string): boolean {
   return (
     relative !== "" &&
     relative !== ".." &&
@@ -61,7 +65,8 @@ export const resolveOutputPathFromPolicy = (
     }
 
     const absoluteTarget = path.resolve(cwd, normalizeSlashes(relativeTarget));
-    if (!config.install.allowOutsideProject && !isProjectFile(cwd, absoluteTarget)) {
+    const relative = path.relative(cwd, absoluteTarget);
+    if (!config.install.allowOutsideProject && !isProjectRelativePath(relative)) {
       return yield* appError(
         "ValidationError",
         `Refusing to write outside project: ${absoluteTarget}`,
@@ -70,6 +75,6 @@ export const resolveOutputPathFromPolicy = (
 
     return yield* Effect.succeed({
       absoluteTarget,
-      relativeTarget: normalizeSlashes(path.relative(cwd, absoluteTarget)),
+      relativeTarget: normalizeSlashes(relative),
     });
   });

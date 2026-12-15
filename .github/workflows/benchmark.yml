@@ -1,0 +1,60 @@
+name: Registry performance
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/benchmark.yml'
+      - 'scripts/benchmark-*.mjs'
+      - 'scripts/benchmark-rss.cjs'
+      - 'scripts/benchmark-lockfile.ts'
+      - 'src/execution/lockfile/**'
+      - 'src/domain/pathPolicy.ts'
+      - 'src/workflows/targets.ts'
+      - 'src/execution/fs/files.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [1000, 5000, 10000]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Prepare the reference CLI with the same runtime dependencies
+        run: |
+          mkdir -p dist-preview
+          cd dist-preview
+          curl -fsSL --retry 2 https://registry.npmjs.org/regpick/-/regpick-0.76.0.tgz -o baseline.tgz
+          echo '376a935c3a9834141808fc943eb7e138bffef156ff2f3f0c7439c123c40fed92  baseline.tgz' | sha256sum --check
+          tar -xzf baseline.tgz
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund pnpm@10.34.10
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Measure warm lockfile reads
+        if: matrix.size == 1000
+        run: npm run --silent benchmark:lockfile > lockfile.jsonl
+      - name: Compare plans, elapsed time and peak memory
+        run: |
+          node scripts/benchmark-registry.mjs --local --workspace --pnpm --json \
+            --compare dist-preview/package/bin/regpick.js --size=${{ matrix.size }} --runs=5 \
+            --max-regression=25 --max-rss-regression=20 > benchmark.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registry-${{ matrix.size }}
+          path: |
+            benchmark.json
+            lockfile.jsonl
+          retention-days: 30

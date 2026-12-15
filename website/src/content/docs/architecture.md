@@ -596,16 +596,73 @@ so its CLI can use the installed dependencies. The following commands assume
 a clean benchmark directory and the dependencies installed by `npm ci`.
 
 ```bash
-mkdir -p dist-preview
-npm pack regpick@0.58.0 --ignore-scripts --pack-destination dist-preview
-tar -xzf dist-preview/regpick-0.58.0.tgz -C dist-preview
-npm run benchmark:registry -- --local --size=5000 --runs=5 --compare dist-preview/package/bin/regpick.js
+mkdir dist-preview
+curl -fsSL https://registry.npmjs.org/regpick/-/regpick-0.76.0.tgz -o dist-preview/baseline.tgz
+echo '376a935c3a9834141808fc943eb7e138bffef156ff2f3f0c7439c123c40fed92  dist-preview/baseline.tgz' | shasum -a 256 -c - &&
+  tar -xzf dist-preview/baseline.tgz -C dist-preview
+npm run --silent benchmark:registry -- --local --workspace --size=1000 --runs=5 \
+  --compare dist-preview/package/bin/regpick.js \
+  --max-regression=25 --max-rss-regression=20 --json > results.json
 ```
 
-`--local` skips the HTTP server. With `--compare`, the script alternates
-which CLI runs first on the same fixtures, checks expected exit codes and
-compares complete JSON results, including plan IDs. A difference fails the run.
-For timing alone, omit `--compare`.
+`--local` skips HTTP. The two CLIs alternate on the same fixtures. A difference
+in exit status or JSON, including plan IDs, fails the comparison. The only
+ignored field is the version string from `--version`. Each row reports median
+elapsed time and the median of individual CLI processes' peak resident memory
+in MiB. The parent process and fixture setup are excluded. Both percentage
+limits require a local comparison with at least three runs. These initial
+thresholds flag rows for investigation. Repeat a failure on an idle machine
+before attributing it to a code change.
+
+`--workspace` adds a nested TypeScript application using two registries.
+All components receive an upstream change and every tenth file has a local
+edit on another line. The benchmark checks the merge count, conflicts and
+unchanged lockfile. It then repeats the preview with ten transforms that scan
+each file and finally enables TypeScript checking. Add `--pnpm` with pnpm
+10.34.10 on PATH to link a second package offline. Its type declaration
+requires both the local label and the incoming value in a consumer of the
+first merged file.
+
+### Large project measurements for the 0.77 candidate
+
+These are synthetic macOS arm64 results with Node.js 24.22.3. Each cell shows
+the median of three runs in milliseconds, from 0.76.0 to the candidate.
+Both used the checkout's dependencies. All compared JSON results matched.
+The workspace rows used `--workspace` without pnpm.
+
+| Operation | 1,000 | 5,000 | 10,000 | Candidate peak RSS at 10,000 (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| `list` | 128 → 124 | 148 → 148 | 185 → 186 | 128 |
+| `add --dry-run` | 237 → 230 | 601 → 570 | 1,050 → 993 | 272 |
+| `update --check` | 311 → 297 | 810 → 779 | 1,453 → 1,375 | 340 |
+| `doctor` | 207 → 198 | 587 → 544 | 1,002 → 971 | 171 |
+| `validate` | 205 → 196 | 451 → 430 | 708 → 652 | 195 |
+| Workspace status | 208 → 201 | 597 → 589 | 1,088 → 1,043 | 163 |
+| Merge preview | 496 → 489 | 1,787 → 1,742 | 3,387 → 3,206 | 336 |
+| Merge with ten transforms | 574 → 574 | 1,920 → 1,870 | 3,689 → 3,308 | 373 |
+| Merge with transforms and TypeScript | 915 → 891 | 2,407 → 2,321 | 4,284 → 4,158 | 480 |
+
+Candidate startup took 86–89 ms across these batches. In a separate pnpm
+run at 1,000 components, the final typechecked preview took 955 → 930 ms.
+Small differences can reflect run-to-run variation. These files are short
+and share a single original. Measure your own application before estimating
+CI capacity.
+
+With 1,000 split files and 2 ms simulated response latency, the initial
+cache fill took 3,340 ms in one run with 1,001 requests. Subsequent validation
+took 285 ms with warm cache and 283 ms offline, both with zero requests.
+
+Run `npm run --silent benchmark:lockfile` for JSON Lines with byte counts
+and median times across seven warm reads per fixture. Each read includes
+hashing and decoding. At 10,000 components, v3 took 34 ms, v4 took 49 ms
+and v5 took 68 ms. Each successive fixture contains more data, adding one
+CSS variable and then one JSON property per component.
+
+### Path validation and earlier benchmarks
+
+Within one operation the planner reuses normalized paths and checks shared
+ancestor directories once for collisions after collecting all destinations.
+A later operation resolves symbolic links again.
 
 Regpick inspects up to eight paths concurrently and checks the results in
 input order. It validates all destinations before reading file contents.
