@@ -71,6 +71,7 @@ export const prepareAdd = (
     return {
       kind: "add" as const,
       previous: previous.value,
+      lockHash: previous.hash,
       candidates,
       skipped,
       selectedRoots: candidates.filter((change) => requested.has(change.item.name)),
@@ -93,4 +94,10 @@ export const finishAdd = (cwd: string, session: Effect.Success<ReturnType<typeof
     ? Effect.succeed(session)
     : !session.candidates.some((change) => change.changed)
       ? Effect.succeed(noChanges("no_updates", session.skipped, session.candidates))
-      : planInstallation(cwd, session.previous, session.candidates, session.skipped);
+      : planInstallation(
+          cwd,
+          session.previous,
+          session.lockHash,
+          session.candidates,
+          session.skipped,
+        );

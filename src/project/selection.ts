@@ -7,7 +7,7 @@ import { componentsSource, namespacePattern } from "@/domain/namespaces.js";
 import { indexComponents } from "@/domain/changeSet.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
+import { readProjectState } from "@/execution/lockfile/port.js";
 import { RegistryPort } from "@/registry/port.js";
 
 export type ChooseItems = (items: RegistryItem[]) => Effect.Effect<RegistryItem[], UserCancelled>;
@@ -20,8 +20,7 @@ export const loadSelection = (intent: AddIntent, choose?: ChooseItems) =>
       (() => Effect.fail(new ValidationError({ message: "Specify components to install." })));
     const config = yield* ConfigTag;
     const source = resolveRegistrySource(intent.source, config.registry.sources);
-    const lock = yield* LockfilePort;
-    const previous = yield* lock.read(intent.flags.cwd);
+    const previous = yield* readProjectState(intent.flags.cwd);
     const bySource = indexComponents(previous.value, intent.flags.cwd);
     const shadcn = bySource(componentsSource);
     let names = intent.flags.components;

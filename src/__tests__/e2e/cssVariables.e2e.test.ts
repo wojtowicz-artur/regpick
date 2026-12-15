@@ -88,7 +88,7 @@ it.each([
       .replace(".dark {", ".dark {\r\n  --accent: oklch(0.7 0.1 120 / 50%);"),
   );
   const lock = await read(LOCKFILE_NAME);
-  expect(JSON.parse(lock).lockfileVersion).toBe(4);
+  expect(JSON.parse(lock).lockfileVersion).toBe(5);
   expect(await plan("add", "button")).toMatchObject({ status: "unchanged" });
   expect(await plan("update", "button")).toMatchObject({ status: "unchanged" });
   expect(await read(LOCKFILE_NAME)).toBe(lock);
@@ -108,7 +108,7 @@ it.each([
   });
   expect(await read(sheet)).toBe(original);
   expect(JSON.parse(await read(LOCKFILE_NAME))).toMatchObject({
-    lockfileVersion: 3,
+    lockfileVersion: 5,
     components: {},
   });
 });

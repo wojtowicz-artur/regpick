@@ -40,6 +40,8 @@ Save this as `catalog.json`. The utility keeps one tracked file through the enti
 }
 ```
 
+To rehearse an upgrade in this disposable project, start with an empty legacy `regpick.lock.json` containing `{"lockfileVersion":3,"components":{}}`. Keep existing project lockfiles intact.
+
 Run one command at a time. Inspect `lockfileVersion` in `regpick.lock.json` and the contents of `tokens.json` after each step. The confirmations below apply only to this fixture.
 
 ```bash
@@ -50,15 +52,15 @@ npx regpick remove button --yes
 npx regpick remove card --yes
 ```
 
-| After | Format | Expected result |
-| --- | --- | --- |
-| Add label | v3 | Only the utility is tracked. |
-| Preview button and card | v3 | Both documents remain byte-for-byte unchanged. |
-| Add both owners | v5 | The radius is 8. Both components claim it. |
-| Remove button | v5 | Card still owns the radius. |
-| Remove card | v3 | The managed radius disappears. The original density and utility remain. |
+| After | 0.78.0 | Development build | Expected result |
+| --- | --- | --- | --- |
+| Add label | v3 | v5 | Only the utility is tracked. |
+| Preview button and card | v3 | v5 | Both documents remain byte-for-byte unchanged. |
+| Add both owners | v5 | v5 | The radius is 8. Both components claim it. |
+| Remove button | v5 | v5 | Card still owns the radius. |
+| Remove card | v3 | v5 | The managed radius disappears. The original density and utility remain. |
 
-For a real migration, upgrade all writers before introducing JSON claims. Clients before 0.42.0 can ignore those declarations and cannot read v5. A project retaining CSS variables after the final JSON claim moves to v4. Compatible v1 and v2 records can be previewed without rewriting them. [Review the format and resource identities](/roadmap/#review-the-lockfile-diff) after an applied change. Moving a pointer can orphan custom annotations. Save those separately before moving it.
+Upgrade all writers and CI jobs together. Resolve pending operations with the original CLI first. The development build writes v5 even for projects that only track files. Clients before 0.42.0 cannot read v5. Recreate approvals after switching versions or reformatting the lockfile. [Review the format and resource identities](/roadmap/#review-the-lockfile-diff) after an applied change. Moving a pointer can orphan custom annotations. Save those separately before moving it.
 
 ## Review a private release across applications
 

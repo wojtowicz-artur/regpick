@@ -50,6 +50,32 @@ beforeEach(async () => {
   };
 });
 
+it("invalidates an update approval even when only the lockfile formatting changes", async () => {
+  const plan = ready(await openProject({ cwd }).plan(request));
+  const edited = (await read(LOCKFILE_NAME)) + "\n";
+  await write(LOCKFILE_NAME, edited);
+  expect(await openWriter({ cwd }).apply(plan.ref, consent)).toEqual({ status: "stale" });
+  expect(await read("card.ts")).toBe("base");
+  expect(await read(LOCKFILE_NAME)).toBe(edited);
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+});
+
+it("distinguishes an absent lockfile from an empty one during add approval", async () => {
+  await rm(path.join(cwd, LOCKFILE_NAME));
+  await manifest(item("fresh", "new"));
+  const plan = await openProject({ cwd }).plan({
+    kind: "add",
+    registry: "registry.json",
+    components: ["fresh"],
+  });
+  if (plan.status !== "ready") throw new Error(JSON.stringify(plan));
+  const empty = JSON.stringify({ lockfileVersion: 5, components: {} });
+  await write(LOCKFILE_NAME, empty);
+  expect(await openWriter({ cwd }).apply(plan.ref, consent)).toEqual({ status: "stale" });
+  expect(await read(LOCKFILE_NAME)).toBe(empty);
+  expect(await readdir(cwd)).not.toContain("fresh.ts");
+});
+
 it("uses the CLI plan, including merge bases, without taking a write lock for previews", async () => {
   const project = openProject({ cwd });
   const intent = { ...request, merge: true };

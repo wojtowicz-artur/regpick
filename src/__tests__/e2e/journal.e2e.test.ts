@@ -1,6 +1,5 @@
 import { interruptAfter } from "../helpers/interrupt.js";
-import { Effect } from "effect";
-import { JournalService } from "@/execution/journal/service.js";
+import { saveBackups } from "@/execution/journal/backups.js";
 import { execa } from "execa";
 import {
   link,
@@ -60,7 +59,7 @@ describe("CLI recovery", () => {
   });
 
   it.each([
-    ["transform_files", false],
+    ["write_journal", false],
     ["button.ts", false],
     ["new.ts", false],
     ["commit_files", false],
@@ -125,7 +124,7 @@ describe("CLI recovery", () => {
         { cwd, reject: false },
       );
       expect(interrupted.exitCode, interrupted.stderr).toBe(86);
-      if (stopAfter === "new.ts" || stopAfter === "transform_files")
+      if (stopAfter === "new.ts" || stopAfter === "write_journal")
         expect(await temps()).toHaveLength(1);
       const pending = await read(JOURNAL_NAME);
       await run("status");
@@ -204,7 +203,8 @@ describe("CLI recovery", () => {
         },
       ],
     };
-    await Effect.runPromise(JournalService.write(entry, cwd));
+    await write(JOURNAL_NAME, JSON.stringify(entry));
+    await saveBackups(cwd, entry);
     await write("new.ts", "new");
     await write("button.ts", "edits after interruption");
     await expect(run("update")).rejects.toThrow(/File has changed/);
@@ -284,6 +284,22 @@ describe("CLI recovery", () => {
     await missing(JOURNAL_NAME);
   });
 
+  it("can recover a pre-transaction first install with the old empty v2 marker", async () => {
+    const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
+    await write(LOCKFILE_NAME, planned);
+    await write("button.ts", "installed");
+    await journal({
+      lastCompletedStep: "commit_files",
+      lockfileWasAbsent: true,
+      lockfileAfterHash: computeHash(planned),
+      plannedHashes: { [path.join(cwd, "button.ts")]: computeHash("installed") },
+    });
+    await run("init", "--yes");
+    await missing("button.ts");
+    await missing(LOCKFILE_NAME);
+    await missing(JOURNAL_NAME);
+  });
+
   it.each([true, false])(
     "restores initial lockfile absence (%s) after a first add crashes",
     async (absent) => {
@@ -300,6 +316,7 @@ describe("CLI recovery", () => {
         lastCompletedStep: "commit_files",
         lockfileWasAbsent: absent,
       });
+      if (absent) expect(JSON.parse(await read(JOURNAL_NAME))).not.toHaveProperty("lockfileBackup");
       expect(await read(LOCKFILE_NAME)).toContain("format-date");
       expect(await temps()).toHaveLength(absent ? 1 : 0);
       await run("init", "--yes");
@@ -437,13 +454,13 @@ describe("CLI recovery", () => {
     expect(await read(LOCKFILE_NAME)).toBe(edited);
     expect(await read(JOURNAL_NAME)).toBe(pending);
     await write(LOCKFILE_NAME, planned);
-    await run("init", "--yes");
-    await missing("button.ts");
-    await missing(JOURNAL_NAME);
-    expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual({ lockfileVersion: 2, components: {} });
+    await expect(run("init", "--yes")).rejects.toThrow(/no verified lockfile backup/);
+    expect(await read("button.ts")).toBe("generated");
+    expect(await read(JOURNAL_NAME)).toBe(pending);
+    expect(await read(LOCKFILE_NAME)).toBe(planned);
   });
 
-  it("restores only the project's lockfile when interrupted during lockfile commit", async () => {
+  it("leaves an unverifiable legacy journal and unrelated lockfile untouched", async () => {
     const other = path.join(root, LOCKFILE_NAME);
     await writeFile(other, "unrelated");
     await write("button.ts", "generated");
@@ -452,11 +469,12 @@ describe("CLI recovery", () => {
       lockfilePath: other,
       plannedHashes: { [path.join(cwd, "button.ts")]: computeHash("generated") },
     });
-    await run("update");
-    expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual({ lockfileVersion: 2, components: {} });
+    const pending = await read(JOURNAL_NAME);
+    await expect(run("update")).rejects.toThrow(/lockfile changed/);
+    await missing(LOCKFILE_NAME);
     expect(await readFile(other, "utf8")).toBe("unrelated");
-    await missing("button.ts");
-    await missing(JOURNAL_NAME);
+    expect(await read("button.ts")).toBe("generated");
+    expect(await read(JOURNAL_NAME)).toBe(pending);
   });
 
   it.each([

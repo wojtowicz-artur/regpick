@@ -25,7 +25,7 @@ import type {
   DependencyPlan,
   InstallPlan,
   PlannedWrite,
-  RegpickLockfile,
+  ProjectState,
 } from "@/domain/models/index.js";
 import { readPortableBase } from "@/execution/portableBases.js";
 import type { DocumentPlan, DocumentAnswers } from "./documents.js";
@@ -127,6 +127,7 @@ export type CandidateReview = {
 };
 
 export type Installation = {
+  lockHash: string | null;
   plan: ChangeSet;
   documents: DocumentPlan[];
   planId?: string;
@@ -148,11 +149,7 @@ export function noChanges(
   return { reason, skipped, bases, candidate };
 }
 
-export const installationGraph = (
-  cwd: string,
-  proposed: RegpickLockfile,
-  previous: RegpickLockfile,
-) =>
+export const installationGraph = (cwd: string, proposed: ProjectState, previous: ProjectState) =>
   Effect.gen(function* () {
     // Reconciled document evidence may change on a retained owner. It does not
     // make that owner a new root of the requested package operation.
@@ -193,7 +190,8 @@ export const installationPackages = (
 
 export const planInstallation = (
   cwd: string,
-  previous: RegpickLockfile,
+  previous: ProjectState,
+  lockHash: string | null,
   scope: ComponentChange[],
   skipped: string[] = [],
   answers?: DocumentAnswers,
@@ -229,5 +227,14 @@ export const planInstallation = (
         message: `Dependency conflict detected.\n${conflicts.map(describeDependency).join("\n")}\nInstallation stopped before writing files.`,
         details: { conflicts } satisfies ValidationDetails,
       });
-    return { plan, documents, bases: scope, declarations, packages, warnings: unverified, skipped };
+    return {
+      plan,
+      lockHash,
+      documents,
+      bases: scope,
+      declarations,
+      packages,
+      warnings: unverified,
+      skipped,
+    };
   });

@@ -1,4 +1,4 @@
-import type { RegpickLockfile } from "@/domain/models/state.js";
+import type { ProjectState } from "@/domain/models/state.js";
 import {
   cssKey,
   proposedOwners,
@@ -168,10 +168,7 @@ export function decideMember(
 
 // Keys use different tuple lengths for CSS and JSON. Preserve record identity
 // for unaffected owners so reconciliation cannot widen a selective update.
-export function reconcileMembers(
-  proposed: RegpickLockfile,
-  ownership: ReadonlyMap<string, boolean>,
-) {
+export function reconcileMembers(proposed: ProjectState, ownership: ReadonlyMap<string, boolean>) {
   if (!ownership.size) return proposed;
   function reconcile<T extends { managed: boolean }>(
     members: readonly T[] | undefined,

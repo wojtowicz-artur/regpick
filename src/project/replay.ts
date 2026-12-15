@@ -43,7 +43,7 @@ export const startReview = (
         ...(session.kind === "add" && { skipped: session.skippedInputs }),
         options,
         answers: review.decisions,
-        previous: session.previous,
+        previous: session.lockHash,
         candidates: session.candidates.map((c) => ({
           source: c.source,
           record: c.record,

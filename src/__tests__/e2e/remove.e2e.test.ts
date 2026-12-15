@@ -117,7 +117,7 @@ it("previews and removes only clean files, without loading config, contacting re
   expect(await read("skipped.ts")).toBe("user file");
   expect(await read("package.json")).toBe(packages);
   expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual({
-    lockfileVersion: 3,
+    lockfileVersion: 5,
     extension: "keep",
     components: { shared },
   });

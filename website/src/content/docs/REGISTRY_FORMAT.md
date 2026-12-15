@@ -240,7 +240,7 @@ Named shadcn registries use their own format and reject these declarations. [Try
 
 **Requires Regpick 0.42.0 or later.** Upgrade all consumers and CI jobs
 before enabling this feature. Older clients ignore the manifest field and
-cannot read lockfile v5. Regpick uses v5 only while JSON claims exist.
+cannot read lockfile v5. The [development build](/roadmap/#review-the-lockfile-diff) keeps v5 after the final JSON claim is removed.
 
 A native Regpick item can request a single value in an existing JSON data file.
 For example, the application can keep its own theme settings and let two

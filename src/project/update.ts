@@ -4,10 +4,10 @@ import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryError, ValidationError } from "@/core/errors.js";
 import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
 import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
-import type { RegpickLockfile } from "@/domain/models/index.js";
+import type { ProjectState } from "@/domain/models/index.js";
 import { componentsSource, namespacePattern, installedNameFilter } from "@/domain/namespaces.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
+import { readProjectState } from "@/execution/lockfile/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { type CandidateReview, noChanges, prepareChanges } from "@/workflows/changes.js";
 import { mergeUpdates } from "@/workflows/merge.js";
@@ -16,7 +16,7 @@ import { readCandidate } from "./candidate.js";
 import { beginReview } from "@/engine/review.js";
 import { previewInstallation } from "@/workflows/preview.js";
 
-const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateInput) =>
+const detectUpdates = (lockfile: ProjectState, flags: UpdateInput) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
     const config = yield* ConfigTag;
@@ -93,8 +93,7 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateInput) =>
 
 export const loadUpdate = (flags: UpdateInput) =>
   Effect.gen(function* () {
-    const lockfile = yield* LockfilePort;
-    const { value: previous } = yield* lockfile.read(flags.cwd);
+    const { value: previous, hash: lockHash } = yield* readProjectState(flags.cwd);
     const filtered = flags.components?.length || flags.registry || flags.exclude?.length;
     if ((!filtered || flags.candidate) && !Object.keys(previous.components).length) {
       return noChanges("no_components");
@@ -110,6 +109,7 @@ export const loadUpdate = (flags: UpdateInput) =>
     return {
       kind: "update" as const,
       previous,
+      lockHash,
       candidates,
       selectedRoots,
       candidate,

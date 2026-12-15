@@ -9,7 +9,7 @@ import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { baseHistory } from "@/execution/history.js";
 import { inspectBases, summarizeBases, unreferencedBases } from "./bases.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
+import { readProjectState } from "@/execution/lockfile/port.js";
 import { readDeclaredPackages } from "./dependencies.js";
 import { prepareResources } from "./resources.js";
 import { inspectTargets } from "./targets.js";
@@ -25,8 +25,7 @@ export const inspectProject = (
     // A project-local inspection needs no executable configuration or plugin modules.
     const allowOutside = yield* Effect.cached(readExternalAccess);
     const fs = yield* FileSystemPort;
-    const lockfile = yield* LockfilePort;
-    const { value: state, hash } = yield* lockfile.read(cwd);
+    const { value: state, hash } = yield* readProjectState(cwd);
     const revision =
       command === "doctor" && bases ? { history: yield* baseHistory(cwd, signal) } : undefined;
     const result: InspectionResult = {

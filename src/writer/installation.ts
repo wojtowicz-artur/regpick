@@ -48,7 +48,7 @@ export const writeInstallation = (
     yield* commitChanges({
       command,
       cwd,
-      previous: plan.previous,
+      lockHash: pending.lockHash,
       next: plan.next,
       executionPlan,
       installPackages,

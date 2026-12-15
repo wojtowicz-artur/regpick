@@ -7,7 +7,7 @@ import { installationExecution } from "@/engine/executionPlan.js";
 import type { Decision } from "@/engine/review.js";
 import { noChanges, planInstallation } from "@/workflows/changes.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
-import type { RegpickLockfile } from "@/domain/models/state.js";
+import type { ProjectState } from "@/domain/models/state.js";
 import type { CandidateReview } from "@/workflows/changes.js";
 import { installationPlanId, type ApprovalScope } from "./approval.js";
 import { preparePackages } from "./packages.js";
@@ -27,14 +27,14 @@ export type InstallationInput = Pick<
   | "diff"
 >;
 
-type Session = { previous: RegpickLockfile } & (
+type Session = { previous: ProjectState; lockHash: string | null } & (
   | (Extract<ApprovalScope, { kind: "add" }> & { skipped: string[] })
   | { kind: "update"; candidate?: CandidateReview }
 );
 
 export const reviewUpdateDocuments = (
   cwd: string,
-  previous: RegpickLockfile,
+  previous: ProjectState,
   scope: ComponentChange[],
 ) =>
   Effect.gen(function* () {
@@ -67,7 +67,14 @@ export const finishInstallation = (
   Effect.gen(function* () {
     const skipped = session.kind === "add" ? session.skipped : [];
     if (!scope.some((change) => change.changed)) return noChanges("no_selection", skipped, scope);
-    const pending = yield* planInstallation(flags.cwd, session.previous, scope, skipped, answers);
+    const pending = yield* planInstallation(
+      flags.cwd,
+      session.previous,
+      session.lockHash,
+      scope,
+      skipped,
+      answers,
+    );
     if (session.kind === "update" && session.candidate)
       return { ...pending, candidate: session.candidate };
     const packages = yield* preparePackages(pending.packages, flags);

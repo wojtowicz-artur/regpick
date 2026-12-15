@@ -74,7 +74,7 @@ it("tracks the same name from different registries and rejects competing owners"
   await manifest("b.json", item({ "second.ts": "second" }));
   await add("b.json");
   const state = await lock();
-  expect(state.lockfileVersion).toBe(3);
+  expect(state.lockfileVersion).toBe(5);
   expect(Object.values(state.components).map((c) => c.source)).toEqual(["a.json", "b.json"]);
   await manifest("a.json", item({ "card.ts": "updated" }));
   await manifest("b.json", item({ "second.ts": "also updated" }));
@@ -132,7 +132,7 @@ it.each([1, 2])(
     );
     await update();
     const state = await lock();
-    expect(state.lockfileVersion).toBe(3);
+    expect(state.lockfileVersion).toBe(5);
     expect(state).toHaveProperty("extension", { revision: 1 });
     expect(state.components.card).toHaveProperty("custom", "retained");
     expect(state.components.card.files[0]).toHaveProperty("customFile", true);

@@ -2,13 +2,12 @@ import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import type { RemoveIntent } from "./models/intent.js";
 import type { ValidationDetails } from "./models/results.js";
-import type { RegpickLockfile } from "./models/state.js";
-import { withResourceVersion } from "./changeSet.js";
+import type { ProjectState } from "./models/state.js";
 import { registryId } from "./registrySource.js";
 import { selectInstalled } from "./updatePlan.js";
 
 export const selectRemoval = (
-  previous: RegpickLockfile,
+  previous: ProjectState,
   flags: RemoveIntent["flags"],
   sources: Record<string, string>,
 ) =>
@@ -21,7 +20,7 @@ export const selectRemoval = (
     const removedSources = new Set(
       selected.map(([, { source }]) => (source ? registryId(source, flags.cwd) : null)),
     );
-    const next: RegpickLockfile = {
+    const next: ProjectState = {
       ...previous,
       components: { ...previous.components },
     };
@@ -72,5 +71,5 @@ export const selectRemoval = (
         details: { unverifiedComponents: unverified } satisfies ValidationDetails,
       });
     }
-    return { selected, next: withResourceVersion(next) };
+    return { selected, next };
   });

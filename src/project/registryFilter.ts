@@ -1,4 +1,4 @@
-import type { RegpickLockfile } from "@/domain/models/state.js";
+import type { ProjectState } from "@/domain/models/state.js";
 import { registryFilterIds, registryId } from "@/domain/registrySource.js";
 import path from "node:path";
 import { projectPath } from "@/execution/fs/projectPath.js";
@@ -8,7 +8,7 @@ import { isProjectFile } from "@/domain/pathPolicy.js";
 // distinct, and allow selection even after the manifest has been removed.
 export function registryFilter<T extends { cwd: string; registry?: string }>(
   flags: T,
-  lockfile: RegpickLockfile,
+  lockfile: ProjectState,
   sources: Record<string, string>,
 ) {
   const { cwd, registry } = flags;

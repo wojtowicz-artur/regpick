@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { RegistryError, ValidationError } from "@/core/errors.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
-import type { ComponentLockItem, RegpickLockfile } from "@/domain/models/state.js";
+import type { ComponentLockItem, ProjectState } from "@/domain/models/state.js";
 import {
   componentsSource,
   installedNameFilter,
@@ -13,7 +13,7 @@ import { registryFilterIds, registryId, resolveRegistrySource } from "./registry
 // Scope the root selection before contacting any registry. Keep the full
 // lockfile for dependency checks, ownership checks and the eventual commit.
 export const selectInstalled = (
-  lockfile: RegpickLockfile,
+  lockfile: ProjectState,
   flags: Pick<UpdateIntent["flags"], "cwd" | "registry" | "components" | "exclude">,
   sources: Record<string, string>,
 ) =>
@@ -85,7 +85,7 @@ export const selectInstalled = (
   });
 
 export const selectUpdateRoots = (
-  lockfile: RegpickLockfile,
+  lockfile: ProjectState,
   flags: UpdateIntent["flags"],
   sources: Record<string, string>,
 ) =>
@@ -99,7 +99,7 @@ export const selectUpdateRoots = (
     return groupBySource({ ...lockfile, components: Object.fromEntries(selected) }, flags.cwd);
   });
 
-export function groupBySource(lockfile: RegpickLockfile, cwd: string): Map<string, string[]> {
+export function groupBySource(lockfile: ProjectState, cwd: string): Map<string, string[]> {
   const groups = new Map<string, string[]>();
   const sources = new Map<string, string>();
   for (const [name, { source }] of Object.entries(lockfile.components)) {

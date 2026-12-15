@@ -86,6 +86,21 @@ export const LockfileSchema = stateRecord({
 
 export type RegpickLockfile = typeof LockfileSchema.Type;
 
+// Planning only depends on ownership records and opaque extension fields.
+export type ProjectState = {
+  readonly components: RegpickLockfile["components"];
+  readonly [key: string]: unknown;
+};
+
+const transactionSteps = [
+  "write_journal",
+  "commit_files",
+  "commit_lockfile",
+  "reconcile_deps",
+] as const;
+export type TransactionStep = (typeof transactionSteps)[number];
+
+// Only the recovery reader accepts the pre-transaction workflow markers.
 const workflowStep = S.Literals([
   "collect_intent",
   "load_registry",
@@ -94,10 +109,7 @@ const workflowStep = S.Literals([
   "resolve_conflicts",
   "hydrate_files",
   "transform_files",
-  "write_journal",
-  "commit_files",
-  "commit_lockfile",
-  "reconcile_deps",
+  ...transactionSteps,
   "finalize",
 ]);
 
@@ -118,7 +130,7 @@ export const JournalSchema = stateRecord({
   id: S.NonEmptyString,
   command: S.Literals(["add", "update", "remove"]),
   status: S.Literal("pending"),
-  currentStep: S.Literal("write_journal"),
+  currentStep: S.Literals(["transaction", "write_journal"]),
   lastCompletedStep: workflowStep,
   plannedFiles: S.Array(S.NonEmptyString),
   plannedHashes: S.optional(S.Record(S.String, sha256)),
@@ -146,9 +158,23 @@ export const JournalSchema = stateRecord({
       !entry.lockfileWasAbsent ||
       (entry.command === "add" &&
         !!entry.lockfileAfterHash &&
-        entry.lockfileBackup?.lockfileVersion === 2 &&
-        Object.keys(entry.lockfileBackup.components).length === 0),
+        (entry.currentStep === "transaction"
+          ? entry.lockfileBackup === undefined
+          : entry.lockfileBackup?.lockfileVersion === 2 &&
+            Object.keys(entry.lockfileBackup.components).length === 0)),
     { message: "Invalid first installation journal" },
+  ),
+  S.makeFilter(
+    (entry) =>
+      entry.currentStep !== "transaction" ||
+      (transactionSteps.some((step) => step === entry.lastCompletedStep) &&
+        !!entry.plannedHashes &&
+        !!entry.backups &&
+        entry.hasExternalFiles !== undefined &&
+        entry.installDependencies !== undefined &&
+        (entry.lastCompletedStep !== "reconcile_deps" || entry.installDependencies) &&
+        (entry.lockfileWasAbsent || !!entry.lockfileBeforeHash)),
+    { message: "Incomplete transaction metadata" },
   ),
   S.makeFilter(
     (entry) =>

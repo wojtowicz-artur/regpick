@@ -4,19 +4,33 @@ import path from "node:path";
 import { FileSystemError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, JournalSchema } from "@/domain/models/state.js";
-import { readState, writeState } from "../stateFile.js";
+import { checkedBytes, readState, writeState } from "../stateFile.js";
 import { discardLinkedTemp } from "../fs/files.js";
 import { readLockfileBackup, saveBackups, discardBackups, restoreBackups } from "./backups.js";
 import { JournalPort } from "./port.js";
 
 const journalPath = (cwd: string) => path.join(cwd, JOURNAL_NAME);
-const snapshot = (cwd: string) => readState(journalPath(cwd), JournalSchema);
+const snapshot = (cwd: string) =>
+  readState(
+    journalPath(cwd),
+    JournalSchema,
+    "Preserve the journal and backups. Check permissions and recover with the Regpick version that started the operation.",
+  );
 const read = (cwd: string) => Effect.map(snapshot(cwd), ({ value }) => value);
+
+// Validate the serialized representation before publishing any recovery marker.
+const journalBytes = checkedBytes(JournalSchema, "Invalid recovery journal. No step recorded.");
+const publish = (cwd: string, entry: typeof JournalSchema.Type, hash: string | null) =>
+  journalBytes(entry).pipe(
+    Effect.flatMap((bytes) =>
+      writeState(journalPath(cwd), bytes, hash, hash === null ? entry.id : undefined),
+    ),
+  );
 
 export const JournalService = JournalPort.of({
   read,
   write: (entry, cwd) =>
-    writeState(journalPath(cwd), entry, null, entry.id).pipe(
+    publish(cwd, entry, null).pipe(
       Effect.andThen(
         Effect.tryPromise({
           try: () => saveBackups(cwd, entry),
@@ -48,7 +62,19 @@ export const JournalService = JournalPort.of({
           message: `Journal ID mismatch in ${journalPath(cwd)}`,
         });
       }
-      yield* writeState(journalPath(cwd), { ...entry, lastCompletedStep: completedStep }, hash);
+      const expected = {
+        write_journal: "commit_files",
+        commit_files: "commit_lockfile",
+        commit_lockfile: "reconcile_deps",
+      } as const;
+      const step = entry.lastCompletedStep;
+      if (
+        entry.currentStep !== "transaction" ||
+        !(step === "write_journal" || step === "commit_files" || step === "commit_lockfile") ||
+        expected[step] !== completedStep
+      )
+        return yield* new FileSystemError({ message: "Invalid journal transition." });
+      yield* publish(cwd, { ...entry, lastCompletedStep: completedStep }, hash);
     }),
   clear: (cwd, journalId) =>
     Effect.gen(function* () {

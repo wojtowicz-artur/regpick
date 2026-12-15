@@ -2,7 +2,7 @@ import type {
   ComponentLockItem,
   CssVariable,
   OwnedJsonProperty,
-  RegpickLockfile,
+  ProjectState,
 } from "./models/state.js";
 import type { JsonProperty } from "./jsonProperties.js";
 import type { DependencyPlan } from "./models/plan.js";
@@ -193,7 +193,7 @@ export function registryMembers(
   return { properties, variables };
 }
 
-export function indexResources(previous: RegpickLockfile, next: RegpickLockfile): ResourceIndex {
+export function indexResources(previous: ProjectState, next: ProjectState): ResourceIndex {
   const files = new Map<string, Building<FileResource>>();
   const properties = new Map<string, Building<PropertyResource>>();
   const variables = new Map<string, Building<VariableResource>>();
