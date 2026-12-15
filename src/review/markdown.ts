@@ -130,8 +130,9 @@ export function renderMarkdown(report: ReleaseReport): string {
         (scope.registries === 1 ? " registry)" : " registries)")
       : label;
     const counts = reviewed && status !== "dependency_conflict" ? impact(metrics) : "Unknown";
+    const migration = comparison ? "Export a v3 candidate summary" : "Export a v2 project summary";
     const actions = [
-      ...(status === "current" ? [] : [legacy ? "Export a v3 candidate summary" : action]),
+      ...(status === "current" ? [] : [legacy ? migration : action]),
       ...(approval?.length
         ? [
             "Review approval (" +

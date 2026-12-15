@@ -7,6 +7,8 @@ import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
 ## Unreleased
 
+- **Breaking change** — [Release evaluation](/commands_stories/#choose-a-review-summary) requires a passing doctor check and a v2 summary for live updates or v3 for candidates. Regenerate reports in CI. The v1 exporter remains available for upstream counts.
+- [JSON configuration](/configuration_reference/#manage-settings-from-the-terminal) now rejects repeated settings and invalid UTF-8 before merging. Check inherited files as well as local overrides.
 - A changed component now requires [recorded dependencies for retained versions](/commands_stories/#verify-a-dependency-kept-by-an-exclusion), including transitive ones. Restore missing ownership records before adding or removing another copy with the same name. An update selecting a record without a source now returns `ValidationError` in place of `RegistryError`. JSON previews include `error.details.unverifiedComponents`.
 - **Breaking change** — Recovery requires a complete transaction journal. [Finish interrupted operations with their original CLI](/architecture/#unsupported-recovery-journal) before upgrading. Unsupported markers and incomplete file checksums stop recovery and leave the journal in place.
 - **Breaking change** — The minimum readable lockfile format is v3. [Migrate compatible v1 and v2 files with 0.78.0](/roadmap/#migrate-a-v1-or-v2-lockfile) before upgrading. Resolve pending journals with the original CLI.

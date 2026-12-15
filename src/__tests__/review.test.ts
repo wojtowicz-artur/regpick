@@ -25,7 +25,7 @@ const row = { project: "web", owner: "Team", summary: summarizeUpdate(current) }
 const digest = "a".repeat(64);
 
 it("fails closed on absent, contradictory or incompatible project responses", () => {
-  expect(reviewTable([row])).toMatchObject({ ok: true, current: 1, assessed: 1 });
+  expect(reviewTable([row])).toMatchObject({ ok: false, current: 0, assessed: 0 });
   expect(reviewTable([])).toMatchObject({ ok: false, assessed: 0 });
   for (const input of [
     null,
@@ -47,7 +47,7 @@ it("fails closed on absent, contradictory or incompatible project responses", ()
     { project: "broken", owner: "Nobody" },
     { project: "invalid", owner: "Ops", summary: { ...row.summary, conflicts: 1 } },
   ]);
-  expect(unknown).toMatchObject({ total: 3, assessed: 1, ok: false });
+  expect(unknown).toMatchObject({ total: 3, assessed: 0, ok: false });
   expect(unknown.markdown).toContain("Not assessed");
   expect(() => reviewTable([row, row])).toThrow(/unique/);
 });
@@ -59,10 +59,10 @@ it("does not pass on mismatched candidates even if each project is independently
     project: "docs",
     summary: summarizeUpdate({ ...current, candidateId: "b".repeat(64) }),
   };
-  expect(reviewTable([first], digest).ok).toBe(true);
+  expect(reviewTable([first], digest).ok).toBe(false);
   expect(reviewTable([row], digest).ok).toBe(false);
   expect(reviewTable([first, second])).toMatchObject({ ok: false, assessed: 0 });
-  expect(reviewTable([first, second], digest)).toMatchObject({ ok: false, assessed: 1 });
+  expect(reviewTable([first, second], digest)).toMatchObject({ ok: false, assessed: 0 });
   expect(() => reviewTable([first], "invalid")).toThrow(/SHA-256/);
 });
 
@@ -120,9 +120,17 @@ const healthy = {
 };
 const complete = { ...row, summary: summarizeProject(current, healthy) };
 
-it("requires both checks in project reviews and keeps update-only clients compatible", () => {
+it("keeps v1 informative but requires doctor evidence for release decisions", () => {
   expect(reviewTable([complete])).toMatchObject({ ok: true, current: 1, passedDoctor: 1 });
-  expect(reviewTable([row]).ok).toBe(true);
+  expect(row.summary.outcome).toBe("current");
+  const oldReport = evaluateRelease([row], undefined, { requireDoctor: false });
+  expect(oldReport).toMatchObject({
+    ok: false,
+    requireDoctor: true,
+    assessed: 0,
+    rows: [{ legacy: true, status: "not_checked" }],
+  });
+  expect(renderMarkdown(oldReport)).toContain("Export a v2 project summary");
   expect(reviewTable([row], undefined, { requireDoctor: true }).ok).toBe(false);
   expect(reviewTable([complete, { ...row, project: "legacy" }]).ok).toBe(false);
   const old = { ...complete.summary, version: 1 };
@@ -304,7 +312,20 @@ it("marks a reached exclusion as unverified, independently of local health", () 
 
 it("rejects incomplete or inconsistent candidate exports and mixtures with older artifacts", () => {
   const version2 = { ...row, summary: summarizeProject(candidateResult(), healthy) };
-  expect(reviewTable([version2], digest, { requireDoctor: true }).ok).toBe(true);
+  for (const target of [undefined, digest]) {
+    const policy = { requireDoctor: false, requireExternalRevisions: false };
+    const report = evaluateRelease([version2], target, policy);
+    expect(report).toMatchObject({
+      ok: false,
+      assessed: 0,
+      current: 0,
+      rows: [{ legacy: true, status: "not_checked" }],
+    });
+    expect(reviewTable([version2], target, policy).markdown).toContain(
+      "Export a v3 candidate summary",
+    );
+    expect(reviewTable([candidateRow("next", candidateResult([]))], target, policy).ok).toBe(true);
+  }
   const old = reviewTable([version2], digest, { requireExternalRevisions: true });
   expect(old.ok).toBe(false);
   expect(old.markdown).toContain("Export a v3 candidate summary");

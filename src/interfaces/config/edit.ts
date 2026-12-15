@@ -1,6 +1,6 @@
 import path from "node:path";
 import { Effect, Schema as S } from "effect";
-import { applyEdits, findNodeAtLocation, modify, parseTree, type Node } from "jsonc-parser";
+import { applyEdits, findNodeAtLocation, modify } from "jsonc-parser";
 import { ConfigError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { decodeUtf8 } from "@/core/text.js";
@@ -10,23 +10,12 @@ import type { SettingsIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { editableSettings, settingChoices } from "./settings.js";
 import { localConfigFiles } from "./init.js";
+import { configJson } from "./json.js";
 import { readConfig } from "./loader.js";
 
 const validate = S.decodeUnknownSync(S.toEncoded(RegpickConfigSchema), configOptions);
 
 type EditIntent = Extract<SettingsIntent, { operation: "add" | "set" | "remove" | "unset" }>;
-
-function uniqueKeys(node: Node) {
-  const keys = new Set<string>();
-  for (const child of node.children ?? []) {
-    if (child.type === "property") {
-      const key = child.children![0].value;
-      if (keys.has(key) || key === "__proto__") throw new Error();
-      keys.add(key);
-    }
-    uniqueKeys(child);
-  }
-}
 
 // Only edit a JSON object or the literal wrapper produced by init. Never
 // serialize an evaluated module or copy inherited defaults into the project.
@@ -37,10 +26,8 @@ function literal(file: string, bytes: Uint8Array | string) {
   const suffix = module ? (source.endsWith(";\r\n") ? ";\r\n" : ";\n") : "";
   if (!source.startsWith(prefix) || !source.endsWith(suffix)) throw new Error();
   const text = source.slice(prefix.length, source.length - suffix.length);
-  const object = JSON.parse(text);
-  validate(object);
-  const root = parseTree(text)!;
-  uniqueKeys(root);
+  const { value, root } = configJson(text);
+  validate(value);
   return { text, root, prefix, suffix };
 }
 
