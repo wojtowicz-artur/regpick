@@ -13,6 +13,9 @@ on:
       - '.github/workflows/package-docs.yml'
       - '.github/workflows/release.yml'
       - '.github/workflows/audit-release.yml'
+      - '.github/package_sizes.py'
+      - '.github/test_sizes.py'
+      - '.github/workflows/package-sizes.yml'
       - '.github/release/**'
       - 'scripts/test-package.mjs'
   workflow_dispatch:
