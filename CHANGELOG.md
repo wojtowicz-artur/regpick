@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.76.0](https://github.com/akariworks-dev/regpick/compare/v0.75.0...v0.76.0) (2026-12-15)
+
+### Features
+
+* **plugin:** validate fixtures and verify plugin upgrades across three releases ([4376853](https://github.com/akariworks-dev/regpick/commit/4376853c7833ab260ac6b3c1d00d9e469d34dfdd))
+
+### Documentation
+
+* update installation and changelog for Regpick 0.75.0 ([4647f27](https://github.com/akariworks-dev/regpick/commit/4647f27ceb3d0250b9da22882242cc950fd852c6))
+
 ## [0.75.0](https://github.com/akariworks-dev/regpick/compare/v0.74.0...v0.75.0) (2026-12-15)
 
 ### Features
