@@ -18,7 +18,7 @@ package test checks both use cases outside the development checkout.
 
 ## Architecture and API audit for 0.75.0
 
-The development checkout contains 202 production TypeScript files across
+Regpick 0.75.0 contains 202 production TypeScript files across
 13 directories and 15 files at the root of `src` (included in the total).
 The import graph has no file-level cycles, including type-only imports.
 The directory rules previously left root files unchecked. Each root file
