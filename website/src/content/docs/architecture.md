@@ -646,8 +646,10 @@ npm run --silent benchmark:registry -- --local --workspace --size=1000 --runs=5 
 ```
 
 `--local` skips HTTP. The two CLIs alternate on the same fixtures. A difference
-in exit status or JSON, including plan IDs, fails the comparison. The only
-ignored field is the version string from `--version`. Each row reports median
+in exit status or plan contents fails the comparison. Each CLI must produce
+a valid, repeatable plan ID for each available update. Approval inputs can
+change between releases, so the digest is checked within each CLI. The
+version string from `--version` is excluded. Each row reports median
 elapsed time and the median of individual CLI processes' peak resident memory
 in MiB. The parent process and fixture setup are excluded. Both percentage
 limits require a local comparison with at least three runs. These initial

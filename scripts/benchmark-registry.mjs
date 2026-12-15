@@ -97,6 +97,7 @@ function median(times) {
 
 async function measure(label, cwd, args, expected, { repetitions = runs, verify } = {}) {
   const samples = () => ({ ms: [], peakMiB: [] });
+  const planIds = new Map();
   const current = samples();
   const previous = samples();
   requests = 0;
@@ -124,6 +125,14 @@ async function measure(label, cwd, args, expected, { repetitions = runs, verify 
       delete output.version;
     } else assert.equal(output.componentCount ?? output.components.length, size);
     verify?.(output);
+    // Each CLI binds approvals to its own inputs. Compare plan contents across
+    // versions and require the exact digest to repeat within each version.
+    if (expected === "updates_available" || Object.hasOwn(output, "planId")) {
+      assert.match(output.planId, /^[0-9a-f]{64}$/, label);
+      if (planIds.has(entry)) assert.equal(output.planId, planIds.get(entry), label);
+      planIds.set(entry, output.planId);
+      output.planId = "<verified>";
+    }
     return output;
   }
   for (let i = 0; i < repetitions; i++) {
