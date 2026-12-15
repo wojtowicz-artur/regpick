@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.78.0](https://github.com/akariworks-dev/regpick/compare/v0.77.0...v0.78.0) (2026-12-15)
+
+### Features
+
+* **docs:** add a production rollout guide and executable migration and CI checks ([8717594](https://github.com/akariworks-dev/regpick/commit/871759457bec220ff81cce2d7041313b9c84245b))
+
+### Documentation
+
+* publish 0.77.0 guides and Linux benchmark results ([0979658](https://github.com/akariworks-dev/regpick/commit/0979658d5f20a0aefc4295879e4c4f095b660a15))
+
 ## [0.77.0](https://github.com/akariworks-dev/regpick/compare/v0.76.0...v0.77.0) (2026-12-15)
 
 ### Features
