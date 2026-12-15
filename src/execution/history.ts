@@ -6,7 +6,7 @@ import { ValidationError } from "@/core/errors.js";
 import { BASE_DIRECTORY, LOCKFILE_NAME } from "@/domain/models/state.js";
 import { computeHash } from "@/core/hash.js";
 import { decodeUtf8, parseJsonText } from "@/core/text.js";
-import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
+import type { ProjectFiles } from "@/sdk/RegistryAdapter.js";
 
 const run = promisify(execFile);
 
@@ -91,9 +91,10 @@ async function openTree(cwd: string, revision: string, signal?: AbortSignal, pat
     if (!object) throw new Error("Missing file in the installation commit.");
     return git("cat-file", "blob", object);
   }
-  function overlay(live: AdapterContext["fs"]): AdapterContext["fs"] {
+  function overlay(live: ProjectFiles): ProjectFiles {
     return {
       ...live,
+      readConfig: read,
       existsSync: (file) => has(file) || live.existsSync(file),
       async readFile(file, encoding) {
         if (!has(file)) return live.readFile(file, encoding);

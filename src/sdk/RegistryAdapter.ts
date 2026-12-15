@@ -12,6 +12,12 @@ export interface AdapterContext {
   };
 }
 
+// Internal readers can confine inherited compiler settings to the current
+// project or its Git tree without changing the public adapter contract.
+export type ProjectFiles = AdapterContext["fs"] & {
+  readConfig?: (file: string) => Promise<string | Uint8Array>;
+};
+
 export interface RawRegistryData {
   items: unknown[];
   source: string;

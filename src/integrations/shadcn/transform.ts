@@ -146,9 +146,11 @@ export function transformFiles(
           [shadcnVariants]: { builtIn, legacy, directive, resolveAlias: layout.resolveAlias },
         };
       });
-      const sourceMeta = chosen.size
-        ? { ...item.sourceMeta, shadcnImports: Object.fromEntries(chosen) }
-        : item.sourceMeta;
+      const sourceMeta = {
+        ...item.sourceMeta,
+        ...(chosen.size && { shadcnImports: Object.fromEntries(chosen) }),
+        ...(layout.inheritedHash && { inheritedHash: layout.inheritedHash }),
+      };
       return { ...item, files, sourceMeta };
     }),
   );

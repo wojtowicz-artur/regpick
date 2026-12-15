@@ -18,7 +18,14 @@ export async function discoverUI(cwd: string) {
   const root = await realpath(cwd);
   const settings = await projectSettings({
     cwd: root,
-    fs: { existsSync, readFile: (file) => readFile(file) },
+    fs: {
+      existsSync,
+      readFile: (file) => readFile(file),
+      async readConfig(file) {
+        if ((await realpath(file)) !== file) throw new Error("Cannot read linked configuration.");
+        return readFile(file);
+      },
+    },
   });
   const directory = (await settings.layout()).directory("ui");
   const folder = path.resolve(root, directory);

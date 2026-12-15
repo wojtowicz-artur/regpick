@@ -52,6 +52,31 @@ Run `npx regpick track` in the project directory with no arguments. You can also
 
 Use the explicit commands below for scripts, CI and JSON output.
 
+### Resolve aliases in a workspace package
+
+In the development build, run Regpick in the package that owns `components.json`, the source files and the lockfile. The Git repository can start higher in the workspace. For example, in `packages/design`, use this `tsconfig.json`.
+
+```json frame=none
+{ "extends": "./tsconfig.base.json" }
+```
+
+In the same package, put the mappings in `tsconfig.base.json`.
+
+```json frame=none
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@studio/*": ["./src/*"] }
+  }
+}
+```
+
+With `aliases.ui` set to `@studio/components/ui` and `aliases.utils` set to `@studio/shared/cn`, the UI directory is `src/components/ui` and imports use `@studio/shared/cn`. Set `aliases.components` to `@studio/components` as well.
+
+Regpick follows a single relative `extends` chain within the package, up to 16 files including the starting config. A child’s `paths` replaces the inherited map. Relative paths use the effective `baseUrl` or the directory declaring the mappings. Each matched alias needs one destination. Use an exact destination for an exact alias and a wildcard mapping for a family of imports.
+
+For package presets, arrays of presets or a workspace config outside the package, declare the mappings locally. Regpick skips package resolution and rejects links to inherited files. Commit the local presets with the installation so `track --from` can read them from Git. If an inherited file changes after review, generate a fresh update plan.
+
 ## Verify the original
 
 Here `HEAD` is the installation commit. For an older installation use its commit ID in both commands. If your files still match the registry exactly, you can omit `--from`.

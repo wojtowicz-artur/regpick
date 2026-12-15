@@ -578,6 +578,8 @@ it("discovers only direct TypeScript candidates under the configured UI alias", 
     ...components,
     aliases: { ...components.aliases, ui: "~/design" },
   });
+  await write("tsconfig.base.json", await read("tsconfig.json"));
+  await write("tsconfig.json", { extends: "./tsconfig.base.json" });
   await mkdir(path.join(cwd, "src/design/nested"), { recursive: true });
   for (const name of [
     "button.tsx",

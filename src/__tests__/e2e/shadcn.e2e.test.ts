@@ -1,5 +1,5 @@
 import { execa } from "execa";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
@@ -290,6 +290,76 @@ it("rejects unknown, credentialed and indirect endpoints before a write", async 
   await expect(cli("add", "@acme/card", "--yes")).rejects.toThrow(/Direct or parameterized/);
   expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
 }, 12000);
+
+it("binds inherited compiler paths to the approved plan, including JSONC edits", async () => {
+  await mkdir(path.join(cwd, "config"));
+  await write("tsconfig.json", { extends: "./config/app" });
+  await write("config/app.json", { extends: "./base.json" });
+  const base = '// shared aliases\n{"compilerOptions":{"paths":{"~/*":["../src/*"],},},}';
+  await write("config/base.json", base);
+  await cli("add", "@acme/icon", "--yes");
+  const target = "src/design/icon.tsx";
+  const original = await read(target);
+  expect(original).toContain("~/shared/cn");
+  await write("r/icon.json", ui("icon", "export const Icon = 42"));
+  const plan = await result("update", "@acme/icon", "--diff");
+  expect(plan.planId).toMatch(/^[a-f0-9]{64}$/);
+  await write("config/base.json", base + "\n");
+  await expect(cli("update", "@acme/icon", "--expect-plan", plan.planId, "--yes")).rejects.toThrow(
+    /no longer matches/,
+  );
+  expect(await read(target)).toBe(original);
+  await write("config/base.json", base);
+  await cli("update", "@acme/icon", "--expect-plan", plan.planId, "--yes");
+  expect(await read(target)).toBe("export const Icon = 42");
+}, 12000);
+
+it("uses the nearest paths and resolves the inherited baseUrl from its declaring file", async () => {
+  await mkdir(path.join(cwd, "config"));
+  await write("config/base.json", {
+    compilerOptions: { baseUrl: "../lib", paths: { "~/*": ["wrong/*"] } },
+  });
+  await write("tsconfig.json", {
+    extends: "./config/base.json",
+    compilerOptions: { paths: { "~/*": ["custom/*"] } },
+  });
+  await cli("add", "@acme/icon", "--yes");
+  expect(await read("lib/custom/design/icon.tsx")).toContain("~/shared/cn");
+});
+
+it("stops on unsafe, cyclic or malformed inherited compiler settings before writing", async () => {
+  await write("tsconfig.json", { extends: "./base.json" });
+  await write("base.json", { extends: "./tsconfig.json" });
+  const install = () => cli("add", "@acme/icon", "--yes");
+  await expect(install()).rejects.toThrow(/Circular compiler/);
+  await write("base.json", { extends: "../outside.json" });
+  await expect(install()).rejects.toThrow(/inside the project/);
+  await write("base.json", "not-json");
+  await expect(install()).rejects.toThrow(/Invalid base.json/);
+  await write("base.json", { compilerOptions: { paths: { "~/*": ["src/*"] } } });
+  await symlink(path.join(cwd, "base.json"), path.join(cwd, "link.json"));
+  await write("tsconfig.json", { extends: "./link.json" });
+  await expect(install()).rejects.toThrow(/Cannot read inherited configuration/);
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  expect(await readdir(cwd)).not.toContain("src");
+}, 12000);
+
+it("keeps local app mappings available when the workspace preset is outside the project", async () => {
+  await write("tsconfig.json", { extends: "../../tsconfig.base.json" });
+  await write("tsconfig.app.json", {
+    compilerOptions: { paths: { "~/*": ["src/*"], "~/design": ["ui"] } },
+  });
+  await cli("add", "@acme/icon", "--yes");
+  expect(await read("ui/icon.tsx")).toContain("~/shared/cn");
+});
+
+it("never substitutes a character from an exact alias into a wildcard destination", async () => {
+  await write("tsconfig.json", {
+    compilerOptions: { paths: { "~/*": ["src/*"], "~/design": ["ui/*"] } },
+  });
+  await expect(cli("add", "@acme/icon", "--yes")).rejects.toThrow(/Unexpected wildcard/);
+  expect(await readdir(cwd)).not.toContain("ui");
+});
 
 it("rejects a name mismatch, an unbuilt item and ambiguous paths", async () => {
   await write("r/card.json", ui("other", ""));

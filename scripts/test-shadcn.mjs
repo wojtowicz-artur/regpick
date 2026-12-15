@@ -13,7 +13,7 @@ const reference = JSON.parse(await readFile(join(shadcn, "package.json"), "utf8"
 assert.equal(reference.name, "shadcn");
 const regpick = resolve(process.argv[3] ?? ".", "bin/regpick.js");
 const root = await mkdtemp(join(tmpdir(), "regpick-interoperability-"));
-const cwd = join(root, "consumer");
+const cwd = join(root, "packages", "design");
 const run = execa({
   cwd,
   env: {
@@ -160,9 +160,22 @@ try {
       hooks: "@/hooks",
     },
   };
-  await write("components.json", config);
-  await write("tsconfig.json", {
-    compilerOptions: { baseUrl: ".", paths: { "@/*": ["./src/*"] } },
+  // Run inside a package with its own local compiler preset and a Git root
+  // shared with the workspace. The built-in batches below use direct paths.
+  await writeFile(
+    join(root, "package.json"),
+    JSON.stringify({ private: true, workspaces: ["packages/*"] }),
+  );
+  const workspace = {
+    ...config,
+    aliases: Object.fromEntries(
+      Object.entries(config.aliases).map(([key, value]) => [key, value.replace("@/", "@studio/")]),
+    ),
+  };
+  await write("components.json", workspace);
+  await write("tsconfig.json", { extends: "./tsconfig.base.json" });
+  await write("tsconfig.base.json", {
+    compilerOptions: { baseUrl: ".", paths: { "@studio/*": ["./src/*"] } },
   });
   await write("package.json", {
     name: "fixture",
@@ -176,13 +189,13 @@ try {
   const { getRegistryItems } = await import(
     pathToFileURL(join(shadcn, reference.exports["./registry"].default)).href
   );
-  const [parsed] = await getRegistryItems([join(cwd, "r/button.json")], { config });
+  const [parsed] = await getRegistryItems([join(cwd, "r/button.json")], { config: workspace });
   assert.equal(parsed.files.length, 2);
   await run(process.execPath, [join(shadcn, reference.bin), "add", "./r/button.json", "--yes"]);
-  assert.equal(await read(button), original.replace("@/lib/utils", "@/shared/cn"));
+  assert.equal(await read(button), original.replace("@/lib/utils", "@studio/shared/cn"));
   // Point the same namespace at a local copy of the built registry.
-  await write("components.json", { ...config, registries: { "@brand": "r/{name}.json" } });
-  await git("init", "-q");
+  await write("components.json", { ...workspace, registries: { "@brand": "r/{name}.json" } });
+  await git("init", "-q", root);
   await git("add", "--", ".");
   await git("commit", "-qm", "Install via shadcn");
   const originalCommit = await git("rev-parse", "HEAD");
@@ -238,7 +251,7 @@ try {
   console.log(
     "Verified shadcn " +
       reference.version +
-      " install, declared cn, both RSC modes, reversed batches, Git adoption, portable review, stale plan rejection and merges after cloning.",
+      " install, declared cn, both RSC modes, reversed batches, inherited workspace aliases, Git adoption, portable review, stale plan rejection and merges after cloning.",
   );
 } finally {
   await rm(root, { force: true, recursive: true });

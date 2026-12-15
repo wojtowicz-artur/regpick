@@ -95,6 +95,7 @@ export const installationPlanId = (
         title: change.item.title,
         adapter: change.item.sourceMeta.type,
         origin: change.item.sourceMeta.originalSource,
+        inheritedHash: change.item.sourceMeta.inheritedHash,
         files: change.item.files.map(({ content, ...file }) => ({
           ...file,
           ...(content !== undefined && { hash: computeHash(content) }),
