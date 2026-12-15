@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.74.0](https://github.com/akariworks-dev/regpick/compare/v0.73.0...v0.74.0) (2026-12-15)
+
+### Features
+
+* **shadcn:** resolve inherited project aliases for Git tracking and reviewed updates ([1a3d495](https://github.com/akariworks-dev/regpick/commit/1a3d495ccbe12fb7f1b3efb03ddd3d80e111fbf0))
+
+### Documentation
+
+* update installation and changelog for Regpick 0.73.0 ([0f7157d](https://github.com/akariworks-dev/regpick/commit/0f7157d7005cae4d646c87e10b8ad83ad4270311))
+
 ## [0.73.0](https://github.com/akariworks-dev/regpick/compare/v0.72.0...v0.73.0) (2026-12-15)
 
 ### Features
