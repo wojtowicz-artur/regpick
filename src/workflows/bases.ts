@@ -1,7 +1,13 @@
 import { Effect } from "effect";
 import type { BaseReport, InspectionResult, RevisionState } from "@/domain/models/results.js";
-import { BASE_DIRECTORY, LOCKFILE_NAME, type ComponentLockItem } from "@/domain/models/state.js";
+import {
+  BASE_DIRECTORY,
+  LOCKFILE_NAME,
+  type RegpickLockfile,
+  type ComponentLockItem,
+} from "@/domain/models/state.js";
 import type { InstallationHistory } from "@/execution/history.js";
+import { portableBaseNames } from "@/execution/portableBases.js";
 import { readMergeBase } from "./merge.js";
 
 function compareHead(history: InstallationHistory | undefined, path: string, hash: string | null) {
@@ -90,5 +96,30 @@ export const summarizeBases = (
         portable === total &&
         committed === total &&
         lockfile === "matches",
+    };
+  });
+
+// HEAD presence says nothing about reachability from other branches. Keep
+// this advisory separate from verification and checkout readiness.
+export const unreferencedBases = (
+  cwd: string,
+  state: RegpickLockfile,
+  history?: InstallationHistory,
+) =>
+  Effect.gen(function* () {
+    const names = yield* portableBaseNames(cwd);
+    if (!names?.length) return;
+    const referenced = new Set<string>();
+    for (const component of Object.values(state.components)) {
+      if (!component.portableBases) continue;
+      for (const file of component.files) if (file.hash) referenced.add(file.hash);
+    }
+    const extra = names.filter((name) => !referenced.has(name));
+    if (!extra.length) return;
+    return {
+      total: extra.length,
+      ...(history && {
+        inHead: extra.filter((name) => history.has(BASE_DIRECTORY + "/" + name)).length,
+      }),
     };
   });

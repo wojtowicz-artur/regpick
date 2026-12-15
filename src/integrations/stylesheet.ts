@@ -43,21 +43,34 @@ export function stylesheet(path: string, input: string) {
     new ValidationError({
       message: `Cannot apply cssVars to ${where} in ${path}${line ? ":" + line : ""}. ${reason}`,
     });
+  const root = parse(text, { from: undefined });
   const ambiguous = (selector: Selector, matches: (AtRule | Rule)[]) => {
     const lines = matches
       .slice(0, 3)
       .map((rule) => rule.source?.start?.line)
       .join(", ");
+    if (matches.length)
+      return invalid(
+        selector,
+        `Found ${matches.length} matching blocks (lines ${lines}${matches.length > 3 ? ", …" : ""}). Keep one unambiguous target.`,
+      );
+    const hint =
+      selector === "@theme"
+        ? "Add one top-level @theme block, optionally with inline, static or both."
+        : `Add one ${selector} block at the top level or directly inside a top-level @layer base.`;
+    const imports = root.nodes.filter(
+      (node) => node.type === "atrule" && node.name.toLowerCase() === "import",
+    );
+    if (!imports.length) return invalid(selector, hint);
+    const locations = imports
+      .slice(0, 3)
+      .map((node) => node.source?.start?.line)
+      .join(", ");
     return invalid(
       selector,
-      matches.length
-        ? `Found ${matches.length} matching blocks (lines ${lines}${matches.length > 3 ? ", …" : ""}). Keep one unambiguous target.`
-        : selector === "@theme"
-          ? "Add one top-level @theme block, optionally with inline, static or both."
-          : `Add one ${selector} block at the top level or directly inside a top-level @layer base.`,
+      `No local block found. Regpick does not follow @import (${imports.length === 1 ? "line" : "lines"} ${locations}${imports.length > 3 ? ", …" : ""}). Check the configured stylesheet. ${hint}`,
     );
   };
-  const root = parse(text, { from: undefined });
   const edits: Edit[] = [];
   const blocks = new Map<Selector, ReturnType<typeof find>>();
   function themeBlock() {
@@ -103,6 +116,12 @@ export function stylesheet(path: string, input: string) {
       parent.parent === root &&
       parent.name === "layer" &&
       parent.params === "base";
+    if (rule.selectors.length > 1)
+      throw invalid(
+        selector,
+        `Grouped selectors share declarations. Use a standalone ${selector} block to avoid changing other selectors.`,
+        rule.source?.start?.line,
+      );
     if (rule.selector !== selector || (parent !== root && !base))
       throw invalid(
         selector,

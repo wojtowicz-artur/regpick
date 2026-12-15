@@ -139,3 +139,53 @@ it("keeps private configuration files out of portable storage", async () => {
   await expect(add("--portable")).rejects.toThrow(/sensitive portable base/);
   expect(await readdir(cwd)).toEqual(["registry.json"]);
 });
+
+it("reports extra portable files separately from checkout readiness without reading their content", async () => {
+  await git("init", "-q");
+  await write(".gitattributes", "* -text\n");
+  await add("--portable");
+  await write(basePath("old"), "old");
+  await git("add", ".");
+  await git("commit", "-qm", "Share bases");
+  await write(basePath("other"), "private-value");
+  await write(path.join(BASE_DIRECTORY, "notes.txt"), "ignore");
+  await mkdir(path.join(cwd, basePath("directory")));
+  const before = (await git("status", "--porcelain")).stdout;
+  const report = await json("doctor", "--bases");
+  expect(report.mergeBases).toMatchObject({
+    ready: true,
+    total: 1,
+  });
+  expect(report.mergeBases).not.toHaveProperty("unreferenced");
+  const output = (await cli("doctor", "--bases")).stdout;
+  expect(output).not.toContain("private-value");
+  expect(output).toContain("outside the current lockfile: 2. Present in Git HEAD: 1");
+  expect(await json("doctor")).not.toHaveProperty("mergeBases");
+  expect((await git("status", "--porcelain")).stdout).toBe(before);
+  expect(await read(basePath("other"))).toBe("private-value");
+});
+
+it("distinguishes unavailable history and skips the inventory during recovery", async () => {
+  await add("--portable");
+  await write(basePath("other"), "other");
+  expect((await cli("doctor", "--bases")).stdout).toContain(
+    "outside the current lockfile: 1. Present in Git HEAD: unknown",
+  );
+  await write(".regpick-journal.json", "pending");
+  const pending = await execa(process.execPath, [bin, "doctor", "--bases"], {
+    cwd,
+    reject: false,
+  });
+  expect(pending.exitCode).toBe(1);
+  expect(pending.stdout).not.toContain("outside the current lockfile");
+  expect(await read(".regpick-journal.json")).toBe("pending");
+});
+
+it("does not inventory a redirected portable directory", async () => {
+  const other = path.join(root, "other");
+  await mkdir(other);
+  await writeFile(path.join(other, computeHash("external")), "external");
+  await mkdir(path.join(cwd, ".regpick"));
+  await symlink(other, path.join(cwd, BASE_DIRECTORY), "junction");
+  expect((await cli("doctor", "--bases")).stdout).not.toContain("outside the current lockfile");
+});

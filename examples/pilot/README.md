@@ -64,3 +64,17 @@ W podsumowaniu pola `writeChecks` i `operationChecks` pokazują, w ilu próbach 
 - `target_met` i `target_missed` dotyczą kompletu pomiarów bez blokad.
 
 Sprawdzenie obliczeń na danych syntetycznych wykonasz przez `node examples/pilot/check.mjs`. Do oceny ryzyka przed wydaniem służy osobny [raport CI](../ci/README.md).
+
+## Pilotaż aktualizacji istniejącego przycisku shadcn
+
+W katalogu Regpick po `npm run build` uruchom skrypt z katalogiem zaufanej aplikacji i ścieżką do przycisku względem tego katalogu.
+
+```bash
+node examples/pilot/checkout.mjs ../app src/components/ui/button.tsx
+```
+
+Trzeci argument pozwala wskazać inny plik CLI, np. `/tmp/consumer/node_modules/regpick/bin/regpick.js`. Skrypt zakłada, że `button.tsx` zawiera `data-slot="button"`, a alias UI z `components.json` prowadzi do katalogu przycisku. Ścieżki podawaj z ukośnikami `/`.
+
+Skrypt pobiera z lokalnego commitu HEAD konfigurację shadcn, pliki tsconfig z katalogu aplikacji i moduły TypeScript z katalogu przycisku. Pomija niezapisane zmiany. Tworzy tymczasowe repozytorium i lokalny rejestr. Sprawdza odrzucenie niezgodnego oryginału, przejęcie komponentu z Git, identyczność planu w świeżym klonie, odrzucenie nieaktualnego zatwierdzenia, scalenie, konflikt i usunięcie z zachowaniem zmian. Kody 1 i 2 w logu są oczekiwane dla części prób. Sukces całego przebiegu potwierdza wiersz `PASS` i kod 0.
+
+Skrypt usuwa tymczasowe kopie po zakończeniu. Zależności aplikacji, importy spoza skopiowanych modułów, CSS, testy i build sprawdź osobno w pełnym klonie. [Wyniki pilotażu 0.70.0](compatibility-0.70.md) opisują zakres pierwszej próby.

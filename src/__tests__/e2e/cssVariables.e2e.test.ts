@@ -672,6 +672,9 @@ it.each([
     "Duplicate custom property on lines 2 and 3",
   ],
   ["body {}", "Add one :root block"],
+  [':root, [data-theme="private-value"] {}', "globals.css:1. Grouped selectors"],
+  ["@media screen { :root {} }", "Use a standalone selector"],
+  ['@import "private-value";\n@import "tokens.css";', "does not follow @import (lines 1, 2)"],
 ])("explains an unsafe or missing target without leaking values from %s", async (css, message) => {
   const local = css + "\n.dark {}";
   await write(sheet, local);
@@ -780,4 +783,26 @@ it.each([
   await write("r/button.json", { ...item("button"), cssVars: { theme: { "ease-test": value } } });
   expect(await plan("add", "button")).toMatchObject({ status: "error" });
   expect(await read(sheet)).toBe(original + "@theme {}");
+});
+
+it("leaves imported themes untouched and only edits an explicit local target", async () => {
+  const tokens = ':root, [data-theme="private-value"] { --radius: 2px; }';
+  const imports = '@import "./tokens.css";\n';
+  await write("tokens.css", tokens);
+  await write(sheet, imports);
+  const failed = await run("add", "@acme/button", "--yes", "--offline");
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toContain("does not follow @import (line 1)");
+  expect(failed.stderr).not.toContain("tokens.css");
+  expect(await read(sheet)).toBe(imports);
+  expect(await read("tokens.css")).toBe(tokens);
+  expect(await readdir(cwd)).not.toContain("src");
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+  const local = imports + ":root {}\n.dark {}";
+  await write(sheet, local);
+  await commit("add", "button");
+  expect(await read(sheet)).toContain("--radius: 8px");
+  await commit("remove", "button");
+  expect(await read(sheet)).toBe(local);
+  expect(await read("tokens.css")).toBe(tokens);
 });

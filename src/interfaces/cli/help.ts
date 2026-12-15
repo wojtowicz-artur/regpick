@@ -174,7 +174,7 @@ const options: Record<OptionName, string> = {
   tsconfig:
     "--tsconfig=<path>      Select a project config for --typecheck (default tsconfig.json)",
   bases:
-    "--bases                Inspect stored originals per file. Doctor also compares Git HEAD. Preview only.",
+    "--bases                Inspect stored originals per file. Doctor also compares Git HEAD and reports extra portable bases. Preview only.",
   check: "--check                Preview updates and exit nonzero for pending changes",
   json: "--json                 Return JSON. Write commands require a preview.",
   yes: "--yes                  Skip prompts without authorizing conflicting writes",

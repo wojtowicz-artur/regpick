@@ -7,7 +7,7 @@ import { planPackageResources } from "@/engine/resourcePlan.js";
 import type { InspectionResult } from "@/domain/models/results.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { baseHistory } from "@/execution/history.js";
-import { inspectBases, summarizeBases } from "./bases.js";
+import { inspectBases, summarizeBases, unreferencedBases } from "./bases.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { readDeclaredPackages } from "./dependencies.js";
@@ -112,11 +112,18 @@ export const inspectProject = (
       for (const spec of [...packages.dependencies, ...packages.devDependencies])
         issues.push({ code: "missing_package", spec });
     }
-    return {
+    const report: InspectionResult = {
       ...result,
       ...(issues.length && { status: "issues_found" as const }),
       ...(revision && {
         mergeBases: yield* summarizeBases(result.components, revision.history, hash),
       }),
     };
+    // Only the human CLI runs this optional inventory. Keep the public
+    // inspection result and the work done by JSON and SDK clients unchanged.
+    const inventory =
+      revision && !issues.some((issue) => issue.code === "pending_operation")
+        ? unreferencedBases(cwd, state, revision.history)
+        : Effect.succeed(undefined);
+    return { result: report, inventory };
   });

@@ -90,6 +90,8 @@ npx regpick track @demo/regpick-button --bases --offline
 
 For team use, check that `status` is `ok` and `mergeBases.ready` is true. The report counts tracked files. A ready report requires at least one file and no skipped paths. Each portable original must verify locally and match the same Git commit as the lockfile. Regpick reads the local `HEAD`. It does not check remote branches. After pushing, repeat this check in the receiving checkout.
 
+In the 0.71 development build, the text output of `doctor --bases` also counts regular files in `.regpick/bases` with SHA-256 names outside the current set of portable references. It shows how many of those paths exist in Git HEAD when available. Other revisions may still need them. Regpick leaves these files untouched and skips the count when a write or recovery is pending or the directory cannot be inspected safely. The count does not affect readiness, JSON output or the exit code.
+
 | Finding | What to do |
 | --- | --- |
 | A private base is verified | It is usable on this machine. Review `update --portable --diff` and check whether you can share the original. |

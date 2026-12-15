@@ -122,7 +122,7 @@ function readOnly(
   switch (intent.command) {
     case "status":
     case "doctor":
-      return inspectForProject(intent, signal);
+      return inspectForProject(intent, signal).pipe(Effect.map(({ result }) => result));
     case "validate":
       return validateForProject(intent, signal);
     case "list":

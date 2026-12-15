@@ -372,6 +372,8 @@ Regpick 0.51.0 and later also recognize a standalone `:root` or `.dark` directly
 
 Each requested selector must have a single target across the entire stylesheet. A second target in another layer, a selector list, a conditional wrapper or a nested layer stops the plan. Regpick leaves unrelated rules and comments in place.
 
+Regpick checks the configured stylesheet without following `@import`. If the file only imports your tokens, review which stylesheet should own the declarations before changing the configuration. A list such as `:root, [data-theme="brand"]` would apply a change to both selectors. Use a standalone target only if that matches your intended scope. The 0.71 development build reports import line numbers for a missing block and flags grouped selectors without printing their contents.
+
 If a local declaration blocks a change, check the file, line, column and requesting components in the error. A deleted declaration has no source coordinates. Run `regpick doctor` to see which tracked declarations differ, then compare the affected lines with the lockfile. Only reconcile a local override once you have reviewed its purpose. The CLI keeps `--overwrite` scoped to file conflicts.
 
 In Regpick 0.51.0 and later, `update --merge --diff` also summarizes file conflicts and groups the next steps by cause. For missing originals, start with `regpick doctor --bases`. Use `--check` to fail CI on pending updates. JSON consumers can continue to read `files.details[].mergeIssue`.

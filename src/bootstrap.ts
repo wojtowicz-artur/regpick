@@ -22,6 +22,7 @@ import { withProjectLock } from "@/execution/projectLock.js";
 import {
   presentCommand,
   showNoChanges,
+  showExtraBases,
   showRemovalPlan,
   showTrackingPlan,
 } from "@/interfaces/cli/output.js";
@@ -104,6 +105,10 @@ export function commandProgram(
     case "status":
     case "doctor":
       return inspectForProject(intent, signal).pipe(
+        Effect.tap(({ inventory }) =>
+          intent.flags.json ? Effect.void : Effect.flatMap(inventory, showExtraBases),
+        ),
+        Effect.map(({ result }) => result),
         Effect.provideService(LockfilePort, LockfileService),
       );
     case "create":

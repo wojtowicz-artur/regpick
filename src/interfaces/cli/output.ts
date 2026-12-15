@@ -99,6 +99,15 @@ const showBases = (report: BaseReport) =>
     }
   });
 
+export const showExtraBases = (extra: { total: number; inHead?: number } | undefined) =>
+  Effect.gen(function* () {
+    if (!extra) return;
+    const prompt = yield* PromptPort;
+    yield* prompt.info(
+      `Portable base files outside the current lockfile: ${extra.total}. Present in Git HEAD: ${extra.inHead ?? "unknown"}. Other revisions may need them. Review .regpick/bases before committing.`,
+    );
+  });
+
 const showInspection = (result: InspectionResult) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
