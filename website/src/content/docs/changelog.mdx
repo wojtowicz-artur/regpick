@@ -1,13 +1,21 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.77.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.78.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
+## Regpick 0.78.0
+
+[Install 0.78.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.78.0) · [Compare with 0.77.0](https://github.com/akariworks-dev/regpick/compare/v0.77.0...v0.78.0)
+
+- [Rehearse a team rollout](/production/) with a disposable project. Check the transition from lockfile v3 to v5 and back as two components claim and release a shared value.
+- The [CI example](/production/#check-the-candidate-in-github-actions) explains why an application that is current upstream can still be blocked. The guide tests cover missing reports, invalid rosters and portable originals in Git.
+- This release updates documentation and its executable examples. The CLI and SDK retain the behavior of 0.77.0.
+
 ## Regpick 0.77.0
 
-[Install 0.77.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.77.0) · [Compare with 0.76.0](https://github.com/akariworks-dev/regpick/compare/v0.76.0...v0.77.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.77.0) · [Compare with 0.76.0](https://github.com/akariworks-dev/regpick/compare/v0.76.0...v0.77.0)
 
 - Regpick reuses path calculations while planning one operation. Subsequent operations resolve symbolic links again.
 - [Compare large projects](/architecture/#measuring-larger-registries) with up to 10,000 synthetic components, including TypeScript checks, transforms and peak memory. Run `npm run benchmark:workspace` in a built checkout for a local measurement.

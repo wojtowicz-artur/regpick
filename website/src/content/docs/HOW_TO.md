@@ -3,7 +3,7 @@ title: How-to guides
 description: Review an update, choose CI checks, recover an interrupted write and try a local merge.
 ---
 
-:::caution[Use Regpick 0.77.0]
+:::caution[Use Regpick 0.78.0]
 [Install it in the project](/getting-started/) before running previews. Version 0.22.0 can ignore `--dry-run` and `--diff` and write files.
 :::
 

@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.77.0](/changelog/) adds [large project benchmarks](/architecture/#measuring-larger-registries). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.78.0](/changelog/) includes a [production rollout guide](/production/) and checks for lockfile migrations and application readiness. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Validate guided updates
 
