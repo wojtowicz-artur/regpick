@@ -6,6 +6,11 @@ Run these commands from the repository root unless a step specifies another dire
 
 See the [architecture guide](src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.
 
+Read the [0.79 foundations audit](FOUNDATIONS.md) for the module decisions,
+lockfile experiments and extension boundaries. Run
+`npm run --silent audit:foundations` to print the current source inventory as
+JSON. The command operates offline and needs no previous build.
+
 Use Node.js 24 and npm. Checks on pull requests and pushes to `main` also exercise the CLI on Node.js 22.
 
 ```bash

@@ -22,6 +22,36 @@ A configured source provides inline data. Regpick parses the manifest, looks up 
 
 The [plugin contract reference](/configuration_reference/#plugin-contract-reference) describes the inputs and results. The [upgrade tests](/roadmap/#plugin-compatibility-before-10) exercise previously compiled modules. The host can reject invalid output before applying project changes. JavaScript already executed by the plugin has the permissions of the Node.js process.
 
+## Foundations review before 1.0
+
+Regpick 0.78.0 is the reference for this review. Its published [lockfile
+rules](/roadmap/#review-the-lockfile-diff) still apply. The following
+experiments used disposable copies. They made no changes to published formats.
+
+A writer that always chose v5 passed all 1,113 tests after the expected output
+version changed in four test files. Rejecting older formats on input had a
+different effect. Even the first installation used a v2 placeholder for an
+absent lockfile. A strict reader refused to read its own journal. After
+correcting the placeholder and the journal check, 64 tests still failed,
+including interrupted writes and concurrent edits. Those cases must continue
+to protect the same behavior if their fixtures change.
+
+The proposed first step is to model an absent lockfile explicitly and separate
+journal recovery from normal project import. An unsupported document must stop
+a write and leave the project recoverable. A new format would need to define
+stronger guarantees about identity and ownership than the current v5 reader.
+
+The extension audit found three versioned plugin kinds and four unversioned
+configuration hooks. Source and file transforms use protocol 1. Resources use
+protocol 2. These numbers identify different contracts. Removing all protocol
+1 extensions would also remove the current source and transform helpers.
+
+Run `npm run --silent audit:foundations` after installing the repository
+dependencies to inspect direct imports, module sizes and version references.
+The source graph includes 201 TypeScript files outside tests and 989 distinct
+file-to-file edges. Three files are used only by schema generation and tests.
+The audit found no file cycles.
+
 ## Architecture and API audit for 0.75.0
 
 Regpick 0.75.0 contains 202 production TypeScript files across

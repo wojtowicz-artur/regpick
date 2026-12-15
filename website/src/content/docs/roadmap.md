@@ -5,6 +5,20 @@ description: How Regpick will evaluate API stability, migration safety and docum
 
 [Regpick 0.78.0](/changelog/) includes a [production rollout guide](/production/) and checks for lockfile migrations and application readiness. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
+## Review foundations before freezing contracts
+
+Use 0.78.0 as a reference for [compatibility experiments](/architecture/#foundations-review-before-10).
+No pre-1.0 release sets a permanent compatibility floor. Decide separately
+which saved records, callback protocols and reports to carry forward. Document
+any cutoff before release. Older reports can be regenerated. A project with
+unrecognized state or an unfinished journal must remain intact.
+
+Before adopting a new writer, verify the first installation, recovery after
+each commit step, shared ownership and local edits on all supported platforms.
+Keep the old readers until rejection or import can be tested independently
+from rollback. Review the API and command surface after those boundaries are
+settled.
+
 ## Validate guided updates
 
 Exercise [shared value review](/commands_stories/#review-shared-values) in projects with several owners. Verify that local overrides survive removal, that skipping a dependency excludes its consumers and that changing a document during review prevents stale writes. Package conflicts still require compatible requirements.
@@ -51,7 +65,7 @@ A second check must find no pending changes. Removal must leave the local field
 intact. These fixtures cover selected releases and inputs. Test third-party
 plugins against their own dependency versions as well.
 
-**Proposed change policy for 0.x.** Prefer additive changes. For an incompatible
+**Proposed change policy for 0.x.** Allow deliberate breaking changes during the foundations review. For an incompatible
 callback protocol, introduce a new `apiVersion` and provide an example migration.
 For planned removals, document the replacement in the changelog and mark the
 old TypeScript declaration with `@deprecated` before removal. Keep a test for
