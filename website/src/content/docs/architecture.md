@@ -648,6 +648,12 @@ Small differences can reflect run-to-run variation. These files are short
 and share a single original. Measure your own application before estimating
 CI capacity.
 
+A separate [Linux CI run](https://github.com/akariworks-dev/regpick/actions/runs/49550637038)
+used pnpm and five runs per CLI. For 10,000 components, the typechecked merge
+with ten transforms took 4,455 → 4,338 ms and peak RSS was 457 → 432 MiB.
+At 1,000 components, `update --check` took 298 → 315 ms and peak RSS rose
+from 112 to 126 MiB. All three sizes stayed within the initial limits.
+
 With 1,000 split files and 2 ms simulated response latency, the initial
 cache fill took 3,340 ms in one run with 1,001 requests. Subsequent validation
 took 285 ms with warm cache and 283 ms offline, both with zero requests.
