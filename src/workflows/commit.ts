@@ -70,6 +70,7 @@ const commitProjectChange = ({
         installDependencies: Boolean(installDependencies),
         lockfileBackup: previous,
         lockfileWasAbsent: before.hash === null,
+        lockfileBeforeHash: before.hash ?? undefined,
         lockfileAfterHash: computeHash(serializeState(next)),
         lockfilePath: path.join(cwd, LOCKFILE_NAME),
       },

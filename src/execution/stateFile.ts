@@ -40,7 +40,10 @@ export function writeState(
       // a symlink at the final state filename.
       const directory = await realpath(path.dirname(file));
       const target = path.join(directory, path.basename(file));
-      await writeAtomic(target, serializeState(value), { expectedHash, journalId });
+      await writeAtomic(target, value instanceof Uint8Array ? value : serializeState(value), {
+        expectedHash,
+        journalId,
+      });
     },
     catch: (cause) => new FileSystemError({ message: `Failed to write ${file}`, cause }),
   });

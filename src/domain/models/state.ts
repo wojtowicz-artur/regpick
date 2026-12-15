@@ -124,6 +124,7 @@ export const JournalSchema = stateRecord({
   plannedHashes: S.optional(S.Record(S.String, sha256)),
   lockfileBackup: S.optional(LockfileSchema),
   lockfileWasAbsent: S.optional(S.Boolean),
+  lockfileBeforeHash: S.optional(sha256),
   lockfileAfterHash: S.optional(sha256),
   lockfilePath: S.NonEmptyString,
   hasExternalFiles: S.optional(S.Boolean),
@@ -133,6 +134,12 @@ export const JournalSchema = stateRecord({
     ({ plannedFiles, plannedHashes }) =>
       !plannedHashes || plannedFiles.every((file) => Object.hasOwn(plannedHashes, file)),
     { message: "Expected a hash for every planned file" },
+  ),
+  S.makeFilter(
+    (entry) =>
+      !entry.lockfileBeforeHash ||
+      (entry.lockfileWasAbsent === false && !!entry.lockfileBackup && !!entry.lockfileAfterHash),
+    { message: "Invalid lockfile backup metadata" },
   ),
   S.makeFilter(
     (entry) =>

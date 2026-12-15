@@ -472,18 +472,26 @@ At the next ordinary CLI write command, `src/workflows/recover.ts` checks
 | Committed lockfile     | Preserve the files and lock records. Warn if dependency installation may be incomplete. |
 | Installed dependencies | Clear the remaining journal.                                                            |
 
-A failed rollback leaves the journal in place and stops the command. Private
-backups of overwritten project files live in the system temporary directory
-until the journal is cleared. Recovery checks both the saved bytes and the
-current file before restoring. New journals also record the expected lockfile
-hash. If the lockfile matches neither the previous state nor the planned
-replacement, full rollback stops before touching any files. If the original
-lockfile is still in place, recovery skips the rewrite. A new journal records
-whether the project started without a lockfile. In that case rollback removes
-the first lockfile only if its bytes still match the interrupted write.
-With older journals, recovery refuses to delete files without checksums or
-overwrite a different lockfile it cannot verify. Missing backups,
-new edits, external files and package manager operations require manual review.
+A failed rollback leaves the journal in place and stops the command. Regpick
+keeps private copies of overwritten project files and the original lockfile
+in the system temporary directory until cleanup. Retry from the same project
+with the same temporary directory.
+
+New journals record the hashes of both the original and the planned lockfile.
+Before a full rollback, Regpick checks the current lockfile against both hashes.
+If the original is already in place, recovery skips the rewrite. If the planned
+replacement is in place, Regpick verifies the backup checksum and compares its
+decoded contents with the journal before touching project files. It restores
+the original bytes, preserving key order, whitespace and the lockfile version.
+A missing or corrupt copy stops recovery when that copy is needed. A third
+version, even a formatting-only edit, also stops recovery. Back up your work
+and review the journal before retrying.
+
+If the project started without a lockfile, rollback removes the first lockfile
+only if its bytes still match the interrupted write. Older journals may contain
+only a parsed lockfile, so recovery can change its formatting. Regpick refuses
+to delete files without checksums or overwrite a different lockfile it cannot
+verify. External files and package manager operations require manual review.
 
 Removal records the original file hash and permissions, with `after: null`
 for a planned deletion. Recovery restores a missing file by creating a hard

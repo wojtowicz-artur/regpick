@@ -6,7 +6,7 @@ import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, JournalSchema } from "@/domain/models/state.js";
 import { readState, writeState } from "../stateFile.js";
 import { discardLinkedTemp } from "../fs/files.js";
-import { saveBackups, discardBackups, restoreBackups } from "./backups.js";
+import { readLockfileBackup, saveBackups, discardBackups, restoreBackups } from "./backups.js";
 import { JournalPort } from "./port.js";
 
 const journalPath = (cwd: string) => path.join(cwd, JOURNAL_NAME);
@@ -25,6 +25,15 @@ export const JournalService = JournalPort.of({
         }),
       ),
     ),
+  readLockfileBackup: (entry, cwd) =>
+    Effect.tryPromise({
+      try: () => readLockfileBackup(cwd, entry),
+      catch: (cause) =>
+        new FileSystemError({
+          message: `Cannot verify lockfile backup: ${String(cause)}. Check the journal before retrying.`,
+          cause,
+        }),
+    }),
   restore: (entry, cwd) =>
     Effect.tryPromise({
       try: () => restoreBackups(cwd, entry),

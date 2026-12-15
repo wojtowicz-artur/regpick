@@ -23,9 +23,12 @@ export const recoverPending = (cwd: string) =>
     let restoreLockfile: Effect.Effect<void, FileSystemError> = Effect.void;
     if (action === "rollback_full" && entry.lockfileBackup) {
       const current = yield* lockfile.read(cwd);
-      const unchanged =
-        (current.hash !== null || !!entry.lockfileAfterHash) &&
-        isDeepStrictEqual(current.value, entry.lockfileBackup);
+      const unchanged = entry.lockfileBeforeHash
+        ? current.hash === entry.lockfileBeforeHash
+        : entry.lockfileWasAbsent
+          ? current.hash === null
+          : (current.hash !== null || !!entry.lockfileAfterHash) &&
+            isDeepStrictEqual(current.value, entry.lockfileBackup);
       // Older journals have no hash for the proposed state. They can
       // restore an absent lockfile but cannot verify a different one.
       if (!unchanged && current.hash !== (entry.lockfileAfterHash ?? null))
@@ -39,7 +42,13 @@ export const recoverPending = (cwd: string) =>
         restoreLockfile =
           entry.lockfileWasAbsent && entry.lockfileAfterHash
             ? lockfile.removeCreated(cwd, entry.lockfileAfterHash, entry.id)
-            : lockfile.write(cwd, entry.lockfileBackup, current.hash);
+            : lockfile.write(
+                cwd,
+                entry.lockfileBeforeHash
+                  ? yield* journal.readLockfileBackup(entry, cwd)
+                  : entry.lockfileBackup,
+                current.hash,
+              );
     }
     yield* executeRecovery(entry, {
       restoreFiles: () => journal.restore(entry, cwd),

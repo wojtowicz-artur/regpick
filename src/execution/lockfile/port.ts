@@ -10,7 +10,7 @@ export class LockfilePort extends Context.Service<
     ): Effect.Effect<{ value: RegpickLockfile; hash: string | null }, FileSystemError>;
     write(
       cwd: string,
-      lockfile: RegpickLockfile,
+      lockfile: RegpickLockfile | Uint8Array,
       expectedHash: string | null,
       journalId?: string,
     ): Effect.Effect<void, FileSystemError>;

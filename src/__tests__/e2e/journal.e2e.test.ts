@@ -83,7 +83,13 @@ describe("CLI recovery", () => {
         lockfileVersion: 2,
         components: { existing: { installedAt: "before", files: [] } },
       };
-      await write(LOCKFILE_NAME, JSON.stringify(previous));
+      const original =
+        JSON.stringify(
+          { components: previous.components, lockfileVersion: 1 },
+          null,
+          "\t",
+        ).replaceAll("\n", "\r\n") + "\r\n";
+      await write(LOCKFILE_NAME, original);
       await write(
         "registry.json",
         JSON.stringify({
@@ -140,7 +146,7 @@ describe("CLI recovery", () => {
         expect(await read("button.ts")).toBe("generated");
         expect(await read("new.ts")).toBe("generated");
       } else {
-        expect(state).toEqual(previous);
+        expect(await read(LOCKFILE_NAME)).toBe(original);
         expect(await read("button.ts")).toBe("original");
         await missing("new.ts");
       }
@@ -307,6 +313,98 @@ describe("CLI recovery", () => {
       await missing("src/formatDate.ts");
       await missing(JOURNAL_NAME);
     },
+  );
+
+  it.each([
+    "interrupted rollback",
+    "corrupt backup",
+    "missing backup",
+    "late edit",
+    "write denied",
+  ])(
+    "can safely retry lockfile recovery after %s",
+    async (failure) => {
+      const original = '{"components":{}, "lockfileVersion":1}\r\n';
+      await write(LOCKFILE_NAME, original);
+      await write("interrupt.mjs", interruptAfter(LOCKFILE_NAME));
+      const invoke = (...args: string[]) =>
+        execa(process.execPath, [...args], {
+          cwd,
+          reject: false,
+          env: { TMPDIR: root, TEMP: root, TMP: root },
+        });
+      const install = await invoke(
+        "--import",
+        "./interrupt.mjs",
+        cli,
+        "add",
+        registry,
+        "format-date",
+        "--yes",
+      );
+      expect(install.exitCode, install.stderr).toBe(86);
+      const pending = await read(JOURNAL_NAME);
+      const planned = await read(LOCKFILE_NAME);
+      const generated = await read("src/formatDate.ts");
+      const backups = async () => (await readdir(root)).filter((name) => name.endsWith(".bak"));
+      const names = await backups();
+      expect(names).toHaveLength(1);
+      const backup = path.join(root, names[0]);
+      expect(await readFile(backup, "utf8")).toBe(original);
+      const retry = [cli, "init", "--yes"];
+      if (failure === "interrupted rollback") {
+        const second = await invoke("--import", "./interrupt.mjs", ...retry);
+        expect(second.exitCode, second.stderr).toBe(86);
+        expect(await read(LOCKFILE_NAME)).toBe(original);
+        // Cleanup may also have removed the backup before the journal.
+        await rm(backup);
+      } else if (failure === "write denied") {
+        await write(
+          "deny.mjs",
+          `
+          import fs from "node:fs/promises";
+          import path from "node:path";
+          import { syncBuiltinESMExports } from "node:module";
+          const rename = fs.rename;
+          fs.rename = async (from, to) => {
+            if (path.basename(to) === "${LOCKFILE_NAME}")
+              throw Object.assign(new Error("Permission denied"), { code: "EACCES" });
+            return rename(from, to);
+          };
+          syncBuiltinESMExports();
+        `,
+        );
+        const denied = await invoke("--import", "./deny.mjs", ...retry);
+        expect(denied.exitCode).toBe(1);
+        expect(denied.stderr).toContain("Recovery failed");
+        expect(await read(LOCKFILE_NAME)).toBe(planned);
+        expect(await temps()).toEqual([]);
+      } else {
+        const edited = original.trim();
+        if (failure === "late edit") await write(LOCKFILE_NAME, edited);
+        if (failure === "corrupt backup") await writeFile(backup, edited);
+        if (failure === "missing backup") await rm(backup);
+        const failed = await invoke(...retry);
+        expect(failed.exitCode).toBe(1);
+        expect(failed.stderr).toContain(
+          failure === "late edit" ? "lockfile changed" : "Cannot verify lockfile backup",
+        );
+        expect(await read("src/formatDate.ts")).toBe(generated);
+        expect(await read(LOCKFILE_NAME)).toBe(failure === "late edit" ? edited : planned);
+        if (failure === "late edit") await write(LOCKFILE_NAME, planned);
+        else await writeFile(backup, original);
+      }
+      expect(await read(JOURNAL_NAME)).toBe(pending);
+      const recovered = await invoke(...retry);
+      expect(recovered.exitCode, recovered.stderr).toBe(0);
+      expect(await read(LOCKFILE_NAME)).toBe(original);
+      await missing("src/formatDate.ts");
+      await missing(JOURNAL_NAME);
+      await missing(PROJECT_LOCK);
+      expect(await temps()).toEqual([]);
+      expect(await backups()).toEqual([]);
+    },
+    15000,
   );
 
   it("leaves files alone when the recovery path points at Git or a redirected directory", async () => {

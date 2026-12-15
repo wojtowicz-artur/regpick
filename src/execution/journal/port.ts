@@ -6,6 +6,10 @@ export class JournalPort extends Context.Service<
   JournalPort,
   {
     write(entry: JournalEntry, cwd: string): Effect.Effect<void, FileSystemError>;
+    readLockfileBackup(
+      entry: JournalEntry,
+      cwd: string,
+    ): Effect.Effect<Uint8Array, FileSystemError>;
     restore(entry: JournalEntry, cwd: string): Effect.Effect<void, FileSystemError>;
     updateStep(
       journalId: string,

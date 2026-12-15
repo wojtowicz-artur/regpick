@@ -194,6 +194,7 @@ describe("installation steps", () => {
               Effect.andThen(scenario === "journal failure" ? fail : Effect.void),
             );
           },
+          readLockfileBackup: () => Effect.die("Unexpected recovery"),
           restore: () => Effect.void,
           updateStep: (_, step) => record(step),
           clear: () => record("clear"),
