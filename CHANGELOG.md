@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.71.0](https://github.com/akariworks-dev/regpick/compare/v0.70.0...v0.71.0) (2026-12-15)
+
+### Features
+
+* **cli:** diagnose CSS targets and extra portable bases after application pilots ([47b6069](https://github.com/akariworks-dev/regpick/commit/47b606903dec466ffcaa09ac2903619d575384b8))
+
+### Documentation
+
+* describe review diagnostics and project aliases in Regpick 0.70.0 ([ff9656c](https://github.com/akariworks-dev/regpick/commit/ff9656c1e01988147241c9635afaf7e06341b1a4))
+
 ## [0.70.0](https://github.com/akariworks-dev/regpick/compare/v0.69.0...v0.70.0) (2026-12-15)
 
 ### Features
