@@ -16,6 +16,35 @@ describe("installation state files", () => {
     return () => rm(cwd, { force: true, recursive: true });
   });
 
+  it.each([
+    '{"lockfileVersion":5,"components":{},"components":{}}',
+    String.raw`{"lockfileVersion":5,"components":{"card":{},"c\u0061rd":{}}}`,
+    '{"lockfileVersion":5,"components":{},"extra":[{"hash":"one","hash":"two"}]}',
+  ])("rejects repeated properties before schema decoding in %s", async (raw) => {
+    for (const name of [LOCKFILE_NAME, JOURNAL_NAME]) {
+      const file = path.join(cwd, name);
+      await writeFile(file, raw);
+      const result =
+        name === LOCKFILE_NAME
+          ? Effect.runPromise(LockfileService.read(cwd))
+          : Effect.runPromise(JournalService.read(cwd));
+      await expect(result).rejects.toThrow(/Duplicate JSON property/);
+      expect(await readFile(file, "utf8")).toBe(raw);
+    }
+  });
+
+  it("rejects invalid UTF-8 even in optional metadata", async () => {
+    const file = path.join(cwd, LOCKFILE_NAME);
+    const bytes = Buffer.concat([
+      Buffer.from('{"lockfileVersion":5,"components":{},"note":"'),
+      Buffer.from([255]),
+      Buffer.from('"}'),
+    ]);
+    await writeFile(file, bytes);
+    await expect(Effect.runPromise(LockfileService.read(cwd))).rejects.toThrow(/Cannot read/);
+    expect(await readFile(file)).toEqual(bytes);
+  });
+
   it("rejects malformed state before publishing any lockfile", async () => {
     const invalid = { components: { broken: { installedAt: "now", files: [{ path: "" }] } } };
     await expect(Effect.runPromise(LockfileService.write(cwd, invalid, null))).rejects.toThrow(

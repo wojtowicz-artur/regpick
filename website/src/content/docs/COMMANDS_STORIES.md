@@ -305,14 +305,15 @@ Names, `--registry` and `--exclude` skip the picker. Use a registry alias, path 
 
 Updates include required components, even through unchanged ones. Repeat `--exclude` or separate names with commas to keep installed versions. Exclusions apply to every matching name in scope. To exclude a dependency, you must already have it installed from that registry. If keeping it would create a cycle, Regpick shows the chain and stops. Update the affected components together.
 
-<details>
-<summary>Older lockfiles and duplicate names</summary>
+### Older lockfiles and duplicate names
 
 The next successful lockfile write [upgrades compatible older records](/roadmap/#review-the-lockfile-diff). Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
 
-The first update may record missing dependency information even when files haven’t changed. `registry dependencies: not recorded -> none` means the registry has no required components. Files marked `preserve` keep your edits.
+In the development build, two entries for the same component in the same registry stop planning. For example, `button` and `button#2` conflict if both name `button` and point to `ui.json` and `./ui.json`. Regpick resolves local paths from the project directory and compares URL strings exactly. When an older entry omits its name, its storage key supplies the name.
 
-</details>
+If you see `Duplicate component identity`, save a copy of the project and compare both keys with a known good commit. Check the registry, tracked paths and shared CSS or JSON claims before repairing a merge. The suffix alone cannot tell you which record to keep. Run `regpick status` and `regpick update --diff` after the repair.
+
+The first update may record missing dependency information even when files haven’t changed. `registry dependencies: not recorded -> none` means the registry has no required components. Files marked `preserve` keep your edits.
 
 ### Check proposed TypeScript changes
 

@@ -1,5 +1,5 @@
 import { RegistryError, ValidationError, type AppError } from "@/core/errors.js";
-import type { InstalledComponents } from "./changeSet.js";
+import type { InstalledComponents } from "./componentIndex.js";
 import { resolveOutputPathFromPolicy } from "@/domain/pathPolicy.js";
 import type {
   AddFlags,

@@ -7,6 +7,7 @@ import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
 ## Unreleased
 
+- Planning stops when two installed entries identify the same component in one registry. [Check both ownership records](/commands_stories/#older-lockfiles-and-duplicate-names) before retrying. State files with repeated JSON keys or invalid UTF-8 now fail validation.
 - [Migrate unversioned plugins](/configuration_reference/#migrate-unversioned-plugins) before upgrading. External registry adapters, positional transforms and path resolver callbacks have been removed. Custom package managers require an explicit protocol and implementation version. Their names cannot override a built-in manager.
 - The root TypeScript entry removes `TransformContext` and adds `PackageManagerPlugin`. All configured plugins must have distinct names. Unknown fields in plugin module exports now fail validation.
 - [Lockfile writes use v5](/roadmap/#review-the-lockfile-diff) for all resource combinations. Add and update approvals expire even after a formatting-only lockfile edit. Finish pending operations with the original CLI before upgrading. [Recovery](/architecture/#recovery-limits) stops when restoring a legacy lockfile would require an unverified copy.

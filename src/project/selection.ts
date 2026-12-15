@@ -4,7 +4,6 @@ import { resolveInstallItems } from "@/domain/addPlan.js";
 import { ValidationError, type UserCancelled } from "@/core/errors.js";
 import type { AddIntent, RegistryItem } from "@/domain/models/index.js";
 import { componentsSource, namespacePattern } from "@/domain/namespaces.js";
-import { indexComponents } from "@/domain/changeSet.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
 import { readProjectState } from "@/execution/lockfile/port.js";
@@ -21,7 +20,7 @@ export const loadSelection = (intent: AddIntent, choose?: ChooseItems) =>
     const config = yield* ConfigTag;
     const source = resolveRegistrySource(intent.source, config.registry.sources);
     const previous = yield* readProjectState(intent.flags.cwd);
-    const bySource = indexComponents(previous.value, intent.flags.cwd);
+    const { bySource } = previous;
     const shadcn = bySource(componentsSource);
     let names = intent.flags.components;
     if (namespacePattern.test(source) && !intent.flags.all && !names?.length) {

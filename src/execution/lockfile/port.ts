@@ -1,4 +1,5 @@
-import type { FileSystemError } from "@/core/errors.js";
+import { indexComponents } from "@/domain/componentIndex.js";
+import { ValidationError, type FileSystemError } from "@/core/errors.js";
 import { LockfileSchema, type ProjectState, type RegpickLockfile } from "@/domain/models/state.js";
 import { Context, Effect } from "effect";
 import { checkedBytes } from "../stateFile.js";
@@ -29,10 +30,24 @@ export class LockfilePort extends Context.Service<
   }
 >()("LockfilePort") {}
 
+function projectState(value: RegpickLockfile | null): ProjectState {
+  if (!value) return { components: {} };
+  const { lockfileVersion: _version, ...state } = value;
+  return state;
+}
+
 export const readProjectState = (cwd: string) =>
   Effect.gen(function* () {
     const { value, hash } = yield* (yield* LockfilePort).read(cwd);
-    if (!value) return { value: { components: {} } satisfies ProjectState, hash };
-    const { lockfileVersion: _version, ...state } = value;
-    return { value: state, hash };
+    const state = projectState(value);
+    // Validate the entire snapshot before filtering owners or loading a registry.
+    // Recovery reads raw snapshots separately and never selects owners.
+    const bySource = yield* Effect.try({
+      try: () => indexComponents(state, cwd),
+      catch: (cause) =>
+        cause instanceof ValidationError
+          ? cause
+          : new ValidationError({ message: "Cannot index installed components.", cause }),
+    });
+    return { value: state, hash, bySource };
   });

@@ -4,7 +4,8 @@ import { ConfigTag } from "@/interfaces/config/port.js";
 import { PluginError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { InstallPlan } from "@/domain/models/plan.js";
-import type { InstalledComponents, PreparedFile, Snapshot } from "@/domain/changeSet.js";
+import type { InstalledComponents } from "@/domain/componentIndex.js";
+import type { PreparedFile, Snapshot } from "@/domain/changeSet.js";
 import { RegistryPort } from "@/registry/port.js";
 
 const hydrateFiles = (

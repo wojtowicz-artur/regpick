@@ -4,6 +4,7 @@ import { ConfigTag } from "@/interfaces/config/port.js";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec } from "@/domain/dependencies.js";
 import { planFileResources, planPackageResources } from "@/engine/resourcePlan.js";
+import type { InstalledComponents } from "@/domain/componentIndex.js";
 import type { ResourceIndex } from "@/domain/resources.js";
 import { installedGraph } from "@/domain/registryGraph.js";
 import type {
@@ -14,7 +15,6 @@ import type {
 } from "@/domain/models/results.js";
 import {
   buildChangeSet,
-  type InstalledComponents,
   planComponent,
   type ChangeSet,
   type ComponentChange,
