@@ -1,8 +1,9 @@
 import { Effect } from "effect";
 import { explainOrigins, registryLabel } from "./explain.js";
-import { countLabel, terminalLabel } from "../terminal.js";
+import { countLabel, terminalLabel, terminalText } from "../terminal.js";
 import { isQualified, itemPattern } from "@/domain/namespaces.js";
-import { type AppError, ValidationError } from "@/core/errors.js";
+import type { CliOutcome } from "./outcome.js";
+import type { AppError } from "@/core/errors.js";
 import type { RegpickResult, ResourceConflict } from "@/sdk/results.generated.js";
 import { commandResult, failureResult } from "../result.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
@@ -40,21 +41,24 @@ function conflictSummary(result: Extract<PreviewResult, { command: "update" }>) 
   return `Update blocked by ${countLabel(blocked.length, "file conflict")}.${bases} ${conflictGuidance(blocked)}`;
 }
 
-function failureMessage(result: CommandResult, check: boolean, blocked: boolean) {
-  if (result.command === "add" || result.command === "update") {
-    if (result.typecheck?.status === "failed") return "The proposed project has TypeScript errors.";
-    if (result.typecheck?.status === "incomplete")
-      return "TypeScript check incomplete. " + result.typecheck.reason;
-  }
-  if (result.command === "track" && result.status === "unverified")
-    return "Could not verify every original. Supply the installation commit and matching registry files.";
-  if (result.command === "validate" && result.issues.length)
-    return `Found ${countLabel(result.issues.length, "registry issue")}. Review the entries above.`;
-  if (result.command === "doctor" && result.issues.length)
-    return `Found ${countLabel(result.issues.length, "project issue")}. Review the entries above.`;
-  if (check && result.status === "updates_available") {
-    const available = `Updates available for ${countLabel(result.components.length, "component")}.`;
-    return blocked ? available : `${available} Review update --diff before applying changes.`;
+function failureMessage(outcome: Extract<CliOutcome, { code: 1 }>, blocked: boolean): string {
+  switch (outcome.reason) {
+    case "candidate_untracked":
+      return "The candidate could not be assessed without tracked components.";
+    case "typecheck_failed":
+      return "The proposed project has TypeScript errors.";
+    case "typecheck_incomplete":
+      return "TypeScript check incomplete. " + outcome.detail;
+    case "unverified_originals":
+      return "Could not verify every original. Supply the installation commit and matching registry files.";
+    case "registry_issues":
+      return `Found ${countLabel(outcome.count, "registry issue")}. Review the entries above.`;
+    case "project_issues":
+      return `Found ${countLabel(outcome.count, "project issue")}. Review the entries above.`;
+    case "updates_available": {
+      const available = `Updates available for ${countLabel(outcome.count, "component")}.`;
+      return blocked ? available : `${available} Review update --diff before applying changes.`;
+    }
   }
 }
 
@@ -566,40 +570,30 @@ const showResult = (result: CommandResult, explain: boolean) =>
     }
   });
 
-export const presentCommand = (intent: CommandIntent, result: CommandResult | void) =>
+export const presentCommand = (
+  intent: CommandIntent,
+  result: CommandResult | void,
+  outcome: CliOutcome,
+) =>
   Effect.gen(function* () {
-    if (result) {
-      if (result.command === "conflicts" && intent.command === "conflicts") {
-        if (intent.flags.json) writeJson(commandResult(result));
-        else {
-          yield* showResult(result, false);
-          yield* (yield* PromptPort).outro("Initial review only. No changes applied.");
-        }
-        return intent.flags.check && result.total > 0 ? 2 : 0;
-      }
-      const summary = result.command === "update" ? conflictSummary(result) : undefined;
-      const failure =
-        intent.command === "update" &&
-        intent.flags.candidate &&
-        result.command === "update" &&
-        result.reason === "no_components"
-          ? "The candidate could not be assessed without tracked components."
-          : failureMessage(result, "check" in intent.flags && !!intent.flags.check, !!summary);
-      if ("json" in intent.flags && intent.flags.json) {
-        writeJson(commandResult(result));
-        return failure ? 1 : 0;
-      }
-      yield* showResult(result, intent.command === "update" && !!intent.flags.explain);
-      if (failure)
-        return yield* new ValidationError({ message: summary ? failure + " " + summary : failure });
-      if (summary) {
-        const prompt = yield* PromptPort;
-        yield* prompt.warn(summary);
-        yield* prompt.outro("Preview complete. No changes applied.");
-        return 0;
-      }
+    if (result && "json" in intent.flags && intent.flags.json) {
+      writeJson(commandResult(result));
+      return;
     }
     const prompt = yield* PromptPort;
+    if (!result) return yield* prompt.outro("Done.");
+    yield* showResult(result, intent.command === "update" && !!intent.flags.explain);
+    if (result.command === "conflicts")
+      return yield* prompt.outro("Initial review only. No changes applied.");
+    const summary = result.command === "update" ? conflictSummary(result) : undefined;
+    if (outcome.code === 1) {
+      const failure = failureMessage(outcome, !!summary);
+      console.error(terminalText(`[ValidationError] ${failure}${summary ? " " + summary : ""}`));
+      return;
+    }
+    if (summary) {
+      yield* prompt.warn(summary);
+      return yield* prompt.outro("Preview complete. No changes applied.");
+    }
     yield* prompt.outro("Done.");
-    return 0;
   });

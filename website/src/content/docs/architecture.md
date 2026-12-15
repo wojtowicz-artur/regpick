@@ -391,6 +391,7 @@ updates, interrupted writes and recovery.
 | --- | --- | --- |
 | Arguments, aliases for flags, command selection | `src/interfaces/cli/parser.ts` | `src/interfaces/cli/__tests__` |
 | Command results and terminal or JSON output | `src/domain/models/results.ts`, `src/interfaces/cli/output.ts` | `src/__tests__/e2e/json.e2e.test.ts` |
+| CLI exit codes | `src/interfaces/cli/outcome.ts` | `src/interfaces/cli/__tests__/outcome.test.ts` and the JSON and review end-to-end tests |
 | Programmatic plans and inspections | `src/sdk/client.ts`, `src/client.ts`, `src/query.ts` | `src/__tests__/e2e/client.e2e.test.ts` and `npm run test:package` |
 | Configuration defaults and validation | `src/domain/configModel.ts`, `src/interfaces/config` | `npm run schema:generate` and the configuration tests |
 | Plugin contracts | `src/sdk` | `npm run typecheck` and the plugin tests |
@@ -409,6 +410,13 @@ The CLI renders the same result for a terminal or serializes it as JSON. It
 chooses the exit code separately so a failed project check or a pending update
 retains its detailed result. Only explicit diff requests add patch text to the
 preview. The JSON renderer never serializes a raw installation plan.
+
+The pure `commandOutcome` function maps the command intent and completed result
+to an exit code and, when needed, a diagnostic reason. Request failures take
+the CLI error path and exit 1. End-to-end tests compare terminal and JSON exit
+codes on the same fixtures and check the JSON payload against the Node.js
+reader. Multi-project review has its own report format and passes a verdict
+to the same exit policy.
 
 `src/query.ts` validates method inputs and constructs only inspection or preview
 requests. The Node.js clients use the project services directly. Their

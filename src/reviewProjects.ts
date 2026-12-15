@@ -136,6 +136,6 @@ export function reviewProjects({ roster, flags }: ReviewIntent, signal?: AbortSi
         ? JSON.stringify(report) + "\n"
         : renderReadinessMarkdown(report, { maxRows: flags.maxRows }),
     );
-    return flags.check && !report.ok ? 2 : 0;
+    return { command: "review", ok: report.ok } as const;
   });
 }

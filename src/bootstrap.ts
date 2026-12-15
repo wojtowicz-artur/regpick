@@ -1,7 +1,7 @@
 import { Effect, Layer } from "effect";
 import type { AppError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
-import type { CommandResult } from "@/domain/models/results.js";
+import { commandOutcome, type CliResult } from "@/interfaces/cli/outcome.js";
 import {
   trackingForProject,
   removalForProject,
@@ -64,7 +64,7 @@ function withWriteServices<R>(cwd: string, operation: Effect.Effect<void, AppErr
 export function commandProgram(
   intent: CommandIntent,
   signal?: AbortSignal,
-): Effect.Effect<CommandResult | void | number, AppError, FileSystemPort | PromptPort> {
+): Effect.Effect<CliResult, AppError, FileSystemPort | PromptPort> {
   const { cwd } = intent.flags;
   switch (intent.command) {
     case "completion":
@@ -73,7 +73,7 @@ export function commandProgram(
           () => import("./interfaces/cli/completion.js"),
         );
         process.stdout.write(completionScript(intent.shell));
-        return 0;
+        return { command: "completion" } as const;
       });
     case "review":
       return Effect.gen(function* () {
@@ -246,9 +246,12 @@ export function runCommand(intent: CommandIntent, signal: AbortSignal) {
       ? Layer.succeed(PromptPort, nonInteractive)
       : createClackPromptLive();
   return commandProgram(intent, signal).pipe(
-    Effect.flatMap((result) =>
-      typeof result === "number" ? Effect.succeed(result) : presentCommand(intent, result),
-    ),
+    Effect.flatMap((result) => {
+      const outcome = commandOutcome(intent, result);
+      if (result?.command === "completion" || result?.command === "review")
+        return Effect.succeed(outcome.code);
+      return presentCommand(intent, result, outcome).pipe(Effect.as(outcome.code));
+    }),
     Effect.provide(Layer.merge(createNodeFileSystemLive(), prompts)),
   );
 }

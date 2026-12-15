@@ -7,6 +7,7 @@ import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
 ## Unreleased
 
+- The CLI now decides [exit codes](/commands_stories/#read-json-in-scripts) independently of output formatting. New tests compare previews and inspections with the Node.js API. Existing codes and JSON formats are unchanged.
 - **Breaking change** — [Release evaluation](/commands_stories/#choose-a-review-summary) requires a passing doctor check and a v2 summary for live updates or v3 for candidates. Regenerate reports in CI. The v1 exporter remains available for upstream counts.
 - [JSON configuration](/configuration_reference/#manage-settings-from-the-terminal) now rejects repeated settings and invalid UTF-8 before merging. Check inherited files as well as local overrides.
 - A changed component now requires [recorded dependencies for retained versions](/commands_stories/#verify-a-dependency-kept-by-an-exclusion), including transitive ones. Restore missing ownership records before adding or removing another copy with the same name. An update selecting a record without a source now returns `ValidationError` in place of `RegistryError`. JSON previews include `error.details.unverifiedComponents`.

@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { createRegpick, openProject } from "@/client.js";
 import { readResult } from "../helpers/jsonResult.js";
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 
@@ -299,3 +300,88 @@ it("keeps preview results and project files identical to dry runs even with --ye
   expect(await read(LOCKFILE_NAME)).toEqual(lock);
   expect(await read("button.ts")).toEqual(original);
 });
+
+// Compare the same project and inputs across both CLI renderers and the public
+// reader. Only the CLI has a process exit code.
+async function compareResult(args: string[], expectedCode: number, api: Promise<unknown>) {
+  const [machine, human, reader] = await Promise.all([
+    json(args, expectedCode),
+    execa(process.execPath, [bin, ...args], {
+      cwd,
+      reject: false,
+      stdin: "ignore",
+      timeout: 10000,
+    }),
+    api,
+  ]);
+  expect(human.exitCode, human.stderr || human.stdout).toBe(expectedCode);
+  expect(machine).toEqual(reader);
+  return human;
+}
+
+it("keeps all reader methods aligned with JSON and terminal exit codes", async () => {
+  const client = createRegpick({ cwd });
+  const registry = "registry.json";
+  const request = { registry, components: ["button"] };
+  await compareResult(["list", registry], 0, client.list(registry));
+  await compareResult(["validate", registry], 0, client.validate(registry));
+  await compareResult(["add", registry, "button", "--dry-run"], 0, client.plan(request));
+  await write("button.ts", "local edit");
+  await compareResult(["track", registry, "button", "--dry-run"], 1, client.planTracking(request));
+  await rm(path.join(cwd, "button.ts"));
+  await install();
+  const before = await read(LOCKFILE_NAME);
+  await compareResult(
+    ["remove", "button", "--dry-run"],
+    0,
+    client.planRemoval({ components: ["button"] }),
+  );
+  await compareResult(["update", "--check"], 0, client.planUpdate());
+  await manifest("2.0.0");
+  const pending = client.planUpdate();
+  await compareResult(["update", "--dry-run"], 0, pending);
+  const checked = await compareResult(["update", "--check"], 1, pending);
+  expect(checked.stderr).toContain("Updates available");
+  await rm(path.join(cwd, "button.ts"));
+  await compareResult(["status"], 0, client.status());
+  await compareResult(["doctor"], 1, client.doctor());
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+}, 45000);
+
+it("distinguishes an untracked candidate from an ordinary empty project", async () => {
+  const client = createRegpick({ cwd });
+  await compareResult(["update", "--check"], 0, client.planUpdate());
+  const registry = "registry.json";
+  const candidate = "next.json";
+  await write(candidate, await read(registry));
+  const untracked = await compareResult(
+    ["update", "--registry", registry, "--candidate", candidate, "--check"],
+    1,
+    client.planUpdate({ registry, candidate }),
+  );
+  expect(untracked.stderr).toContain("without tracked components");
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+}, 15000);
+
+it("reports conflicts identically with or without a failing CI check", async () => {
+  await install();
+  await manifest("2.0.0");
+  await write("button.ts", "local edit");
+  const report = await openProject({ cwd }).reviewConflicts({ kind: "update" });
+  if (report.status === "error") throw new Error(report.error.message);
+  expect(report.total).toBe(1);
+  const expected = {
+    schemaVersion: 1,
+    command: "conflicts",
+    operation: "update",
+    status: report.status,
+    total: report.total,
+    counts: report.counts,
+    conflicts: report.conflicts,
+    unverifiedPackages: report.unverifiedPackages,
+  };
+  await compareResult(["conflicts", "update"], 0, Promise.resolve(expected));
+  await compareResult(["conflicts", "update", "--check"], 2, Promise.resolve(expected));
+  expect(await read("button.ts")).toBe("local edit");
+}, 15000);
