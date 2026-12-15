@@ -1,0 +1,42 @@
+name: Audit Regpick release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact published version without v
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - '.github/release/**'
+      - '.github/workflows/audit-release.yml'
+      - '.github/workflows/release.yml'
+      - 'scripts/test-package.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test .github/release/check-archive.mjs
+      - name: Verify published assets against npm
+        if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: node .github/release/archive.mjs audit "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"

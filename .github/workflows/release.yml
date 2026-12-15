@@ -12,6 +12,9 @@ on:
       - '.github/check-package-docs.mjs'
       - '.github/workflows/package-docs.yml'
       - '.github/workflows/release.yml'
+      - '.github/workflows/audit-release.yml'
+      - '.github/release/**'
+      - 'scripts/test-package.mjs'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -36,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
+      version: ${{ steps.published.outputs.version }}
       released_sha: ${{ steps.published.outputs.sha }}
     steps:
       - name: Checkout repository
@@ -90,7 +94,7 @@ jobs:
         run: |
           npm run build
           SKIP_BUILD=1 npm test
-          npm run test:package
+          REGPICK_RELEASE_DIR="$RUNNER_TEMP/tested" npm run test:package
 
       - name: Publish tagged version to npm
         if: steps.tagged.outputs.publish == 'true'
@@ -115,7 +119,7 @@ jobs:
           elif [[ -z "$NODE_AUTH_TOKEN" ]]; then
             args+=(--npm.skipChecks)
           fi
-          npm run release -- "${args[@]}"
+          REGPICK_RELEASE_DIR="$RUNNER_TEMP/tested" npm run release -- "${args[@]}"
 
       - name: Identify the published release
         id: published
@@ -125,6 +129,16 @@ jobs:
           sha=$(git rev-parse --verify "refs/tags/v$version^{commit}")
           test "$sha" = "$(git rev-parse HEAD)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Retain the archive tested before publication
+        if: steps.published.outputs.sha != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-regpick-${{ steps.published.outputs.version }}
+          path: ${{ runner.temp }}/tested/regpick-${{ steps.published.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 14
 
   verify:
     name: Verify npm latest in a clean consumer
@@ -171,3 +185,35 @@ jobs:
           exit 1
       - name: Install npm latest and verify the CLI and SDK
         run: npm run test:package -- --published
+
+  archive:
+    needs: [release, verify]
+    if: needs.release.outputs.released_sha != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-regpick-${{ needs.release.outputs.version }}
+          path: ${{ runner.temp }}/tested
+      - name: Compare with npm and attach missing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: node .github/release/archive.mjs attach "$VERSION" "$RUNNER_TEMP/tested"
+
+  audit:
+    needs: [release, archive]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/audit-release.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
