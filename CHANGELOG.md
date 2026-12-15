@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.72.0](https://github.com/akariworks-dev/regpick/compare/v0.71.0...v0.72.0) (2026-12-15)
+
+### Features
+
+* **recovery:** verify and restore original lockfile bytes after interrupted writes ([e0b0482](https://github.com/akariworks-dev/regpick/commit/e0b0482f7ae447a5dec532c9f14065c305a2efdf))
+
+### Documentation
+
+* explain CSS and portable base diagnostics in Regpick 0.71.0 ([b5c9d92](https://github.com/akariworks-dev/regpick/commit/b5c9d920b097475610f3aab3f64c13d752685a8d))
+
 ## [0.71.0](https://github.com/akariworks-dev/regpick/compare/v0.70.0...v0.71.0) (2026-12-15)
 
 ### Features
