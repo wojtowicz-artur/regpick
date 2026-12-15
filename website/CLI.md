@@ -53,7 +53,7 @@ includes a complete registry, a local edit and an upstream update.
 
 ## Enable shell completion
 
-The upcoming 0.69.0 release adds completion for the `regpick` command.
+Regpick 0.69.0 adds completion for the `regpick` command.
 Generate the script with a trusted installation. Load it in the current
 shell to try it without editing your startup files.
 
