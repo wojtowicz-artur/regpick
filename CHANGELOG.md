@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.77.0](https://github.com/akariworks-dev/regpick/compare/v0.76.0...v0.77.0) (2026-12-15)
+
+### Features
+
+* **benchmarks:** compare workspace merges, TypeScript checks and peak memory ([7890cde](https://github.com/akariworks-dev/regpick/commit/7890cde607ede62b7aae2611d9d47f6357cca588))
+
+### Documentation
+
+* publish Regpick 0.76.0 guides and test the command index and shared tokens ([78429bc](https://github.com/akariworks-dev/regpick/commit/78429bcbe8e47f97e08fe0a473611225f7694225))
+
+### Code Refactoring
+
+* remove unused shadcn example transform and its module rule ([407077d](https://github.com/akariworks-dev/regpick/commit/407077d77c3d311a1f03f86f521a0346e07882c9))
+
+### Performance Improvements
+
+* reuse path calculations and benchmark large registry updates ([ae8a7a2](https://github.com/akariworks-dev/regpick/commit/ae8a7a253caabdb036846f8adb516b795d360186))
+
 ## [0.76.0](https://github.com/akariworks-dev/regpick/compare/v0.75.0...v0.76.0) (2026-12-15)
 
 ### Features
