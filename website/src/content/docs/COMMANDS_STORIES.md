@@ -3,7 +3,7 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.75.0 for previews]
+:::caution[Use Regpick 0.76.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
@@ -24,7 +24,7 @@ The new menus require both terminal input and output and are disabled with `CI=t
 
 ### Enable shell completion
 
-Regpick 0.69.0 adds completion for the `regpick` command.
+Use shell completion for the `regpick` command.
 Generate the script with a trusted installation. Load it in the current
 shell to try it without editing your startup files.
 
@@ -71,10 +71,21 @@ npx regpick preview remove button --json
 
 The same selection rules, JSON output and exit codes apply. Even with `--yes`, a preview cannot approve a write. To apply a reviewed change, remove the prefix and any preview flags such as `--diff`. Use `--expect-plan` only when applying an update.
 
-### Command reference
+## Command reference
+
+Run `npx regpick` in a terminal to open the menu. For a first run in a disposable project, use `npx regpick demo`. For an installed project, start with the [update checklist](/how_to/#review-an-update-in-an-existing-project).
 
 | Command | What it does |
 | --- | --- |
+| [`help`](#start-in-a-terminal) | Run `help start` or `help <command>` for supported options. |
+| [`demo`](#start-in-a-terminal) | Run the offline example in a temporary project. |
+| [`completion`](#enable-shell-completion) | Print a Bash or Zsh completion script. |
+| [`create`](#create-a-registry-or-plugin) | Scaffold a registry, source, transform or resource plugin. |
+| [`config`](#manage-project-settings) | Inspect settings and edit local overrides. |
+| [`registry`](#manage-project-settings) | Manage aliases for registries. |
+| [`preview`](#preview-a-change) | Inspect an add, track, update or removal without applying it. |
+| [`conflicts`](#review-resource-conflicts) | Find file, CSS, JSON and package conflicts for add or update. |
+| [`review`](#review-several-applications) | Check one candidate across applications or CI reports. |
 | [`list`](#browse-a-registry) | Show what’s in a registry. |
 | [`add`](#install-components) | Copy components into your project. |
 | [`track`](/preview/#verify-the-original) | Verify and track existing files without reinstalling them. |
@@ -142,7 +153,7 @@ Regpick treats `react@` as `react`. Workspace specs, Git URLs and local paths pa
 
 Regpick records pending writes in `.regpick-journal.json`. The next write command checks file hashes before removing new files or restoring overwritten ones from temporary backups. Keep your work in version control in case the OS clears those backups.
 
-Recovery stops on local edits, directories, links outside the project or unreadable state. Inspect the journal and back up your edits before retrying. If an old journal lacks a checksum, move the affected file aside and compare copies after recovery.
+Recovery stops on local edits, directories, links outside the project or unreadable state. Inspect the journal and back up your edits before retrying. Follow the [recovery checklist](/how_to/#recover-after-an-interrupted-write) before moving files or retrying.
 
 If package installation failed after the files and lockfile were saved, both stay in place. Check your package manager and run `npx regpick doctor`.
 
@@ -156,15 +167,24 @@ If package installation failed after the files and lockfile were saved, both sta
 npx regpick review projects.json --candidate release.json --check --max-rows 10
 ```
 
+| Decision | What to do next |
+| --- | --- |
+| `current` | No change is pending. Run the application tests separately. |
+| `ready` | Inspect the proposed changes in the application before approval. |
+| `blocked` | Resolve the reported conflict, compiler failure or version mismatch. |
+| `incomplete` | Obtain missing checks or regenerate the report against this candidate. |
+
+`review` leaves the applications unchanged. Local checks can execute trusted project configuration, plugins and TypeScript. Use [version 4 summaries](/preview/#compare-candidate-readiness) for CI jobs without checkout access.
+
 The Markdown limit affects only the display. Use `--format json` without `--max-rows` for all decisions. With `--check`, blocked or incomplete reviews exit 2.
 
-Since Regpick 0.70.0, missing or invalid CI summaries produce a diagnostic on stderr with the row number in the roster, starting at 1. Check paths relative to the roster and regenerate invalid summaries with `summarizeReadiness`. Keep stderr separate when saving the JSON report.
+Missing or invalid CI summaries produce a diagnostic on stderr with the row number in the roster, starting at 1. Check paths relative to the roster and regenerate invalid summaries with `summarizeReadiness`. Keep stderr separate when saving the JSON report.
 
 ## Check for updates
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.75.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.76.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 <details>
 <summary>Explain the origin of an update</summary>
@@ -296,7 +316,7 @@ The first update may record missing dependency information even when files haven
 
 ### Check proposed TypeScript changes
 
-Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.75.0/examples/ci#check-proposed-typescript-in-memory).
+Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.76.0/examples/ci#check-proposed-typescript-in-memory).
 
 ```bash frame=none wrap
 npx regpick add ./catalog button --typecheck
@@ -305,7 +325,7 @@ npx regpick update --merge --typecheck --tsconfig tsconfig.app.json --json
 
 Use this option only in trusted projects. It loads the project's installed TypeScript and checks existing callers against the planned files in memory, including merged edits. It always previews, even with `--yes`. The default is `tsconfig.json`. Choose one project-relative config without project references.
 
-Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.75.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
+Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.76.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
 
 ## Shared CSS variables
 
@@ -372,11 +392,11 @@ Regpick 0.51.0 and later also recognize a standalone `:root` or `.dark` directly
 
 Each requested selector must have a single target across the entire stylesheet. A second target in another layer, a selector list, a conditional wrapper or a nested layer stops the plan. Regpick leaves unrelated rules and comments in place.
 
-Regpick checks the configured stylesheet without following `@import`. If the file only imports your tokens, review which stylesheet should own the declarations before changing the configuration. A list such as `:root, [data-theme="brand"]` would apply a change to both selectors. Use a standalone target only if that matches your intended scope. Regpick 0.75.0 reports import line numbers for a missing block and flags grouped selectors without printing their contents.
+Regpick checks the configured stylesheet without following `@import`. If the file only imports your tokens, review which stylesheet should own the declarations before changing the configuration. A list such as `:root, [data-theme="brand"]` would apply a change to both selectors. Use a standalone target only if that matches your intended scope. Regpick reports import line numbers for a missing block and flags grouped selectors without printing their contents.
 
 If a local declaration blocks a change, check the file, line, column and requesting components in the error. A deleted declaration has no source coordinates. Run `regpick doctor` to see which tracked declarations differ, then compare the affected lines with the lockfile. Only reconcile a local override once you have reviewed its purpose. The CLI keeps `--overwrite` scoped to file conflicts.
 
-In Regpick 0.51.0 and later, `update --merge --diff` also summarizes file conflicts and groups the next steps by cause. For missing originals, start with `regpick doctor --bases`. Use `--check` to fail CI on pending updates. JSON consumers can continue to read `files.details[].mergeIssue`.
+`update --merge --diff` also summarizes file conflicts and groups the next steps by cause. For missing originals, start with `regpick doctor --bases`. Use `--check` to fail CI on pending updates. JSON consumers can continue to read `files.details[].mergeIssue`.
 
 ### Tailwind v4 theme tokens
 
@@ -574,6 +594,8 @@ Online reads respect server freshness and use `ETag` or `Last-Modified` when ava
 npx regpick update --check --json
 ```
 
+Use `--json` for the commands in this table. [Conflict reports](#review-resource-conflicts) have their own fields. [Multi-project review](#review-several-applications) uses `--format json`. Both can exit 2 with `--check`.
+
 Read one JSON object from stdout even on exit code 1. Keep stderr separate. Check `status` and `command`. JSON mode skips prompts. Specify a registry for `list` unless configured. Select names or `--all` for `add`. The write commands `add`, `track`, `update` and `remove` require a preview flag in JSON mode.
 
 | Command | Status | Exit code |
@@ -589,7 +611,7 @@ Read one JSON object from stdout even on exit code 1. Keep stderr separate. Chec
 | `remove --dry-run` | `preview` | 0 |
 | `update --dry-run` | `up_to_date` or `updates_available` | 0 |
 | `update --check` | `up_to_date` or `updates_available` | 0 or 1 respectively |
-| Any failed command | `error` | 1 |
+| Failed request in the commands above | `error` | 1 |
 
 <details>
 <summary>Validate the result in JavaScript or TypeScript</summary>

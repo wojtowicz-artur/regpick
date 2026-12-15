@@ -127,8 +127,77 @@ async function testArchive(root) {
   const expected = candidate ? basename(candidate).slice("regpick-".length, -4) : version;
   const installed = (await exec(process.execPath, [cli, "--version"], { cwd })).stdout.trim();
   assert.equal(installed, expected);
+  await testCommandIndex(cli, cwd);
+  await testSharedToken(cli, join(cwd, "shared"));
   await testLocalMerge({ root, cli });
   await testTrack({ cli, root, dist, version: installed, shadcn: positionals[0] });
+}
+
+async function testCommandIndex(cli, cwd) {
+  const guide = await readFile(
+    new URL("../src/content/docs/COMMANDS_STORIES.md", import.meta.url),
+    "utf8",
+  );
+  const section = guide.split("## Command reference")[1].split("\n## ")[0];
+  const names = [...section.matchAll(/^\| \[`([a-z]+)`\]/gm)].map((match) => match[1]);
+  const { stdout } = await exec(process.execPath, [cli, "--help"], { cwd });
+  // The start section uses full invocations, including the preview prefix.
+  const commands = [...stdout.matchAll(/^  (?:regpick )?([a-z]+)\s+/gm)]
+    .map((match) => match[1])
+    .filter((name) => name !== "regpick");
+  assert.ok(commands.includes("add") && commands.includes("preview"));
+  assert.deepEqual(names.sort(), [...new Set(commands)].sort(), "Update the command reference");
+}
+
+async function testSharedToken(cli, cwd) {
+  const guide = await readFile(
+    new URL("../src/content/docs/CONFIGURATION_REFERENCE.md", import.meta.url),
+    "utf8",
+  );
+  const section = guide
+    .split("### Resource definitions")[1]
+    .split("### Plugin contract reference")[0];
+  const config = section.match(/```ts\r?\n([\s\S]*?)```/)?.[1];
+  const catalog = section.match(/```json\r?\n([\s\S]*?)```/)?.[1];
+  assert.ok(config && catalog, "Expected the resource definition and shared token example");
+  const write = (name, value) => writeFile(join(cwd, name), value);
+  const read = (name) => readFile(join(cwd, name), "utf8");
+  const run = (...args) =>
+    exec(process.execPath, [cli, ...args], {
+      cwd,
+      timeout: 30000,
+      env: { ...process.env, CI: "1", REGPICK_CACHE_DIR: join(cwd, "cache") },
+    });
+  const check = async (value) => {
+    assert.equal(JSON.parse(await read("tokens.json")).theme.radius, value);
+    const css = await read("theme.css");
+    if (value === undefined) assert.doesNotMatch(css, /--radius/);
+    else assert.match(css, new RegExp("--radius:\\s*" + value + "px"));
+  };
+  await mkdir(cwd);
+  await write("regpick.mjs", config);
+  await write("tokens.json", '{"theme": {}}');
+  await write("theme.css", ":root {}");
+  await write("registry.json", catalog);
+  const selection = ["add", "./registry.json", "button", "card"];
+  await run("validate", "./registry.json");
+  await run("preview", ...selection, "--diff");
+  await check(undefined);
+  await run(...selection, "--yes");
+  await check(8);
+  const next = JSON.parse(catalog);
+  for (const item of next.items) item.resources[0].value = 12;
+  await write("registry.json", JSON.stringify(next));
+  await assert.rejects(run("update", "button", "--diff"), /Conflicting/);
+  await run("update", "button", "card", "--diff", "--explain");
+  await check(8);
+  await run("update", "button", "card", "--yes");
+  await run("remove", "card", "--yes");
+  await run("preview", "remove", "button");
+  await check(12);
+  await run("remove", "button", "--yes");
+  await check(undefined);
+  console.log("Verified the command index and shared CSS and JSON example.");
 }
 
 // Use the guide's own snippets so edits to the example are exercised too.

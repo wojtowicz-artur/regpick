@@ -145,7 +145,7 @@ module whose filename matches an external item is reported separately in
 are outside the candidate digest. [Compare their revisions](/preview/#compare-external-revisions)
 in each project with Regpick 0.38.0 or later. Test the result with your own
 aliases, dependencies, TypeScript compiler and runtime tests. The
-[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.75.0/examples/ci#build-one-candidate-for-two-projects)
+[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.76.0/examples/ci#build-one-candidate-for-two-projects)
 shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources
@@ -153,6 +153,8 @@ shows one merge and one conflict for the same candidate.
 | Source | Example |
 | --- | --- |
 | A [named shadcn registry](/preview/#preview-two-public-registries) in `components.json` | `@acme` or `@acme/button` |
+| A [configured alias](/configuration_reference/#example) | `ui` |
+| A [registered source plugin](/configuration_reference/#plugins-and-typescript) | `company://ui` with an inline manifest |
 | A folder containing `registry.json` | `./catalog` |
 | A JSON file | `./catalog/registry.json` |
 | An HTTP or HTTPS URL | `https://akariworks.dev/regpick/demo.json` |
@@ -232,7 +234,7 @@ for each kind. An unknown kind stops manifest loading. A manifest cannot select
 a plugin module. Regpick resolves all declarations during `validate`, including
 those in linked components. You can validate a registry before creating the
 consumer files. Installation checks each target against the project configuration.
-Named shadcn registries use their own format and reject these declarations.
+Named shadcn registries use their own format and reject these declarations. [Try two owners of one token](/configuration_reference/#try-a-shared-token-end-to-end) to see how partial updates and removal work.
 
 ## Shared JSON properties
 

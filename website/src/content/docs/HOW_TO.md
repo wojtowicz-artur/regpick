@@ -1,11 +1,13 @@
 ---
 title: How-to guides
-description: Try a local merge, use a registry folder, change import paths or install components in CI.
+description: Review an update, choose CI checks, recover an interrupted write and try a local merge.
 ---
 
-:::caution[Use Regpick 0.75.0]
+:::caution[Use Regpick 0.76.0]
 [Install it in the project](/getting-started/) before running previews. Version 0.22.0 can ignore `--dry-run` and `--diff` and write files.
 :::
+
+For a tracked project, [review an update](#review-an-update-in-an-existing-project), [choose a CI check](#choose-a-ci-check) or [recover after an interrupted write](#recover-after-an-interrupted-write). For a new project, try the example below.
 
 ## Try a local update
 
@@ -64,6 +66,56 @@ npx regpick update label --merge
 ```
 
 Now `label(" 42 ")` returns `"Task 42"`. The file still shows up as `modified` because your prefix differs from the registry. A [removal preview](/commands_stories/#remove-components) will say `keep_modified`.
+
+## Review an update in an existing project
+
+Start in the package containing `regpick.lock.json`. Check the working tree and save a checkpoint of your changes. Replace `button` with a tracked component. For an untracked component, [verify its original](/preview/#verify-the-original) first.
+
+```bash frame=none wrap
+npx regpick status
+npx regpick doctor --bases
+npx regpick conflicts update button --merge --check
+npx regpick update button --merge --diff
+```
+
+Read each result before continuing. A file can be locally modified even when the registry is current. The conflict check can pass when an update is pending.
+
+| What you see | Next step |
+| --- | --- |
+| Missing original | Find a verified original for the locked revision. [Check private and portable copies](/commands_stories/#merge-local-edits) before saving a new one. |
+| Overlapping edits | Inspect both changes in [interactive review](/commands_stories/#review-conflicting-files). Avoid overwriting a file just to clear a conflict. |
+| Disputed CSS or JSON value | Check every owner in [shared value review](/commands_stories/#review-shared-values). File overwrite flags cannot settle a shared value. |
+| Conflicting package ranges | Compare the requested ranges with `package.json`. Adjust the component selection or agree on compatible requirements. |
+| Clean merge | Check the diff, new dependencies and other selected files. Proceed only if you approve them. |
+
+For a clean proposal, replace `REVIEWED_PLAN_ID` with the 64-character ID from the diff. Keep the same project, selection and merge flags.
+
+```bash frame=none wrap
+npx regpick update button --merge --expect-plan REVIEWED_PLAN_ID
+npx regpick update button --check
+npx regpick doctor
+```
+
+If the plan no longer matches, preview again and inspect what changed. After applying, compare the working diff with your checkpoint and run the application's tests. An up-to-date registry check alone cannot confirm that your customization still works.
+
+### Choose a CI check
+
+| Question | Command | Exit codes |
+| --- | --- | --- |
+| Is any update pending? | `regpick update --merge --check --json` | 0 current, 1 pending or error. Read `status` and check coverage. |
+| Would the update conflict? | `regpick conflicts update --merge --check --json` | 0 no reported conflicts, 2 conflicts, 1 error. Inspect `unverifiedPackages` too. |
+| Is the installed project healthy? | `regpick doctor --bases --json` | 0 no failing issues, 1 issues or error. Inspect base readiness separately. |
+| Can our apps review one candidate? | `regpick review projects.json --candidate release.json --check --format json` | 0 passes, 2 blocked or incomplete, 1 invalid input or error. |
+
+Capture stdout and the exit code separately. Keep stderr for diagnostics. A zero exit from a conflict check can also mean nothing was selected. Check [update coverage](/commands_stories/#check-for-updates) and the [application roster](/preview/#compare-candidate-readiness). Keep raw reports private.
+
+## Recover after an interrupted write
+
+1. Stop other writers. Run `npx regpick doctor` in the affected package. It reports pending work without starting recovery.
+2. Save your current files, lockfile and `.regpick-journal.json` outside the project. Preserve the original temporary directory and backups. Avoid cleaning caches or editing the journal.
+3. Check the [last completed step](/architecture/#recovery-limits). Before lockfile commit, the next ordinary CLI write can roll back interrupted changes. After commit, check missing dependencies separately.
+4. Retry a write only when you intend to run that operation. Recovery can continue into the requested work. If a changed file or a backup mismatch stops recovery, preserve the evidence and compare it with your checkpoint. Do not delete the journal to bypass the check.
+5. Inspect the diff, run `npx regpick doctor --bases` and preview the next update again.
 
 ## Install a utility without React
 

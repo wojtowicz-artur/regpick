@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.75.0](/changelog/) checks files, CSS variables, JSON properties and packages together in [resource contract tests](/architecture/#resource-contract-tests). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.76.0](/changelog/) checks [plugin upgrades](#plugin-compatibility-before-10) alongside [resource ownership](/architecture/#resource-contract-tests). Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Validate guided updates
 
@@ -76,7 +76,7 @@ The development test suite uses lockfiles produced by 0.22.0, 0.34.0 and 0.35.0.
 
 ### Upgrade an existing project
 
-1. Save a clean checkpoint or a complete backup, including local edits, `regpick.lock.json`, any portable bases, package manifests and package manager lockfiles. Pause other writers. If a journal is present, [check the interrupted operation](/commands_stories/) first.
+1. Save a clean checkpoint or a complete backup, including local edits, `regpick.lock.json`, any portable bases, package manifests and package manager lockfiles. Pause other writers. If a journal is present, [check the interrupted operation](/how_to/#recover-after-an-interrupted-write) first.
 2. [Install the chosen release](/getting-started/) and confirm it with `npm ls regpick --depth=0`. **Never rely on preview flags in 0.22.0.** That release can ignore them and write files.
 3. Run `npx regpick doctor --json` and `npx regpick update --merge --check --json` separately. In CI, capture both outputs even on exit 1. Resolve missing dependencies and check file conflicts locally with `npx regpick update --merge --diff`. Use `--registry` when names repeat.
 4. Apply the reviewed plan with the same selection and merge options. The next successful lockfile write can upgrade older records to v3, v4 for CSS claims or v5 for JSON claims. Run the project tests and repeat the preview. Commit the lockfile with the project changes.

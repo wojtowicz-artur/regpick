@@ -5,6 +5,10 @@ prev: false
 next: false
 ---
 
+:::caution[Historical behavior only]
+The prototype rules below are obsolete. In current releases, `add --yes` with the default policy stops on a conflicting file. See [installation options](/configuration_reference/#installation), [offline operation](/commands_stories/#work-offline) and [recovery](/how_to/#recover-after-an-interrupted-write).
+:::
+
 These notes record the original prototype decisions. See the [architecture guide](/architecture/) for current behavior and the [configuration reference](/configuration_reference/) for options and migration instructions.
 
 ## 1) Configuration
@@ -37,7 +41,7 @@ Order used by installer:
 - `install.overwritePolicy = prompt`: per-file interactive choice (`overwrite` / `skip` / `abort`).
 - `install.overwritePolicy = overwrite`: overwrite silently.
 - `install.overwritePolicy = skip`: skip existing files.
-- `--yes` approves overwriting under the default policy and respects an explicit skip policy.
+- The prototype treated `--yes` as approval to overwrite under its default policy. Current releases stop on conflicts by default.
 
 ## 5) Dependency installation rules
 
