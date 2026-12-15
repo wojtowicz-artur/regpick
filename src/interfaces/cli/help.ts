@@ -253,6 +253,14 @@ Publishing a registry
   regpick create registry team-ui
   regpick validate ./team-ui/registry.json
 
+Checking a release across applications
+  regpick help review                 Define the list of trusted applications
+  regpick review projects.json --candidate release.json --check --format json
+  Exit 2 means at least one check is blocked or incomplete.
+
+Shell completion
+  regpick help completion             Set up Bash or Zsh
+
 After review, use regpick help <command> for write options.
 For example, regpick add ./registry.json button --save-base installs
 the component and saves the original for future merges.`;

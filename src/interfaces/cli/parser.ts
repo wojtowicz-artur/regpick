@@ -181,6 +181,11 @@ export function parseCliArgs(
       message: `Unknown command: ${command}.${suggestion(command)} Run regpick --help for usage.`,
     });
 
+  if (command === "review" && values.json)
+    throw new ValidationError({
+      message:
+        "Use regpick review <projects.json> --candidate <release.json> --format json for the full readiness report. Omit --max-rows.",
+    });
   const supported = new Set<string>(["cwd", "help", ...supportedOptions[command]]);
   for (const [option, value] of Object.entries(values)) {
     if (!supported.has(option))

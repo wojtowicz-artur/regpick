@@ -116,7 +116,7 @@ export function summarizeReadiness(preview: unknown, doctor: unknown): Readiness
   };
 }
 
-function readSummary(value: unknown): ReadinessSummary | undefined {
+export function readSummary(value: unknown): ReadinessSummary | undefined {
   if (!valid(value) || checkSummaryInvariants(value.candidate).version !== 3) return;
   const { candidate: c, provenance } = value;
   if (provenance && new Set(provenance.plugins.map((p) => p.id)).size !== provenance.plugins.length)

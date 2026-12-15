@@ -158,6 +158,8 @@ npx regpick review projects.json --candidate release.json --check --max-rows 10
 
 The Markdown limit affects only the display. Use `--format json` without `--max-rows` for all decisions. With `--check`, blocked or incomplete reviews exit 2.
 
+In the upcoming 0.70 release, missing or invalid CI summaries produce a diagnostic on stderr with the row number in the roster, starting at 1. Check paths relative to the roster and regenerate invalid summaries with `summarizeReadiness`. Keep stderr separate when saving the JSON report.
+
 ## Check for updates
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.

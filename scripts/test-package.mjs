@@ -887,6 +887,10 @@ try {
   await testPackedImports();
   for (const manager of managers) await testManager(manager);
   if (values.examples) {
+    await execa(process.execPath, [
+      "scripts/test-dx.mjs",
+      path.join(consumer, "node_modules", "regpick", "bin", "regpick.js"),
+    ], { stdout: "inherit" });
     await testExamples("examples", [
       "examples/simple-utils-registry",
       "examples/complex-ui-registry",

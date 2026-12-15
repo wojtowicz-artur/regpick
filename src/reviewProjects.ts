@@ -5,6 +5,7 @@ import { ValidationError } from "./core/errors.js";
 import { decodeUtf8, parseJsonText } from "./core/text.js";
 import type { ReviewIntent } from "./domain/models/intent.js";
 import { FileSystemPort } from "./execution/fs/port.js";
+import { readSummary } from "./review/readiness.js";
 import { readCandidateFile } from "./project/candidate.js";
 import {
   evaluateReadiness,
@@ -45,12 +46,11 @@ function readJson(file: string) {
   return Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const target = yield* fs.inspectPath(file);
-    if (!target.exists || !target.regular)
-      return yield* new ValidationError({ message: "Expected a regular JSON file." });
+    if (!target.exists || !target.regular) return yield* Effect.fail("unreadable" as const);
     const bytes = yield* fs.readFile(target.resolved);
     return yield* Effect.try({
       try: () => parseJsonText(decodeUtf8(bytes)),
-      catch: () => new ValidationError({ message: "Expected valid JSON." }),
+      catch: () => "invalid-json" as const,
     });
   });
 }
@@ -73,12 +73,29 @@ export function reviewProjects({ roster, flags }: ReviewIntent, signal?: AbortSi
     const { id } = yield* readCandidateFile(flags.cwd, flags.candidate);
     const rows: ReviewProject[] = [];
     // Keep compiler work sequential. Every expected project contributes one row.
-    for (const row of projects) {
+    for (const [index, row] of projects.entries()) {
+      // Identify the trusted roster row without echoing paths or artifact contents.
+      const warn = (message: string) =>
+        process.stderr.write(`Review row ${index + 1}: ${message}\n`);
       const { project, owner, profile } = row;
       const summary =
         "artifact" in row
           ? yield* readJson(path.resolve(base, row.artifact)).pipe(
-              Effect.catch(() => Effect.succeed(undefined)),
+              Effect.map((value) => {
+                const artifact = readSummary(value);
+                if (!artifact)
+                  warn("Expected a version 4 readiness summary. Regenerate the CI artifact.");
+                return artifact;
+              }),
+              Effect.catch((error) =>
+                Effect.sync(() => {
+                  warn(
+                    error === "invalid-json"
+                      ? "Invalid JSON. Regenerate the CI artifact."
+                      : "Cannot read the CI artifact. Check its path relative to the roster.",
+                  );
+                }),
+              ),
             )
           : yield* Effect.tryPromise({
               try: async () => {
@@ -94,10 +111,23 @@ export function reviewProjects({ roster, flags }: ReviewIntent, signal?: AbortSi
                   explain: true,
                   typecheck: true,
                 });
-                return summarizeReadiness(preview, await client.doctor({ bases: true }));
+                const doctor = await client.doctor({ bases: true });
+                if (preview.status === "error")
+                  warn(
+                    "Preview failed. Check the installed registry and run regpick help update in the checkout.",
+                  );
+                if (doctor.status === "error")
+                  warn("Project inspection failed. Run regpick doctor --bases in the checkout.");
+                return summarizeReadiness(preview, doctor);
               },
               catch: () => new ValidationError({ message: "Project review failed." }),
-            }).pipe(Effect.catch(() => Effect.succeed(undefined)));
+            }).pipe(
+              Effect.catch(() =>
+                Effect.sync(() => {
+                  warn("Project review failed. Check the checkout and its configuration.");
+                }),
+              ),
+            );
       rows.push({ project, owner, profile, summary });
     }
     const report = evaluateReadiness(rows, id);

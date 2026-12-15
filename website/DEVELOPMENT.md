@@ -37,6 +37,8 @@ The script keeps target hashes in memory and prints only counts. Ordinary CLI
 results and errors can still contain private details. Matching targets alone
 do not establish that responses can be shared.
 
+After building, use `npm run test:dx` for an offline lifecycle check across two registries. See the [CLI audit and production pilot checklist](DX-AUDIT.md) for the scenarios, measurements and limits.
+
 The test setup runs type checking, linting and the build before the unit and end-to-end tests.
 Use `npm run test:integration` to run the end-to-end CLI tests on their own.
 After `npm run build`, use `npm run test:package` to pack the CLI, install it in

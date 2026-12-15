@@ -80,6 +80,7 @@
     "benchmark:review": "node scripts/benchmark-review.mjs",
     "benchmark:registry": "node scripts/benchmark-registry.mjs",
     "audit:api": "node scripts/audit-api.mjs",
+    "test:dx": "node scripts/test-dx.mjs",
     "test:package": "node scripts/test-package.mjs",
     "pack:preview": "node scripts/pack-preview.mjs",
     "release": "release-it",
