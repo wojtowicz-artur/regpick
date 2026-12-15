@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.70.0](https://github.com/akariworks-dev/regpick/compare/v0.69.0...v0.70.0) (2026-12-15)
+
+### Features
+
+* **cli:** diagnose incomplete reviews and test the consumer lifecycle ([efa8ad9](https://github.com/akariworks-dev/regpick/commit/efa8ad990fa9398b3d870ddf48791f7c750063e2))
+
+### Bug Fixes
+
+* share project paths across aliases for recovery, cache and registry selection ([aecd7b3](https://github.com/akariworks-dev/regpick/commit/aecd7b3ead298e5a870a916c01b6b0d2e4d3f831))
+
+### Documentation
+
+* introduce shell completion in Regpick 0.69.0 ([2ba8540](https://github.com/akariworks-dev/regpick/commit/2ba8540bf3d6e896629d68c8b6d0df3500f4745f))
+
 ## [0.69.0](https://github.com/akariworks-dev/regpick/compare/v0.68.0...v0.69.0) (2026-12-15)
 
 ### Features
