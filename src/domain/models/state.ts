@@ -65,9 +65,10 @@ const component = stateRecord({
 
 export type ComponentLockItem = typeof component.Type;
 
+export const readableLockfileVersions = [3, 4, 5] as const;
 export const LockfileSchema = stateRecord({
   // Accept older files only when their component records are compatible.
-  lockfileVersion: S.Union([S.Literals([2, 3, 4, 5]), S.Literal(1).transform(2)]),
+  lockfileVersion: S.Literals(readableLockfileVersions),
   components: S.Record(S.String, S.mutableKey(component)),
 }).check(
   S.makeFilter(
@@ -158,10 +159,8 @@ export const JournalSchema = stateRecord({
       !entry.lockfileWasAbsent ||
       (entry.command === "add" &&
         !!entry.lockfileAfterHash &&
-        (entry.currentStep === "transaction"
-          ? entry.lockfileBackup === undefined
-          : entry.lockfileBackup?.lockfileVersion === 2 &&
-            Object.keys(entry.lockfileBackup.components).length === 0)),
+        entry.currentStep === "transaction" &&
+        entry.lockfileBackup === undefined),
     { message: "Invalid first installation journal" },
   ),
   S.makeFilter(

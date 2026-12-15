@@ -7,6 +7,7 @@ import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
 ## Unreleased
 
+- **Breaking change** — The minimum readable lockfile format is v3. [Migrate compatible v1 and v2 files with 0.78.0](/roadmap/#migrate-a-v1-or-v2-lockfile) before upgrading. Resolve pending journals with the original CLI.
 - Planning stops when two installed entries identify the same component in one registry. [Check both ownership records](/commands_stories/#older-lockfiles-and-duplicate-names) before retrying. State files with repeated JSON keys or invalid UTF-8 now fail validation.
 - [Migrate unversioned plugins](/configuration_reference/#migrate-unversioned-plugins) before upgrading. External registry adapters, positional transforms and path resolver callbacks have been removed. Custom package managers require an explicit protocol and implementation version. Their names cannot override a built-in manager.
 - The root TypeScript entry removes `TransformContext` and adds `PackageManagerPlugin`. All configured plugins must have distinct names. Unknown fields in plugin module exports now fail validation.
@@ -423,10 +424,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-1. Commit your local edits and `regpick.lock.json`. [Install the release](/getting-started/) and confirm that `npm ls regpick --depth=0` shows `0.76.0`.
-2. Run `npx regpick update --diff`. Older lockfiles can omit registry dependencies, so you may see a change in dependency information even when the files match.
-3. Review the plan before applying updates. The next successful lockfile write converts compatible v1 and v2 files to v3, v4 for shared CSS variables or v5 for projects with JSON properties. Regpick now tracks each item by registry and name. Commit the new lockfile with the updated files.
-4. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`. Use [JSON results](/commands_stories/#read-json-in-scripts) for automated checks.
+Follow the [v1 and v2 migration guide](/roadmap/#migrate-a-v1-or-v2-lockfile). Pin 0.78.0 in a separate copy, review the plan and verify the resulting lockfile before moving to the development build. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`.
 
 ## Development build
 

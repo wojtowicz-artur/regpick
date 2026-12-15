@@ -72,12 +72,12 @@ describe("installation state files", () => {
         custom: "retained",
       },
     };
-    const raw = JSON.stringify({ lockfileVersion: 1, components });
+    const raw = JSON.stringify({ lockfileVersion: 3, components });
     await writeFile(file, raw);
     const { value: current, hash } = await Effect.runPromise(LockfileService.read(cwd));
     expect(hash).toEqual(computeHash(raw));
     if (!current) throw new Error("Missing state");
-    expect(current).toEqual({ lockfileVersion: 2, components });
+    expect(current).toEqual({ lockfileVersion: 3, components });
     await Effect.runPromise(LockfileService.write(cwd, current, hash));
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ ...current, lockfileVersion: 5 });
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
@@ -140,20 +140,25 @@ describe("installation state files", () => {
       id: "interrupted",
       command: "add",
       status: "pending",
-      currentStep: "write_journal",
+      currentStep: "transaction",
+      backups: [],
+      plannedHashes: {},
+      hasExternalFiles: false,
+      installDependencies: false,
       lastCompletedStep: "commit_files",
       plannedFiles: [],
       lockfilePath: path.join(cwd, LOCKFILE_NAME),
       lockfileWasAbsent: true,
       lockfileAfterHash: computeHash("planned"),
-      lockfileBackup: { lockfileVersion: 2, components: {} },
     };
+    await writeFile(file, JSON.stringify(base));
+    expect(await Effect.runPromise(JournalService.read(cwd))).toEqual(base);
     for (const change of [
       { command: "update" },
       { lockfileAfterHash: undefined },
       {
         lockfileBackup: {
-          lockfileVersion: 2,
+          lockfileVersion: 3,
           components: { old: { installedAt: "before", files: [] } },
         },
       },
@@ -202,7 +207,7 @@ describe("installation state files", () => {
   it("cleans up failed replacements and reports failed journal removal", async () => {
     await mkdir(path.join(cwd, LOCKFILE_NAME));
     await expect(
-      Effect.runPromise(LockfileService.write(cwd, { lockfileVersion: 2, components: {} }, null)),
+      Effect.runPromise(LockfileService.write(cwd, { lockfileVersion: 3, components: {} }, null)),
     ).rejects.toThrow(/Failed to write/);
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
     await mkdir(path.join(cwd, JOURNAL_NAME));

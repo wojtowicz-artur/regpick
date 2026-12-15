@@ -103,7 +103,7 @@ describe("update plan core", () => {
     const lock = { ...stored, source: "local.json" };
     const groups = groupBySource(
       {
-        lockfileVersion: 2,
+        lockfileVersion: 3,
         components: { button: lock, card: { ...lock, source: "./local.json" }, legacy: stored },
       },
       process.cwd(),

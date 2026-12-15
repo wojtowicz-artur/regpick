@@ -11,7 +11,7 @@ const entry: JournalEntry = {
   lastCompletedStep: "write_journal",
   plannedFiles: ["/test/file1.ts", "/test/file2.ts"],
   lockfilePath: "/test/regpick.lock.json",
-  lockfileBackup: { lockfileVersion: 2, components: {} },
+  lockfileBackup: { lockfileVersion: 3, components: {} },
 };
 
 const createPorts = () => ({

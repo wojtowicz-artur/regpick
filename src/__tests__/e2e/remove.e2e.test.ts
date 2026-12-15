@@ -151,7 +151,7 @@ it("requires every dependent in the removal and never cascades to other componen
   await clean();
 });
 
-it.each([1, 2, 3])(
+it.each([3, 4, 5])(
   "checks missing registry metadata per record in a v%i lockfile",
   async (lockfileVersion) => {
     const legacy = (file: string) =>
@@ -181,7 +181,7 @@ it.each([1, 2, 3])(
     expect(await read("button.ts")).toBe("original");
     await clean();
 
-    // The published v2 installer wrote version 0.0.0 without recording edges.
+    // An upgraded record may still lack registry dependency metadata.
     // Learn the empty and non-empty lists once, without touching customized files.
     const catalog = (registryDependencies: string[]) =>
       write(

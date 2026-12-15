@@ -35,9 +35,9 @@ its own configuration.
 Outside an interactive terminal or with `CI=true`, use `npx regpick help start`
 and explicit commands. Scripts can keep their existing arguments and JSON output.
 
-**Regpick 0.22.0 can ignore `--dry-run` and `--diff` and write files.**
-Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
-before updating an existing project.
+**Check `lockfileVersion` before upgrading.** The development build reads v3–v5.
+For v1 or v2, [migrate with Regpick 0.78.0](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
+in a separate copy first. Version 0.22.0 can write files even with `--dry-run` or `--diff`.
 
 Point Regpick at a local catalog or a registry URL.
 

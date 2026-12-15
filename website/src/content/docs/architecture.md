@@ -35,6 +35,8 @@ correcting the placeholder and the journal check, 64 tests still failed,
 including interrupted writes and concurrent edits. Those cases must continue
 to protect the same behavior if their fixtures change.
 
+The development reader accepts v3 through v5 because the 0.78.0 writer can produce all three formats. It no longer converts v1 to v2 in memory. A journal containing a retired backup format stops recovery before file restoration. Preserve that journal and use the original CLI. See the [migration steps](/roadmap/#migrate-a-v1-or-v2-lockfile).
+
 The development build maps a missing file to a null snapshot. The planner
 receives empty ownership records in that case. It never picks a storage
 version. Add and update approvals include the SHA-256 of the original bytes

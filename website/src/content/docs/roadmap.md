@@ -95,7 +95,17 @@ The 0.44.0 schema rejects unknown fields. Default previews omit plugin provenanc
 
 ## Verify upgrades and recovery
 
-The development test suite uses lockfiles produced by 0.22.0, 0.34.0 and 0.35.0. It covers edited files, a missing registry dependency, same-name components from different registries, an interrupted write and a repeated update. Run `npm test -- src/__tests__/e2e/upgrade.e2e.test.ts` to repeat these scenarios. The release checklist still requires verification on each supported platform.
+The development test suite checks that the v2 file from 0.22.0 is rejected unchanged and that v3 files from 0.34.0 and 0.35.0 upgrade to v5. It covers edited files, a missing registry dependency, same-name components from different registries, an interrupted write and a repeated update. Run `npm test -- src/__tests__/e2e/upgrade.e2e.test.ts` to repeat these scenarios. The release checklist still requires verification on each supported platform.
+
+### Migrate a v1 or v2 lockfile
+
+Check `lockfileVersion` in `regpick.lock.json`. The development build reads v3, v4 and v5. It stops on v1 and v2, including the empty v2 marker in an old first-install journal. If the version is newer than v5, use the matching writer. Sending that file through an older CLI could lose data.
+
+1. Pause CI and other writers. Preserve the complete checkout, including local edits, ignored originals and any recovery files. Finish an interrupted operation with the CLI that started it before switching versions. Keep the original journal and backups together.
+2. In a separate copy of the recovered project, verify that the JSON has unique keys and the registry points to the expected revision. Install `npm install --save-dev --save-exact regpick@0.78.0` and check `npx regpick --version`. This is the intermediate release for compatible v1 and v2 records.
+3. Run `npx regpick update --diff`. Review the registry dependencies and every file action. For example, an old record may gain an empty dependency list while a locally edited file shows `preserve`. If the plan is acceptable, run `npx regpick update --expect-plan <plan-id> --yes` with the ID from that preview. Keep any selection flags identical.
+4. Check the resulting version and compare the files, owners and hashes with the checkpoint. A preview or a no-op can leave the old format in place. If there is no suitable change, stay on 0.78.0 until a reviewed operation writes a compatible file. Never change just the version number or delete the lockfile.
+5. Once the file is v3, v4 or v5, test the project, save a new checkpoint and [upgrade all clients together](#upgrade-an-existing-project). Recreate approvals with the target CLI.
 
 ### Upgrade an existing project
 
@@ -107,7 +117,7 @@ The development test suite uses lockfiles produced by 0.22.0, 0.34.0 and 0.35.0.
 
 ### Review the lockfile diff
 
-Previews leave compatible v1 through v5 files untouched. The first applied change that writes the lockfile upgrades older formats. An unchanged project can keep its existing file.
+Regpick 0.78.0 accepts compatible v1 through v5 files. The development build requires [migration for v1 and v2](#migrate-a-v1-or-v2-lockfile). Previews leave supported files untouched. The first applied change that writes the lockfile upgrades older formats. An unchanged project can keep its existing file.
 
 The development build requires valid UTF-8 and unique JSON keys in lockfiles, journals and lockfile backups. A repeated key can hide an earlier file hash or ownership record. If you see `Duplicate JSON property`, preserve the original bytes before opening the file in a formatter. Compare the raw text with a verified checkpoint. For an interrupted operation, keep the journal and backups together and follow the [recovery guidance](/architecture/#recovery-limits).
 
