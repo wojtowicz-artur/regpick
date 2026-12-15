@@ -1,25 +1,25 @@
 ---
 title: Track an existing shadcn component
-description: Use Regpick 0.72.0 to verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
+description: Use Regpick 0.73.0 to verify a shadcn installation against Git, check a proposed release and apply the update you reviewed.
 ---
 
 import RevisionDemo from "../../components/RevisionDemo.astro";
 
 Regpick can start tracking a component after you’ve customized it. Give it the Git commit that contains the original installation. It compares the transformed registry files with that commit and leaves your working files alone.
 
-## Install Regpick 0.72.0
+## Install Regpick 0.73.0
 
-Install [Regpick from npm](https://www.npmjs.com/package/regpick/v/0.72.0). See [getting started](/getting-started/) for a new project.
+Install [Regpick from npm](https://www.npmjs.com/package/regpick/v/0.73.0). See [getting started](/getting-started/) for a new project.
 
 Use a test branch in a TypeScript project with Git, React, shadcn and a `components.json` file. Regpick supports Node.js 22.13.0 and later. Use Node.js 24 to run both CLIs in this example.
 
 ```bash frame=none wrap
-npm install --save-dev --save-exact regpick@0.72.0
+npm install --save-dev --save-exact regpick@0.73.0
 npm ls regpick --depth=0
 npx regpick --version
 ```
 
-Check for `0.72.0` before using preview commands. Version 0.22.0 can write files during a preview. With the default policy, `add --yes` in 0.72.0 stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
+Check for `0.73.0` before using preview commands. Version 0.22.0 can write files during a preview. With the default policy, `add --yes` in 0.73.0 stops before conflicting writes. Review `add --diff` first. Only use `--overwrite` or a configured overwrite policy when you intend to replace those files.
 
 ## Start with a shadcn install
 
@@ -90,7 +90,7 @@ npx regpick track @demo/regpick-button --bases --offline
 
 For team use, check that `status` is `ok` and `mergeBases.ready` is true. The report counts tracked files. A ready report requires at least one file and no skipped paths. Each portable original must verify locally and match the same Git commit as the lockfile. Regpick reads the local `HEAD`. It does not check remote branches. After pushing, repeat this check in the receiving checkout.
 
-In Regpick 0.72.0, the text output of `doctor --bases` also counts regular files in `.regpick/bases` with SHA-256 names outside the current set of portable references. It shows how many of those paths exist in Git HEAD when available. Other revisions may still need them. Regpick leaves these files untouched and skips the count when a write or recovery is pending or the directory cannot be inspected safely. The count does not affect readiness, JSON output or the exit code.
+In Regpick 0.73.0, the text output of `doctor --bases` also counts regular files in `.regpick/bases` with SHA-256 names outside the current set of portable references. It shows how many of those paths exist in Git HEAD when available. Other revisions may still need them. Regpick leaves these files untouched and skips the count when a write or recovery is pending or the directory cannot be inspected safely. The count does not affect readiness, JSON output or the exit code.
 
 | Finding | What to do |
 | --- | --- |
@@ -139,7 +139,7 @@ Review the **plain-text registry originals** and their licenses. Commit `.regpic
 
 Use the optional [TypeScript check](/commands_stories/#check-proposed-typescript-changes) to catch missing imports and changes that break existing callers. It checks the proposed files in memory. Keep diagnostics local.
 
-The [GitHub Actions examples](https://github.com/akariworks-dev/regpick/tree/v0.72.0/examples/ci) check `doctor` and `update --merge --check` separately. For live registries, version 2 summaries from `regpick/review` show upstream coverage and local issue counts. A missing file, broken portable original or incompatible package declaration fails the review even when the registry is current. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
+The [GitHub Actions examples](https://github.com/akariworks-dev/regpick/tree/v0.73.0/examples/ci) check `doctor` and `update --merge --check` separately. For live registries, version 2 summaries from `regpick/review` show upstream coverage and local issue counts. A missing file, broken portable original or incompatible package declaration fails the review even when the registry is current. Keep raw CLI results and source diffs in the consumer repository. A project with no tracked components has no coverage.
 
 ### Compare candidate readiness
 
@@ -182,7 +182,7 @@ tests before applying any update.
 
 **Using the TypeScript API**
 
-Regpick 0.49.0 and later provide a separate readiness check for teams preparing an update. Run both commands in the same trusted application checkout. See the [CI example](https://github.com/akariworks-dev/regpick/tree/v0.72.0/examples/ci#compare-candidate-readiness).
+Regpick 0.49.0 and later provide a separate readiness check for teams preparing an update. Run both commands in the same trusted application checkout. See the [CI example](https://github.com/akariworks-dev/regpick/tree/v0.73.0/examples/ci#compare-candidate-readiness).
 
 ```bash frame=none wrap
 npx regpick update --registry @demo --candidate ./next.json --merge --explain --typecheck --json
@@ -215,7 +215,7 @@ export function checkConsumers(roster, expectedCandidate) {
 }
 ```
 
-When the table is shortened, blocked and incomplete applications come first in roster order. Keep the full JSON report for your team. The [collector example](https://github.com/akariworks-dev/regpick/tree/v0.72.0/examples/ci#limit-the-ci-table) supports both formats. The display limit never changes the decision.
+When the table is shortened, blocked and incomplete applications come first in roster order. Keep the full JSON report for your team. The [collector example](https://github.com/akariworks-dev/regpick/tree/v0.73.0/examples/ci#limit-the-ci-table) supports both formats. The display limit never changes the decision.
 
 ## Compare external revisions
 
@@ -241,7 +241,7 @@ dependencies, before project aliases or local edits. Regpick checks
 transitive items too. The hashes describe the responses used for this
 preview, including any cached responses.
 
-The [collector](https://github.com/akariworks-dev/regpick/tree/v0.72.0/examples/ci#compare-external-revisions)
+The [collector](https://github.com/akariworks-dev/regpick/tree/v0.73.0/examples/ci#compare-external-revisions)
 compares items shared by at least two apps. Apps may install different
 subsets. If revisions differ, check the endpoints and cached data and run
 the same candidate again. An installed dependency skipped with
@@ -273,7 +273,7 @@ npx regpick add @acme/example-with-css @magicui/magic-card --diff
 
 The two indexes contain 4 and 258 entries respectively. A listing tells you what the registry offers. Run the preview to see what Regpick can install together in your project.
 
-With the usual aliases, the plan includes `src/components/example-card.tsx`, its adjacent `example-card.css` and `src/components/ui/magic-card.tsx`. Check the proposed `motion` package if it is missing. The CSS here is a separate file. Regpick 0.72.0 also supports a [limited set of shared CSS variables](/commands_stories/#shared-css-variables).
+With the usual aliases, the plan includes `src/components/example-card.tsx`, its adjacent `example-card.css` and `src/components/ui/magic-card.tsx`. Check the proposed `motion` package if it is missing. The CSS here is a separate file. Regpick 0.73.0 also supports a [limited set of shared CSS variables](/commands_stories/#shared-css-variables).
 
 ### Repeat offline
 
