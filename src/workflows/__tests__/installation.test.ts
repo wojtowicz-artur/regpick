@@ -11,6 +11,7 @@ import { planComponent } from "@/domain/changeSet.js";
 import { installationExecution } from "@/engine/executionPlan.js";
 import { preparePackages } from "@/project/packages.js";
 import { planInstallation } from "../changes.js";
+import * as pathPolicy from "@/domain/pathPolicy.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import type {
@@ -50,11 +51,8 @@ describe("installation steps", () => {
 
   it("checks the planned targets once and confirms only the remaining writes", async () => {
     const prompt = createMockPrompt();
-    const resolve = vi.fn(() => undefined);
-    const config: ResolvedRegpickConfig = {
-      ...cwdConfig,
-      plugins: [{ type: "path-resolver", name: "track", resolve }],
-    };
+    const config = cwdConfig;
+    const resolve = vi.spyOn(pathPolicy, "resolveOutputPathFromPolicy");
     const plan = Effect.runSync(buildInstallPlan([item], cwd, config));
     prompt.resolveConflicts.mockReturnValue(
       Effect.succeed({ skipped: [plan.plannedWrites[0]], writes: [] }),
@@ -67,6 +65,7 @@ describe("installation steps", () => {
       ),
     );
     expect(resolve).toHaveBeenCalledTimes(2);
+    resolve.mockRestore();
     expect(prompt.resolveConflicts).toHaveBeenCalledWith([plan.plannedWrites[0]], "prompt");
     expect(prompt.confirmInstall).toHaveBeenCalledWith(
       expect.objectContaining({ plannedWrites: [plan.plannedWrites[1]] }),
@@ -85,7 +84,14 @@ describe("installation steps", () => {
     const config: ResolvedRegpickConfig = {
       ...cwdConfig,
       plugins: [
-        { type: "package-manager", name: "custom", lockfiles: [], detect, buildInstallCommands },
+        {
+          type: "package-manager",
+          apiVersion: 1,
+          version: "1",
+          name: "custom",
+          detect,
+          buildInstallCommands,
+        },
       ],
     };
     const request = planComponent("registry.json", item, undefined, [], [], "add", false);

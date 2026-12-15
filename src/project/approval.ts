@@ -39,7 +39,8 @@ export function configIdentity({ registry, install, resolve, plugins }: typeof C
     plugins: plugins.map((plugin) => ({
       type: plugin.type,
       name: plugin.name,
-      ...("apiVersion" in plugin && { apiVersion: plugin.apiVersion, version: plugin.version }),
+      apiVersion: plugin.apiVersion,
+      version: plugin.version,
       ...(plugin.type === "source" && { scheme: plugin.scheme }),
     })),
   };

@@ -13,7 +13,7 @@ export interface AdapterContext {
 }
 
 // Internal readers can confine inherited compiler settings to the current
-// project or its Git tree without changing the public adapter contract.
+// project or its Git tree without expanding the source plugin context.
 export type ProjectFiles = AdapterContext["fs"] & {
   readConfig?: (file: string) => Promise<string | Uint8Array>;
 };
@@ -26,7 +26,7 @@ export interface RawRegistryData {
 export interface RegistryAdapter {
   readonly type: "registry-adapter";
   readonly name: string;
-  /** INV-08: czysta heurystyka, zero I/O */
+  /** Select the reader without performing I/O. */
   canHandle(source: string): boolean;
   load(source: string, ctx: AdapterContext): Promise<RawRegistryData>;
   loadFileContent(

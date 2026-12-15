@@ -60,7 +60,7 @@ it.each([
       );
       await writeFile(
         path.join(plugin, "index.js"),
-        'export default { name: "upper", type: "transform", transform: code => code.toUpperCase() };',
+        'export default { name: "upper", type: "file-transform", apiVersion: 1, version: "1", transform: ({content: code}) => code.toUpperCase() };',
       );
       await writeFile(
         path.join(cwd, "registry.json"),

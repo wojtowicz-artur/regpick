@@ -33,6 +33,21 @@ describe("package manager integration", () => {
 
   it.each([
     [
+      "non-boolean detection",
+      'export default {plugins: [{type:"package-manager",apiVersion:1,version:"1",name:"bad",detect:()=>"yes",buildInstallCommands:()=>[]}]}',
+      /Failed to detect package manager bad/,
+    ],
+    [
+      "reserved manager name",
+      'export default {plugins: [{type:"package-manager",apiVersion:1,version:"1",name:"npm",detect:()=>true,buildInstallCommands:()=>[]}]}',
+      /custom package manager name/,
+    ],
+    [
+      "duplicate extension across kinds",
+      'export default {plugins: [{type:"package-manager",apiVersion:1,version:"1",name:"acme",detect:()=>true,buildInstallCommands:()=>[]},{type:"file-transform",apiVersion:1,version:"1",name:"acme",transform:()=>null}]}',
+      /Duplicate extension: acme/,
+    ],
+    [
       "missing manager",
       'export default {install: {packageManager:"not-installed"}}',
       /plugin not found/,
@@ -40,7 +55,7 @@ describe("package manager integration", () => {
     [
       "invalid commands",
       `export default {plugins: [{
-      type:"package-manager", name:"bad", lockfiles:[], detect: () => true,
+      type: "package-manager", apiVersion: 1, version: "1", name:"bad", detect: () => true,
       buildInstallCommands: () => [{command: "node", args: "invalid"}],
     }]}`,
       /Cannot prepare installation commands/,
@@ -48,7 +63,7 @@ describe("package manager integration", () => {
     [
       "failing plugin",
       `export default {plugins: [{
-      type:"package-manager", name:"bad", lockfiles:[], detect: () => true,
+      type: "package-manager", apiVersion: 1, version: "1", name:"bad", detect: () => true,
       buildInstallCommands: () => { throw new Error("plan failed") },
     }]}`,
       /Cannot prepare installation commands/,
@@ -110,7 +125,7 @@ describe("package manager integration", () => {
     await write(
       "regpick.mjs",
       `export default {plugins: [{
-      type:"package-manager", name:"test", lockfiles:[], detect: () => true,
+      type: "package-manager", apiVersion: 1, version: "1", name:"test", detect: () => true,
       buildInstallCommands:(deps,dev)=>[{command:process.execPath,args:["pm.cjs", ...deps, ...dev]}]
     }]}`,
     );
@@ -265,7 +280,7 @@ describe("package manager integration", () => {
       "regpick.mjs",
       `export default {
       plugins: [{
-        type: "package-manager", name: "local", lockfiles: [],
+        type: "package-manager", apiVersion: 1, version: "1", name: "local",
         detect: async () => true,
         buildInstallCommands: (deps, dev) => [deps, dev].map(args => ({
           command: process.execPath, args: ["installer script.cjs", ...args],

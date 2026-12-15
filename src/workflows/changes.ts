@@ -65,7 +65,7 @@ export const prepareChanges = (
         flags.cwd,
         plannedWrites.map((write) => write.absoluteTarget),
       )).snapshots;
-    const byItem = yield* prepareFiles({ ...plan, plannedWrites }, flags.cwd, snapshots, installed);
+    const byItem = yield* prepareFiles({ ...plan, plannedWrites }, snapshots, installed);
     const sources = new Map(
       (yield* ConfigTag).plugins
         .filter((plugin) => plugin.type === "source")

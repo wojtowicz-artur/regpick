@@ -41,6 +41,11 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 
 ### Plugin compatibility before 1.0
 
+The development build retires the four unversioned configuration variants.
+[Follow the migration guide](/configuration_reference/#migrate-unversioned-plugins)
+before loading a project with these hooks. Compatibility tests below exercise
+versioned sources, file transforms and resource definitions.
+
 Use the [plugin contracts](/configuration_reference/#plugin-contract-reference)
 as the review checklist for changes to `regpick/plugin`. The current 0.x
 compatibility target covers documented calls with valid inputs. Check both
@@ -67,9 +72,8 @@ plugins against their own dependency versions as well.
 
 **Proposed change policy for 0.x.** Allow deliberate breaking changes during the foundations review. For an incompatible
 callback protocol, introduce a new `apiVersion` and provide an example migration.
-For planned removals, document the replacement in the changelog and mark the
-old TypeScript declaration with `@deprecated` before removal. Keep a test for
-the old behavior during the transition. A safety fix may immediately reject
+During alpha, document the replacement and test that retired configurations
+fail with migration guidance. Once a contract is stable, follow the 1.x policy. A safety fix may immediately reject
 previously accepted unsafe declarations. Document the rejected input and how
 to correct it. Experimental exports have no fixed support period. Apply the
 1.x policy above only to contracts explicitly promoted to stable.
@@ -77,6 +81,11 @@ to correct it. Experimental exports have no fixed support period. Apply the
 ### Check public declarations against 0.59.0
 
 Run `npm run build` and `npm run --silent audit:api` to compare a checkout with both 0.59.0 and 0.72.0. The [follow-up audit](/architecture/#architecture-and-api-audit-for-0750) covers four entry points, three JSON schemas and the dependency rules for source directories and root files. The same declaration checks run as part of the installed package tests.
+
+The development audit reports the removal of `TransformContext` and addition of
+`PackageManagerPlugin`. It checks the revised plugin union and configuration
+types against the retained baseline shapes, including the new manager identity.
+The 0.44.0 consumer fixture omits its unused import of the retired context.
 
 ### Check a package against 0.44.0
 

@@ -3,13 +3,7 @@ import { Effect, Schema as S } from "effect";
 import { resourceKind } from "./resourceDeclaration.js";
 import { cssTarget } from "./cssVariables.js";
 import { jsonTarget } from "./jsonProperties.js";
-import type {
-  PackageManagerPlugin,
-  PathResolverPlugin,
-  RegistryAdapter,
-  RegpickPlugin,
-  TransformPlugin,
-} from "@/sdk/index.js";
+import type { PackageManagerPlugin, RegpickPlugin } from "@/sdk/index.js";
 
 const stringMap = S.Record(S.String, S.String);
 const defaultTargets = {
@@ -97,6 +91,7 @@ function method<F extends (...args: never[]) => unknown>() {
   });
 }
 
+export const reservedManagers = new Set(["auto", "npm", "pnpm", "yarn", "bun"]);
 const identifier = S.NonEmptyString.check(S.isTrimmed());
 const extension = { apiVersion: S.Literal(1), name: identifier, version: identifier };
 const scheme = S.String.check(
@@ -126,28 +121,15 @@ export const RegpickPluginSchema: S.Codec<RegpickPlugin> = S.Union([
     resolve: method<ResourceDefinition["resolve"]>(),
   }),
   S.Struct({
-    type: S.Literal("registry-adapter"),
-    name: S.String,
-    canHandle: method<RegistryAdapter["canHandle"]>(),
-    load: method<RegistryAdapter["load"]>(),
-    loadFileContent: method<RegistryAdapter["loadFileContent"]>(),
-  }),
-  S.Struct({
-    type: S.Literal("transform"),
-    name: S.String,
-    transform: method<TransformPlugin["transform"]>(),
-  }),
-  S.Struct({
+    ...extension,
     type: S.Literal("package-manager"),
-    name: S.String,
-    lockfiles: S.mutable(S.Array(S.String)),
+    name: identifier.check(
+      S.makeFilter((name) => !reservedManagers.has(name), {
+        message: "Choose a custom package manager name.",
+      }),
+    ),
     detect: method<PackageManagerPlugin["detect"]>(),
     buildInstallCommands: method<PackageManagerPlugin["buildInstallCommands"]>(),
-  }),
-  S.Struct({
-    type: S.Literal("path-resolver"),
-    name: S.String,
-    resolve: method<PathResolverPlugin["resolve"]>(),
   }),
 ]);
 
@@ -164,6 +146,8 @@ export const externalTarget = /^(?:\.\.(?:[\\/]|$)|[\\/]|[a-zA-Z]:[\\/])/;
 // JSON configuration can only refer to modules, while JS and TS allow inline plugins.
 export const JsonConfigSchema = S.Struct({ ...configFields, plugins: plugins(S.NonEmptyString) });
 export const configOptions = { onExcessProperty: "error" } as const;
+const checkPlugin = S.decodeUnknownResult(RegpickPluginSchema, configOptions);
+export const validPlugin = (value: unknown) => checkPlugin(value)._tag === "Success";
 export const RegpickConfigSchema = S.Struct({
   ...configFields,
   plugins: plugins(S.Union([S.NonEmptyString, RegpickPluginSchema])),

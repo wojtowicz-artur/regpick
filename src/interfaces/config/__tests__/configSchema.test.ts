@@ -70,12 +70,24 @@ describe("published configuration schema", () => {
   it("types partial JS configurations and validates inline plugin methods", () => {
     const input = defineConfig({
       install: { overwritePolicy: "skip" },
-      plugins: [{ type: "transform", name: "test", transform: (code) => code.toUpperCase() }],
+      plugins: [
+        {
+          type: "file-transform",
+          apiVersion: 1,
+          version: "1",
+          name: "test",
+          transform: ({ content: code }) => code.toUpperCase(),
+        },
+      ],
     });
     expect(decode(input)._tag).toBe("Success");
-    expect(decode({ plugins: [{ type: "transform", name: "bad", transform: true }] })._tag).toBe(
-      "Failure",
-    );
+    expect(
+      decode({
+        plugins: [
+          { type: "file-transform", apiVersion: 1, version: "1", name: "bad", transform: true },
+        ],
+      })._tag,
+    ).toBe("Failure");
     expect(validateJson(input)).toBe(false);
   });
 

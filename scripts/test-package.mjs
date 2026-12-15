@@ -444,9 +444,13 @@ async function installPackage() {
       return result.plan;
     }
     const transform: RegpickPlugin = {
-      type: "transform", name: "test",
-      transform(code, id, { config }) { return config.resolve.targets[id] ?? code; }
+      type: "file-transform", apiVersion: 1, version: "1", name: "test",
+      transform({content, path}) { return path.endsWith(".ts") ? content : null; }
     };
+    // @ts-expect-error The old positional transform callback is no longer supported.
+    defineConfig({plugins: [{type: "transform", name: "test", transform: () => null}]});
+    // @ts-expect-error Custom managers require an explicit implementation version.
+    defineConfig({plugins: [{type: "package-manager", apiVersion: 1, name: "acme", detect: () => true, buildInstallCommands: () => []}]});
     const settings: RegpickConfigInput = {plugins: [transform], install: {overwritePolicy: "skip"}};
     export default defineConfig(settings);
     // @ts-expect-error Unknown overwrite policies must fail type checking.

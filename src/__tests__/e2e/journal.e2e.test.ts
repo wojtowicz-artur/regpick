@@ -73,7 +73,7 @@ describe("CLI recovery", () => {
       await write(
         "regpick.mjs",
         `export default {plugins: [{
-      type:"package-manager", name:"test", lockfiles:[], detect:()=>true,
+      type: "package-manager", apiVersion: 1, version: "1", name:"test", detect:()=>true,
       buildInstallCommands:()=>[{command:process.execPath, args:["-e","process.exit(0)"]}]
     }]}`,
       );
@@ -542,7 +542,7 @@ describe("CLI recovery", () => {
       `export default {
       install: { packageManager: "local-test" },
       plugins: [{
-        name: "local-test", type: "package-manager", lockfiles: [],
+        name: "local-test", type: "package-manager", apiVersion: 1, version: "1",
         detect: () => true,
         buildInstallCommands: () => [{ command: "node", args: ["failure.cjs"] }],
       }],

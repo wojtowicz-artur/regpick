@@ -45,24 +45,19 @@ it("keeps the public plugin settings compatible with the resolved configuration"
   expectTypeOf<PluginConfig>().toEqualTypeOf<Resolved>();
 
   const transform = {
-    type: "transform",
+    type: "file-transform",
+    apiVersion: 1,
+    version: "1",
     name: "target",
-    transform(code, _id, { config }) {
-      return config.resolve.targets["registry:file"] + "/" + code;
+    transform({ content, path }) {
+      return path + "/" + content;
     },
   } satisfies RegpickPlugin;
-  const resolver = {
-    type: "path-resolver",
-    name: "resolve",
-    resolve(_file, _item, target, config) {
-      return config.plugins.find((plugin) => plugin.name === "target") ? target : null;
-    },
-  } satisfies RegpickPlugin;
-  const { plugins } = defineConfig({ plugins: [transform, resolver] });
+  const { plugins } = defineConfig({ plugins: [transform] });
   const config: ResolvedRegpickConfig = { ...DEFAULT_CONFIG, plugins };
-  const file = transform.transform("demo.ts", "id", { cwd: ".", config });
-  expect(resolver.resolve({}, { type: "registry:file", name: "demo" }, file, config)).toBe(
-    "src/components/ui/demo.ts",
+  expect(config.plugins[0].version).toBe("1");
+  expect(transform.transform({ component: "demo", path: "ui", content: "demo.ts" })).toBe(
+    "ui/demo.ts",
   );
 });
 

@@ -1,10 +1,32 @@
 import { Effect, Schema as S } from "effect";
 import { readProjectModule } from "./module.js";
 import { appError } from "@/core/errors.js";
-import { RegpickPluginSchema } from "@/domain/configModel.js";
+import {
+  configOptions,
+  RegpickPluginSchema,
+  reservedManagers,
+  validPlugin,
+} from "@/domain/configModel.js";
 import type { RegpickPlugin } from "@/sdk/index.js";
 
-const decodePlugin = S.decodeUnknownEffect(RegpickPluginSchema);
+export function pluginMigration(value: unknown) {
+  if (!value || typeof value !== "object" || !("type" in value)) return;
+  switch (value.type) {
+    case "transform":
+      return "The transform hook was removed. Use defineTransform with { content, path, component }.";
+    case "registry-adapter":
+      return "External registry-adapter hooks were removed. Use defineSource with inline file content.";
+    case "path-resolver":
+      return "The path-resolver hook was removed. Use file.target or resolve.targets.";
+    case "package-manager":
+      if (validPlugin(value)) return;
+      if ("name" in value && typeof value.name === "string" && reservedManagers.has(value.name))
+        return "Choose a custom package manager name. auto, npm, pnpm, yarn and bun are reserved.";
+      return "Package managers require apiVersion 1, name, version, detect and buildInstallCommands. Remove lockfiles and check them in detect.";
+  }
+}
+
+const decodePlugin = S.decodeUnknownEffect(RegpickPluginSchema, configOptions);
 
 export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd: string) {
   return Effect.forEach(
@@ -25,7 +47,11 @@ export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd
         Effect.flatMap((value) =>
           decodePlugin(value).pipe(
             Effect.mapError((cause) =>
-              appError("PluginError", `Invalid plugin provided from module: ${plugin}`, cause),
+              appError(
+                "PluginError",
+                `Invalid plugin provided from module: ${plugin}. ${pluginMigration(value) ?? "Check the plugin type, version and methods."}`,
+                cause,
+              ),
             ),
           ),
         ),
@@ -38,7 +64,6 @@ export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd
         const schemes = new Set<string>();
         const names = new Set<string>();
         for (const plugin of plugins) {
-          if (!("apiVersion" in plugin)) continue;
           if (plugin.type === "source") {
             if (schemes.has(plugin.scheme))
               return yield* appError("PluginError", `Duplicate source scheme: ${plugin.scheme}`);

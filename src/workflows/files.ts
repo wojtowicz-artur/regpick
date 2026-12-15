@@ -56,15 +56,12 @@ const hydrateFiles = (
 
 export const prepareFiles = (
   plan: InstallPlan,
-  cwd: string,
   snapshots: ReadonlyMap<string, Snapshot>,
   installed: InstalledComponents,
 ) =>
   Effect.gen(function* () {
     const config = yield* ConfigTag;
-    const transforms = config.plugins.filter(
-      (plugin) => plugin.type === "transform" || plugin.type === "file-transform",
-    );
+    const transforms = config.plugins.filter((plugin) => plugin.type === "file-transform");
     // A project plugin can depend on the complete input and have side effects.
     // Never run it speculatively on multiple variants.
     const files = yield* hydrateFiles(plan, installed, snapshots, !transforms.length);
@@ -75,31 +72,25 @@ export const prepareFiles = (
       const applied: NonNullable<PreparedFile["transforms"]>[number][] = [];
       for (const plugin of transforms) {
         const result = yield* Effect.tryPromise({
-          try: async () => {
-            if (plugin.type === "transform")
-              return plugin.transform(content, absoluteTarget, { cwd, config });
-            return runTransform(plugin, { content, path: relativeTarget, component: item.name });
-          },
+          try: async () =>
+            runTransform(plugin, { content, path: relativeTarget, component: item.name }),
           catch: (cause) =>
             new PluginError({
               message:
-                plugin.type === "file-transform"
-                  ? cause instanceof InvalidTransformResult
-                    ? `Plugin ${plugin.name} returned an invalid result for ${relativeTarget}. Expected text or null.`
-                    : `Plugin ${plugin.name} transform failed for ${relativeTarget}.`
-                  : `Plugin ${plugin.name} transform failed: ${String(cause)}`,
+                cause instanceof InvalidTransformResult
+                  ? `Plugin ${plugin.name} returned an invalid result for ${relativeTarget}. Expected text or null.`
+                  : `Plugin ${plugin.name} transform failed for ${relativeTarget}.`,
               cause,
             }),
         });
-        if (plugin.type === "file-transform")
-          applied.push({
-            type: plugin.type,
-            apiVersion: plugin.apiVersion,
-            name: plugin.name,
-            version: plugin.version,
-            path: relativeTarget,
-            changed: result != null && result !== content,
-          });
+        applied.push({
+          type: plugin.type,
+          apiVersion: plugin.apiVersion,
+          name: plugin.name,
+          version: plugin.version,
+          path: relativeTarget,
+          changed: result != null && result !== content,
+        });
         if (result != null) content = result;
       }
       const records = filesByItem.get(item.name) ?? [];

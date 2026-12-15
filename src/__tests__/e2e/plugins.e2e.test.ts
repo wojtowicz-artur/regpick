@@ -7,7 +7,36 @@ import { describe, expect, it } from "vitest";
 describe("regpick e2e (plugins)", () => {
   const entryPath = path.resolve("dist/index.mjs");
 
-  it("should install a component using an inline custom adapter defined in regpick.mjs", async () => {
+  it.each([
+    ["transform", "transform: code => code", /defineTransform/],
+    ["path-resolver", "resolve: () => null", /resolve.targets/],
+    [
+      "registry-adapter",
+      "canHandle:()=>true,load:async()=>({items:[]}),loadFileContent:async()=>''",
+      /defineSource/,
+    ],
+    ["package-manager", "lockfiles:[],detect:()=>true,buildInstallCommands:()=>[]", /apiVersion 1/],
+  ] as const)(
+    "explains migration of %s for inline and module plugins before writing",
+    async (type, methods, hint) => {
+      const cwd = await fs.mkdtemp(path.join(tmpdir(), "regpick-migration-"));
+      try {
+        const plugin = `{type:${JSON.stringify(type)},name:"retired",${methods}}`;
+        await fs.writeFile(path.join(cwd, "plugin.mjs"), "export default " + plugin);
+        for (const entry of [plugin, '"./plugin.mjs"']) {
+          await fs.writeFile(path.join(cwd, "regpick.mjs"), `export default {plugins:[${entry}]}`);
+          await expect(
+            execa(process.execPath, [entryPath, "add", "missing.json", "card", "--yes"], { cwd }),
+          ).rejects.toThrow(hint);
+          expect((await fs.readdir(cwd)).sort()).toEqual(["plugin.mjs", "regpick.mjs"]);
+        }
+      } finally {
+        await fs.rm(cwd, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("should install a component using an inline custom source defined in regpick.mjs", async () => {
     const testDir = path.join(tmpdir(), `regpick-adapter-e2e-${Date.now()}`);
     await fs.mkdir(testDir, { recursive: true });
 
@@ -18,7 +47,7 @@ describe("regpick e2e (plugins)", () => {
         JSON.stringify({ name: "e2e-test", version: "1.0.0" }),
       );
 
-      // Write regpick.mjs with our custom adapter
+      // Write regpick.mjs with our custom source
       const configContent = `
 export default {
   resolve: { targets: {
@@ -26,23 +55,16 @@ export default {
   },
   plugins: [
     {
-      type: "registry-adapter",
-      name: "mock-proto",
-      canHandle: (source) => source.startsWith("mock-proto://"),
-      load: async (source) => {
-        return { items: [{ name: "mock-button", type: "registry:test", files: [{ path: "mock-button.ts" }] }], source };
-      },
-      loadFileContent: async (file, item) => {
-        if (file.path === "mock-button.ts") return "export const MockButton = () => <button>Hello</button>;";
-        throw new Error("File not found");
-      }
+      type: "source", apiVersion: 1, version: "1",
+      name: "mock-proto", scheme: "mock-proto",
+      load: async () => JSON.stringify({ items: [{ name: "mock-button", type: "registry:test", files: [{ path: "mock-button.ts", content: "export const MockButton = () => <button>Hello</button>;" }] }] })
     }
   ]
 };
 `;
       await fs.writeFile(path.join(testDir, "regpick.mjs"), configContent);
 
-      // Test list command to verify adapter loads the manifest
+      // The source must work for both listing and installation.
       const listResult = await execa(
         "node",
         [entryPath, "list", "mock-proto://my-custom-registry"],
@@ -56,7 +78,7 @@ export default {
         [entryPath, "add", "mock-proto://my-custom-registry", "mock-button", "--yes"],
         { cwd: testDir, reject: false },
       );
-      console.log("ADD RES:", addRes.stdout, addRes.stderr);
+      expect(addRes.exitCode, addRes.stderr).toBe(0);
 
       // Verify file got written
       const componentPath = path.join(testDir, "src/test-components/mock-button.ts");
@@ -85,19 +107,12 @@ export default {
         JSON.stringify({ name: "e2e-test-external", version: "1.0.0" }),
       );
 
-      // create custom adapter module
+      // create custom source module
       const adapterContent = `
 export default {
-  type: "registry-adapter",
-  name: "external-proto",
-  canHandle: (source) => source.startsWith("external-proto://"),
-  load: async (source) => {
-      return { items: [{ name: "external-card", type: "registry:test", files: [{ path: "card.ts" }] }], source };
-  },
-  loadFileContent: async (file, item) => {
-      if (file.path === "card.ts") return "export const Card = () => <div />;";
-      throw new Error("Not found");
-  }
+  type: "source", apiVersion: 1, version: "1",
+      name: "external-proto", scheme: "external-proto",
+      load: async () => JSON.stringify({ items: [{ name: "external-card", type: "registry:test", files: [{ path: "card.ts", content: "export const Card = () => <div />;" }] }] })
 };
 `;
       await fs.writeFile(path.join(testDir, "custom-adapter.mjs"), adapterContent);
@@ -122,7 +137,7 @@ export default {
         [entryPath, "add", "external-proto://test", "external-card", "--yes"],
         { cwd: testDir },
       );
-      console.log(addResult.stdout);
+      expect(addResult.exitCode).toBe(0);
 
       const componentPath = path.join(testDir, "src/test-components/card.ts");
       const content = await fs.readFile(componentPath, "utf-8");
