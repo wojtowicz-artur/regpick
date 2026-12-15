@@ -1,4 +1,5 @@
 import { componentsSource, type ShadcnTransform } from "./namespaces.js";
+import { cssKey, propertyKey } from "./resources.js";
 import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
 import type { JsxSuggestion, PluginUse } from "./models/results.js";
@@ -123,19 +124,25 @@ export function planComponent(
   for (const file of stored?.files ?? []) if (skip.has(file.path)) tracked.push(file);
   const paths = new Set(tracked.map((file) => file.path));
   const detached = (stored?.files ?? []).filter((old) => !paths.has(old.path)).map((f) => f.path);
-  const cssVariables = (item.cssVariables ?? []).map((declaration) => ({
-    ...declaration,
-    managed: false,
-  }));
-  const jsonProperties = (item.jsonProperties ?? []).map((property) => ({
-    ...property,
-    managed: false,
-  }));
   const {
     cssVariables: old = [],
     jsonProperties: previousProperties = [],
     ...existing
   } = stored ?? {};
+  // Local annotations follow the same owner and document member across
+  // reordering. The registry supplies the value and the engine decides ownership.
+  const priorVariables = new Map(old.map((v) => [cssKey(v), v]));
+  const priorProperties = new Map(previousProperties.map((v) => [propertyKey(v), v]));
+  const cssVariables = (item.cssVariables ?? []).map((declaration) => ({
+    ...priorVariables.get(cssKey(declaration)),
+    ...declaration,
+    managed: false,
+  }));
+  const jsonProperties = (item.jsonProperties ?? []).map((property) => ({
+    ...priorProperties.get(propertyKey(property)),
+    ...property,
+    managed: false,
+  }));
   const propertiesChanged =
     previousProperties.length !== jsonProperties.length ||
     previousProperties.some(({ path, pointer, value }, i) => {

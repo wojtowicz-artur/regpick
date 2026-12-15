@@ -47,6 +47,22 @@ The development test suite uses lockfiles produced by 0.22.0, 0.34.0 and 0.35.0.
 4. Apply the reviewed plan with the same selection and merge options. The next successful lockfile write can upgrade older records to v3, v4 for CSS claims or v5 for JSON claims. Run the project tests and repeat the preview. Commit the lockfile with the project changes.
 5. If verification fails, stop writes and preserve the failed copy for diagnosis. Restore the entire checkpoint in a separate directory, including the previous CLI version and matching lockfiles. Reinstall dependencies from the restored package manager lockfile and verify the project before resuming work.
 
+### Review the lockfile diff
+
+The CLI reads compatible v1 and v2 records without rewriting the file during a preview. An applied component change selects the format from the resources that remain in the project.
+
+| Remaining resources | Written format |
+| --- | --- |
+| Any JSON property, with or without CSS variables | v5 |
+| CSS variables only, alongside any tracked files or packages | v4 |
+| No JSON properties or CSS variables | v3 |
+
+Removing the last JSON owner can therefore change v5 to v4. Removing the last CSS owner as well can change v4 to v3. Check that the corresponding claims are gone and that other owners still have their records. Never edit the version number to force an older CLI to accept a newer file.
+
+For a retained component, local extension fields on a CSS variable follow its stylesheet, selector and name. Fields on a JSON property follow its document and JSON pointer. Changing the value or reordering declarations keeps those fields. Renaming a member or moving it to another document creates a different identity. Keep a backup of local annotations before upgrading from a release that may have omitted them. Regpick cannot reconstruct fields that an earlier write already removed.
+
+If the process stops during migration, follow the [recovery guide](/architecture/#recovery-limits). After a full rollback from a journal created by 0.72.0 or later, compare the restored lockfile with your checkpoint byte for byte. Recompute the plan before retrying.
+
 ## Test the documentation
 
 Run the [getting started guide](/getting-started/) and [local merge example](/how_to/#try-a-local-update) in clean projects using the packed release. Publish a migration guide that covers lockfile upgrades, CI checks and how to restore a project from a backup.

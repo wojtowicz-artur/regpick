@@ -93,7 +93,7 @@ it.each(["0.22.0", "0.34.0", "0.35.0"])(
     const recovered = await run("init", "--yes");
     expect(recovered.exitCode, recovered.stderr).toBe(0);
     expect(await read(target)).toBe(original);
-    expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual(JSON.parse(lock));
+    expect(await read(LOCKFILE_NAME)).toBe(lock);
     expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
 
     const plan = await preview(1);

@@ -373,6 +373,29 @@ it.each(["add", "update", "remove"] as const)(
   },
 );
 
+it("keeps local lockfile extensions with their JSON pointer when claims change order", async () => {
+  await commit("add", "button");
+  const lock = JSON.parse(await read(LOCKFILE_NAME));
+  lock.components.button.jsonProperties[0].custom = { note: "local annotation" };
+  await write(LOCKFILE_NAME, lock);
+  const updated = item("button", 12);
+  updated.jsonProperties.reverse();
+  await write(registry, { items: [updated] });
+  const preview = ready(await plan("update", "button"));
+  expect(JSON.stringify(preview)).not.toContain("local annotation");
+  expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual(lock);
+  expect(await apply(preview.ref)).toMatchObject({ status: "applied" });
+  const saved = JSON.parse(await read(LOCKFILE_NAME)).components.button.jsonProperties;
+  expect(saved.filter((claim: { custom?: unknown }) => claim.custom)).toEqual([
+    expect.objectContaining({
+      pointer: "/theme/radius",
+      value: 12,
+      managed: true,
+      custom: { note: "local annotation" },
+    }),
+  ]);
+});
+
 it("applies a single update to CSS and JSON and keeps version 4 after the last JSON owner leaves", async () => {
   await mkdir(path.join(cwd, "r"));
   await write("components.json", {
@@ -394,8 +417,15 @@ it("applies a single update to CSS and JSON and keeps version 4 after the last J
     await openProject(options()).plan({ kind: "add", registry: "@acme", components: ["box"] }),
   );
   expect(await apply(box.ref)).toMatchObject({ status: "applied" });
+  const v4 = JSON.parse(await read(LOCKFILE_NAME));
+  expect(v4.lockfileVersion).toBe(4);
+  const owner = Object.keys(v4.components)[0];
+  v4.components[owner].cssVariables[0].custom = { note: "original token" };
+  await write(LOCKFILE_NAME, v4);
   await commit("add", "button");
-  expect(JSON.parse(await read(LOCKFILE_NAME)).lockfileVersion).toBe(5);
+  const v5 = JSON.parse(await read(LOCKFILE_NAME));
+  expect(v5.lockfileVersion).toBe(5);
+  expect(v5.components[owner]).toEqual(v4.components[owner]);
   await manifest(12);
   await theme("12px");
   const both = ready(await openProject(options()).plan({ kind: "update" }, { diff: true }));
@@ -404,7 +434,14 @@ it("applies a single update to CSS and JSON and keeps version 4 after the last J
   expect(summarizeUpdate(both.view)).toMatchObject({ writes: 2, components: 2, outcome: "ready" });
   expect(await apply(both.ref)).toMatchObject({ status: "applied" });
   await commit("remove", "button");
-  expect(JSON.parse(await read(LOCKFILE_NAME)).lockfileVersion).toBe(4);
+  const restored = JSON.parse(await read(LOCKFILE_NAME));
+  expect(restored.lockfileVersion).toBe(4);
+  expect(restored.components[owner].cssVariables[0]).toMatchObject({
+    name: "--radius",
+    value: "12px",
+    managed: true,
+    custom: { note: "original token" },
+  });
   expect(await read("globals.css")).toContain("--radius: 12px;");
   expect(await read(file)).toBe(original);
 });

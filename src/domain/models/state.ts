@@ -40,8 +40,8 @@ const property = S.Struct({ ...jsonPropertyFields, managed: S.Boolean });
 export type OwnedJsonProperty = typeof property.Type;
 
 const component = stateRecord({
-  jsonProperties: S.optionalKey(S.Array(property)),
-  cssVariables: S.optionalKey(S.Array(variable)),
+  jsonProperties: S.optionalKey(S.Array(stateRecord(property.fields))),
+  cssVariables: S.optionalKey(S.Array(stateRecord(variable.fields))),
   name: S.optional(S.NonEmptyString),
   portableBases: S.optional(S.Boolean),
   shadcnImports: S.optional(shadcnImports),
