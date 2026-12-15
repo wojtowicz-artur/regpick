@@ -1,3 +1,4 @@
+import { projectPath } from "./fs/projectPath.js";
 import { mkdir, readFile, readdir, unlink } from "node:fs/promises";
 import { homedir, platform } from "node:os";
 import path from "node:path";
@@ -43,7 +44,7 @@ async function privateDirectory(dir: string, create: boolean) {
 export function createProjectCache(cwd: string) {
   const home = cacheHome();
   const parent = path.join(home, "regpick");
-  const directory = path.join(parent, "v1-" + computeHash(path.resolve(cwd)));
+  const directory = path.join(parent, "v1-" + computeHash(projectPath(cwd)));
   const entry = (kind: Kind, key: string) => `${kind}-${computeHash(key)}.cache`;
   const ready = async (create: boolean) => {
     if (create) await mkdir(home, { recursive: true, mode: 0o700 });

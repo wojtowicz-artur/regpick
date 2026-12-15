@@ -1,4 +1,4 @@
-import path from "node:path";
+import { projectPath } from "./execution/fs/projectPath.js";
 import type { RegpickOptions } from "./sdk/client.js";
 
 export function projectOptions(options: RegpickOptions) {
@@ -12,7 +12,7 @@ export function projectOptions(options: RegpickOptions) {
   if (typeof offline !== "boolean") throw new TypeError("Expected a boolean for offline.");
   if (signal !== undefined && !(signal instanceof AbortSignal))
     throw new TypeError("Expected an AbortSignal.");
-  return { cwd: path.resolve(cwd), offline, signal };
+  return { cwd: projectPath(cwd), offline, signal };
 }
 
 export type ProjectContext = ReturnType<typeof projectOptions>;

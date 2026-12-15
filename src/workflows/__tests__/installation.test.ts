@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -132,13 +132,14 @@ describe("installation steps", () => {
   ] as const)("commits in order on %s", async (scenario) => {
     const calls: string[] = [];
     const previous: RegpickLockfile = { lockfileVersion: 2, components: {} };
+    const physicalRoot = await realpath(cwd);
     const mutations = ["old.ts", "new.ts"].map((file) => ({
       id: path.join(cwd, file),
       path: file,
       content: "updated",
       hash: computeHash("updated"),
       before: {
-        resolved: path.join(cwd, file),
+        resolved: path.join(physicalRoot, file),
         hash: file === "old.ts" ? computeHash("original") : null,
       },
     }));
@@ -213,9 +214,9 @@ describe("installation steps", () => {
         Effect.result,
       ),
     );
-    expect(entries[0].plannedFiles).toEqual([path.join(cwd, "new.ts")]);
+    expect(entries[0].plannedFiles).toEqual([path.join(physicalRoot, "new.ts")]);
     expect(entries[0].plannedHashes).toEqual({
-      [path.join(cwd, "new.ts")]: computeHash("updated"),
+      [path.join(physicalRoot, "new.ts")]: computeHash("updated"),
     });
     expect(entries[0].backups).toEqual([
       { path: "old.ts", before: computeHash("original"), after: computeHash("updated") },

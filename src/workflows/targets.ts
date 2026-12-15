@@ -128,10 +128,8 @@ export const inspectTargets = <R>(
         checked.push({ id: resolved, content: write.content, expectedHash: hash });
         // Only new files inside the project are eligible for automatic removal.
         if (!inside) hasExternalFiles = true;
-        else if (hash === null)
-          plannedHashes[path.resolve(cwd, path.relative(root, resolved))] = computeHash(
-            write.content,
-          );
+        // Recovery can start through a different alias of this checkout.
+        else if (hash === null) plannedHashes[resolved] = computeHash(write.content);
         else
           backups.push({
             path: path.relative(root, resolved),

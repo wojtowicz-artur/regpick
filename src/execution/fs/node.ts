@@ -16,8 +16,12 @@ async function removeProjectFile(
   guard: RemovalGuard,
 ) {
   const target = path.resolve(cwd, file);
-  const relative = path.relative(cwd, target);
-  if (!isProjectFile(cwd, target) || isStatePath(relative) || isGitMetadata(relative)) {
+  // A journal written from process.cwd() can store physical paths while
+  // recovery uses --cwd through a symlink. Only accept that exact root.
+  const base =
+    "journalId" in guard && !isProjectFile(cwd, target) ? await fsPromises.realpath(cwd) : cwd;
+  const relative = path.relative(base, target);
+  if (!isProjectFile(base, target) || isStatePath(relative) || isGitMetadata(relative)) {
     throw new Error(`Refusing to remove a protected path: ${file}`);
   }
   try {

@@ -7,6 +7,7 @@ import {
   mkdir,
   mkdtemp,
   readdir,
+  realpath,
   readFile,
   rename,
   rm,
@@ -99,6 +100,8 @@ describe("CLI recovery", () => {
           ],
         }),
       );
+      const alias = path.join(root, "alias");
+      await symlink(cwd, alias, "junction");
       const interrupted = await execa(
         process.execPath,
         [
@@ -110,6 +113,8 @@ describe("CLI recovery", () => {
           "button",
           "--yes",
           "--overwrite",
+          "--cwd",
+          alias,
         ],
         { cwd, reject: false },
       );
@@ -215,6 +220,21 @@ describe("CLI recovery", () => {
     });
     await expect(run("update")).rejects.toThrow(/Invalid recovery target/);
     expect(await readFile(path.join(root, "other.ts"), "utf8")).toBe("local");
+  });
+
+  it("recovers a physical journal path through a project alias and protects later edits", async () => {
+    const alias = path.join(root, "alias");
+    await symlink(cwd, alias, "junction");
+    const file = path.join(await realpath(cwd), "button.ts");
+    await journal({ plannedFiles: [file], plannedHashes: { [file]: computeHash("generated") } });
+    const retry = () => execa(process.execPath, [cli, "update", "--cwd", alias], { cwd: root });
+    await write("button.ts", "edited");
+    await expect(retry()).rejects.toThrow(/File has changed/);
+    expect(await read("button.ts")).toBe("edited");
+    await write("button.ts", "generated");
+    await retry();
+    await missing("button.ts");
+    await missing(JOURNAL_NAME);
   });
 
   it("removes unfinished files on startup and tolerates missing ones", async () => {

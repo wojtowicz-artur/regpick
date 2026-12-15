@@ -1,6 +1,6 @@
 import { execa } from "execa";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -103,6 +103,29 @@ it("matches registry and add previews without recovery, installation or state ch
   expect(await readdir(cwd)).toEqual(original);
   expect(await read(JOURNAL_NAME)).toBe("pending");
 }, 15000);
+
+it("shares merge bases and absolute registry selection across project aliases", async () => {
+  const alias = path.join(path.dirname(cwd), "alias");
+  await symlink(cwd, alias, "junction");
+  await execa(
+    process.execPath,
+    [bin, "add", "ui", "button", "--yes", "--save-base", "--cwd", alias],
+    { cwd },
+  );
+  await write("button.ts", "custom\nbody\nend\n");
+  await manifest("start\nbody\nnew\n");
+  const registry = path.join(alias, "registry.json");
+  const aliased = createRegpick({ cwd: alias });
+  const result = await compare(
+    aliased.planUpdate({ registry, merge: true }),
+    ["update", "--registry", registry, "--merge", "--check"],
+    1,
+  );
+  expect(result).toMatchObject({ components: [{ files: { conflicts: 0, modified: 1 } }] });
+  expect(await aliased.planRemoval({ registry, components: ["button"] })).toEqual(
+    await client.planRemoval({ registry: "ui", components: ["button"] }),
+  );
+});
 
 it("uses the CLI's snapshots, filters, saved bases and removal safeguards", async () => {
   await execa(process.execPath, [bin, "add", "ui", "toolbar", "--yes", "--save-base"], { cwd });

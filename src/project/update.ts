@@ -1,3 +1,4 @@
+import { registryFilter } from "./registryFilter.js";
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryError, ValidationError } from "@/core/errors.js";
@@ -22,7 +23,11 @@ const detectUpdates = (lockfile: RegpickLockfile, flags: UpdateInput) =>
     const candidates: ComponentChange[] = [];
     const selectedRoots: ComponentChange[] = [];
     const bySource = indexComponents(lockfile, flags.cwd);
-    const groups = yield* selectUpdateRoots(lockfile, flags, config.registry.sources);
+    const groups = yield* selectUpdateRoots(
+      lockfile,
+      registryFilter(flags, lockfile, config.registry.sources),
+      config.registry.sources,
+    );
     if (
       flags.candidate &&
       (!flags.registry ||

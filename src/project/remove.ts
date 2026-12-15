@@ -1,3 +1,4 @@
+import { registryFilter } from "./registryFilter.js";
 import { Effect } from "effect";
 import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
@@ -110,7 +111,11 @@ export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, str
   Effect.gen(function* () {
     const lockfile = yield* LockfilePort;
     const { value: previous, hash: lockHash } = yield* lockfile.read(flags.cwd);
-    const { selected, next: proposed } = yield* selectRemoval(previous, flags, sources);
+    const { selected, next: proposed } = yield* selectRemoval(
+      previous,
+      registryFilter(flags, previous, sources),
+      sources,
+    );
     const { resources, documents, next } = yield* prepareResources(
       flags.cwd,
       previous,
