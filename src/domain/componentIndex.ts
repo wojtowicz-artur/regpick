@@ -1,4 +1,5 @@
 import { ValidationError } from "@/core/errors.js";
+import type { ValidationDetails } from "./models/results.js";
 import type { ComponentLockItem, ProjectState } from "./models/state.js";
 import { registryId } from "./registrySource.js";
 
@@ -29,4 +30,15 @@ export function indexComponents(state: ProjectState, cwd: string) {
     entries.set(name, { key, record });
   }
   return bySource;
+}
+
+// A name without a source cannot be assigned to any one registry. Keep it
+// visible to inspection, but never silently add a second owner or delete it.
+export function unresolvedOwnership(names: readonly string[]) {
+  const unverifiedComponents = names.map((name) => ({ name, source: null }));
+  if (!unverifiedComponents.length) return;
+  return new ValidationError({
+    message: `Missing registry source for ${unverifiedComponents.map(({ name }) => JSON.stringify(name)).join(", ")}. Restore the original ownership records from a verified checkpoint before retrying.`,
+    details: { unverifiedComponents } satisfies ValidationDetails,
+  });
 }

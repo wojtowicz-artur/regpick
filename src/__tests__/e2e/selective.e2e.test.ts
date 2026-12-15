@@ -249,3 +249,62 @@ it("reports distinct package owner keys for equal names across registries", asyn
   });
   expect(await lock()).toEqual(before);
 }, 20000);
+
+it("requires evidence for retained transitive dependencies and can repair it with a scoped update", async () => {
+  const state = await lock();
+  const text = state.components.text;
+  state.components.text = { ...text, registryDependencies: undefined };
+  const raw = JSON.stringify(state);
+  await write(LOCKFILE_NAME, raw);
+  const args = ["update", "button", "--exclude", "label"];
+  const check = await execa(process.execPath, [bin, ...args, "--check", "--json"], {
+    cwd,
+    reject: false,
+  });
+  expect(check.exitCode).toBe(1);
+  expect(readResult(check.stdout)).toMatchObject({
+    status: "error",
+    error: {
+      code: "ValidationError",
+      details: { unverifiedComponents: [{ name: "text", source: text.source }] },
+    },
+  });
+  await expect(run(...args, "--yes")).rejects.toThrow(/Cannot verify registry dependencies.*text/);
+  expect(await read(LOCKFILE_NAME)).toBe(raw);
+  expect(await read("button.ts")).toBe("button1");
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+  await run("update", "dialog", "--yes");
+  expect((await lock()).components.text.registryDependencies).toBeUndefined();
+  await run("update", "text", "--yes");
+  expect((await lock()).components.text.registryDependencies).toEqual([]);
+  await run(...args, "--yes");
+  expect(await read("button.ts")).toBe("button2");
+}, 20000);
+
+it("does not add a competing identity for a component whose registry is unknown", async () => {
+  const state = await lock();
+  state.components.legacy = { ...state.components.legacy, source: undefined };
+  const raw = JSON.stringify(state);
+  await write(LOCKFILE_NAME, raw);
+  const inspect = async (...args: string[]) => {
+    const result = await execa(process.execPath, [bin, ...args, "--json"], { cwd, reject: false });
+    expect(result.exitCode).toBe(1);
+    return readResult(result.stdout);
+  };
+  const component = { name: "legacy", source: null };
+  expect(await inspect("doctor")).toMatchObject({
+    issues: [{ code: "missing_source", component }],
+  });
+  expect(await inspect("update", "legacy", "--check")).toMatchObject({
+    status: "error",
+    error: { code: "ValidationError", details: { unverifiedComponents: [component] } },
+  });
+  await manifest("other.json", item("legacy", "2", [], "second.ts"));
+  await expect(run("add", "other", "legacy", "--yes")).rejects.toThrow(
+    /Missing registry source.*legacy/,
+  );
+  expect(await read(LOCKFILE_NAME)).toBe(raw);
+  expect(await readdir(cwd)).not.toContain("second.ts");
+  await run("update", "dialog", "--yes");
+  expect(await read("dialog.ts")).toBe("dialog2");
+}, 15000);

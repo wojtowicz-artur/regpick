@@ -305,6 +305,21 @@ Names, `--registry` and `--exclude` skip the picker. Use a registry alias, path 
 
 Updates include required components, even through unchanged ones. Repeat `--exclude` or separate names with commas to keep installed versions. Exclusions apply to every matching name in scope. To exclude a dependency, you must already have it installed from that registry. If keeping it would create a cycle, Regpick shows the chain and stops. Update the affected components together.
 
+### Verify a dependency kept by an exclusion
+
+In the development build, a changed component can use an installed dependency only if Regpick can follow its recorded requirements. An explicit `registryDependencies: []` confirms that the component needs no other registry items. An omitted list leaves that question open, even in a v5 lockfile.
+
+Suppose `button` needs `label`, and the installed `label` needs `text`. You want to keep your current `label`. If the lockfile has no dependency list for `text`, the first preview below stops before writing anything.
+
+```bash frame=none wrap
+npx regpick update button --exclude label --diff
+npx regpick update text --diff
+```
+
+Review the second plan for changes to local files and dependencies. If acceptable, apply it with `npx regpick update text --expect-plan <plan-id> --yes`. Repeat the first preview and review its new plan ID. If several registries provide the same name, use the same `--registry` selection throughout. An unrelated component can still be updated independently.
+
+In JSON previews, inspect `error.details.unverifiedComponents`. A named source identifies the record to review. A null source means Regpick cannot identify the registry. Run `npx regpick doctor --json` and look for `missing_source`. Restore the original ownership record from a verified checkpoint before continuing. Selecting another registry cannot establish who owns the existing files. Never fill in an empty dependency list just to bypass this check.
+
 ### Older lockfiles and duplicate names
 
 The next successful lockfile write [upgrades compatible older records](/roadmap/#review-the-lockfile-diff). Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
@@ -488,7 +503,7 @@ For [shared CSS variables](#shared-css-variables), review the separate declarati
 
 If `toolbar` requires `button`, remove both in one command or keep the button. Resolve shared file ownership first.
 
-Missing dependency records in the same registry can block removal after an upgrade. Review `update --diff`, update the components named in the error and preview removal again. In JSON, check `error.details.unverifiedComponents`. Removing the entire group together needs no registry access.
+Missing dependency records in the same registry can block removal after an upgrade. Review `update --diff`, update the components named in the error and preview removal again. In JSON, check `error.details.unverifiedComponents`. Removing the entire group together needs no registry access when its owners are known. A [missing source](#verify-a-dependency-kept-by-an-exclusion) blocks removal of that name even with an explicit registry filter.
 
 If removal stops before the lockfile commit, the next write command restores deleted files from [private backups](/architecture/#recovery-limits). A new file at the same path stops restoration for review.
 

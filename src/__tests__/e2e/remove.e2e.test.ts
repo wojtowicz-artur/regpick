@@ -434,3 +434,29 @@ it("does not overwrite a file recreated between removal and recovery", async () 
   expect(await read("button.ts")).toBe("original");
   await clean();
 });
+
+it("never deletes a source-less owner or resolves it by selecting another registry", async () => {
+  const button = component("button.ts", { source: undefined });
+  await save({ button });
+  await expect(run("remove", "button", "--yes")).rejects.toThrow(/Missing registry source.*button/);
+  await save({ button, "button#2": component("other.ts", { name: "button" }) });
+  const raw = await read(LOCKFILE_NAME);
+  const args = ["remove", "button", "--registry", "registry.json"];
+  const result = await execa(process.execPath, [bin, ...args, "--dry-run", "--json"], {
+    cwd,
+    reject: false,
+  });
+  expect(result.exitCode).toBe(1);
+  expect(readResult(result.stdout)).toMatchObject({
+    status: "error",
+    error: {
+      code: "ValidationError",
+      details: { unverifiedComponents: [{ name: "button", source: null }] },
+    },
+  });
+  await expect(run(...args, "--yes")).rejects.toThrow(/Missing registry source/);
+  expect(await read("button.ts")).toBe("original");
+  expect(await read("other.ts")).toBe("original");
+  expect(await read(LOCKFILE_NAME)).toBe(raw);
+  await clean();
+}, 15000);

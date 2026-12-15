@@ -59,3 +59,25 @@ test("resolves normalized sources independently even when names and lockfile key
   ]);
   expect(graph.required.map(({ name }) => name)).toEqual(["label", "button", "label"]);
 });
+
+test("isolates unknown dependency lists by registry and by reachability", () => {
+  const stored = { files: [], installedAt: "before", source: "./ui.json" };
+  const previous = {
+    components: {
+      label: { ...stored, source: "other.json", registryDependencies: [] },
+      "label#2": { ...stored, name: "label" },
+      unrelated: stored,
+      "legacy#2": { files: [], installedAt: "before", name: "label" },
+    },
+  };
+  const proposed = {
+    components: {
+      ...previous.components,
+      button: { ...stored, source: "ui.json", registryDependencies: ["label"] },
+    },
+  };
+  const graph = installedGraph(process.cwd(), proposed, previous);
+  expect(graph.unverified).toEqual([{ name: "label", source: "./ui.json" }]);
+  expect(graph.unresolved).toEqual(["label"]);
+  expect(graph.missing).toEqual([]);
+});

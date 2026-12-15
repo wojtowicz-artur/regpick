@@ -7,6 +7,7 @@ import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
 ## Unreleased
 
+- A changed component now requires [recorded dependencies for retained versions](/commands_stories/#verify-a-dependency-kept-by-an-exclusion), including transitive ones. Restore missing ownership records before adding or removing another copy with the same name. An update selecting a record without a source now returns `ValidationError` in place of `RegistryError`. JSON previews include `error.details.unverifiedComponents`.
 - **Breaking change** — Recovery requires a complete transaction journal. [Finish interrupted operations with their original CLI](/architecture/#unsupported-recovery-journal) before upgrading. Unsupported markers and incomplete file checksums stop recovery and leave the journal in place.
 - **Breaking change** — The minimum readable lockfile format is v3. [Migrate compatible v1 and v2 files with 0.78.0](/roadmap/#migrate-a-v1-or-v2-lockfile) before upgrading. Resolve pending journals with the original CLI.
 - Planning stops when two installed entries identify the same component in one registry. [Check both ownership records](/commands_stories/#older-lockfiles-and-duplicate-names) before retrying. State files with repeated JSON keys or invalid UTF-8 now fail validation.

@@ -52,10 +52,14 @@ type Named = ComponentLockItem & { name: string };
 // though mixing their records via --exclude or a skipped file creates a cycle.
 // The proposed lockfile shares unchanged records with the previous one.
 export function installedGraph(cwd: string, state: ProjectState, previous?: ProjectState) {
+  const unknownOwners = new Set<string>();
   const groups = new Map<string, { source: string; items: Named[]; roots: Named[] }>();
   for (const [key, record] of Object.entries(state.components)) {
     const item = { ...record, name: record.name ?? key };
-    if (!record.source) continue;
+    if (!record.source) {
+      unknownOwners.add(item.name);
+      continue;
+    }
     const id = registryId(record.source, cwd);
     const group = groups.get(id) ?? { source: record.source, items: [], roots: [] };
     groups.set(id, group);
@@ -64,6 +68,8 @@ export function installedGraph(cwd: string, state: ProjectState, previous?: Proj
   }
 
   const required: Named[] = [];
+  const unresolved = new Set<string>();
+  const unverified: { name: string; source: string }[] = [];
   const cycles: { source: string; cycle: string[] }[] = [];
   const missing: { component: { name: string; source: string }; dependency: string }[] = [];
   for (const { source, items, roots } of groups.values()) {
@@ -75,7 +81,14 @@ export function installedGraph(cwd: string, state: ProjectState, previous?: Proj
         component: { name: component.name, source: component.source ?? source },
         dependency,
       });
-    for (const item of graph.ordered) required.push(item);
+    for (const item of graph.ordered) {
+      required.push(item);
+      if (unknownOwners.has(item.name)) unresolved.add(item.name);
+      // An omitted list can hide a transitive dependency or cycle. Only
+      // reachable entries matter when a plan retains installed versions.
+      if (item.registryDependencies === undefined)
+        unverified.push({ name: item.name, source: item.source ?? source });
+    }
   }
-  return { required, cycles, missing };
+  return { required, cycles, missing, unresolved: [...unresolved], unverified };
 }

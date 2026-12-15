@@ -16,10 +16,12 @@ export const selectRemoval = (
     if (!flags.components.length)
       return yield* new ValidationError({ message: "Specify components to remove." });
     const selected = yield* selectInstalled(previous, flags, sources);
-    const removed = new Map(selected.map(([key, record]) => [record.name ?? key, record]));
-    const removedSources = new Set(
-      selected.map(([, { source }]) => (source ? registryId(source, flags.cwd) : null)),
-    );
+    const removed = new Map<string, string>();
+    for (const [key, record] of selected) {
+      const name = record.name ?? key;
+      if (record.source) removed.set(name, registryId(record.source, flags.cwd));
+    }
+    const removedSources = new Set(removed.values());
     const next: ProjectState = {
       ...previous,
       components: { ...previous.components },
@@ -29,27 +31,16 @@ export const selectRemoval = (
     const dependents = [];
     const unverified = [];
     for (const [key, record] of Object.entries(next.components)) {
-      // Older installers recorded package dependencies but no component
-      // relationships. A partial upgrade can leave these records in v3 too.
+      // A partial upgrade can leave unknown edges even in a v5 document.
+      const source = record.source ? registryId(record.source, flags.cwd) : undefined;
       if (record.registryDependencies === undefined) {
-        if (
-          !record.source ||
-          removedSources.has(null) ||
-          removedSources.has(registryId(record.source, flags.cwd))
-        )
+        if (!source || removedSources.has(source))
           unverified.push({ name: record.name ?? key, source: record.source ?? null });
         continue;
       }
       for (const name of new Set(record.registryDependencies)) {
-        const dependency = removed.get(name);
-        if (!dependency) continue;
-        // An older record with no source cannot prove it uses another copy.
-        if (
-          record.source &&
-          dependency.source &&
-          registryId(record.source, flags.cwd) !== registryId(dependency.source, flags.cwd)
-        )
-          continue;
+        const dependencySource = removed.get(name);
+        if (!dependencySource || (source && source !== dependencySource)) continue;
         dependents.push({
           name: record.name ?? key,
           source: record.source ?? null,
