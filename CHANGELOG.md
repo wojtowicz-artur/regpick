@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.75.0](https://github.com/akariworks-dev/regpick/compare/v0.74.0...v0.75.0) (2026-12-15)
+
+### Features
+
+* **audit:** check root module boundaries and public contracts against 0.72.0 ([741522d](https://github.com/akariworks-dev/regpick/commit/741522de956c2006695a411350ef217e6a13d87f))
+
+### Documentation
+
+* update installation and changelog for Regpick 0.74.0 ([1f996c7](https://github.com/akariworks-dev/regpick/commit/1f996c79723e2a3a2e0527ee80cf93edce187927))
+
 ## [0.74.0](https://github.com/akariworks-dev/regpick/compare/v0.73.0...v0.74.0) (2026-12-15)
 
 ### Features
