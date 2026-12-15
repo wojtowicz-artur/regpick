@@ -116,7 +116,6 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "sdk",
     ],
     sdk: ["sdk"],
-    plugins: ["sdk", "plugins"],
     integrations: ["integrations", "core", "domain", "engine", "sdk", "registry"],
     interfaces: [
       "interfaces",
