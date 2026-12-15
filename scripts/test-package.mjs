@@ -33,6 +33,7 @@ const bin = path.join(consumer, "node_modules", ".bin", "regpick");
 const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
 const writeJson = (file, value) => writeFile(file, JSON.stringify(value));
 
+let packedArchive;
 async function installPackage() {
   await mkdir(consumer);
   const expected = await readJson("package.json");
@@ -56,6 +57,7 @@ async function installPackage() {
     const archives = (await readdir(temp)).filter((name) => name.endsWith(".tgz"));
     assert.equal(archives.length, 1);
     source = path.join(temp, archives[0]);
+    packedArchive = source;
   }
   await writeJson(path.join(consumer, "package.json"), {
     name: "consumer",
@@ -896,6 +898,13 @@ try {
       "examples/complex-ui-registry",
     ]);
     await testExamples("website demo", ["website/src/data/demo.json"]);
+  }
+  if (packedArchive && process.env.REGPICK_RELEASE_DIR) {
+    const dir = process.env.REGPICK_RELEASE_DIR;
+    await mkdir(dir, { recursive: true });
+    await cp(packedArchive, path.join(dir, path.basename(packedArchive)), {
+      force: false, errorOnExist: true,
+    });
   }
 } finally {
   await rm(temp, { recursive: true, force: true, maxRetries: 3 });
