@@ -3,7 +3,7 @@ title: Commands
 description: Find the Regpick command you need, preview changes and check what each flag does.
 ---
 
-:::caution[Use Regpick 0.73.0 for previews]
+:::caution[Use Regpick 0.74.0 for previews]
 [Install it locally](/getting-started/) first. Version 0.22.0 can ignore `--dry-run` and `--diff` and still write files.
 :::
 
@@ -164,7 +164,7 @@ Since Regpick 0.70.0, missing or invalid CI summaries produce a diagnostic on st
 
 `update --check` returns 1 for a pending update, including a clean merge. Read the file actions to distinguish a proposal from a conflict. With `--json`, `scope.components` and `scope.registries` count the components and registries compared, including selected dependencies. Each shadcn namespace counts separately. An empty selection gives no coverage.
 
-Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.73.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
+Run `npx regpick doctor` to check the local project even when the registry has no changes. Add [`--bases`](/preview/#check-merge-bases-in-another-checkout) to see which originals are available in this checkout and in Git HEAD. The [CI examples](https://github.com/akariworks-dev/regpick/tree/v0.74.0/examples/ci) require both checks. For an unpublished candidate, [compare external revisions](/preview/#compare-external-revisions) even when every project is current.
 
 <details>
 <summary>Explain the origin of an update</summary>
@@ -296,7 +296,7 @@ The first update may record missing dependency information even when files haven
 
 ### Check proposed TypeScript changes
 
-Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.73.0/examples/ci#check-proposed-typescript-in-memory).
+Regpick 0.47.0 and later can check changes directly. For earlier releases, use the [standalone CI script](https://github.com/akariworks-dev/regpick/tree/v0.74.0/examples/ci#check-proposed-typescript-in-memory).
 
 ```bash frame=none wrap
 npx regpick add ./catalog button --typecheck
@@ -305,7 +305,7 @@ npx regpick update --merge --typecheck --tsconfig tsconfig.app.json --json
 
 Use this option only in trusted projects. It loads the project's installed TypeScript and checks existing callers against the planned files in memory, including merged edits. It always previews, even with `--yes`. The default is `tsconfig.json`. Choose one project-relative config without project references.
 
-Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.73.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
+Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incomplete` (for example, conflicts or pending package installs) exit 1. A clean check reports `passed`. When tracked components are already current, `no_changes` means compilation was skipped. Use the result schema shipped with 0.74.0 for these previews. Existing errors count. CSS is ignored. Run the application build and tests separately.
 
 ## Shared CSS variables
 
@@ -372,7 +372,7 @@ Regpick 0.51.0 and later also recognize a standalone `:root` or `.dark` directly
 
 Each requested selector must have a single target across the entire stylesheet. A second target in another layer, a selector list, a conditional wrapper or a nested layer stops the plan. Regpick leaves unrelated rules and comments in place.
 
-Regpick checks the configured stylesheet without following `@import`. If the file only imports your tokens, review which stylesheet should own the declarations before changing the configuration. A list such as `:root, [data-theme="brand"]` would apply a change to both selectors. Use a standalone target only if that matches your intended scope. Regpick 0.73.0 reports import line numbers for a missing block and flags grouped selectors without printing their contents.
+Regpick checks the configured stylesheet without following `@import`. If the file only imports your tokens, review which stylesheet should own the declarations before changing the configuration. A list such as `:root, [data-theme="brand"]` would apply a change to both selectors. Use a standalone target only if that matches your intended scope. Regpick 0.74.0 reports import line numbers for a missing block and flags grouped selectors without printing their contents.
 
 If a local declaration blocks a change, check the file, line, column and requesting components in the error. A deleted declaration has no source coordinates. Run `regpick doctor` to see which tracked declarations differ, then compare the affected lines with the lockfile. Only reconcile a local override once you have reviewed its purpose. The CLI keeps `--overwrite` scoped to file conflicts.
 
