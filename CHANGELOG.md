@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.69.0](https://github.com/akariworks-dev/regpick/compare/v0.68.0...v0.69.0) (2026-12-15)
+
+### Features
+
+* **cli:** add Bash and Zsh completion and command typo hints ([4b9e135](https://github.com/akariworks-dev/regpick/commit/4b9e135d468861ac40f3b3877e9178c1512ad9ec))
+
+### Documentation
+
+* explain multi-project review in Regpick 0.68.0 ([faf7bd3](https://github.com/akariworks-dev/regpick/commit/faf7bd3a2cbf1e945461a97235d1074b8c4b79bd))
+* shorten the Regpick README and preserve CLI and contributor guides ([#23](https://github.com/akariworks-dev/regpick/issues/23)) ([20c0f6f](https://github.com/akariworks-dev/regpick/commit/20c0f6fa80f4c20f107fb41cba27bcee981fa55c))
+
 ## [0.68.0](https://github.com/akariworks-dev/regpick/compare/v0.67.0...v0.68.0) (2026-12-14)
 
 ### Features
