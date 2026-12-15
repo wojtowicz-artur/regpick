@@ -101,21 +101,6 @@ const transactionSteps = [
 ] as const;
 export type TransactionStep = (typeof transactionSteps)[number];
 
-// Only the recovery reader accepts the pre-transaction workflow markers.
-const workflowStep = S.Literals([
-  "collect_intent",
-  "load_registry",
-  "select_scope",
-  "build_plan",
-  "resolve_conflicts",
-  "hydrate_files",
-  "transform_files",
-  ...transactionSteps,
-  "finalize",
-]);
-
-export type WorkflowStep = typeof workflowStep.Type;
-
 const sha256 = S.String.check(S.isPattern(/^[a-f0-9]{64}$/));
 const backup = stateRecord({
   path: S.NonEmptyString,
@@ -127,61 +112,47 @@ const backup = stateRecord({
 export type FileBackup = typeof backup.Type;
 
 export const JournalSchema = stateRecord({
-  backups: S.optional(S.Array(backup)),
+  backups: S.Array(backup),
   id: S.NonEmptyString,
   command: S.Literals(["add", "update", "remove"]),
   status: S.Literal("pending"),
-  currentStep: S.Literals(["transaction", "write_journal"]),
-  lastCompletedStep: workflowStep,
+  currentStep: S.Literal("transaction"),
+  lastCompletedStep: S.Literals(transactionSteps),
   plannedFiles: S.Array(S.NonEmptyString),
-  plannedHashes: S.optional(S.Record(S.String, sha256)),
+  plannedHashes: S.Record(S.String, sha256),
   lockfileBackup: S.optional(LockfileSchema),
-  lockfileWasAbsent: S.optional(S.Boolean),
+  lockfileWasAbsent: S.Boolean,
   lockfileBeforeHash: S.optional(sha256),
-  lockfileAfterHash: S.optional(sha256),
+  lockfileAfterHash: sha256,
   lockfilePath: S.NonEmptyString,
-  hasExternalFiles: S.optional(S.Boolean),
-  installDependencies: S.optional(S.Boolean),
+  hasExternalFiles: S.Boolean,
+  installDependencies: S.Boolean,
 }).check(
   S.makeFilter(
     ({ plannedFiles, plannedHashes }) =>
-      !plannedHashes || plannedFiles.every((file) => Object.hasOwn(plannedHashes, file)),
-    { message: "Expected a hash for every planned file" },
+      plannedFiles.length === Object.keys(plannedHashes).length &&
+      new Set(plannedFiles).size === plannedFiles.length &&
+      plannedFiles.every((file) => Object.hasOwn(plannedHashes, file)),
+    { message: "Expected exactly one hash for each planned file" },
   ),
   S.makeFilter(
     (entry) =>
-      !entry.lockfileBeforeHash ||
-      (entry.lockfileWasAbsent === false && !!entry.lockfileBackup && !!entry.lockfileAfterHash),
+      entry.lockfileWasAbsent
+        ? entry.command === "add" &&
+          entry.lockfileBackup === undefined &&
+          entry.lockfileBeforeHash === undefined
+        : !!entry.lockfileBackup && !!entry.lockfileBeforeHash,
     { message: "Invalid lockfile backup metadata" },
   ),
   S.makeFilter(
-    (entry) =>
-      !entry.lockfileWasAbsent ||
-      (entry.command === "add" &&
-        !!entry.lockfileAfterHash &&
-        entry.currentStep === "transaction" &&
-        entry.lockfileBackup === undefined),
-    { message: "Invalid first installation journal" },
-  ),
-  S.makeFilter(
-    (entry) =>
-      entry.currentStep !== "transaction" ||
-      (transactionSteps.some((step) => step === entry.lastCompletedStep) &&
-        !!entry.plannedHashes &&
-        !!entry.backups &&
-        entry.hasExternalFiles !== undefined &&
-        entry.installDependencies !== undefined &&
-        (entry.lastCompletedStep !== "reconcile_deps" || entry.installDependencies) &&
-        (entry.lockfileWasAbsent || !!entry.lockfileBeforeHash)),
-    { message: "Incomplete transaction metadata" },
+    (entry) => entry.lastCompletedStep !== "reconcile_deps" || entry.installDependencies,
+    { message: "Unexpected dependency installation step" },
   ),
   S.makeFilter(
     (entry) =>
       entry.command === "remove"
         ? entry.plannedFiles.length === 0 &&
-          !!entry.lockfileBackup &&
-          !!entry.lockfileAfterHash &&
-          !!entry.backups &&
+          !entry.installDependencies &&
           entry.backups.every((file) =>
             file.after === null
               ? file.mode !== undefined
@@ -192,9 +163,8 @@ export const JournalSchema = stateRecord({
                     v.managed && v.path === file.path.replaceAll("\\", "/");
                   return record.cssVariables?.some(matches) || record.jsonProperties?.some(matches);
                 }),
-          ) &&
-          ["write_journal", "commit_files", "commit_lockfile"].includes(entry.lastCompletedStep)
-        : !entry.backups?.some((file) => file.after === null),
+          )
+        : !entry.backups.some((file) => file.after === null),
     { message: "Invalid removal journal" },
   ),
 );

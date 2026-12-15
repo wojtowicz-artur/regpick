@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
+import { computeHash } from "@/core/hash.js";
 import type { JournalEntry } from "@/domain/models/state.js";
 import { determineRecoveryAction, executeRecovery, type RecoveryPorts } from "../recovery.js";
 
@@ -7,11 +8,16 @@ const entry: JournalEntry = {
   id: "test-recovery-1",
   command: "add",
   status: "pending",
-  currentStep: "write_journal",
+  currentStep: "transaction",
+  hasExternalFiles: false,
+  installDependencies: false,
+  backups: [],
+  lockfileWasAbsent: true,
+  lockfileAfterHash: computeHash("after"),
+  plannedHashes: { "/test/file1.ts": computeHash("one"), "/test/file2.ts": computeHash("two") },
   lastCompletedStep: "write_journal",
   plannedFiles: ["/test/file1.ts", "/test/file2.ts"],
   lockfilePath: "/test/regpick.lock.json",
-  lockfileBackup: { lockfileVersion: 3, components: {} },
 };
 
 const createPorts = () => ({
@@ -24,17 +30,13 @@ const createPorts = () => ({
 
 describe("journal recovery", () => {
   it.each([
-    { status: "completed" },
-    { lastCompletedStep: "collect_intent" },
-    { lastCompletedStep: "commit_lockfile", command: "update" },
     { lastCompletedStep: "commit_lockfile", installDependencies: false },
-    { lastCompletedStep: "reconcile_deps" },
-    { lastCompletedStep: "finalize" },
+    { lastCompletedStep: "reconcile_deps", installDependencies: true },
   ] as const)("only clears the journal for %j", (change) => {
     expect(determineRecoveryAction({ ...entry, ...change })).toBe("cleanup_journal");
   });
 
-  it.each(["write_journal", "transform_files", "commit_files"] as const)(
+  it.each(["write_journal", "commit_files"] as const)(
     "rolls back after %s and restores the lockfile only when necessary",
     async (lastCompletedStep) => {
       const ports = createPorts();
@@ -50,10 +52,13 @@ describe("journal recovery", () => {
     },
   );
 
-  it("warns about a possible dependency failure on legacy add journals", async () => {
+  it("warns about a possible dependency failure when package installation was requested", async () => {
     const ports = createPorts();
     await Effect.runPromise(
-      executeRecovery({ ...entry, lastCompletedStep: "commit_lockfile" }, ports),
+      executeRecovery(
+        { ...entry, lastCompletedStep: "commit_lockfile", installDependencies: true },
+        ports,
+      ),
     );
     expect(ports.warn).toHaveBeenCalledOnce();
     expect(ports.removeFile).not.toHaveBeenCalled();

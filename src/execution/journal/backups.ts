@@ -22,7 +22,7 @@ function location(root: string, id: string, file: FileBackup) {
 }
 
 function lockfileRecord(entry: JournalEntry): FileBackup | undefined {
-  if (!entry.lockfileBeforeHash || !entry.lockfileAfterHash) return;
+  if (!entry.lockfileBeforeHash) return;
   return { path: LOCKFILE_NAME, before: entry.lockfileBeforeHash, after: entry.lockfileAfterHash };
 }
 
@@ -44,7 +44,7 @@ async function current(root: string, file: FileBackup) {
 
 export async function saveBackups(cwd: string, entry: JournalEntry) {
   const lock = lockfileRecord(entry);
-  if (!entry.backups?.length && !lock) return;
+  if (!entry.backups.length && !lock) return;
   const root = await realpath(cwd);
   // Only the fixed lockfile name can bypass the state-path exclusion.
   if (lock) {
@@ -54,7 +54,7 @@ export async function saveBackups(cwd: string, entry: JournalEntry) {
     if (computeHash(bytes) !== lock.before) throw new Error("Lockfile changed while planning");
     await save(location(root, entry.id, lock), bytes);
   }
-  for (const file of entry.backups ?? []) {
+  for (const file of entry.backups) {
     const { data, hash, mode } = await current(root, file);
     if (!data || hash !== file.before || (file.after === null && file.mode !== mode))
       throw new Error(`Target changed while planning: ${file.path}`);
@@ -91,7 +91,7 @@ export async function readLockfileBackup(cwd: string, entry: JournalEntry) {
 }
 
 export async function restoreBackups(cwd: string, entry: JournalEntry) {
-  if (!entry.backups?.length) return;
+  if (!entry.backups.length) return;
   const root = await realpath(cwd);
   for (const file of entry.backups) {
     const { target, hash } = await current(root, file);
@@ -114,8 +114,8 @@ export async function restoreBackups(cwd: string, entry: JournalEntry) {
 
 export async function discardBackups(cwd: string, entry: JournalEntry) {
   const lock = lockfileRecord(entry);
-  if (!entry.backups?.length && !lock) return;
+  if (!entry.backups.length && !lock) return;
   const root = await realpath(cwd);
   if (lock) await rm(location(root, entry.id, lock), { force: true });
-  for (const file of entry.backups ?? []) await rm(location(root, entry.id, file), { force: true });
+  for (const file of entry.backups) await rm(location(root, entry.id, file), { force: true });
 }

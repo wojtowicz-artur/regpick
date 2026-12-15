@@ -42,10 +42,17 @@ describe("CLI recovery", () => {
         id: "interrupted",
         command: "add",
         status: "pending",
-        currentStep: "write_journal",
+        currentStep: "transaction",
         lastCompletedStep: "write_journal",
         lockfilePath: path.join(cwd, LOCKFILE_NAME),
-        plannedFiles: [path.join(cwd, "button.ts")],
+        plannedFiles: [],
+        plannedHashes: {},
+        backups: [],
+        installDependencies: false,
+        hasExternalFiles: false,
+        lockfileBeforeHash: computeHash(JSON.stringify({ lockfileVersion: 3, components: {} })),
+        lockfileAfterHash: computeHash("planned"),
+        lockfileWasAbsent: false,
         lockfileBackup: { lockfileVersion: 3, components: {} },
         ...changes,
       } satisfies JournalEntry),
@@ -185,12 +192,19 @@ describe("CLI recovery", () => {
     const original = Buffer.from([0xff, 0, 0x41]);
     await writeFile(path.join(cwd, "button.ts"), original);
     await write("untouched.ts", "already original");
+    await write(LOCKFILE_NAME, JSON.stringify({ lockfileVersion: 5, components: {} }));
     const entry: JournalEntry = {
       id: "partial",
       command: "update",
       status: "pending",
-      currentStep: "write_journal",
-      lastCompletedStep: "transform_files",
+      currentStep: "transaction",
+      lastCompletedStep: "write_journal",
+      hasExternalFiles: false,
+      installDependencies: false,
+      lockfileWasAbsent: false,
+      lockfileBeforeHash: computeHash(await read(LOCKFILE_NAME)),
+      lockfileAfterHash: computeHash("after"),
+      lockfileBackup: JSON.parse(await read(LOCKFILE_NAME)),
       plannedFiles: ["new.ts"],
       plannedHashes: { "new.ts": computeHash("new") },
       lockfilePath: path.join(cwd, LOCKFILE_NAME),
@@ -256,21 +270,46 @@ describe("CLI recovery", () => {
     await missing(JOURNAL_NAME);
   });
 
-  it("preserves unverifiable files from old journals and lets the user move them before retrying", async () => {
-    await write("button.ts", "new local work");
+  it.each([
+    "collect_intent",
+    "load_registry",
+    "select_scope",
+    "build_plan",
+    "resolve_conflicts",
+    "hydrate_files",
+    "transform_files",
+    "finalize",
+    "unknown",
+  ])("preserves the journal and project for unsupported step %s", async (step) => {
+    await write("button.ts", "local edit");
     await journal();
-    const pending = await read(JOURNAL_NAME);
-    await expect(run("init", "--yes")).rejects.toThrow(/journal has no checksum/);
-    expect(await read("button.ts")).toBe("new local work");
+    const pending = JSON.stringify({
+      ...JSON.parse(await read(JOURNAL_NAME)),
+      lastCompletedStep: step,
+    });
+    await write(JOURNAL_NAME, pending);
+    await expect(run("init", "--yes")).rejects.toThrow(/recover with the Regpick version/);
+    expect(await read("button.ts")).toBe("local edit");
     expect(await read(JOURNAL_NAME)).toBe(pending);
-    await rename(path.join(cwd, "button.ts"), path.join(cwd, "saved.ts"));
-    await run("init", "--yes");
-    expect(await read("saved.ts")).toBe("new local work");
-    await missing(JOURNAL_NAME);
+    await missing("regpick.config.mjs");
   });
 
-  it("never overwrites a different lockfile with an unverifiable legacy backup", async () => {
-    const manual = JSON.stringify({ lockfileVersion: 3, components: {}, edit: "local" });
+  it("rejects incomplete checksums before removing any file", async () => {
+    await write("button.ts", "generated");
+    await write("saved.ts", "local edit");
+    await journal({
+      plannedFiles: ["button.ts", "saved.ts"],
+      plannedHashes: { "button.ts": computeHash("generated") },
+    });
+    const pending = await read(JOURNAL_NAME);
+    await expect(run("init", "--yes")).rejects.toThrow(/Cannot read/);
+    expect(await read("button.ts")).toBe("generated");
+    expect(await read("saved.ts")).toBe("local edit");
+    expect(await read(JOURNAL_NAME)).toBe(pending);
+  });
+
+  it("requires the exact original bytes before skipping a lockfile restore", async () => {
+    const manual = JSON.stringify({ lockfileVersion: 3, components: {} }, null, 2);
     await write(LOCKFILE_NAME, manual);
     await journal({ lastCompletedStep: "commit_files", plannedFiles: [] });
     const pending = await read(JOURNAL_NAME);
@@ -291,10 +330,12 @@ describe("CLI recovery", () => {
     await journal({
       lastCompletedStep: "commit_files",
       lockfileWasAbsent: true,
+      plannedFiles: [path.join(cwd, "button.ts")],
       lockfileAfterHash: computeHash(planned),
       plannedHashes: { [path.join(cwd, "button.ts")]: computeHash("installed") },
     });
     const legacy = JSON.parse(await read(JOURNAL_NAME));
+    legacy.currentStep = "write_journal";
     legacy.lockfileBackup.lockfileVersion = 2;
     await write(JOURNAL_NAME, JSON.stringify(legacy));
     const pending = await read(JOURNAL_NAME);
@@ -337,6 +378,7 @@ describe("CLI recovery", () => {
   );
 
   it.each([
+    "retired marker",
     "interrupted rollback",
     "corrupt backup",
     "missing backup",
@@ -373,7 +415,18 @@ describe("CLI recovery", () => {
       const backup = path.join(root, names[0]);
       expect(await readFile(backup, "utf8")).toBe(original);
       const retry = [cli, "init", "--yes"];
-      if (failure === "interrupted rollback") {
+      if (failure === "retired marker") {
+        const old = JSON.stringify({ ...JSON.parse(pending), currentStep: "write_journal" });
+        await write(JOURNAL_NAME, old);
+        const failed = await invoke(...retry);
+        expect(failed.exitCode).toBe(1);
+        expect(failed.stderr).toContain("Unsupported recovery journal");
+        expect(await read(JOURNAL_NAME)).toBe(old);
+        expect(await read(LOCKFILE_NAME)).toBe(planned);
+        expect(await read("src/formatDate.ts")).toBe(generated);
+        expect(await readFile(backup, "utf8")).toBe(original);
+        await write(JOURNAL_NAME, pending);
+      } else if (failure === "interrupted rollback") {
         const second = await invoke("--import", "./interrupt.mjs", ...retry);
         expect(second.exitCode, second.stderr).toBe(86);
         expect(await read(LOCKFILE_NAME)).toBe(original);
@@ -449,6 +502,7 @@ describe("CLI recovery", () => {
     await write(LOCKFILE_NAME, edited);
     await journal({
       lastCompletedStep: "commit_files",
+      plannedFiles: [path.join(cwd, "button.ts")],
       lockfileAfterHash: computeHash(planned),
       plannedHashes: { [path.join(cwd, "button.ts")]: computeHash("generated") },
     });
@@ -458,19 +512,20 @@ describe("CLI recovery", () => {
     expect(await read(LOCKFILE_NAME)).toBe(edited);
     expect(await read(JOURNAL_NAME)).toBe(pending);
     await write(LOCKFILE_NAME, planned);
-    await expect(run("init", "--yes")).rejects.toThrow(/no verified lockfile backup/);
+    await expect(run("init", "--yes")).rejects.toThrow(/Cannot verify lockfile backup/);
     expect(await read("button.ts")).toBe("generated");
     expect(await read(JOURNAL_NAME)).toBe(pending);
     expect(await read(LOCKFILE_NAME)).toBe(planned);
   });
 
-  it("leaves an unverifiable legacy journal and unrelated lockfile untouched", async () => {
+  it("leaves an interrupted transaction and unrelated lockfile untouched", async () => {
     const other = path.join(root, LOCKFILE_NAME);
     await writeFile(other, "unrelated");
     await write("button.ts", "generated");
     await journal({
       lastCompletedStep: "commit_files",
       lockfilePath: other,
+      plannedFiles: [path.join(cwd, "button.ts")],
       plannedHashes: { [path.join(cwd, "button.ts")]: computeHash("generated") },
     });
     const pending = await read(JOURNAL_NAME);
@@ -529,7 +584,7 @@ describe("CLI recovery", () => {
       } else {
         target = scenario === "outside" ? "../keep.ts" : LOCKFILE_NAME;
       }
-      await journal({ plannedFiles: [target] });
+      await journal({ plannedFiles: [target], plannedHashes: { [target]: computeHash("local") } });
       await expect(run("add", registry, "format-date", "--yes")).rejects.toThrow(/Recovery failed/);
       expect(await read("keep.ts")).toBe("local");
       expect(await readFile(path.join(root, "keep.ts"), "utf8")).toBe("outside");

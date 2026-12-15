@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { JournalEntry, WorkflowStep } from "@/domain/models/state.js";
+import type { JournalEntry } from "@/domain/models/state.js";
 
 export type RecoveryAction =
   | "rollback_files"
@@ -7,27 +7,17 @@ export type RecoveryAction =
   | "warn_deps_incomplete"
   | "cleanup_journal";
 
-export function determineRecoveryAction(entry: {
-  status: string;
-  lastCompletedStep: WorkflowStep;
-  command: JournalEntry["command"];
-  installDependencies?: boolean;
-}): RecoveryAction {
-  if (entry.status !== "pending") return "cleanup_journal";
+export function determineRecoveryAction(
+  entry: Pick<JournalEntry, "lastCompletedStep" | "installDependencies">,
+): RecoveryAction {
   switch (entry.lastCompletedStep) {
     case "write_journal":
-    case "hydrate_files":
-    case "transform_files":
       return "rollback_files";
     case "commit_files":
       return "rollback_full";
     case "commit_lockfile":
-      // The files and their lock records are already committed together.
-      // Older add journals did not record whether dependencies were requested.
-      return (entry.installDependencies ?? entry.command === "add")
-        ? "warn_deps_incomplete"
-        : "cleanup_journal";
-    default:
+      return entry.installDependencies ? "warn_deps_incomplete" : "cleanup_journal";
+    case "reconcile_deps":
       return "cleanup_journal";
   }
 }
@@ -49,7 +39,7 @@ export function executeRecovery(entry: JournalEntry, ports: RecoveryPorts) {
           "Review files outside the project manually. Recovery leaves them in place.",
         );
       }
-      if (entry.backups?.length) yield* ports.restoreFiles();
+      if (entry.backups.length) yield* ports.restoreFiles();
       for (const file of entry.plannedFiles) yield* ports.removeFile(file);
     }
     if (action === "rollback_full") {

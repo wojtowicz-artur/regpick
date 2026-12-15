@@ -99,7 +99,7 @@ The development test suite checks that the v2 file from 0.22.0 is rejected uncha
 
 ### Migrate a v1 or v2 lockfile
 
-Check `lockfileVersion` in `regpick.lock.json`. The development build reads v3, v4 and v5. It stops on v1 and v2, including the empty v2 marker in an old first-install journal. If the version is newer than v5, use the matching writer. Sending that file through an older CLI could lose data.
+Check `lockfileVersion` in `regpick.lock.json`. The development build reads v3, v4 and v5. It stops on v1 and v2. [Older recovery journals](/architecture/#unsupported-recovery-journal) require the original CLI even when the lockfile is v3 or later. If the version is newer than v5, use the matching writer. Sending that file through an older CLI could lose data.
 
 1. Pause CI and other writers. Preserve the complete checkout, including local edits, ignored originals and any recovery files. Finish an interrupted operation with the CLI that started it before switching versions. Keep the original journal and backups together.
 2. In a separate copy of the recovered project, verify that the JSON has unique keys and the registry points to the expected revision. Install `npm install --save-dev --save-exact regpick@0.78.0` and check `npx regpick --version`. This is the intermediate release for compatible v1 and v2 records.

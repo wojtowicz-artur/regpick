@@ -7,6 +7,7 @@ import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
 ## Unreleased
 
+- **Breaking change** — Recovery requires a complete transaction journal. [Finish interrupted operations with their original CLI](/architecture/#unsupported-recovery-journal) before upgrading. Unsupported markers and incomplete file checksums stop recovery and leave the journal in place.
 - **Breaking change** — The minimum readable lockfile format is v3. [Migrate compatible v1 and v2 files with 0.78.0](/roadmap/#migrate-a-v1-or-v2-lockfile) before upgrading. Resolve pending journals with the original CLI.
 - Planning stops when two installed entries identify the same component in one registry. [Check both ownership records](/commands_stories/#older-lockfiles-and-duplicate-names) before retrying. State files with repeated JSON keys or invalid UTF-8 now fail validation.
 - [Migrate unversioned plugins](/configuration_reference/#migrate-unversioned-plugins) before upgrading. External registry adapters, positional transforms and path resolver callbacks have been removed. Custom package managers require an explicit protocol and implementation version. Their names cannot override a built-in manager.

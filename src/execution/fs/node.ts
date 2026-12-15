@@ -12,7 +12,7 @@ import { FileSystemPort, type RemovalGuard } from "./port.js";
 async function removeProjectFile(
   cwd: string,
   file: string,
-  expectedHash: string | undefined,
+  expectedHash: string,
   guard: RemovalGuard,
 ) {
   const target = path.resolve(cwd, file);

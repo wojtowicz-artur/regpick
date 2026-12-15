@@ -112,7 +112,7 @@ Capture stdout and the exit code separately. Keep stderr for diagnostics. A zero
 ## Recover after an interrupted write
 
 1. Stop other writers. Run `npx regpick doctor` in the affected package. It reports pending work without starting recovery.
-2. Save your current files, lockfile and `.regpick-journal.json` outside the project. Preserve the original temporary directory and backups. Use the same CLI version that started the operation. Older releases cannot read development transaction journals. Avoid cleaning caches or editing the journal.
+2. Save your current files, lockfile and `.regpick-journal.json` outside the project. Preserve the original temporary directory and backups. Use the same CLI version that started the operation. Older releases cannot read development transaction journals. The development build also stops on [older recovery journals](/architecture/#unsupported-recovery-journal), even when it supports the lockfile version. Avoid cleaning caches or editing the journal.
 3. Check the [last completed step](/architecture/#recovery-limits). Before lockfile commit, the next ordinary CLI write can roll back interrupted changes. After commit, check missing dependencies separately.
 4. Retry a write only when you intend to run that operation. Recovery can continue into the requested work. If a changed file or a backup mismatch stops recovery, preserve the evidence and compare it with your checkpoint. Do not delete the journal to bypass the check.
 5. Inspect the diff, run `npx regpick doctor --bases` and preview the next update again.
