@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: node --test .github/release/archive.test.mjs
+      - run: node --test .github/release/check-archive.mjs
       - name: Verify published assets against npm
         if: github.event_name != 'pull_request'
         env:
