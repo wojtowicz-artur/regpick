@@ -28,6 +28,7 @@ export default defineConfig({
           items: [
             { label: "Getting started", slug: "getting-started" },
             { label: "Track shadcn components", slug: "preview" },
+            { label: "Production rollout", slug: "production" },
             { label: "How-to guides", slug: "how_to" },
           ],
         },

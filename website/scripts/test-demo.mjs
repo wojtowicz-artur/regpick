@@ -130,6 +130,7 @@ async function testArchive(root) {
   await testCommandIndex(cli, cwd);
   await testSharedToken(cli, join(cwd, "shared"));
   await testLocalMerge({ root, cli });
+  await testMigration({ root, cli });
   await testTrack({ cli, root, dist, version: installed, shadcn: positionals[0] });
 }
 
@@ -198,6 +199,47 @@ async function testSharedToken(cli, cwd) {
   await run("remove", "button", "--yes");
   await check(undefined);
   console.log("Verified the command index and shared CSS and JSON example.");
+}
+
+async function testMigration({ root, cli }) {
+  const guide = await readFile(
+    new URL("../src/content/docs/production.md", import.meta.url),
+    "utf8",
+  );
+  const section = guide.split("## Rehearse a lockfile migration")[1].split("\n## ")[0];
+  const cwd = join(root, "migration");
+  await mkdir(cwd);
+  const read = (file) => readFile(join(cwd, file), "utf8");
+  const docs = [...section.matchAll(/```json\r?\n([\s\S]*?)```/g)];
+  const commands = [...section.matchAll(/^npx regpick (.+)$/gm)];
+  assert.equal(docs.length, 2);
+  assert.equal(commands.length, 5);
+  await writeFile(join(cwd, "regpick.config.json"), docs[0][1]);
+  await writeFile(join(cwd, "catalog.json"), docs[1][1]);
+  await writeFile(join(cwd, "tokens.json"), section.match(/containing `([^`]+)`/)[1]);
+  const state = () => Promise.all(["regpick.lock.json", "tokens.json", "src/label.ts"].map(read));
+  for (const [i, [, args]] of commands.entries()) {
+    const before = i === 1 && (await state());
+    await exec(process.execPath, [cli, ...args.trim().split(/\s+/)], {
+      cwd,
+      timeout: 30000,
+      env: { ...process.env, CI: "1", REGPICK_CACHE_DIR: join(root, "migration-cache") },
+    });
+    const after = await state();
+    if (before) assert.deepEqual(after, before);
+    const [lock, tokens, source] = after;
+    const { lockfileVersion, components } = JSON.parse(lock);
+    const owners = [[], [], ["button", "card"], ["card"], []][i];
+    assert.equal(lockfileVersion, owners.length ? 5 : 3);
+    assert.deepEqual(Object.keys(components).sort(), [...owners, "label"].sort());
+    for (const name of owners)
+      assert.equal(components[name].jsonProperties[0].pointer, "/theme/radius");
+    assert.deepEqual(JSON.parse(tokens), {
+      theme: { density: "compact", ...(owners.length && { radius: 8 }) },
+    });
+    assert.equal(source, "export const label = 'Item';\n");
+  }
+  console.log("Verified the production guide migration from v3 to v5 and back.");
 }
 
 // Use the guide's own snippets so edits to the example are exercised too.

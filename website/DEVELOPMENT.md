@@ -37,6 +37,8 @@ The script keeps target hashes in memory and prints only counts. Ordinary CLI
 results and errors can still contain private details. Matching targets alone
 do not establish that responses can be shared.
 
+After installing the website dependencies, run `npm run test:guides` from the repository root to build the manual and exercise its examples against the documented npm release. Pass `-- --archive /absolute/path/to/regpick-VERSION.tgz` to check a local candidate.
+
 After building, use `npm run test:dx` for an offline lifecycle check across two registries. See the [CLI audit and production pilot checklist](DX-AUDIT.md) for the scenarios, measurements and limits.
 
 The test setup runs type checking, linting and the build before the unit and end-to-end tests.

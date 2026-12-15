@@ -92,7 +92,8 @@
     "add": "node ./dist/index.mjs add",
     "validate:tebra": "node ./dist/index.mjs list ../../tebra-icon-registry/registry",
     "prepare": "husky",
-    "benchmark:workspace": "node scripts/benchmark-registry.mjs --local --workspace"
+    "benchmark:workspace": "node scripts/benchmark-registry.mjs --local --workspace",
+    "test:guides": "npm run docs:build && npm run test:demo --prefix website --"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",

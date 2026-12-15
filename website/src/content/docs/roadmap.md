@@ -100,7 +100,7 @@ If the process stops during migration, follow the [recovery guide](/architecture
 
 ## Test the documentation
 
-Run the [getting started guide](/getting-started/) and [local merge example](/how_to/#try-a-local-update) in clean projects using the packed release. Publish a migration guide that covers lockfile upgrades, CI checks and how to restore a project from a backup.
+Run the [getting started guide](/getting-started/) and [local merge example](/how_to/#try-a-local-update) in clean projects using the packed release. Run the [migration rehearsal](/production/#rehearse-a-lockfile-migration), verify the CI checks against a blocked release and restore a pilot project from its checkpoint.
 
 **Ready when** every documented example runs with the packaged CLI and readers can verify the outcome from the files and output shown in the guide.
 

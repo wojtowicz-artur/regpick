@@ -125,40 +125,86 @@ export async function testTrack({ cli, root, dist, version, shadcn }) {
   );
   assert.equal(candidate.components[0].files.details[0].action, "merge");
   assert.equal(candidate.planId, undefined);
-  const [major, minor] = version.split(".").map(Number);
-  if (major > 0 || minor >= 37) {
-    const lock = await read("regpick.lock.json");
-    await mkdir(join(cwd, "sample-r"));
-    await copyFile(
-      join(dist, "examples/height/registry.json"),
-      join(cwd, "sample-r/registry.json"),
-    );
-    await download("height", "sample-r/regpick-button.json");
-    const result = JSON.parse(
-      await regpick("validate", "sample-r", "--format", "shadcn", "--json"),
-    );
-    assert.equal(result.build.registry, "@demo");
-    assert.equal(result.build.checked, 1);
-    assert.deepEqual(result.build.blocked, []);
-    await regpick("pack", "sample-r", "release.json", "--format", "shadcn");
-    const digest = createHash("sha256")
-      .update(await read("release.json"))
-      .digest("hex");
-    assert.equal(result.build.candidateId, digest);
-    const packed = await previewCandidate("./release.json");
-    assert.equal(packed.candidateId, digest);
-    assert.equal(packed.planId, undefined);
-    assert.deepEqual(packed.components, candidate.components);
-    if (major > 0 || minor >= 38) {
-      assert.deepEqual(candidate.externalDependencies, []);
-      assert.deepEqual(packed.externalDependencies, []);
-      await testRevisions({ cli, root });
-    }
-    assert.equal(await read("regpick.lock.json"), lock);
-    console.log(
-      "Verified the downloadable build, packed digest and read-only review with " + version,
-    );
-  }
+  const lock = await read("regpick.lock.json");
+  await mkdir(join(cwd, "sample-r"));
+  await copyFile(join(dist, "examples/height/registry.json"), join(cwd, "sample-r/registry.json"));
+  await download("height", "sample-r/regpick-button.json");
+  const result = JSON.parse(await regpick("validate", "sample-r", "--format", "shadcn", "--json"));
+  assert.equal(result.build.registry, "@demo");
+  assert.equal(result.build.checked, 1);
+  assert.deepEqual(result.build.blocked, []);
+  await regpick("pack", "sample-r", "release.json", "--format", "shadcn");
+  const digest = createHash("sha256")
+    .update(await read("release.json"))
+    .digest("hex");
+  assert.equal(result.build.candidateId, digest);
+  const packed = await previewCandidate("./release.json");
+  assert.equal(packed.candidateId, digest);
+  assert.equal(packed.planId, undefined);
+  assert.deepEqual(packed.components, candidate.components);
+  assert.deepEqual(candidate.externalDependencies, []);
+  assert.deepEqual(packed.externalDependencies, []);
+  await testRevisions({ cli, root });
+  const guide = await readFile(
+    new URL("../src/content/docs/production.md", import.meta.url),
+    "utf8",
+  );
+  const command = guide.match(/^npx regpick (review .+)$/m)[1].trim();
+  assert.ok(guide.includes("./node_modules/.bin/regpick " + command + " >"));
+  const review = () => regpick(...command.split(/\s+/));
+  const store = { project: "Store", owner: "Commerce", cwd: ".", registry: "@demo" };
+  await write("projects.json", [store]);
+  await assert.rejects(review(), (error) => {
+    assert.equal(error.code, 2);
+    const report = JSON.parse(error.stdout);
+    assert.equal(report.candidate, digest);
+    assert.equal(report.rows[0].decision, "blocked");
+    assert.ok(report.rows[0].blockers.includes("bases"));
+    assert.ok(report.rows[0].blockers.includes("types"));
+    return true;
+  });
+  await write("projects.json", [store, { project: "Docs", owner: "UI", artifact: "absent.json" }]);
+  await assert.rejects(review(), (error) => {
+    assert.equal(error.code, 2);
+    const partial = JSON.parse(error.stdout);
+    assert.equal(partial.rows.find((row) => row.project === "Docs").decision, "incomplete");
+    return true;
+  });
+  await write("projects.json", [store, store]);
+  await assert.rejects(review(), { code: 1 });
+  await mkdir(join(cwd, "current"));
+  await write("current/catalog.json", {
+    name: "label",
+    files: [{ path: "label.ts", target: "label.ts", content: "export const a = 1\n" }],
+  });
+  await regpick(
+    "add",
+    "catalog.json",
+    "label",
+    "--cwd",
+    "current",
+    "--offline",
+    "--portable",
+    "--yes",
+  );
+  await copyFile(join(cwd, "current/catalog.json"), join(cwd, "current/release.json"));
+  await write("current/projects.json", [{ ...store, registry: "catalog.json" }]);
+  const reviewCurrent = () => regpick(...command.split(/\s+/), "--cwd", "current");
+  await assert.rejects(reviewCurrent(), (error) => {
+    assert.equal(error.code, 2);
+    const [row] = JSON.parse(error.stdout).rows;
+    assert.equal(row.status, "current");
+    assert.deepEqual(row.blockers, ["bases"]);
+    return true;
+  });
+  await git("add", "--", "current");
+  await git("commit", "-qm", "Include portable originals");
+  const current = JSON.parse(await reviewCurrent());
+  assert.equal(current.rows[0].decision, "current");
+  assert.equal(await read("regpick.lock.json"), lock);
+  console.log(
+    "Verified the downloadable build, packed digest and read-only review with " + version,
+  );
   assert.equal(await read(button), local);
   await copyFile(join(cwd, "next.json"), join(cwd, registry));
   const update = ["update", name, "--merge"];

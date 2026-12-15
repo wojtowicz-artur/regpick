@@ -78,6 +78,23 @@ Try the padding update from the same walkthrough to see a conflict. Run
 - **Multiple applications.** Compare [candidate readiness across projects](https://github.com/akariworks-dev/regpick/blob/main/website/CLI.md#compare-candidate-readiness-across-applications)
   before rolling out a registry update.
 
+## Roll out a private release
+
+[Rehearse a lockfile migration](https://akariworks.dev/regpick/production/#rehearse-a-lockfile-migration)
+before adding shared values to an existing application. Check the retained owners
+and verify portable originals in a fresh checkout.
+
+For a prepared candidate and a [project roster](https://akariworks.dev/regpick/preview/#compare-candidate-readiness), run
+
+```bash
+npx regpick review projects.json --candidate release.json --check --format json
+```
+
+Check each application's `decision`. Even a `current` upstream status can be
+blocked by missing originals in Git. Exit 2 means a blocked or incomplete
+review. Exit 1 indicates an error. On exit 0, review the proposed changes
+and run the application tests before applying an update.
+
 ## Documentation
 
 [Getting started](https://akariworks.dev/regpick/getting-started/) · [CLI and API guide](https://github.com/akariworks-dev/regpick/blob/main/website/CLI.md) · [Changelog](https://akariworks.dev/regpick/changelog/)
