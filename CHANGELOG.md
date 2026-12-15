@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.73.0](https://github.com/akariworks-dev/regpick/compare/v0.72.0...v0.73.0) (2026-12-15)
+
+### Features
+
+* **lockfile:** preserve CSS and JSON annotations across resource migrations ([5905070](https://github.com/akariworks-dev/regpick/commit/590507075e282aadfed6025795c1a287c40dcc9d))
+
+### Documentation
+
+* explain byte-for-byte lockfile recovery in Regpick 0.72.0 ([0417e3f](https://github.com/akariworks-dev/regpick/commit/0417e3f3a431cac197c0aac63fb1c7a5edb2b24a))
+
 ## [0.72.0](https://github.com/akariworks-dev/regpick/compare/v0.71.0...v0.72.0) (2026-12-15)
 
 ### Features
