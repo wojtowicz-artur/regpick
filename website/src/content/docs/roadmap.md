@@ -25,6 +25,41 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 
 **Proposed deprecation policy for 1.x** — Announce a replacement in the changelog and mark deprecated TypeScript declarations with `@deprecated`. Keep the old form working through the rest of the major version. Document the migration before removing it in a new major. A breaking change to default JSON results also requires a new schema version. Diagnostics must keep JSON stdout machine-readable.
 
+### Plugin compatibility before 1.0
+
+Use the [plugin contracts](/configuration_reference/#plugin-contract-reference)
+as the review checklist for changes to `regpick/plugin`. The current 0.x
+compatibility target covers documented calls with valid inputs. Check both
+TypeScript compilation and the behavior of previously compiled JavaScript.
+The order of transforms, the meaning of `null`, inline source loading and
+ownership of valid claims are part of that review. Exact diagnostic wording,
+callback counts during planning and plan IDs across releases are outside it.
+
+Run `npm run build` and `npm run test:package`. The package suite uses
+SHA-256-pinned npm archives and the candidate's installed runtime dependencies.
+
+| Earlier release | Install and upgrade a source, transform and resolver | Run previously compiled tests for all four helpers |
+| --- | --- | --- |
+| 0.44.0 | Yes | Helpers unavailable |
+| 0.59.0 | Yes | Yes |
+| 0.72.0 | Yes | Yes |
+
+Each old CLI installs a component. The candidate loads the same emitted plugin
+module, validates the catalog, rejects an approval after a resolver version
+change and updates a JSON property while keeping an unrelated local field.
+A second check must find no pending changes. Removal must leave the local field
+intact. These fixtures cover selected releases and inputs. Test third-party
+plugins against their own dependency versions as well.
+
+**Proposed change policy for 0.x.** Prefer additive changes. For an incompatible
+callback protocol, introduce a new `apiVersion` and provide an example migration.
+For planned removals, document the replacement in the changelog and mark the
+old TypeScript declaration with `@deprecated` before removal. Keep a test for
+the old behavior during the transition. A safety fix may immediately reject
+previously accepted unsafe declarations. Document the rejected input and how
+to correct it. Experimental exports have no fixed support period. Apply the
+1.x policy above only to contracts explicitly promoted to stable.
+
 ### Check public declarations against 0.59.0
 
 Run `npm run build` and `npm run --silent audit:api` to compare a checkout with both 0.59.0 and 0.72.0. The [follow-up audit](/architecture/#architecture-and-api-audit-for-0750) covers four entry points, three JSON schemas and the dependency rules for source directories and root files. The same declaration checks run as part of the installed package tests.

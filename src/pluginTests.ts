@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Effect, Schema as S } from "effect";
 import { RegpickPluginSchema } from "./domain/configModel.js";
 import { normalizeItem } from "./domain/registryModel.js";
+import { resourceValue } from "./domain/resourceDeclaration.js";
 import { registryMembers } from "./domain/resources.js";
 import { runTransform } from "./domain/transform.js";
 import { groupMembers, inspectMembers } from "./engine/members.js";
@@ -19,6 +20,13 @@ import type {
 } from "./sdk/extensions.js";
 
 const valid = S.is(RegpickPluginSchema);
+const validResourceInput = S.is(S.Struct({ component: S.NonEmptyString, value: resourceValue }));
+const validTransformInput = S.is(
+  S.Struct({ component: S.NonEmptyString, path: S.NonEmptyString, content: S.String }),
+);
+const validSourceFixture = S.is(
+  S.Struct({ locator: S.String, responses: S.optional(S.Record(S.String, S.String)) }),
+);
 type Extension = ResourceDefinition | FileTransform | SourcePlugin;
 
 async function repeat<T>(plugin: Extension, type: Extension["type"], run: () => Promise<T>) {
@@ -33,6 +41,7 @@ async function repeat<T>(plugin: Extension, type: Extension["type"], run: () => 
 
 export function checkResource(plugin: ResourceDefinition, input: ResourceInput) {
   return repeat(plugin, "resource", async () => {
+    if (!validResourceInput(input)) throw new Error("Invalid resource input.");
     const result = await plugin.resolve(Object.freeze({ ...input }));
     const claims = decodeResourceClaims(result);
     const members = registryMembers([
@@ -49,10 +58,15 @@ export function checkResource(plugin: ResourceDefinition, input: ResourceInput) 
 }
 
 export function checkTransform(plugin: FileTransform, input: TransformInput) {
-  return repeat(plugin, "file-transform", () => runTransform(plugin, Object.freeze({ ...input })));
+  return repeat(plugin, "file-transform", () => {
+    if (!validTransformInput(input)) throw new Error("Invalid transform input.");
+    return runTransform(plugin, Object.freeze({ ...input }));
+  });
 }
 
-export async function checkSource(plugin: SourcePlugin, { locator, responses }: SourceFixture) {
+export async function checkSource(plugin: SourcePlugin, fixture: SourceFixture) {
+  if (!validSourceFixture(fixture)) throw new Error("Invalid source fixture.");
+  const { locator, responses } = fixture;
   const items = await repeat(plugin, "source", async () => {
     if (!locator.startsWith(plugin.scheme + "://")) throw new Error("Unexpected source scheme.");
     const source = await loadSource(plugin, locator, {
@@ -82,11 +96,13 @@ export async function checkSource(plugin: SourcePlugin, { locator, responses }: 
 }
 
 export async function checkResources(cases: readonly ResourceTestCase[]) {
-  if (!cases.length) throw new Error("Expected at least one resource case.");
+  if (!Array.isArray(cases) || !cases.length)
+    throw new Error("Expected at least one resource case.");
   const results: (readonly ResourceClaim[])[] = [];
   const errors: Error[] = [];
   const items = [];
-  for (const [index, { plugin, input }] of cases.entries()) {
+  for (const [index, entry] of cases.entries()) {
+    const { plugin, input } = entry ?? {};
     try {
       const claims = await checkResource(plugin, input);
       results.push(claims);
@@ -97,7 +113,9 @@ export async function checkResources(cases: readonly ResourceTestCase[]) {
       });
     } catch (cause) {
       errors.push(
-        new Error(`cases[${index}] ${input.component} (${plugin.name}) failed.`, { cause }),
+        new Error(`cases[${index}] ${input?.component ?? "?"} (${plugin?.name ?? "?"}) failed.`, {
+          cause,
+        }),
       );
     }
   }

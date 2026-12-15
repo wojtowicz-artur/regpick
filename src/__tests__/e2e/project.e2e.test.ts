@@ -410,3 +410,96 @@ it("lists unverified project dependencies separately from blocking conflicts", a
   expect(JSON.parse(result.stdout)).toMatchObject({ total: 0, unverifiedPackages: ["react"] });
   expect(await project.plan(request)).toMatchObject({ status: "ready" });
 });
+
+it.each([
+  ["throw new Error('private-detail')", "transform failed for card.ts."],
+  ["return undefined", "invalid result for card.ts. Expected text or null."],
+])("distinguishes transform failures before writing (%s)", async (body, diagnostic) => {
+  const lock = await read(LOCKFILE_NAME);
+  await write(
+    "regpick.mjs",
+    `export default {plugins:[
+    {type:"file-transform",apiVersion:1,name:"banner",version:"1",async transform(){${body}}}
+  ]}`,
+  );
+  const result = await openProject({ cwd }).plan({ kind: "update", components: ["card"] });
+  expect(result).toMatchObject({
+    status: "error",
+    error: { code: "PluginError", message: expect.stringContaining(diagnostic) },
+  });
+  expect(JSON.stringify(result)).not.toContain("private-detail");
+  expect(await read("card.ts")).toBe("base");
+  expect(await read(LOCKFILE_NAME)).toBe(lock);
+});
+
+it("replays transforms in configuration order and rejects approval after reordering", async () => {
+  const prefix =
+    '{type:"file-transform",apiVersion:1,name:"prefix",version:"1",transform:({content})=>"a"+content}';
+  const upper =
+    '{type:"file-transform",apiVersion:1,name:"upper",version:"1",transform:({content})=>content.toUpperCase()}';
+  const configure = (...plugins: string[]) =>
+    write("regpick.mjs", `export default {plugins:[${plugins.join(",")}]}`);
+  const project = openProject({ cwd });
+  const writer = openWriter({ cwd });
+  await configure(prefix, upper);
+  const first = ready(await project.plan(request));
+  await configure(upper, prefix);
+  expect(await writer.apply(first.ref, consent)).toEqual({ status: "stale" });
+  expect(await read("card.ts")).toBe("base");
+  const second = ready(await project.plan(request));
+  expect(await writer.apply(second.ref, consent)).toMatchObject({ status: "applied" });
+  expect(await read("card.ts")).toBe("aNEW");
+});
+
+it("binds the ordered plugin configuration across two registries even with identical output", async () => {
+  const configure = async (version: string, reverse = false) => {
+    const source = `{type:"source",apiVersion:1,name:"studio",scheme:"studio",version:"${version}",
+      load:async()=>readFile(new URL("./studio.json", import.meta.url))}`;
+    const transform =
+      '{type:"file-transform",apiVersion:1,name:"keep",version:"1",transform:()=>null}';
+    const plugins = reverse ? [transform, source] : [source, transform];
+    await write(
+      "regpick.mjs",
+      `import {readFile} from "node:fs/promises";
+      export default {plugins:[${plugins.join(",")}]}`,
+    );
+  };
+  const publish = (content: string) =>
+    write("studio.json", JSON.stringify([item("badge", content)]));
+  await configure("1");
+  await publish("old");
+  await cli("add", "studio://ui", "badge", "--yes", "--offline");
+  await publish("updated");
+  const project = openProject({ cwd, offline: true });
+  const writer = openWriter({ cwd, offline: true });
+  const preview = async () => ready(await project.plan({ kind: "update" }, { explain: true }));
+  const first = await preview();
+  const lock = await read(LOCKFILE_NAME);
+  const unchanged = async () => {
+    expect(await writer.apply(first.ref, consent)).toEqual({ status: "stale" });
+    expect(await read(LOCKFILE_NAME)).toBe(lock);
+    expect(await read("badge.ts")).toBe("old");
+    expect(await read("card.ts")).toBe("base");
+    expect(await read("other.ts")).toBe("base");
+  };
+  await configure("2");
+  await unchanged();
+  const changed = await preview();
+  const origins = changed.view.provenance;
+  expect(origins?.find((entry) => entry.component === "badge")?.plugins).toMatchObject([
+    { type: "source", name: "studio", version: "2" },
+    { type: "file-transform", name: "keep", changed: false },
+  ]);
+  expect(origins?.find((entry) => entry.component === "card")?.plugins).toMatchObject([
+    { type: "file-transform", name: "keep", changed: false },
+  ]);
+  await configure("1", true);
+  await unchanged();
+  await configure("1");
+  expect((await preview()).ref).toEqual(first.ref);
+  expect(await writer.apply(first.ref, consent)).toMatchObject({ status: "applied" });
+  expect(await read("badge.ts")).toBe("updated");
+  expect(await read("card.ts")).toBe("new");
+  expect(await read("other.ts")).toBe("next");
+  expect(await project.plan({ kind: "update" })).toMatchObject({ status: "unchanged" });
+});

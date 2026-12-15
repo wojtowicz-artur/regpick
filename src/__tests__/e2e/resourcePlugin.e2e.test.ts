@@ -601,3 +601,21 @@ it("locates a missing resolver by declaration index", async () => {
   expect((await cli("validate", registry, "--json")).stdout).toContain("button resources[1]");
   await original();
 });
+
+it.each([
+  ["throw new Error('private-detail')", "failed for button resources[0]"],
+  ["return []", "must resolve to valid JSON properties or CSS variables"],
+])("stops a failed resolver before writing (%s)", async (body, diagnostic) => {
+  await write(
+    plugin,
+    `export default {type:"resource",apiVersion:2,name:"acme:radius",version:"1",async resolve(){${body}}}`,
+  );
+  const result = await plan("add", "button");
+  expect(result).toMatchObject({
+    status: "error",
+    error: { code: "RegistryError", message: expect.stringContaining(diagnostic) },
+  });
+  expect(JSON.stringify(result)).not.toContain("private-detail");
+  await original();
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});

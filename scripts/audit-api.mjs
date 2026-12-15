@@ -11,21 +11,13 @@ const readPackage = async (dir) => JSON.parse(await readFile(join(dir, "package.
 
 // Compare independent declaration roots even when release-it has not bumped the version.
 export async function auditApi(candidate) {
-  const legacy = await compareApi(
-    candidate,
-    "0.59.0",
-    "02997afa66648d40662c2eb74697616c6ea79e8e807f27cdb644077c30f4508c",
-  );
-  const recent = await compareApi(
-    candidate,
-    "0.72.0",
-    "e132e25d4b9ccd5dec6f06b07fc31c1a11fa9f4471400f225c9e9adfdd3c5c14",
-  );
+  const legacy = await compareApi(candidate, "0.59.0");
+  const recent = await compareApi(candidate, "0.72.0");
   return { ...legacy, recent };
 }
 
-async function compareApi(candidate, version, digest) {
-  const archive = await releaseBaseline(version, digest);
+async function compareApi(candidate, version) {
+  const archive = await releaseBaseline(version);
   const baseline = await mkdtemp(join(tmpdir(), "regpick-api-"));
   try {
     await execa("tar", ["-xzf", "-", "--strip-components=1"], { cwd: baseline, input: archive });

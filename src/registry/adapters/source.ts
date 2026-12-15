@@ -32,7 +32,13 @@ export async function loadSource(plugin: SourcePlugin, locator: string, context:
   }
   if (typeof data !== "string" && !(data instanceof Uint8Array))
     throw new Error(`Source plugin ${plugin.name} must return text or bytes.`);
-  const result = parseManifest(data, locator);
+  let result;
+  try {
+    result = parseManifest(data, locator);
+  } catch {
+    // JSON syntax errors can include excerpts from a private response.
+    throw new Error(`Source plugin ${plugin.name} must return a valid UTF-8 JSON manifest.`);
+  }
   for (const item of result.items) {
     if (
       !item ||

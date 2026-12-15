@@ -115,6 +115,7 @@ it("uses fixtures for source HTTP and checks the inline manifest", async () => {
       new TextEncoder().encode(JSON.stringify(offline ? [item] : [])),
   };
   expect(await testSource(offline, { locator })).toEqual(["card"]);
+  expect(await testSource(offline, { locator, responses: undefined })).toEqual(["card"]);
 });
 it.each(
   [
@@ -182,3 +183,40 @@ it("detects overlaps between separate declarations", async () => {
 it("rejects empty suites", async () => {
   await expect(testResources([])).rejects.toThrow("at least one");
 });
+
+it("rejects malformed fixtures before calling trusted code", async () => {
+  const resolve = vi.fn(() => [property]);
+  const transform = vi.fn(() => null);
+  const load = vi.fn(async () => "[]");
+  await expect(
+    testResource({ ...definition([]), resolve }, { ...input, value: Infinity }),
+  ).rejects.toThrow("Invalid resource input");
+  await expect(
+    testTransform(defineTransform({ name: "test", version: "1", transform }), {
+      ...file,
+      path: "",
+    }),
+  ).rejects.toThrow("Invalid transform input");
+  await expect(
+    // @ts-expect-error A JavaScript caller supplied a non-text response.
+    testSource({ ...plugin, load }, { locator, responses: { unused: 1 } }),
+  ).rejects.toThrow("Invalid source fixture");
+  for (const fn of [resolve, transform, load]) expect(fn).not.toHaveBeenCalled();
+});
+
+it("collects malformed JavaScript cases without losing later failures", async () => {
+  // @ts-expect-error A JavaScript caller supplied an incomplete suite.
+  const error = await testResources([null, { plugin: definition([]), input }]).catch((e) => e);
+  expect(error).toBeInstanceOf(AggregateError);
+  expect(error.errors).toHaveLength(2);
+  expect(error.message).toContain("cases[1] card (acme:radius)");
+});
+
+it.each(["private-token", new Uint8Array([255])])(
+  "identifies malformed source output without quoting it",
+  async (data) => {
+    await expect(testSource({ ...plugin, load: async () => data }, { locator })).rejects.toThrow(
+      /^Source plugin catalog must return a valid UTF-8 JSON manifest\.$/,
+    );
+  },
+);

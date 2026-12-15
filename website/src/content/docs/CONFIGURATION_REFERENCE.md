@@ -226,6 +226,85 @@ when changing the implementation. A change to that version or to the resolved
 claims invalidates a reviewed plan. Types `ResourceDefinition`, `ResourceInput`
 and `ResourceClaim` are available from `regpick/plugin`.
 
+### Plugin contract reference
+
+All seven functions and nine types below are **experimental**. Source and file
+transform definitions are candidates for stabilization. The API numbers describe
+the callback protocol. They are independent of the Regpick release and your
+plugin's implementation version. Import only from `regpick/plugin`.
+
+Each factory takes one object with a nonempty, trimmed `name` and `version`,
+plus the fields in the table. It returns a shallow copy with the indicated
+`type` and `apiVersion`. Factories neither run callbacks nor validate metadata.
+Configuration loading and test helpers check the definitions. Versioned
+extensions share one namespace across all three kinds.
+
+| Factory and return type | Additional required fields | Callback contract |
+| --- | --- | --- |
+| `defineSource` → `SourcePlugin` (source v1) | `scheme`, `load(locator, context)` | Promise of native JSON text or UTF-8 bytes. Use inline files. Handle cancellation and offline reads. |
+| `defineTransform` → `FileTransform` (file-transform v1) | `transform(input)` | Return text, including an empty string, or `null` to keep the current content. May be async. |
+| `defineResource` → `ResourceDefinition` (resource v2) | `resolve(input)` | Return a nonempty array of `ResourceClaim` objects, synchronously or asynchronously. The name is the registry resource kind. |
+
+Use a scheme matching `^[a-z][a-z0-9+.-]+$`. Regpick reserves `http`, `https`,
+`file`, `components` and `shadcn`. Source selection uses the scheme and resource
+selection uses the exact kind. Neither supports overriding an earlier registration.
+Use a kind such as `studio:size` with two lowercase segments starting with a
+letter and containing only letters, digits or hyphens. The `regpick` and
+`shadcn` prefixes are reserved.
+
+| Input or output type | Required fields and meaning |
+| --- | --- |
+| `SourceContext` | `signal` (AbortSignal), `offline` (boolean), `getText(url)` (Promise of text). The host supplies these alongside the locator string. |
+| `TransformInput` | `component`, `path` and `content` are strings. Component and path must be nonempty. Each transform sees the previous transform's result. |
+| `ResourceInput` | Nonempty `component` and `value`. The value is a string, finite number, boolean or null. |
+| `ResourceClaim` | JSON requires `kind: "json-property"`, `path`, `pointer` and a scalar `value`. CSS requires `kind: "css-variable"`, `path`, `selector` (:root, .dark or @theme), `name` and a string `value`. Extra fields fail validation. |
+| `SourceFixture` | `locator` is required. Optional `responses` maps exact URLs to text. |
+| `ResourceTestCase` | `plugin` is a resource definition and `input` is its resource input. |
+
+### Trust and troubleshooting
+
+Loading a module runs JavaScript, even during validation or a preview. Review
+dependencies and run CI with the minimum permissions needed. Offline mode
+controls host HTTP requests. It cannot stop direct network access or file writes
+by a plugin. Keep transforms and resolvers pure. Limit sources to reading their
+catalogs. Treat all inputs as read-only and expect repeated calls during planning
+and approval.
+
+The host validates returned claims, checks project target permissions and combines
+owners before writing approved changes. Equal claims can share a target. Removing
+one owner leaves the other owner's claim intact. A failed resolver or transform
+stops planning before the writer applies changes. Regpick cannot undo side effects
+performed by plugin code itself.
+
+- For a configuration or plugin error, check the exported object, unique names,
+  scheme and callback signatures. A transform returning `undefined` must explicitly
+  return `null` to skip a file.
+- For a registry error, check source encoding and inline content. For a missing or
+  failing resource definition, match the component's zero-based `resources[i]`
+  entry to the configured kind and run `testResource` with that value.
+- All four test helpers below return promises. Catch rejections locally. Resolver
+  and transform exceptions can contain private details. Avoid logging raw errors
+  or manifests in shared CI logs.
+
+### Upgrade a plugin project
+
+1. Keep the existing protocol number and stable extension names. Compile the same
+   TypeScript module against both Regpick versions. If supporting 0.44.0, use
+   `:root` or `.dark` for CSS and run newer test helpers in a separate test project.
+2. Run the fixture tests and validate the registry with the new CLI in a copy of
+   an installed project. Include a local edit and a shared resource.
+3. Review `regpick update --diff --explain --json`. After changing a plugin
+   version or transform order, regenerate the plan and inspect the output before
+   using `--expect-plan`. Test a second update and remove one owner at a time.
+
+For add and update plans, Regpick includes the ordered list of configured
+plugins in the approval check. Changing a version or reordering even a source
+and a no-op transform can invalidate approval with identical file output.
+In a project with several registries, the plan covers the whole operation.
+The per-component report lists only the plugins used for that component.
+Check the [compatibility matrix](/roadmap/#plugin-compatibility-before-10)
+before choosing the oldest version for your CI tests.
+
 ### Test a plugin contract
 
 These experimental helpers are available in Regpick 0.45.0 and later. From the repository root, run `npm run build` and `node examples/plugin-contracts.mjs`. They run trusted plugin code twice with the same input and compare the results. Use fixtures that have no real side effects. These checks do not isolate Node.js code or prove it will behave identically on every input.

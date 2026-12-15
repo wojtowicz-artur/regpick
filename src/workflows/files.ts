@@ -1,4 +1,4 @@
-import { runTransform } from "@/domain/transform.js";
+import { InvalidTransformResult, runTransform } from "@/domain/transform.js";
 import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { PluginError, ValidationError } from "@/core/errors.js";
@@ -84,7 +84,9 @@ export const prepareFiles = (
             new PluginError({
               message:
                 plugin.type === "file-transform"
-                  ? `Plugin ${plugin.name} transform failed for ${relativeTarget}. Expected text or null.`
+                  ? cause instanceof InvalidTransformResult
+                    ? `Plugin ${plugin.name} returned an invalid result for ${relativeTarget}. Expected text or null.`
+                    : `Plugin ${plugin.name} transform failed for ${relativeTarget}.`
                   : `Plugin ${plugin.name} transform failed: ${String(cause)}`,
               cause,
             }),

@@ -6,7 +6,8 @@ export const resourceKind = S.String.check(
 
 // The surrounding registry item is open to metadata. Keep unknown fields on
 // this nested object until the check so the item decoder cannot strip them.
-const fields = { kind: resourceKind, value: S.Union([S.String, S.Finite, S.Boolean, S.Null]) };
+export const resourceValue = S.Union([S.String, S.Finite, S.Boolean, S.Null]);
+const fields = { kind: resourceKind, value: resourceValue };
 export const resourceDeclaration = S.StructWithRest(S.Struct(fields), [
   S.Record(S.String, S.Unknown),
 ])
