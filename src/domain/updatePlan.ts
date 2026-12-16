@@ -1,5 +1,6 @@
 import { Effect } from "effect";
-import { RegistryError, ValidationError } from "@/core/errors.js";
+import { unresolvedOwnership } from "./componentIndex.js";
+import { ValidationError } from "@/core/errors.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import type { ComponentLockItem, ProjectState } from "@/domain/models/state.js";
 import {
@@ -81,6 +82,15 @@ export const selectInstalled = (
         });
       if ((!components.length || included) && !excluded) selected.push(entry);
     }
+    // A registry filter cannot disambiguate a record with no source.
+    const unknownOwners = installed.filter(([, record]) => !record.source);
+    if (unknownOwners.length) {
+      const chosen = new Set(selected.map(([key, record]) => record.name ?? key));
+      const unresolved = unresolvedOwnership(
+        unknownOwners.map(([key, record]) => record.name ?? key).filter((name) => chosen.has(name)),
+      );
+      if (unresolved) return yield* unresolved;
+    }
     return selected;
   });
 
@@ -91,11 +101,6 @@ export const selectUpdateRoots = (
 ) =>
   Effect.gen(function* () {
     const selected = yield* selectInstalled(lockfile, flags, sources);
-    const missing = selected.filter(([, record]) => !record.source);
-    if (missing.length)
-      return yield* new RegistryError({
-        message: `Missing registry source for ${missing.map(([key]) => key).join(", ")}. Check the lockfile.`,
-      });
     return groupBySource({ ...lockfile, components: Object.fromEntries(selected) }, flags.cwd);
   });
 

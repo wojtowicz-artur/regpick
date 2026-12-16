@@ -4,7 +4,7 @@ import { ConfigTag } from "@/interfaces/config/port.js";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec } from "@/domain/dependencies.js";
 import { planFileResources, planPackageResources } from "@/engine/resourcePlan.js";
-import type { InstalledComponents } from "@/domain/componentIndex.js";
+import { unresolvedOwnership, type InstalledComponents } from "@/domain/componentIndex.js";
 import type { ResourceIndex } from "@/domain/resources.js";
 import { installedGraph } from "@/domain/registryGraph.js";
 import type {
@@ -163,6 +163,14 @@ export const installationGraph = (cwd: string, proposed: ProjectState, previous:
     if (missing)
       return yield* new ValidationError({
         message: `Missing registry dependency in the planned installation from ${missing.component.source}: ${missing.component.name} requires ${JSON.stringify(missing.dependency)}.`,
+      });
+    const unresolved = unresolvedOwnership(graph.unresolved);
+    if (unresolved) return yield* unresolved;
+    const unverifiedComponents = graph.unverified;
+    if (unverifiedComponents.length)
+      return yield* new ValidationError({
+        message: `Cannot verify registry dependencies for ${unverifiedComponents.map(({ name }) => JSON.stringify(name)).join(", ")}. Review regpick update --diff for these components, update them and retry the original plan.`,
+        details: { unverifiedComponents } satisfies ValidationDetails,
       });
     for (const record of graph.required)
       for (const spec of [...(record.dependencies ?? []), ...(record.devDependencies ?? [])])

@@ -476,6 +476,12 @@ installation separately. Each walk visits dependencies before their consumers
 using an explicit stack. The second walk starts at changed records and follows
 references within each registry, including older versions retained by the
 user. It catches missing dependencies and cycles introduced by mixing versions.
+The development build also checks that each reachable installed component
+has a recorded dependency list. A retained version can have different edges
+from the latest manifest. Its missing list cannot be inferred from that manifest.
+A record without a registry makes ownership of its name ambiguous across
+sources. The planner [stops affected changes](/commands_stories/#verify-a-dependency-kept-by-an-exclusion)
+and keeps unrelated selections available.
 `doctor` starts at every installed record so it can also flag existing problems
 outside the selection.
 
