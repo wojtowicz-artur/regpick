@@ -30,10 +30,12 @@ choose a registry. Preview is the first choice. Choose private originals for
 local merges, portable originals for a team, or skip new private copies.
 For shadcn, set up
 `components.json` in your app first. Regpick's optional `init` creates
-its own configuration.
+its own configuration. Keep one standalone config per directory, such as
+`regpick.config.json`. [Migrate older filenames](src/content/docs/CONFIGURATION_REFERENCE.md#migrate-configuration-files)
+before upgrading.
 
 Outside an interactive terminal or with `CI=true`, use `npx regpick help start`
-and explicit commands. Scripts can keep their existing arguments and JSON output.
+and explicit commands. Review option changes before upgrading scripts.
 
 **Check `lockfileVersion` before upgrading.** The development build reads v3–v5.
 For v1 or v2, [migrate with Regpick 0.78.0](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)

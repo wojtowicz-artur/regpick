@@ -9,7 +9,7 @@ import { itemPattern } from "@/domain/namespaces.js";
 import type { SettingsIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { editableSettings, settingChoices } from "./settings.js";
-import { localConfigFiles } from "./init.js";
+import { localConfigFile } from "./sources.js";
 import { configJson } from "./json.js";
 import { readConfig } from "./loader.js";
 
@@ -73,12 +73,8 @@ export const prepareEdit = (intent: EditIntent) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const cwd = (yield* fs.inspectPath(intent.flags.cwd)).resolved;
-    const files = yield* localConfigFiles(cwd);
-    if (files.length > 1)
-      return yield* new ConfigError({
-        message: "Multiple local Regpick configs. Edit the intended file directly.",
-      });
-    const file = files[0] ?? path.join(cwd, "regpick.config.json");
+    const existing = yield* localConfigFile(cwd);
+    const file = existing ?? path.join(cwd, "regpick.config.json");
     const target = yield* fs.inspectPath(file);
     if (target.resolved !== file || (target.exists && !target.regular))
       return yield* new ConfigError({
@@ -132,8 +128,7 @@ export const prepareEdit = (intent: EditIntent) =>
     });
     const expectedHash = target.exists ? computeHash(bytes) : null;
     const write = Effect.gen(function* () {
-      const current = yield* localConfigFiles(cwd);
-      if (files.length !== current.length || files[0] !== current[0])
+      if ((yield* localConfigFile(cwd)) !== existing)
         return yield* new ConfigError({
           message: "Config files changed during review. Retry the command.",
         });

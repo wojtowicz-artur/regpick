@@ -559,6 +559,8 @@ npx regpick init
 
 Creates a [config file](/configuration_reference/) in the project directory. If one exists, Regpick asks before replacing it. Redirected input or output keeps the existing file. Use `--yes` to keep it without prompting or `--force` to reset it to defaults.
 
+If the local file changes while you review the prompt, inspect the changes and rerun `init`. Even `--force` requires an unambiguous local target. [Consolidate old config files](/configuration_reference/#migrate-configuration-files) before retrying.
+
 ## Manage project settings
 
 Choose **Manage settings and registry aliases** in `npx regpick`, or use the following commands in a project containing [demo.json](/demo.json).
