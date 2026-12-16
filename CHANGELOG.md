@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.86.0](https://github.com/akariworks-dev/regpick/compare/v0.85.0...v0.86.0) (2026-12-16)
+
+### Features
+
+* **review:** require release evidence and reject ambiguous JSON settings ([225ca83](https://github.com/akariworks-dev/regpick/commit/225ca83020cefba8200ce7d173c9a27a889ec36e))
+
 ## [0.85.0](https://github.com/akariworks-dev/regpick/compare/v0.84.0...v0.85.0) (2026-12-16)
 
 ### Features
