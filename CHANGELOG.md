@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.81.0](https://github.com/akariworks-dev/regpick/compare/v0.80.0...v0.81.0) (2026-12-16)
+
+### Features
+
+* **plugins:** retire unversioned hooks and bind custom managers to approvals ([72b3e11](https://github.com/akariworks-dev/regpick/commit/72b3e11f8da0ced4975d84f787541abe9e0a8f0c))
+
 ## [0.80.0](https://github.com/akariworks-dev/regpick/compare/v0.79.0...v0.80.0) (2026-12-16)
 
 ### Features
