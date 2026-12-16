@@ -65,7 +65,6 @@ export const JournalSchema = stateRecord({
             file.after === null
               ? file.mode !== undefined
               : !!entry.lockfileBackup &&
-                entry.lockfileBackup.lockfileVersion >= 4 &&
                 Object.values(entry.lockfileBackup.components).some((record) => {
                   const matches = (v: CssVariable | OwnedJsonProperty) =>
                     v.managed && v.path === file.path.replaceAll("\\", "/");

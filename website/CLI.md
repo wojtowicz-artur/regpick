@@ -37,9 +37,10 @@ before upgrading.
 Outside an interactive terminal or with `CI=true`, use `npx regpick help start`
 and explicit commands. Review option changes before upgrading scripts.
 
-**Check `lockfileVersion` before upgrading.** The development build reads v3–v5.
-For v1 or v2, [migrate with Regpick 0.78.0](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
-in a separate copy first. Version 0.22.0 can write files even with `--dry-run` or `--diff`.
+**The development build requires lockfile v5.** It also checks lockfile
+backups in recovery journals. For other formats, preserve the project and
+use a matching CLI. Finish pending writes with the CLI that started them.
+Never change the version number by hand or delete the lockfile.
 
 Point Regpick at a local catalog or a registry URL.
 
@@ -193,7 +194,7 @@ same value, the preview shows one declaration and both owners. Conflicting
 requirements stop the plan. Removing the last owner deletes only an unchanged
 declaration created by Regpick. Matching pre-existing values stay in place.
 
-Projects with CSS claims use lockfile v4 unless JSON claims require v5. Upgrade the CLI in CI and for all contributors before
+All projects use lockfile v5. Upgrade the CLI in CI and for all contributors before
 committing that state. See the [examples and limits](src/content/docs/COMMANDS_STORIES.md#shared-css-variables).
 
 Regpick 0.51.0 and later also accept standalone `:root` and `.dark` rules directly
@@ -395,7 +396,7 @@ decisions in your review process.
 
 Regpick 0.45.0 uses the v2 update digest. It includes conflict decisions and the
 exact package manager commands. Generate a fresh preview for plans reviewed
-with 0.38.0. Lockfiles stay at v3 unless a component requires CSS variables.
+with 0.38.0.
 
 ### Check an unpublished registry candidate
 

@@ -327,7 +327,7 @@ In JSON previews, inspect `error.details.unverifiedComponents`. A named source i
 
 ### Older lockfiles and duplicate names
 
-The next successful lockfile write [upgrades compatible older records](/roadmap/#review-the-lockfile-diff). Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
+The development build [requires a v5 lockfile](/roadmap/#check-the-lockfile-before-upgrading) for existing projects. Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
 
 In Regpick 0.89.0, two entries for the same component in the same registry stop planning. For example, `button` and `button#2` conflict if both name `button` and point to `ui.json` and `./ui.json`. Regpick resolves local paths from the project directory and compares URL strings exactly. When an older entry omits its name, its storage key supplies the name.
 

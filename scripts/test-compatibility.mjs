@@ -74,11 +74,8 @@ async function testConsumer(consumer, baseline, released, bin) {
     return value;
   };
   await setContent("old");
-  await execa(
-    process.execPath,
-    [join(released, "bin/regpick.js"), "add", registry, "button", "--offline", "--yes"],
-    { cwd },
-  );
+  // Check consumer API compatibility independently of obsolete disk formats.
+  await execa(bin, ["add", registry, "button", "--offline", "--yes"], { cwd });
   const current = await preview(0);
   await setContent("new");
   const pending = await preview(1);

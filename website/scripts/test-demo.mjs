@@ -131,7 +131,7 @@ async function testArchive(root) {
   if (candidate || version !== "0.78.0") await testManager(join(cwd, "manager"));
   await testSharedToken(cli, join(cwd, "shared"));
   await testLocalMerge({ root, cli });
-  await testMigration({ root, cli });
+  await testOwnership({ root, cli });
   await testTrack({ cli, root, dist, version: installed, shadcn: positionals[0] });
 }
 
@@ -240,12 +240,12 @@ async function testSharedToken(cli, cwd) {
   console.log("Verified the command index and shared CSS and JSON example.");
 }
 
-async function testMigration({ root, cli }) {
+async function testOwnership({ root, cli }) {
   const guide = await readFile(
     new URL("../src/content/docs/production.md", import.meta.url),
     "utf8",
   );
-  const section = guide.split("## Rehearse a lockfile migration")[1].split("\n## ")[0];
+  const section = guide.split("## Rehearse shared ownership")[1].split("\n## ")[0];
   const cwd = join(root, "migration");
   await mkdir(cwd);
   const read = (file) => readFile(join(cwd, file), "utf8");
@@ -256,7 +256,6 @@ async function testMigration({ root, cli }) {
   await writeFile(join(cwd, "regpick.config.json"), docs[0][1]);
   await writeFile(join(cwd, "catalog.json"), docs[1][1]);
   await writeFile(join(cwd, "tokens.json"), section.match(/containing `([^`]+)`/)[1]);
-  await writeFile(join(cwd, "regpick.lock.json"), section.match(/lock.json` containing `([^`]+)`/)[1]);
   const state = () => Promise.all(["regpick.lock.json", "tokens.json", "src/label.ts"].map(read));
   for (const [i, [, args]] of commands.entries()) {
     const before = i === 1 && (await state());
@@ -270,7 +269,7 @@ async function testMigration({ root, cli }) {
     const [lock, tokens, source] = after;
     const { lockfileVersion, components } = JSON.parse(lock);
     const owners = [[], [], ["button", "card"], ["card"], []][i];
-    assert.equal(lockfileVersion, !candidate && version === "0.78.0" && !owners.length ? 3 : 5);
+    assert.equal(lockfileVersion, 5);
     assert.deepEqual(Object.keys(components).sort(), [...owners, "label"].sort());
     for (const name of owners)
       assert.equal(components[name].jsonProperties[0].pointer, "/theme/radius");
@@ -279,7 +278,7 @@ async function testMigration({ root, cli }) {
     });
     assert.equal(source, "export const label = 'Item';\n");
   }
-  console.log("Verified the production guide migration from v3 and the final ownership records.");
+  console.log("Verified the production guide v5 lockfile and shared ownership records.");
 }
 
 // Use the guide's own snippets so edits to the example are exercised too.

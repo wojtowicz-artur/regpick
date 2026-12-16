@@ -192,7 +192,7 @@ try {
   }
   await writeFile(
     path.join(installed, "regpick.lock.json"),
-    JSON.stringify({ lockfileVersion: 3, components }),
+    JSON.stringify({ lockfileVersion: 5, components }),
   );
   await writeFile(path.join(installed, "registry.json"), inline.replaceAll("first", "next"));
   if (!values.json)

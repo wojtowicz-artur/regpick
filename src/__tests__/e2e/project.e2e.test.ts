@@ -48,6 +48,26 @@ beforeEach(async () => {
   };
 });
 
+it.each([3, 4])("rejects v%i on planning and replay of a v5 approval", async (version) => {
+  const project = openProject({ cwd });
+  const plan = ready(await project.plan(request));
+  const previous =
+    version === 3
+      ? await readFile(path.resolve("src/__tests__/fixtures/lock-0.35.0.json"), "utf8")
+      : JSON.stringify({ ...JSON.parse(await read(LOCKFILE_NAME)), lockfileVersion: version });
+  await write(LOCKFILE_NAME, previous);
+  const rejected = {
+    status: "error",
+    error: { message: expect.stringContaining(`Unsupported lockfile version ${version}`) },
+  };
+  expect(await project.plan(request)).toMatchObject(rejected);
+  expect(await openWriter({ cwd }).apply(plan.ref, consent)).toMatchObject(rejected);
+  expect(await read("card.ts")).toBe("base");
+  expect(await read("other.ts")).toBe("base");
+  expect(await read(LOCKFILE_NAME)).toBe(previous);
+  expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+});
+
 it("invalidates an update approval even when only the lockfile formatting changes", async () => {
   const plan = ready(await openProject({ cwd }).plan(request));
   const edited = (await read(LOCKFILE_NAME)) + "\n";

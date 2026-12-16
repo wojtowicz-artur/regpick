@@ -80,7 +80,7 @@ it.each(["decline", "edit", "change lockfile"])(
     const initial = await readFile(file, "utf8");
     const lock = path.join(cwd, LOCKFILE_NAME);
     const state = JSON.stringify({
-      lockfileVersion: 3,
+      lockfileVersion: 5,
       components: {
         demo: {
           installedAt: "before",
@@ -89,7 +89,7 @@ it.each(["decline", "edit", "change lockfile"])(
         },
       },
     });
-    const other = JSON.stringify({ lockfileVersion: 3, components: {} });
+    const other = JSON.stringify({ lockfileVersion: 5, components: {} });
     await writeFile(lock, state);
     prompt.confirm.mockReturnValueOnce(
       Effect.promise(async () => {

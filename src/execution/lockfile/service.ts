@@ -4,7 +4,7 @@ import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { FileSystemError } from "@/core/errors.js";
 import { LOCKFILE_NAME, type ProjectState } from "@/domain/models/state.js";
-import { LockfileSchema } from "@/execution/lockfile/schema.js";
+import { LOCKFILE_VERSION, LockfileSchema } from "@/execution/lockfile/schema.js";
 import { checkedBytes, readState, writeState } from "../stateFile.js";
 import { discardLinkedTemp } from "../fs/files.js";
 
@@ -12,7 +12,8 @@ const encode = checkedBytes(
   LockfileSchema,
   "Invalid proposed lockfile. Check the planned resources.",
 );
-export const lockfileBytes = (state: ProjectState) => encode({ ...state, lockfileVersion: 5 });
+export const lockfileBytes = (state: ProjectState) =>
+  encode({ ...state, lockfileVersion: LOCKFILE_VERSION });
 
 export class LockfileWriter extends Context.Service<
   LockfileWriter,

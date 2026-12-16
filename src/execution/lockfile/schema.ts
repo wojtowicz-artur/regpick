@@ -3,7 +3,7 @@ import { jsonPropertyFields } from "@/domain/jsonProperties.js";
 import { cssVariableFields } from "@/domain/cssVariables.js";
 import { shadcnImports, shadcnTransform } from "@/domain/namespaces.js";
 
-// Retain extension fields when older state is read, recovered or rewritten.
+// Retain extension fields when state is read, recovered or rewritten.
 export function stateRecord<const Fields extends S.Struct.Fields>(fields: Fields) {
   return S.StructWithRest(S.Struct(fields), [S.Record(S.String, S.Unknown)]);
 }
@@ -48,24 +48,10 @@ const component = stateRecord({
   ),
 });
 
-export const readableLockfileVersions = [3, 4, 5] as const;
+export const LOCKFILE_VERSION = 5;
 export const LockfileSchema = stateRecord({
-  // Accept older files only when their component records are compatible.
-  lockfileVersion: S.Literals(readableLockfileVersions),
+  lockfileVersion: S.Literal(LOCKFILE_VERSION),
   components: S.Record(S.String, S.mutableKey(component)),
-}).check(
-  S.makeFilter(
-    (state) =>
-      state.lockfileVersion === 5 ||
-      !Object.values(state.components).some((record) => record.jsonProperties?.length),
-    { message: "JSON property claims require lockfile version 5." },
-  ),
-  S.makeFilter(
-    (state) =>
-      state.lockfileVersion >= 4 ||
-      !Object.values(state.components).some((record) => record.cssVariables?.length),
-    { message: "CSS variable claims require lockfile version 4." },
-  ),
-);
+});
 
 export type RegpickLockfile = typeof LockfileSchema.Type;

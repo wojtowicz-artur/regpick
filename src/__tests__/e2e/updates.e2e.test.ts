@@ -87,65 +87,61 @@ it("tracks the same name from different registries and rejects competing owners"
   expect(await read("card.ts")).toBe("updated");
 }, 15000);
 
-it.each([3, 4])(
-  "migrates v%i on write, applying metadata, packages and registry dependencies once",
-  async (lockfileVersion) => {
-    await write(
-      "regpick.mjs",
-      `export default {plugins: [{
+it("applies v5 metadata, packages and registry dependencies once", async () => {
+  await write(
+    "regpick.mjs",
+    `export default {plugins: [{
     type: "package-manager", apiVersion: 1, version: "1",name:"test",detect:()=>true,
     buildInstallCommands:(deps,dev)=>[{command:process.execPath,args:["pm.cjs",...deps,...dev]}]
   }]}`,
-    );
-    await write(
-      "pm.cjs",
-      `require("node:fs").appendFileSync("calls",process.argv.slice(2).join(","))`,
-    );
-    await write("card.ts", "one");
-    await write(
-      LOCKFILE_NAME,
-      JSON.stringify({
-        lockfileVersion,
-        extension: { revision: 1 },
-        components: {
-          card: {
-            installedAt: "before",
-            custom: "retained",
-            source: "a.json",
-            version: "1",
-            files: [{ path: "card.ts", hash: computeHash("one"), customFile: true }],
-          },
+  );
+  await write(
+    "pm.cjs",
+    `require("node:fs").appendFileSync("calls",process.argv.slice(2).join(","))`,
+  );
+  await write("card.ts", "one");
+  await write(
+    LOCKFILE_NAME,
+    JSON.stringify({
+      lockfileVersion: 5,
+      extension: { revision: 1 },
+      components: {
+        card: {
+          installedAt: "before",
+          custom: "retained",
+          source: "a.json",
+          version: "1",
+          files: [{ path: "card.ts", hash: computeHash("one"), customFile: true }],
         },
-      }),
-    );
-    await manifest(
-      "a.json",
-      item(
-        { "card.ts": "one" },
-        {
-          version: "2",
-          dependencies: ["demo"],
-          devDependencies: ["types"],
-          registryDependencies: ["label"],
-        },
-      ),
-      item({ "label.ts": "required" }, { name: "label" }),
-    );
-    await update();
-    const state = await lock();
-    expect(state.lockfileVersion).toBe(5);
-    expect(state).toHaveProperty("extension", { revision: 1 });
-    expect(state.components.card).toHaveProperty("custom", "retained");
-    expect(state.components.card.files[0]).toHaveProperty("customFile", true);
-    expect(state.components.card.version).toBe("2");
-    expect(state.components.label.files[0].path).toBe("label.ts");
-    expect(await read("label.ts")).toBe("required");
-    await update();
-    expect(await lock()).toEqual(state);
-    expect(await read("calls")).toBe("demo,types");
-  },
-  15000,
-);
+      },
+    }),
+  );
+  await manifest(
+    "a.json",
+    item(
+      { "card.ts": "one" },
+      {
+        version: "2",
+        dependencies: ["demo"],
+        devDependencies: ["types"],
+        registryDependencies: ["label"],
+      },
+    ),
+    item({ "label.ts": "required" }, { name: "label" }),
+  );
+  await update();
+  const state = await lock();
+  expect(state.lockfileVersion).toBe(5);
+  expect(state).toHaveProperty("extension", { revision: 1 });
+  expect(state.components.card).toHaveProperty("custom", "retained");
+  expect(state.components.card.files[0]).toHaveProperty("customFile", true);
+  expect(state.components.card.version).toBe("2");
+  expect(state.components.label.files[0].path).toBe("label.ts");
+  expect(await read("label.ts")).toBe("required");
+  await update();
+  expect(await lock()).toEqual(state);
+  expect(await read("calls")).toBe("demo,types");
+}, 15000);
 
 it("propagates unavailable sources instead of reporting a clean update", async () => {
   await add();
