@@ -3,7 +3,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
-import { buildChangeSet, indexComponents, planComponent } from "@/domain/changeSet.js";
+import { indexComponents } from "@/domain/componentIndex.js";
+import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
 import type { RegpickLockfile } from "@/domain/models/state.js";
 import { groupBySource, hasFileChanges, selectUpdateRoots } from "@/domain/updatePlan.js";
 
@@ -15,6 +16,18 @@ const util = { path: "lib/utils.ts", hash: computeHash("export const cn = () => 
 const stored = { installedAt: "2024-01-01T00:00:00Z", files: [button, util] };
 
 describe("update plan core", () => {
+  it("identifies conflicting keys without printing the registry URL", () => {
+    const record = {
+      ...stored,
+      name: "button",
+      source: "https://example.test/items?token=private",
+    };
+    const index = () =>
+      indexComponents({ components: { first: record, second: record } }, process.cwd());
+    expect(index).toThrow(/Duplicate component identity.*first.*second/);
+    expect(index).not.toThrow(/private/);
+  });
+
   it("indexes path aliases and updates the right storage key across registries", () => {
     const cwd = process.cwd();
     const previous: RegpickLockfile = {

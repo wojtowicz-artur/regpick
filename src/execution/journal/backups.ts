@@ -2,7 +2,7 @@ import { lstat, open, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { computeHash } from "@/core/hash.js";
-import { Schema as S } from "effect";
+import { decodeState } from "../stateFile.js";
 import { isDeepStrictEqual } from "node:util";
 import {
   LOCKFILE_NAME,
@@ -84,7 +84,7 @@ export async function readLockfileBackup(cwd: string, entry: JournalEntry) {
   const lock = lockfileRecord(entry);
   if (!lock) throw new Error("Missing lockfile backup metadata");
   const data = await verifiedBytes(await realpath(cwd), entry.id, lock);
-  const decoded = S.decodeUnknownSync(S.fromJsonString(LockfileSchema))(data.toString("utf8"));
+  const decoded = decodeState(LockfileSchema, data);
   if (!isDeepStrictEqual(decoded, entry.lockfileBackup))
     throw new Error("Lockfile backup differs from the journal");
   return data;

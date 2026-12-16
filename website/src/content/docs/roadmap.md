@@ -109,6 +109,8 @@ The development test suite uses lockfiles produced by 0.22.0, 0.34.0 and 0.35.0.
 
 Previews leave compatible v1 through v5 files untouched. The first applied change that writes the lockfile upgrades older formats. An unchanged project can keep its existing file.
 
+The development build requires valid UTF-8 and unique JSON keys in lockfiles, journals and lockfile backups. A repeated key can hide an earlier file hash or ownership record. If you see `Duplicate JSON property`, preserve the original bytes before opening the file in a formatter. Compare the raw text with a verified checkpoint. For an interrupted operation, keep the journal and backups together and follow the [recovery guidance](/architecture/#recovery-limits).
+
 | Remaining resources | 0.78.0 | Development build |
 | --- | --- | --- |
 | Any JSON property, with or without CSS variables | v5 | v5 |

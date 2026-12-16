@@ -1,3 +1,5 @@
+import { visit } from "jsonc-parser";
+import { decodeUtf8 } from "@/core/text.js";
 import { Effect, Schema as S } from "effect";
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
@@ -5,12 +7,40 @@ import { computeHash } from "@/core/hash.js";
 import { statIfPresent, writeAtomic } from "@/execution/fs/files.js";
 import { FileSystemError } from "@/core/errors.js";
 
+// JSON.parse keeps the last value of a repeated key. A second owner or hash
+// would disappear before the schema could inspect it. Scan decoded property
+// names without materializing another tree, including nested extension data.
+class DuplicateStateKey extends Error {}
+
+export function decodeState<A, I>(schema: S.Codec<A, I>, bytes: Uint8Array) {
+  const text = decodeUtf8(bytes);
+  const raw: unknown = JSON.parse(text);
+  // A byte-for-byte JSON round trip proves no key was discarded.
+  // Only nonstandard formatting and escapes need a second parser.
+  if (text !== JSON.stringify(raw, null, text.startsWith("{\n  ") ? 2 : undefined)) {
+    const stack: Set<string>[] = [];
+    visit(text, {
+      onObjectBegin() {
+        stack.push(new Set());
+      },
+      onObjectProperty(name) {
+        const keys = stack.at(-1)!;
+        if (keys.has(name)) throw new DuplicateStateKey();
+        keys.add(name);
+      },
+      onObjectEnd() {
+        stack.pop();
+      },
+    });
+  }
+  return S.decodeUnknownSync(schema)(raw);
+}
+
 export function readState<A, I>(
   file: string,
   schema: S.Codec<A, I>,
   guidance = "Check its format and permissions before retrying.",
 ) {
-  const decode = S.decodeUnknownSync(S.fromJsonString(schema));
   return Effect.tryPromise({
     try: async () => {
       const stat = await statIfPresent(file);
@@ -19,11 +49,14 @@ export function readState<A, I>(
       // Migration, extra metadata and JSON formatting can change the
       // serialized representation. Bind writes to the original bytes.
       const bytes = await readFile(file);
-      return { value: decode(bytes.toString("utf8")), hash: computeHash(bytes) };
+      return { value: decodeState(schema, bytes), hash: computeHash(bytes) };
     },
     catch: (cause) =>
       new FileSystemError({
-        message: `Cannot read ${file}. ${guidance}`,
+        message:
+          cause instanceof DuplicateStateKey
+            ? `Cannot read ${file}. Duplicate JSON property. Preserve the file and compare it with a verified checkpoint.`
+            : `Cannot read ${file}. ${guidance}`,
         cause,
       }),
   });

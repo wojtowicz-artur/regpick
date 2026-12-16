@@ -1,6 +1,6 @@
 import { componentsSource, type ShadcnTransform } from "./namespaces.js";
 import { cssKey, propertyKey } from "./resources.js";
-import { registryId } from "./registrySource.js";
+import { indexComponents } from "./componentIndex.js";
 import { hasFileChanges } from "./updatePlan.js";
 import type { JsxSuggestion, PluginUse } from "./models/results.js";
 import type { MergeIssue } from "./merge.js";
@@ -48,30 +48,6 @@ export type ComponentChange = {
   packages: DependencyPlan;
   changed: boolean;
 };
-
-export type InstalledComponents = Map<string, { key: string; record: ComponentLockItem }>;
-
-// Keep the original storage key even when a name occurs in several registries.
-// Index once per lockfile instead of scanning the entire project for each item.
-export function indexComponents(state: ProjectState, cwd: string) {
-  const sources = new Map<string, InstalledComponents>();
-  const bySource = (source: string) => {
-    const id = registryId(source, cwd);
-    let entries = sources.get(id);
-    if (!entries) {
-      entries = new Map();
-      sources.set(id, entries);
-    }
-    return entries;
-  };
-  for (const [key, record] of Object.entries(state.components)) {
-    if (!record.source) continue;
-    const entries = bySource(record.source);
-    const name = record.name ?? key;
-    if (!entries.has(name)) entries.set(name, { key, record });
-  }
-  return bySource;
-}
 
 // An unchanged upstream file never needs a write, even if it was deleted locally.
 // Only an explicit override may replace an independently edited file.
@@ -217,7 +193,7 @@ export function planComponent(
   };
 }
 
-// v3 preserves existing map keys for consumers. Component identity comes from
+// Preserve existing storage keys for consumers. Component identity comes from
 // source + name, so a second "button" can safely use a different storage key.
 export function buildChangeSet(
   cwd: string,

@@ -3,8 +3,7 @@ import { Effect } from "effect";
 import { ConfigTag } from "@/interfaces/config/port.js";
 import { RegistryError, ValidationError } from "@/core/errors.js";
 import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
-import { type ComponentChange, indexComponents } from "@/domain/changeSet.js";
-import type { ProjectState } from "@/domain/models/index.js";
+import type { ComponentChange } from "@/domain/changeSet.js";
 import { componentsSource, namespacePattern, installedNameFilter } from "@/domain/namespaces.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
 import { readProjectState } from "@/execution/lockfile/port.js";
@@ -16,13 +15,15 @@ import { readCandidate } from "./candidate.js";
 import { beginReview } from "@/engine/review.js";
 import { previewInstallation } from "@/workflows/preview.js";
 
-const detectUpdates = (lockfile: ProjectState, flags: UpdateInput) =>
+const detectUpdates = (
+  { value: lockfile, bySource }: Effect.Success<ReturnType<typeof readProjectState>>,
+  flags: UpdateInput,
+) =>
   Effect.gen(function* () {
     const registry = yield* RegistryPort;
     const config = yield* ConfigTag;
     const candidates: ComponentChange[] = [];
     const selectedRoots: ComponentChange[] = [];
-    const bySource = indexComponents(lockfile, flags.cwd);
     const groups = yield* selectUpdateRoots(
       lockfile,
       registryFilter(flags, lockfile, config.registry.sources),
@@ -93,13 +94,14 @@ const detectUpdates = (lockfile: ProjectState, flags: UpdateInput) =>
 
 export const loadUpdate = (flags: UpdateInput) =>
   Effect.gen(function* () {
-    const { value: previous, hash: lockHash } = yield* readProjectState(flags.cwd);
+    const snapshot = yield* readProjectState(flags.cwd);
+    const { value: previous, hash: lockHash } = snapshot;
     const filtered = flags.components?.length || flags.registry || flags.exclude?.length;
     if ((!filtered || flags.candidate) && !Object.keys(previous.components).length) {
       return noChanges("no_components");
     }
 
-    const { candidates, selectedRoots, candidate } = yield* detectUpdates(previous, flags);
+    const { candidates, selectedRoots, candidate } = yield* detectUpdates(snapshot, flags);
     const updates = candidates.filter((change) => change.changed);
     if (!updates.length) {
       if (!selectedRoots.length) return noChanges("no_selection");

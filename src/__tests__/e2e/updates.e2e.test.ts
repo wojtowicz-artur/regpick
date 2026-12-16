@@ -178,3 +178,29 @@ it("installs and updates referenced components using their own relative paths", 
   await write("card.json", JSON.stringify({ items: [{ path: "a.json" }] }));
   await expect(update()).rejects.toThrow(/single inline component/);
 }, 15000);
+
+it("rejects ambiguous owners before selecting components or changing local files", async () => {
+  await add();
+  const saved = await lock();
+  const raw = JSON.stringify({
+    ...saved,
+    components: {
+      card: { ...saved.components.card, name: undefined },
+      second: { ...saved.components.card, name: "card", source: "nested/../a.json", files: [] },
+    },
+  });
+  await write(LOCKFILE_NAME, raw);
+  await write("card.ts", "local edit");
+  for (const args of [
+    ["add", "a.json", "card", "--overwrite", "--yes"],
+    ["update", "--yes"],
+    ["remove", "card", "--yes"],
+    ["track", "a.json", "card", "--yes"],
+    ["status"],
+    ["doctor"],
+  ]) {
+    await expect(run(...args)).rejects.toThrow(/Duplicate component identity.*card.*second/);
+    expect(await read(LOCKFILE_NAME)).toBe(raw);
+    expect(await read("card.ts")).toBe("local edit");
+  }
+}, 30000);
