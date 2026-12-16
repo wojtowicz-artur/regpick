@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.85.0](https://github.com/akariworks-dev/regpick/compare/v0.84.0...v0.85.0) (2026-12-16)
+
+### Features
+
+* **planning:** verify retained dependencies and reject ambiguous component owners ([3e65e2a](https://github.com/akariworks-dev/regpick/commit/3e65e2a05d8cd08b5b4d7fea9506078225a9d70a))
+
 ## [0.84.0](https://github.com/akariworks-dev/regpick/compare/v0.83.0...v0.84.0) (2026-12-16)
 
 ### Features
