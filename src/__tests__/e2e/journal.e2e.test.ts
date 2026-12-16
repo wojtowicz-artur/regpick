@@ -46,10 +46,16 @@ describe("CLI recovery", () => {
         backups: [],
         installDependencies: false,
         hasExternalFiles: false,
-        lockfileBeforeHash: computeHash(JSON.stringify({ lockfileVersion: 3, components: {} })),
         lockfileAfterHash: computeHash("planned"),
-        lockfileWasAbsent: false,
-        lockfileBackup: { lockfileVersion: 3, components: {} },
+        ...(changes.lastCompletedStep === "commit_files" || changes.lockfileWasAbsent === false
+          ? {
+              lockfileBeforeHash: computeHash(
+                JSON.stringify({ lockfileVersion: 3, components: {} }),
+              ),
+              lockfileWasAbsent: false,
+              lockfileBackup: { lockfileVersion: 3 as const, components: {} },
+            }
+          : { lockfileWasAbsent: true }),
         ...changes,
       } satisfies JournalEntry),
     );
@@ -227,6 +233,107 @@ describe("CLI recovery", () => {
     await missing("new.ts");
     await missing(JOURNAL_NAME);
   }, 15000);
+
+  it.each(["edited file", "damaged backup", "changed lockfile", "overlapping targets"] as const)(
+    "checks every rollback target before the first change with %s",
+    async (problem) => {
+      await write(
+        "interrupt.mjs",
+        interruptAfter(problem === "changed lockfile" ? "d.ts" : "commit_files"),
+      );
+      const files = ["a.ts", "b.ts", "c.ts", "d.ts"];
+      await write(
+        "registry.json",
+        JSON.stringify([
+          {
+            name: "demo",
+            files: files.map((target) => ({ path: target, target, content: "installed" })),
+          },
+        ]),
+      );
+      await write("a.ts", "original a");
+      await write("b.ts", "original b");
+      const invoke = (...args: string[]) =>
+        execa(process.execPath, args, {
+          cwd,
+          reject: false,
+          env: { TMPDIR: root, TMP: root, TEMP: root },
+        });
+      const child = await invoke(
+        "--import",
+        "./interrupt.mjs",
+        cli,
+        "add",
+        "registry.json",
+        "--all",
+        "--yes",
+        "--overwrite",
+      );
+      expect(child.exitCode, child.stderr).toBe(86);
+      const original = await read(JOURNAL_NAME);
+      const entry: JournalEntry = JSON.parse(original);
+      expect(entry.backups.map((file) => file.path)).toEqual(["a.ts", "b.ts"]);
+      const copies = (await readdir(root)).filter((name) => name.endsWith(".bak"));
+      expect(copies).toHaveLength(2);
+      const second =
+        (await readFile(path.join(root, copies[0]), "utf8")) === "original b"
+          ? copies[0]
+          : copies[1];
+      const backup = path.join(root, second);
+      if (problem === "edited file") await write("d.ts", "local");
+      if (problem === "damaged backup") await writeFile(backup, "damaged");
+      if (problem === "changed lockfile") {
+        expect(entry.lastCompletedStep).toBe("write_journal");
+        await write(LOCKFILE_NAME, '{"lockfileVersion":5,"components":{}}');
+      }
+      if (problem === "overlapping targets") {
+        await write(
+          JOURNAL_NAME,
+          JSON.stringify({
+            ...entry,
+            plannedFiles: [...entry.plannedFiles, "./a.ts"],
+            plannedHashes: { ...entry.plannedHashes, "./a.ts": computeHash("original a") },
+          }),
+        );
+      }
+      const pending = await read(JOURNAL_NAME);
+      const failed = await invoke(cli, "init", "--yes");
+      expect(failed.exitCode, failed.stderr).toBe(1);
+      expect(failed.stderr).toContain(
+        {
+          "changed lockfile": "lockfile changed",
+          "overlapping targets": "Overlapping recovery targets",
+          "edited file": "File has changed",
+          "damaged backup": "Backup checksum mismatch",
+        }[problem],
+      );
+      expect(await Promise.all(files.map(read))).toEqual([
+        "installed",
+        "installed",
+        "installed",
+        problem === "edited file" ? "local" : "installed",
+      ]);
+      expect(await read(JOURNAL_NAME)).toBe(pending);
+      expect((await readdir(root)).filter((name) => name.endsWith(".bak")).sort()).toEqual(
+        copies.sort(),
+      );
+      await missing("regpick.config.mjs");
+      if (problem === "changed lockfile") await rm(path.join(cwd, LOCKFILE_NAME));
+      if (problem === "edited file") await write("d.ts", "installed");
+      if (problem === "damaged backup") await writeFile(backup, "original b");
+      if (problem === "overlapping targets") await write(JOURNAL_NAME, original);
+      const retried = await invoke(cli, "init", "--yes");
+      expect(retried.exitCode, retried.stderr).toBe(0);
+      expect(await read("a.ts")).toBe("original a");
+      expect(await read("b.ts")).toBe("original b");
+      await missing("c.ts");
+      await missing("d.ts");
+      await missing(JOURNAL_NAME);
+      await missing(LOCKFILE_NAME);
+      expect((await readdir(root)).filter((name) => name.endsWith(".bak"))).toEqual([]);
+    },
+    15000,
+  );
 
   it("refuses a backup record outside the project", async () => {
     await writeFile(path.join(root, "other.ts"), "local");
@@ -580,7 +687,11 @@ describe("CLI recovery", () => {
       } else {
         target = scenario === "outside" ? "../keep.ts" : LOCKFILE_NAME;
       }
-      await journal({ plannedFiles: [target], plannedHashes: { [target]: computeHash("local") } });
+      await journal({
+        lockfileWasAbsent: false,
+        plannedFiles: [target],
+        plannedHashes: { [target]: computeHash("local") },
+      });
       await expect(run("add", registry, "format-date", "--yes")).rejects.toThrow(/Recovery failed/);
       expect(await read("keep.ts")).toBe("local");
       expect(await readFile(path.join(root, "keep.ts"), "utf8")).toBe("outside");

@@ -13,41 +13,47 @@ export type RecoveryReporter = {
 export const recoverPending = (cwd: string, report: RecoveryReporter) =>
   Effect.gen(function* () {
     const journal = yield* JournalPort;
-    const entry = yield* journal.read(cwd);
-    if (!entry) return;
+    const pending = yield* journal.read(cwd);
+    if (!pending) return;
+    const { entry, revision } = pending;
 
     const fs = yield* FileSystemPort;
     const lockfile = yield* LockfilePort;
     const action = determineRecoveryAction(entry);
     yield* report.warn(`Previous incomplete operation detected. Recovering (${action})...`);
-    // A crash can happen on either side of the atomic lockfile replacement.
-    // Refuse to roll back a third version written while the command was down.
+    const before = entry.lockfileBeforeHash ?? null;
+    const rollback = action === "rollback_files" || action === "rollback_full";
+    const expected = rollback ? before : entry.lockfileAfterHash;
+    const changed = () =>
+      new FileSystemError({
+        message:
+          "Recovery stopped because the lockfile changed. Back it up and review the journal before retrying.",
+      });
+    const checkLock = (hash: string | null) =>
+      Effect.gen(function* () {
+        if ((yield* lockfile.read(cwd)).hash !== hash) return yield* changed();
+      });
+
+    // Only commit_files can straddle the lockfile replacement. A retry may
+    // also find the original bytes already restored.
+    const current = yield* lockfile.read(cwd);
     let restoreLockfile: Effect.Effect<void, FileSystemError> = Effect.void;
-    if (action === "rollback_full") {
-      const current = yield* lockfile.read(cwd);
-      const before = entry.lockfileWasAbsent ? null : entry.lockfileBeforeHash;
-      if (current.hash !== before) {
-        if (current.hash !== entry.lockfileAfterHash)
-          return yield* new FileSystemError({
-            message:
-              "Recovery stopped because the lockfile changed. Back it up and review the journal before retrying.",
-          });
-        if (entry.lockfileWasAbsent)
-          restoreLockfile = lockfile.removeCreated(cwd, current.hash, entry.id);
-        else
-          restoreLockfile = lockfile.write(
-            cwd,
-            yield* journal.readLockfileBackup(entry, cwd),
-            current.hash,
-          );
-      }
+    if (current.hash !== expected) {
+      if (action !== "rollback_full" || current.hash !== entry.lockfileAfterHash)
+        return yield* changed();
+      restoreLockfile = entry.lockfileWasAbsent
+        ? lockfile.removeCreated(cwd, current.hash, entry.id)
+        : lockfile.write(cwd, yield* journal.readLockfileBackup(entry, cwd), current.hash);
     }
     yield* executeRecovery(entry, {
+      checkRollback: () =>
+        journal.checkRollback(revision, cwd).pipe(Effect.andThen(checkLock(current.hash))),
       restoreFiles: () => journal.restore(entry, cwd),
       removeFile: (file) =>
         fs.removeProjectFile(cwd, file, entry.plannedHashes[file], { journalId: entry.id }),
       restoreLockfile: () => restoreLockfile,
-      deleteJournalEntry: () => journal.clear(cwd, entry.id),
+      deleteJournalEntry: () =>
+        checkLock(expected).pipe(Effect.andThen(journal.clear(cwd, revision))),
       warn: report.warn,
     }).pipe(
       Effect.mapError(

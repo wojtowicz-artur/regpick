@@ -1,54 +1,10 @@
 import { FileSystemError, JsonError } from "@/core/errors.js";
-import { computeHash } from "@/core/hash.js";
-import { isStatePath } from "@/domain/models/state.js";
-import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
-import path from "node:path";
+import { removeProjectFile } from "./removal.js";
 import { Effect, Layer } from "effect";
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
-import { discardLinkedTemp, inspectPath, isMissing, statIfPresent, writeAtomic } from "./files.js";
-import { FileSystemPort, type RemovalGuard } from "./port.js";
-
-async function removeProjectFile(
-  cwd: string,
-  file: string,
-  expectedHash: string,
-  guard: RemovalGuard,
-) {
-  const target = path.resolve(cwd, file);
-  // A journal written from process.cwd() can store physical paths while
-  // recovery uses --cwd through a symlink. Only accept that exact root.
-  const base =
-    "journalId" in guard && !isProjectFile(cwd, target) ? await fsPromises.realpath(cwd) : cwd;
-  const relative = path.relative(base, target);
-  if (!isProjectFile(base, target) || isStatePath(relative) || isGitMetadata(relative)) {
-    throw new Error(`Refusing to remove a protected path: ${file}`);
-  }
-  try {
-    const stat = await fsPromises.lstat(target);
-    if (!stat.isFile()) throw new Error(`Expected a regular file: ${file}`);
-    const root = await fsPromises.realpath(cwd);
-    const resolved = await fsPromises.realpath(target);
-    const expectedPath =
-      "expectedPath" in guard ? guard.expectedPath : path.resolve(root, relative);
-    if (
-      expectedPath !== resolved ||
-      !isProjectFile(root, resolved) ||
-      isGitMetadata(path.relative(root, resolved)) ||
-      isStatePath(path.relative(root, resolved))
-    ) {
-      throw new Error(`Refusing to remove a protected path: ${file}`);
-    }
-    if (!expectedHash) throw new Error("The journal has no checksum. Move the file to safety");
-    if (stat.nlink > 1 && "journalId" in guard) await discardLinkedTemp(target, guard.journalId);
-    if (computeHash(await fsPromises.readFile(target)) !== expectedHash) {
-      throw new Error(`File has changed since installation: ${file}`);
-    }
-    await fsPromises.unlink(target);
-  } catch (error) {
-    if (!isMissing(error)) throw error;
-  }
-}
+import { inspectPath, statIfPresent, writeAtomic } from "./files.js";
+import { FileSystemPort } from "./port.js";
 
 function writeContent(file: string, content: string | Uint8Array, exclusive = false) {
   return exclusive

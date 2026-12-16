@@ -59,7 +59,9 @@ describe("installation state files", () => {
       value: null,
       hash: null,
     });
-    await Effect.runPromise(JournalService.clear(cwd, "unused"));
+    await expect(
+      Effect.runPromise(JournalService.clear(cwd, { id: "unused", hash: "missing" })),
+    ).rejects.toThrow(/Failed to clear/);
     expect(await readdir(cwd)).toEqual([]);
   });
 
@@ -152,7 +154,7 @@ describe("installation state files", () => {
       lockfileAfterHash: computeHash("planned"),
     };
     await writeFile(file, JSON.stringify(base));
-    expect(await Effect.runPromise(JournalService.read(cwd))).toEqual(base);
+    expect((await Effect.runPromise(JournalService.read(cwd)))?.entry).toEqual(base);
     for (const change of [
       { command: "update" },
       { lockfileBeforeHash: computeHash("unexpected") },
@@ -200,20 +202,31 @@ describe("installation state files", () => {
       Effect.runPromise(JournalService.write({ ...entry, plannedFiles: ["unhashed"] }, cwd)),
     ).rejects.toThrow(/Invalid recovery journal/);
     expect(await readdir(cwd)).toEqual([]);
-    await Effect.runPromise(JournalService.write(entry, cwd));
+    const revision = await Effect.runPromise(JournalService.write(entry, cwd));
     await expect(
-      Effect.runPromise(JournalService.updateStep(entry.id, "commit_lockfile", cwd)),
+      Effect.runPromise(JournalService.updateStep(revision, "commit_lockfile", cwd)),
     ).rejects.toThrow(/Invalid journal transition/);
     await expect(
       Effect.runPromise(JournalService.write({ ...entry, id: "other" }, cwd)),
     ).rejects.toThrow(/Failed to write/);
-    await expect(Effect.runPromise(JournalService.clear(cwd, "other"))).rejects.toThrow(
+    await expect(
+      Effect.runPromise(JournalService.clear(cwd, { ...revision, id: "other" })),
+    ).rejects.toThrow(/Failed to clear/);
+    await expect(
+      Effect.runPromise(
+        JournalService.updateStep({ ...revision, id: "other" }, "commit_files", cwd),
+      ),
+    ).rejects.toThrow(/Journal ID mismatch/);
+    expect(await Effect.runPromise(JournalService.read(cwd))).toEqual({ entry, revision });
+    const bytes = await readFile(path.join(cwd, JOURNAL_NAME), "utf8");
+    await writeFile(path.join(cwd, JOURNAL_NAME), bytes + "\n");
+    await expect(
+      Effect.runPromise(JournalService.updateStep(revision, "commit_files", cwd)),
+    ).rejects.toThrow(/Journal changed/);
+    await expect(Effect.runPromise(JournalService.clear(cwd, revision))).rejects.toThrow(
       /Failed to clear/,
     );
-    await expect(
-      Effect.runPromise(JournalService.updateStep("other", "commit_files", cwd)),
-    ).rejects.toThrow(/Journal ID mismatch/);
-    expect(await Effect.runPromise(JournalService.read(cwd))).toEqual(entry);
+    expect(await readFile(path.join(cwd, JOURNAL_NAME), "utf8")).toBe(bytes + "\n");
   });
 
   it("cleans up failed replacements and reports failed journal removal", async () => {
@@ -223,9 +236,9 @@ describe("installation state files", () => {
     ).rejects.toThrow(/Failed to write/);
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
     await mkdir(path.join(cwd, JOURNAL_NAME));
-    await expect(Effect.runPromise(JournalService.clear(cwd, "unused"))).rejects.toThrow(
-      /Failed to clear/,
-    );
+    await expect(
+      Effect.runPromise(JournalService.clear(cwd, { id: "unused", hash: "missing" })),
+    ).rejects.toThrow(/Failed to clear/);
     await expect(Effect.runPromise(JournalService.read(cwd))).rejects.toThrow(/Cannot read/);
   });
 });

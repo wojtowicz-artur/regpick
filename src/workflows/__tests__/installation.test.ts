@@ -17,6 +17,7 @@ import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import type { JournalEntry } from "@/execution/journal/schema.js";
 import type { RegistryItem, ProjectState, ResolvedRegpickConfig } from "@/domain/models/index.js";
 import { JournalPort } from "@/execution/journal/port.js";
+import { LockfileService } from "@/execution/lockfile/service.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
@@ -192,11 +193,13 @@ describe("installation steps", () => {
             entries.push(entry);
             return record("journal").pipe(
               Effect.andThen(scenario === "journal failure" ? fail : Effect.void),
+              Effect.as({ id: entry.id, hash: "initial" }),
             );
           },
           readLockfileBackup: () => Effect.die("Unexpected recovery"),
+          checkRollback: () => Effect.die("Unexpected recovery"),
           restore: () => Effect.void,
-          updateStep: (_, step) => record(step),
+          updateStep: ({ id }, step) => record(step).pipe(Effect.as({ id, hash: step })),
           clear: () => record("clear"),
         }),
         Effect.provideService(FileWriter, {
@@ -204,11 +207,13 @@ describe("installation steps", () => {
             record("flush").pipe(Effect.andThen(scenario === "flush failure" ? fail : Effect.void)),
         }),
         Effect.provideService(LockfilePort, {
-          read: () => Effect.succeed({ value: null, hash: null }),
+          read: LockfileService.read,
           removeCreated: () => record("remove-created-lockfile"),
-          write: () =>
+          write: (...args) =>
             record("lockfile").pipe(
-              Effect.andThen(scenario === "lockfile failure" ? fail : Effect.void),
+              Effect.andThen(
+                scenario === "lockfile failure" ? fail : LockfileService.write(...args),
+              ),
             ),
         }),
         Effect.provide(createNodeFileSystemLive()),
