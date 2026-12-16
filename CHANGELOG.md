@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.91.0](https://github.com/akariworks-dev/regpick/compare/v0.90.0...v0.91.0) (2026-12-16)
+
+### Features
+
+* **application:** coordinate CLI and SDK writes in a shared transaction session ([8b53fc1](https://github.com/akariworks-dev/regpick/commit/8b53fc19f15589cfde64ec4b21a4fd35616f8a2b))
+
+### Code Refactoring
+
+* **engine:** share claim indexing and separate configuration loading from registry setup ([306d32d](https://github.com/akariworks-dev/regpick/commit/306d32d570e2b32511e1dcbb2510baa33e58d7cf))
+* **state:** isolate disk schemas from installed components and planning ([52829d3](https://github.com/akariworks-dev/regpick/commit/52829d3062805d849c929fec6b5fc954027d6a91))
+
 ## [0.90.0](https://github.com/akariworks-dev/regpick/compare/v0.89.0...v0.90.0) (2026-12-16)
 
 ### Features
