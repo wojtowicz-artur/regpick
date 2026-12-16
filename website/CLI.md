@@ -530,6 +530,10 @@ npx regpick update button --registry ui
 npx regpick update --registry ui --exclude legacy-button --check --json
 ```
 
+Use one `--select=button,card` list for `add` or a local shadcn build with
+`pack` or `validate`. Replace the former `--components` alias in scripts.
+Only `--exclude` accepts repeated values. Avoid empty entries in either list.
+
 An explicit selection skips the interactive component picker. Regpick also
 checks required registry dependencies. Use `--yes` to approve package installs.
 

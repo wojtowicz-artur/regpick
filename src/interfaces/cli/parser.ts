@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
 import { isQualified, namespacePattern } from "@/domain/namespaces.js";
-import { parseSelectedNames, validateUpdateSelection } from "@/domain/selection.js";
+import { validateUpdateSelection } from "@/domain/selection.js";
 
 const options = {
   "max-rows": { type: "string" },
@@ -35,7 +35,6 @@ const options = {
   registry: { type: "string" },
   exclude: { type: "string", multiple: true },
   select: { type: "string" },
-  components: { type: "string" },
   help: { type: "boolean", short: "h" },
 } as const;
 
@@ -66,7 +65,6 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
     "all",
     "overwrite",
     "select",
-    "components",
     "json",
   ],
   track: ["bases", "portable", "from", ...filePreviews, "json", "yes", "offline", "cache"],
@@ -75,9 +73,9 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
   config: ["dry-run", "yes"],
   registry: ["dry-run", "yes"],
   list: ["cache", "offline", "json"],
-  validate: ["cache", "offline", "format", "registry", "select", "components", "json"],
+  validate: ["cache", "offline", "format", "registry", "select", "json"],
   remove: ["registry", "yes", ...basicPreview, "json"],
-  pack: ["force", "format", "registry", "select", "components"],
+  pack: ["force", "format", "registry", "select"],
   update: [
     "save-base",
     "portable",
@@ -99,10 +97,26 @@ export const supportedOptions: Record<CommandIntent["command"], readonly OptionN
 
 function parseOptions(args: string[]) {
   try {
-    return parseArgs({ args, options, strict: true, allowPositionals: true });
+    const parsed = parseArgs({ args, options, strict: true, allowPositionals: true, tokens: true });
+    const seen = new Set<OptionName>();
+    for (const token of parsed.tokens) {
+      if (token.kind !== "option") continue;
+      const spec = options[token.name];
+      if (spec.type !== "string" || "multiple" in spec) continue;
+      if (seen.has(token.name)) throw new Error(`Specify --${token.name} only once.`);
+      seen.add(token.name);
+    }
+    return parsed;
   } catch (error) {
     throw new ValidationError({ message: error instanceof Error ? error.message : String(error) });
   }
+}
+
+function componentNames(option: "select" | "exclude", lists: string[]) {
+  const names = lists.flatMap((list) => list.split(",").map((name) => name.trim()));
+  if (names.includes(""))
+    throw new ValidationError({ message: `Expected component names for --${option}.` });
+  return [...new Set(names)];
 }
 
 function isCommand(value: string): value is CommandIntent["command"] {
@@ -209,16 +223,11 @@ export function parseCliArgs(
     throw new ValidationError({
       message: "Use --registry @namespace with a built directory and --format shadcn.",
     });
-  let selection: string[] | undefined;
-  if ((command === "pack" || command === "validate") && (values.select || values.components)) {
-    selection = [
-      ...new Set([...parseSelectedNames(values.select), ...parseSelectedNames(values.components)]),
-    ];
-    if (values.format !== "shadcn" || !selection.length)
-      throw new ValidationError({
-        message: "Use --select name[,name] with a built directory and --format shadcn.",
-      });
-  }
+  const selection = values.select ? componentNames("select", [values.select]) : undefined;
+  if ((command === "pack" || command === "validate") && selection && values.format !== "shadcn")
+    throw new ValidationError({
+      message: "Use --select name[,name] with a built directory and --format shadcn.",
+    });
   if (values.tsconfig && !values.typecheck)
     throw new ValidationError({ message: "Use --tsconfig with --typecheck to preview changes." });
   const network = { cache: values.cache, offline: values.offline };
@@ -350,8 +359,6 @@ export function parseCliArgs(
       }
       if (source !== "update")
         throw new ValidationError({ message: "Expected conflicts update or conflicts add." });
-      if (values.exclude?.some((value) => !parseSelectedNames(value).length))
-        throw new ValidationError({ message: "Expected component names for --exclude." });
       return {
         command,
         flags,
@@ -360,7 +367,7 @@ export function parseCliArgs(
           ...(rest.length && { components: [...new Set(rest)] }),
           ...(values.registry && { registry: values.registry }),
           ...(values.exclude && {
-            exclude: [...new Set(values.exclude.flatMap(parseSelectedNames))],
+            exclude: componentNames("exclude", values.exclude),
           }),
           ...(values.merge && { merge: true }),
         },
@@ -441,15 +448,9 @@ export function parseCliArgs(
     }
     case "add": {
       if (!source) throw new ValidationError({ message: "Missing registry source for 'add'." });
-      const components = [
-        ...rest,
-        ...parseSelectedNames(values.components),
-        ...parseSelectedNames(values.select),
-      ];
+      const components = [...new Set([...rest, ...(selection ?? [])])];
       if (all && (components.length || isQualified(source)))
         throw new ValidationError({ message: "Choose either --all or specific components." });
-      if (!components.length && (values.select || values.components))
-        throw new ValidationError({ message: "Expected a non-empty list of component names." });
       if ((!interactive || json) && !all && !components.length && !isQualified(source))
         throw new ValidationError({
           message: "Specify component names or use --all for a non-interactive add.",
@@ -519,9 +520,7 @@ export function parseCliArgs(
         throw new ValidationError({ message: "Expected a non-empty component name." });
       if (all && components.length)
         throw new ValidationError({ message: "Choose either --all or specific components." });
-      if (values.exclude?.some((value) => !parseSelectedNames(value).length))
-        throw new ValidationError({ message: "Expected component names for --exclude." });
-      const exclude = [...new Set(values.exclude?.flatMap(parseSelectedNames))];
+      const exclude = componentNames("exclude", values.exclude ?? []);
       validateUpdateSelection(components, exclude, values);
       if (values.candidate && (!preview.dryRun || !values.registry))
         throw new ValidationError({

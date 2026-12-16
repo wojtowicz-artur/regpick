@@ -338,7 +338,8 @@ it("validates and packs exactly the selected closure, and still finds providers 
   expect(valid).toEqual(
     await createRegpick({ cwd }).validate("r", { format: "shadcn", components: ["command"] }),
   );
-  expect((await pack("--components", "command")).exitCode).toBe(0);
+  expect((await pack("--components", "command")).exitCode).toBe(1);
+  expect((await pack("--select", "command")).exitCode).toBe(0);
   const bytes = await read("release.json");
   expect(computeHash(bytes)).toBe(valid.build.candidateId);
   const data = JSON.parse(bytes);

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "@/core/errors.js";
+import { completionScript } from "../completion.js";
 import { cliUsage } from "../help.js";
 import { parseCliArgs, supportedOptions } from "../parser.js";
 
@@ -12,9 +13,8 @@ describe("CLI arguments", () => {
       "add",
       "ui",
       "button",
-      "--components=icon",
       "--select",
-      "card, label",
+      "icon, card, label, button",
       "-y",
     ]);
     expect(intent).toMatchObject({
@@ -112,6 +112,25 @@ describe("CLI arguments", () => {
     });
   });
 
+  it.each([
+    ["add", "ui", "--components=button"],
+    ["pack", "r", "--format", "shadcn", "--components=button"],
+    ["validate", "r", "--format", "shadcn", "--components=button"],
+    ["add", "ui", "button", "--select=card,"],
+    ["update", "--exclude=card,,label"],
+    ["conflicts", "update", "--exclude=card, "],
+  ])("rejects obsolete or incomplete selection in %s", (...args) => {
+    expect(() => parseCliArgs(args)).toThrow(ValidationError);
+  });
+
+  it.each([
+    ["status", "--cwd", "a", "--cwd=b"],
+    ["add", "ui", "--select=button", "--select", "card"],
+    ["update", "--registry=a", "--registry=b"],
+  ])("rejects repeated single values in %s", (...args) => {
+    expect(() => parseCliArgs(args)).toThrow(/only once/);
+  });
+
   it("lists each command once in the overview and keeps its options in local help", () => {
     const overview = cliUsage(["--help"]);
     expect(overview).not.toContain("--expect-plan");
@@ -120,7 +139,18 @@ describe("CLI arguments", () => {
         overview.split("\n").filter((line) => line.startsWith("  " + command + " ")),
       ).toHaveLength(1);
       const help = cliUsage([command, "--help"]);
-      for (const option of options) expect(help).toContain("--" + option);
+      const expected = ["cwd", "help", ...options].map((name) => "--" + name).sort();
+      const listed = help
+        .split("Options:\n")
+        .at(-1)
+        ?.match(/^  --[a-z-]+/gm);
+      expect(listed?.map((flag) => flag.trim()).sort()).toEqual(expected);
+      for (const shell of ["bash", "zsh"] as const) {
+        const route = completionScript(shell)
+          .split("\n")
+          .find((line) => line.trimStart().startsWith(command + "|"));
+        expect(route?.match(/--[a-z-]+/g)?.sort()).toEqual(expected);
+      }
       expect(help.includes("--explain")).toBe(command === "update");
     }
   });
@@ -179,7 +209,7 @@ describe("CLI arguments", () => {
       ["init", "--cwd"],
       ["list", "--cwd="],
       ["add", "ui", "--select"],
-      ["add", "ui", "--components=,,"],
+      ["add", "ui", "--select=,,"],
       ["add", "ui", "--all", "button"],
       ["add", "ui", "--all", "--select=button"],
       ["add", "ui", "--overwite"],

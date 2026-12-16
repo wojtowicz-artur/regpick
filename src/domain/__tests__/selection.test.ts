@@ -1,11 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import {
-  filterItemsByQuery,
-  parseSelectedNames,
-  selectItemsFromFlags,
-} from "@/domain/selection.js";
+import { filterItemsByQuery, selectItemsFromFlags } from "@/domain/selection.js";
 import type { RegistryItem } from "@/domain/models/index.js";
 
 const items: RegistryItem[] = [
@@ -34,10 +30,6 @@ const items: RegistryItem[] = [
 ];
 
 describe("selection core", () => {
-  it("parses --select values", () => {
-    expect(parseSelectedNames("check,calendar")).toEqual(["check", "calendar"]);
-  });
-
   it("filters by query against name/title/description", () => {
     expect(filterItemsByQuery(items, "cal")).toHaveLength(1);
     expect(filterItemsByQuery(items, "icon")).toHaveLength(2);
