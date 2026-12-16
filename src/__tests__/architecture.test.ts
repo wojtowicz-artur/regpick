@@ -227,3 +227,9 @@ it("prevents package self-imports from bypassing the source graph", () => {
   for (const [file, imports] of external)
     for (const name of imports) expect(name, file).not.toMatch(/^regpick(?:\/|$)/);
 });
+
+it("keeps CLI exit decisions independent of rendering and runtime services", () => {
+  const file = "interfaces/cli/outcome.ts";
+  expect(external.get(file)).toEqual([]);
+  for (const dependency of graph.get(file) ?? []) expect(dependency).toMatch(/^domain\/models\//);
+});

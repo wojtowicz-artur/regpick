@@ -77,6 +77,12 @@ it("counts malformed and missing summaries even with truncated Markdown", async 
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toMatch(/^## Regpick candidate readiness/);
   expect(result.stdout).toContain("2 incomplete");
+  const checked = await review("--max-rows", "1", "--check");
+  expect(checked.exitCode).toBe(2);
+  expect(checked.stdout).toBe(result.stdout);
+  const json = await review("--format", "json", "--check");
+  expect(json.exitCode).toBe(2);
+  expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, incomplete: 2 });
   expect(result.stdout).toContain("Showing 1 of 2");
   expect(result.stderr).toContain("Review row 1: Cannot read the CI artifact");
   expect(result.stderr).toContain("Review row 2: Invalid JSON");

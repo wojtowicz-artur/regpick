@@ -629,6 +629,13 @@ Read one JSON object from stdout even on exit code 1. Keep stderr separate. Chec
 | `update --check` | `up_to_date` or `updates_available` | 0 or 1 respectively |
 | Failed request in the commands above | `error` | 1 |
 
+Two checks can override the preview codes in the table.
+
+- When `--typecheck` reports `failed` or `incomplete`, an add or update preview exits 1 even without `--check`. Inspect `typecheck.status` before treating the preview as ready.
+- An update preview with `--candidate` exits 1 when `reason` is `no_components`. The result can still say `up_to_date`. An empty project provides no evidence about the candidate. The same check without a candidate exits 0.
+
+In Node.js, `client.planUpdate()` returns the preview data. Choose your own policy for `updates_available`. The CLI prints the same JSON for `update --dry-run` and `update --check` with equivalent inputs, but only the latter exits 1 for pending updates.
+
 <details>
 <summary>Validate the result in JavaScript or TypeScript</summary>
 

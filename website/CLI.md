@@ -369,6 +369,9 @@ be checked. Preview JSON includes the number of components and registries
 compared in `scope`. Run `doctor` separately to verify local project health. Add `--json` to distinguish `updates_available` from `error` in scripts.
 JSON output also works with `list`, `validate`, `status`, `doctor` and installation previews.
 Validate the output with the [v1 result schema](../regpick.result.schema.json).
+Read stdout on exit 1 too. A failed or incomplete typecheck and a candidate
+preview with `reason` set to `no_components` both exit 1. See the
+[exit code table](src/content/docs/COMMANDS_STORIES.md#read-json-in-scripts).
 Run `update` in a terminal to compare conflicting files and choose which edits
 to keep. Unattended updates stop on conflicts unless you pass `--overwrite`.
 See the [command guide](src/content/docs/COMMANDS_STORIES.md).
