@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.80.0](https://github.com/akariworks-dev/regpick/compare/v0.79.0...v0.80.0) (2026-12-16)
+
+### Features
+
+* **state:** separate project state from v5 writes and verify recovery transactions ([fea84a3](https://github.com/akariworks-dev/regpick/commit/fea84a33a5533a55c6508209470fbb4e9105d5ca))
+
+### Bug Fixes
+
+* **benchmark:** verify approval digests per CLI and compare plan contents ([63d2109](https://github.com/akariworks-dev/regpick/commit/63d210932cf81dde8edefdc1390cc931adfb6b1f))
+
 ## [0.79.0](https://github.com/akariworks-dev/regpick/compare/v0.78.0...v0.79.0) (2026-12-16)
 
 ### Features
