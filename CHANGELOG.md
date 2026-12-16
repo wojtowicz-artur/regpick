@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.84.0](https://github.com/akariworks-dev/regpick/compare/v0.83.0...v0.84.0) (2026-12-16)
+
+### Features
+
+* **recovery:** require complete transaction journals and retire workflow markers ([664b367](https://github.com/akariworks-dev/regpick/commit/664b367431efa3714a99f8adda71a4714cc56cd4))
+
 ## [0.83.0](https://github.com/akariworks-dev/regpick/compare/v0.82.0...v0.83.0) (2026-12-16)
 
 ### Features
