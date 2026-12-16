@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.1](https://github.com/akariworks-dev/regpick/compare/v0.91.0...v0.91.1) (2026-12-16)
+
+### Code Refactoring
+
+* **project:** share add planning and update conflict review across CLI and SDK ([b313f32](https://github.com/akariworks-dev/regpick/commit/b313f327b81c4059f5b3a35702c10facdde9fc46))
+
 ## [0.91.0](https://github.com/akariworks-dev/regpick/compare/v0.90.0...v0.91.0) (2026-12-16)
 
 ### Features
