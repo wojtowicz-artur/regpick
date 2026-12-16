@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0](https://github.com/akariworks-dev/regpick/compare/v0.88.0...v0.89.0) (2026-12-16)
+
+### Features
+
+* **config:** require one explicit config per directory and guard init writes ([1efa7da](https://github.com/akariworks-dev/regpick/commit/1efa7da069e164c2c32f6bd0ebbfc0544328c8e7))
+
 ## [0.88.0](https://github.com/akariworks-dev/regpick/compare/v0.87.0...v0.88.0) (2026-12-16)
 
 ### Features
