@@ -15,9 +15,9 @@ npm install --save-dev --save-exact regpick@latest
 npx regpick --version
 ```
 
-**Upgrading from 0.22.0?** That version can write files even with `--dry-run`
-or `--diff`. Read the [upgrade notes](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
-before trying a preview.
+**Check `lockfileVersion` before upgrading.** The development build reads v3–v5.
+For v1 or v2, [migrate with Regpick 0.78.0](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
+in a separate copy first. Version 0.22.0 can write files even with `--dry-run` or `--diff`.
 
 ## Quick start
 

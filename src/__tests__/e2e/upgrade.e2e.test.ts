@@ -19,7 +19,7 @@ const item = (name: string, target: string, content: string) => ({
 
 // Locks recorded by the released CLIs with add registry.json button --yes --offline.
 // 0.34 includes a dependency. 0.35 also ran add alt.json button --yes --offline.
-it.each(["0.22.0", "0.34.0", "0.35.0"])(
+it.each(["0.34.0", "0.35.0"])(
   "upgrades %s without losing edits, registry identity or recovery state",
   async (version) => {
     const root = await mkdtemp(path.join(tmpdir(), "regpick-upgrade-"));
@@ -101,12 +101,53 @@ it.each(["0.22.0", "0.34.0", "0.35.0"])(
     const applied = await run(...update, "--yes", "--merge", "--expect-plan", plan.planId);
     expect(applied.exitCode, applied.stderr).toBe(0);
     const migrated = await read(LOCKFILE_NAME);
+    expect(JSON.parse(migrated).lockfileVersion).toBe(5);
     expect(await preview(0)).toMatchObject({ status: "up_to_date", reason: "no_updates" });
     expect((await run(...update, "--merge", "--yes")).exitCode).toBe(0);
     expect(await read(LOCKFILE_NAME)).toBe(migrated);
     expect(await read(target)).toBe(incoming);
     if (graph) expect(await read("src/icon.ts")).toBe("icon\n");
     if (duplicate) expect(await read("alt/button.ts")).toBe(original);
+  },
+  20000,
+);
+
+it.each([1, 2, 6])(
+  "rejects unsupported v%i before planning or writing",
+  async (version) => {
+    const cwd = await mkdtemp(path.join(tmpdir(), "regpick-cutoff-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    const fixture = await readFile(path.resolve("src/__tests__/fixtures/lock-0.22.0.json"), "utf8");
+    const raw = fixture.replace('"lockfileVersion": 2', `"lockfileVersion": ${version}`);
+    const lock = path.join(cwd, LOCKFILE_NAME);
+    const local = path.join(cwd, target);
+    await mkdir(path.dirname(local));
+    await writeFile(local, "local edit");
+    await writeFile(lock, raw);
+    await writeFile(
+      path.join(cwd, registry),
+      JSON.stringify({ items: [item("button", target, incoming)] }),
+    );
+    for (const args of [
+      ["update", "--check", "--json"],
+      ["update", "--yes", "--overwrite"],
+      ["add", registry, "button", "--yes", "--overwrite"],
+      ["remove", "button", "--yes"],
+    ]) {
+      const result = await execa(process.execPath, [bin, ...args], {
+        cwd,
+        reject: false,
+      });
+      expect(result.exitCode).toBe(1);
+      const message = args.includes("--json")
+        ? JSON.parse(result.stdout).error.message
+        : result.stderr;
+      expect(message).toContain(`Unsupported lockfile version ${version}`);
+      expect(message.includes("0.78.0")).toBe(version < 3);
+      expect(await readFile(lock, "utf8")).toBe(raw);
+      expect(await readFile(local, "utf8")).toBe("local edit");
+      expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+    }
   },
   20000,
 );

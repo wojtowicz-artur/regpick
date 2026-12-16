@@ -2,17 +2,35 @@ import { Effect } from "effect";
 import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { FileSystemError } from "@/core/errors.js";
-import { LOCKFILE_NAME, LockfileSchema } from "@/domain/models/state.js";
+import { LOCKFILE_NAME, LockfileSchema, readableLockfileVersions } from "@/domain/models/state.js";
 import { readState, writeState } from "../stateFile.js";
 import { discardLinkedTemp } from "../fs/files.js";
 import { lockfileBytes, LockfilePort } from "./port.js";
+
+function lockfileGuidance(raw: unknown) {
+  const version =
+    raw && typeof raw === "object" && "lockfileVersion" in raw ? raw.lockfileVersion : undefined;
+  if (
+    typeof version === "number" &&
+    Number.isSafeInteger(version) &&
+    !readableLockfileVersions.some((v) => v === version)
+  ) {
+    const next =
+      version === 1 || version === 2
+        ? "Use Regpick 0.78.0 on a separate copy to migrate compatible state before upgrading."
+        : "Use a Regpick release that supports this format.";
+    return `Unsupported lockfile version ${version}. Expected v3, v4 or v5. Preserve the original file. ${next}`;
+  }
+  return undefined;
+}
 
 export const LockfileService = LockfilePort.of({
   read: (cwd) =>
     readState(
       path.join(cwd, LOCKFILE_NAME),
       LockfileSchema,
-      "Check permissions and the lockfile format (v1–v5). Preserve the file and use a compatible Regpick version before retrying.",
+      "Check permissions and the lockfile format (v3–v5). Preserve the file and use a compatible Regpick version before retrying.",
+      lockfileGuidance,
     ),
   write: (cwd, lockfile, expectedHash, journalId) =>
     Effect.gen(function* () {

@@ -46,7 +46,7 @@ describe("CLI recovery", () => {
         lastCompletedStep: "write_journal",
         lockfilePath: path.join(cwd, LOCKFILE_NAME),
         plannedFiles: [path.join(cwd, "button.ts")],
-        lockfileBackup: { lockfileVersion: 2, components: {} },
+        lockfileBackup: { lockfileVersion: 3, components: {} },
         ...changes,
       } satisfies JournalEntry),
     );
@@ -79,12 +79,12 @@ describe("CLI recovery", () => {
       );
       await write("button.ts", "original");
       const previous = {
-        lockfileVersion: 2,
+        lockfileVersion: 3,
         components: { existing: { installedAt: "before", files: [] } },
       };
       const original =
         JSON.stringify(
-          { components: previous.components, lockfileVersion: 1 },
+          { components: previous.components, lockfileVersion: previous.lockfileVersion },
           null,
           "\t",
         ).replaceAll("\n", "\r\n") + "\r\n";
@@ -277,14 +277,14 @@ describe("CLI recovery", () => {
     await expect(run("init", "--yes")).rejects.toThrow(/lockfile changed/);
     expect(await read(LOCKFILE_NAME)).toBe(manual);
     expect(await read(JOURNAL_NAME)).toBe(pending);
-    const original = JSON.stringify({ lockfileVersion: 2, components: {} });
+    const original = JSON.stringify({ lockfileVersion: 3, components: {} });
     await write(LOCKFILE_NAME, original);
     await run("init", "--yes");
     expect(await read(LOCKFILE_NAME)).toBe(original);
     await missing(JOURNAL_NAME);
   });
 
-  it("can recover a pre-transaction first install with the old empty v2 marker", async () => {
+  it("preserves the whole interrupted installation when a journal contains the retired v2 marker", async () => {
     const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
     await write(LOCKFILE_NAME, planned);
     await write("button.ts", "installed");
@@ -294,17 +294,21 @@ describe("CLI recovery", () => {
       lockfileAfterHash: computeHash(planned),
       plannedHashes: { [path.join(cwd, "button.ts")]: computeHash("installed") },
     });
-    await run("init", "--yes");
-    await missing("button.ts");
-    await missing(LOCKFILE_NAME);
-    await missing(JOURNAL_NAME);
+    const legacy = JSON.parse(await read(JOURNAL_NAME));
+    legacy.lockfileBackup.lockfileVersion = 2;
+    await write(JOURNAL_NAME, JSON.stringify(legacy));
+    const pending = await read(JOURNAL_NAME);
+    await expect(run("init", "--yes")).rejects.toThrow(/recover with the Regpick version/);
+    expect(await read("button.ts")).toBe("installed");
+    expect(await read(LOCKFILE_NAME)).toBe(planned);
+    expect(await read(JOURNAL_NAME)).toBe(pending);
   });
 
   it.each([true, false])(
     "restores initial lockfile absence (%s) after a first add crashes",
     async (absent) => {
       if (!absent)
-        await write(LOCKFILE_NAME, JSON.stringify({ lockfileVersion: 2, components: {} }));
+        await write(LOCKFILE_NAME, JSON.stringify({ lockfileVersion: 3, components: {} }));
       await write("interrupt.mjs", interruptAfter(LOCKFILE_NAME));
       const install = await execa(
         process.execPath,
@@ -324,7 +328,7 @@ describe("CLI recovery", () => {
       if (absent) await missing(LOCKFILE_NAME);
       else
         expect(JSON.parse(await read(LOCKFILE_NAME))).toEqual({
-          lockfileVersion: 2,
+          lockfileVersion: 3,
           components: {},
         });
       await missing("src/formatDate.ts");
@@ -341,7 +345,7 @@ describe("CLI recovery", () => {
   ])(
     "can safely retry lockfile recovery after %s",
     async (failure) => {
-      const original = '{"components":{}, "lockfileVersion":1}\r\n';
+      const original = '{"components":{}, "lockfileVersion":3}\r\n';
       await write(LOCKFILE_NAME, original);
       await write("interrupt.mjs", interruptAfter(LOCKFILE_NAME));
       const invoke = (...args: string[]) =>
@@ -439,8 +443,8 @@ describe("CLI recovery", () => {
   });
 
   it("stops before rolling back files when the lockfile was edited after interruption", async () => {
-    const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
-    const edited = JSON.stringify({ lockfileVersion: 3, components: {}, extension: "manual" });
+    const planned = JSON.stringify({ lockfileVersion: 5, components: {} });
+    const edited = JSON.stringify({ lockfileVersion: 5, components: {}, extension: "manual" });
     await write("button.ts", "generated");
     await write(LOCKFILE_NAME, edited);
     await journal({
@@ -481,7 +485,7 @@ describe("CLI recovery", () => {
     [LOCKFILE_NAME, ""],
     [LOCKFILE_NAME, "invalid lockfile"],
     [LOCKFILE_NAME, '{"lockfileVersion":99,"components":{}}'],
-    [LOCKFILE_NAME, '{"lockfileVersion":2,"components":{"button":{"files":[]}}}'],
+    [LOCKFILE_NAME, '{"lockfileVersion":3,"components":{"button":{"files":[]}}}'],
     [JOURNAL_NAME, "invalid journal"],
     [JOURNAL_NAME, '{"id":"incomplete","status":"pending"}'],
   ])("stops add and preserves unreadable %s (%s)", async (file, content) => {
@@ -513,7 +517,7 @@ describe("CLI recovery", () => {
     async (scenario) => {
       await write("keep.ts", "local");
       await writeFile(path.join(root, "keep.ts"), "outside");
-      await write(LOCKFILE_NAME, '{"lockfileVersion":2,"components":{}}');
+      await write(LOCKFILE_NAME, '{"lockfileVersion":3,"components":{}}');
       let target: string;
       if (scenario === "symlink") {
         await symlink(root, path.join(cwd, "linked"), "junction");

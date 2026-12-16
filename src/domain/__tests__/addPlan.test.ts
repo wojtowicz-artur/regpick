@@ -271,7 +271,7 @@ describe("partial installs", () => {
     const previousFile = { path: tracked.relativeTarget, hash: "original" };
     const newFile = { path: added.relativeTarget, hash: "new" };
     const previous: RegpickLockfile = {
-      lockfileVersion: 2,
+      lockfileVersion: 3,
       components: {
         check: { source: "registry.json", files: [previousFile], installedAt: "before" },
       },

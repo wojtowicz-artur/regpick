@@ -86,7 +86,7 @@ it("tracks the same name from different registries and rejects competing owners"
   expect(await read("card.ts")).toBe("updated");
 }, 15000);
 
-it.each([1, 2])(
+it.each([3, 4])(
   "migrates v%i on write, applying metadata, packages and registry dependencies once",
   async (lockfileVersion) => {
     await write(

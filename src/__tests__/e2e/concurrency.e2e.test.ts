@@ -152,7 +152,7 @@ it.each(["create", "replace", "recover"])(
   "keeps a lockfile saved while Regpick is preparing to %s it",
   async (operation) => {
     const manual = JSON.stringify({ lockfileVersion: 3, components: {}, edit: "manual" });
-    const original = JSON.stringify({ lockfileVersion: 1, components: {}, edit: "original" });
+    const original = JSON.stringify({ lockfileVersion: 3, components: {}, edit: "original" });
     if (operation !== "create") await write(LOCKFILE_NAME, original);
     await write(
       "late.mjs",

@@ -60,7 +60,7 @@ npx regpick remove card --yes
 | Remove button | v5 | v5 | Card still owns the radius. |
 | Remove card | v3 | v5 | The managed radius disappears. The original density and utility remain. |
 
-Upgrade all writers and CI jobs together. Resolve pending operations with the original CLI first. The development build writes v5 even for projects that only track files. Clients before 0.42.0 cannot read v5. Recreate approvals after switching versions or reformatting the lockfile. [Review the format and resource identities](/roadmap/#review-the-lockfile-diff) after an applied change. Moving a pointer can orphan custom annotations. Save those separately before moving it.
+Upgrade all writers and CI jobs together. Resolve pending operations with the original CLI first. [Migrate v1 and v2 lockfiles](/roadmap/#migrate-a-v1-or-v2-lockfile) before switching to the development build. It writes v5 even for projects that only track files. Clients before 0.42.0 cannot read v5. Recreate approvals after switching versions or reformatting the lockfile. [Review the format and resource identities](/roadmap/#review-the-lockfile-diff) after an applied change. Moving a pointer can orphan custom annotations. Save those separately before moving it.
 
 ## Review a private release across applications
 
