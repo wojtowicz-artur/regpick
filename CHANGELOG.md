@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.88.0](https://github.com/akariworks-dev/regpick/compare/v0.87.0...v0.88.0) (2026-12-16)
+
+### Features
+
+* **cli:** retire --components and reject ambiguous option values ([be3d5b6](https://github.com/akariworks-dev/regpick/commit/be3d5b68cd5bbfce085d3ab678e50fe6fd81a568))
+
 ## [0.87.0](https://github.com/akariworks-dev/regpick/compare/v0.86.0...v0.87.0) (2026-12-16)
 
 ### Features
