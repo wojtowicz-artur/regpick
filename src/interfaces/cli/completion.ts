@@ -1,5 +1,5 @@
 import type { CompletionShell } from "@/domain/models/intent.js";
-import { editableSettings } from "../config/settings.js";
+import { editableSettings } from "@/configuration/settings.js";
 import { commandNames, previewCommands, supportedOptions, valueOptions } from "./parser.js";
 
 // Only fixed CLI vocabulary is emitted as shell syntax. Never insert project data.

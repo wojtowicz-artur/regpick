@@ -6,7 +6,7 @@ import type { Snapshot } from "@/domain/changeSet.js";
 import { componentsSource } from "@/domain/namespaces.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { documentInputs, type InstallationExecution } from "@/engine/executionPlan.js";
 import type { Installation } from "@/workflows/changes.js";
 import type { Decision } from "@/engine/review.js";

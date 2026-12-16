@@ -1,6 +1,6 @@
 import type { InstallationExecution } from "@/engine/executionPlan.js";
 import { Effect } from "effect";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { ValidationError } from "@/core/errors.js";
 import { isPackageSpec } from "@/domain/dependencies.js";
 import { planFileResources, planPackageResources } from "@/engine/resourcePlan.js";

@@ -9,7 +9,7 @@ import { FileSystemPort } from "@/execution/fs/port.js";
 import type { InstallationHistory } from "@/execution/history.js";
 import { trackingExecution } from "@/engine/executionPlan.js";
 import { classifyTracking } from "@/engine/tracking.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { configIdentity } from "./approval.js";
 import { loadSelection } from "./selection.js";
 import { planInstallation, prepareChanges } from "@/workflows/changes.js";

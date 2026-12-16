@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import type { Decision } from "@/engine/review.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import type { ProjectContext } from "@/projectOptions.js";
 import { registryLayer } from "@/registryLayer.js";
 import { deletionBackups, documentInputs } from "@/engine/executionPlan.js";

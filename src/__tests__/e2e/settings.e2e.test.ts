@@ -8,7 +8,7 @@ import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { commandProgram } from "@/bootstrap.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { createMockPrompt } from "../helpers/integration.js";
-import { prepareEdit } from "@/interfaces/config/edit.js";
+import { prepareEdit } from "@/configuration/edit.js";
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 
 const bin = path.resolve("dist/index.mjs");

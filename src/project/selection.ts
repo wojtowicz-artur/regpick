@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { resolveInstallItems } from "@/domain/addPlan.js";
 import { ValidationError, type UserCancelled } from "@/core/errors.js";
 import type { AddIntent, RegistryItem } from "@/domain/models/index.js";

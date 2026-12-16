@@ -1,6 +1,6 @@
 import { registryFilter } from "./registryFilter.js";
 import { Effect } from "effect";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { RegistryError, ValidationError } from "@/core/errors.js";
 import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
 import type { ComponentChange } from "@/domain/changeSet.js";

@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { SettingsIntent } from "@/domain/models/intent.js";
-import { prepareEdit } from "@/interfaces/config/edit.js";
-import { readConfig } from "@/interfaces/config/loader.js";
+import { prepareEdit } from "@/configuration/edit.js";
+import { readConfig } from "@/configuration/loader.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { terminalLabel } from "@/interfaces/terminal.js";
 

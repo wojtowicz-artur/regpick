@@ -1,3 +1,5 @@
+import { componentsSource } from "@/domain/namespaces.js";
+import type { ProjectState } from "@/domain/models/state.js";
 import type { ResourceIndex } from "@/domain/resources.js";
 import { ValidationError } from "@/core/errors.js";
 
@@ -63,4 +65,43 @@ export function ownershipConflict(index: ResourceIndex, locations: ReadonlyMap<s
 
 function unresolved(path: string) {
   return new ValidationError({ message: "Missing physical destination for " + path + "." });
+}
+
+export type ResourceAccess =
+  | "inspect"
+  | "remove"
+  | { jsonTargets?: readonly string[]; cssTargets?: readonly string[] };
+
+export function checkResourceAccess(
+  resources: ResourceIndex,
+  previous: ProjectState,
+  proposed: ProjectState,
+  access: ResourceAccess,
+) {
+  // Inspection and explicit removal rely solely on previously recorded
+  // claims. Attaching or updating a registry requires consumer consent.
+  if (typeof access === "object") {
+    // shadcn already binds its stylesheet through components.json. Check
+    // both sides so a native definition cannot silently move or release it.
+    const stylesheets = new Set(access.cssTargets);
+    for (const variable of resources.variables.values()) {
+      if (!variable.affected || stylesheets.has(variable.path)) continue;
+      if (
+        variable.previous.some(
+          ({ owner }) => previous.components[owner].source !== componentsSource,
+        ) ||
+        variable.next.some(({ owner }) => proposed.components[owner].source !== componentsSource)
+      )
+        return new ValidationError({
+          message: `Review ${variable.path} before adding it to install.cssTargets in the project configuration.`,
+        });
+    }
+    const allowed = new Set(access.jsonTargets);
+    for (const property of resources.properties.values()) {
+      if (property.affected && !allowed.has(property.path))
+        return new ValidationError({
+          message: `Review ${property.path} before adding it to install.jsonTargets in the project configuration.`,
+        });
+    }
+  }
 }

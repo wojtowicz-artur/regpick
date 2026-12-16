@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { proposedOwners } from "@/domain/resources.js";
 import { buildChangeSet } from "@/domain/changeSet.js";
 import { installationGraph, installationPackages } from "@/workflows/changes.js";

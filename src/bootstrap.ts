@@ -26,7 +26,7 @@ import {
   showRemovalPlan,
   showTrackingPlan,
 } from "@/interfaces/cli/output.js";
-import { InitConfigLive } from "@/interfaces/config/init.js";
+import { InitConfigLive } from "@/configuration/init.js";
 import { createClackPromptLive } from "@/interfaces/prompt/clack.js";
 import { nonInteractive } from "@/interfaces/prompt/nonInteractive.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";

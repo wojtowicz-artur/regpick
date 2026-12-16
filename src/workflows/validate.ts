@@ -11,7 +11,7 @@ import { planDependencies } from "@/engine/resourcePlan.js";
 import type { ValidateIntent } from "@/domain/models/intent.js";
 import type { RegistryIssue, ValidationResult } from "@/domain/models/results.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { inspectMembers } from "@/engine/members.js";
 import { registryMembers } from "@/domain/resources.js";

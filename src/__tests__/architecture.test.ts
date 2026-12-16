@@ -55,6 +55,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
   const allowed: Record<string, string[]> = {
     // Root entry points and adapters are also part of the graph.
     "bootstrap.ts": [
+      "configuration",
       "core",
       "domain",
       "project",
@@ -67,7 +68,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
     ],
     "client.ts": ["projectOptions.ts", "sdk", "query.ts", "projectApi.ts"],
     "config.ts": ["sdk", "client.ts"],
-    "demo.ts": ["bootstrap.ts", "interfaces"],
+    "demo.ts": ["configuration", "bootstrap.ts", "interfaces"],
     "index.ts": ["execution", "bootstrap.ts", "core", "interfaces", "demo.ts", "trackGuide.ts"],
     "plugin.ts": ["sdk", "pluginTests.ts"],
     "pluginTests.ts": ["domain", "engine", "registry", "sdk"],
@@ -93,7 +94,15 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "sdk",
       "projectOptions.ts",
     ],
-    "registryLayer.ts": ["integrations", "core", "domain", "execution", "interfaces", "registry"],
+    "registryLayer.ts": [
+      "configuration",
+      "integrations",
+      "core",
+      "domain",
+      "execution",
+      "interfaces",
+      "registry",
+    ],
     "review.ts": ["review"],
     "reviewProjects.ts": [
       "client.ts",
@@ -106,6 +115,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
     ],
     "trackGuide.ts": ["core", "domain", "execution", "integrations", "interfaces", "project"],
     "write.ts": [
+      "configuration",
       "core",
       "domain",
       "execution",
@@ -115,9 +125,11 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "projectOptions.ts",
       "sdk",
     ],
+    configuration: ["configuration", "core", "domain", "execution", "sdk"],
     sdk: ["sdk"],
     integrations: ["integrations", "core", "domain", "engine", "sdk", "registry"],
     interfaces: [
+      "configuration",
       "interfaces",
       "core",
       "domain",
@@ -129,6 +141,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "execution",
     ],
     project: [
+      "configuration",
       "project",
       "domain",
       "interfaces",
@@ -143,6 +156,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
     ],
     registry: ["registry", "domain", "sdk", "core", "execution"],
     workflows: [
+      "configuration",
       "workflows",
       "domain",
       "execution",
@@ -154,6 +168,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "registry",
     ],
     writer: [
+      "configuration",
       "writer",
       "domain",
       "execution",

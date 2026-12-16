@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runCommand } from "./bootstrap.js";
-import { defaultsOnly } from "./interfaces/config/loader.js";
+import { defaultsOnly } from "./configuration/loader.js";
 import { parseCliArgs } from "./interfaces/cli/parser.js";
 
 // Use the same CLI plans, approvals and writer as a real local project.

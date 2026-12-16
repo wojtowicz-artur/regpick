@@ -13,7 +13,7 @@ import { LockfileService } from "@/execution/lockfile/service.js";
 import { withProjectLock } from "@/execution/projectLock.js";
 import { failureResult } from "@/interfaces/result.js";
 import { planOperation } from "@/project/operations.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { writeTracking } from "@/writer/track.js";
 import { writeRemoval } from "@/writer/remove.js";
 import { projectOptions } from "./projectOptions.js";

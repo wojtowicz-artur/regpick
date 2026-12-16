@@ -6,7 +6,7 @@ import type {
   ValidateIntent,
 } from "@/domain/models/intent.js";
 import { installationHistory } from "@/execution/history.js";
-import { readConfig } from "@/interfaces/config/loader.js";
+import { readConfig } from "@/configuration/loader.js";
 import { registryLayer } from "@/registryLayer.js";
 import { inspectProject } from "@/workflows/inspect.js";
 import { validateRegistry } from "@/workflows/validate.js";

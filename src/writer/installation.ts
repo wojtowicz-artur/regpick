@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import type { InstallationExecution } from "@/engine/executionPlan.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { ExecPort } from "@/execution/exec/port.js";
 import type { Installation } from "@/workflows/changes.js";
 import { commitChanges } from "@/workflows/commit.js";

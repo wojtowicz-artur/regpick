@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { createConfigJsonSchema } from "../src/interfaces/config/jsonSchema.js";
+import { createConfigJsonSchema } from "../src/configuration/jsonSchema.js";
 import { createResultJsonSchema, createResultTypes } from "../src/interfaces/cli/resultSchema.js";
 import { createRegistryJsonSchema } from "../src/registry/jsonSchema.js";
 

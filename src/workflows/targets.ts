@@ -2,7 +2,7 @@ import { Effect, Result } from "effect";
 import path from "node:path";
 import { ownershipConflict, resourcePaths } from "@/engine/ownership.js";
 import type { ResourceIndex } from "@/domain/resources.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { type AppError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { Snapshot } from "@/domain/changeSet.js";

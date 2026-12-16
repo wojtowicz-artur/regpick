@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { Snapshot } from "@/domain/changeSet.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import {
   buildInstallPlan,
   excludeSkippedWrites,
