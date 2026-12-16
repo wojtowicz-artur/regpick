@@ -10,9 +10,9 @@ import { readProjectState } from "@/execution/lockfile/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { type CandidateReview, noChanges, prepareChanges } from "@/workflows/changes.js";
 import { mergeUpdates } from "@/workflows/merge.js";
-import { finishInstallation, type InstallationInput as UpdateInput } from "./installation.js";
+import { openReview, type InstallationInput as UpdateInput } from "./installation.js";
 import { readCandidate } from "./candidate.js";
-import { beginReview } from "@/engine/review.js";
+import { reviewFiles, reviewDocuments, type UpdateChoices } from "./updateReview.js";
 import { previewInstallation } from "@/workflows/preview.js";
 
 const detectUpdates = (
@@ -120,18 +120,24 @@ export const loadUpdate = (flags: UpdateInput) =>
     };
   });
 
+export const planUpdate = <R = never>(input: UpdateInput, choices?: UpdateChoices<R>) =>
+  Effect.gen(function* () {
+    const session = yield* loadUpdate(input);
+    if ("reason" in session) return session;
+    const roots =
+      !session.filtered && choices?.roots
+        ? yield* choices.roots(session.updates)
+        : session.selectedRoots;
+    const review = openReview(input, session, roots);
+    if (!choices) return yield* review.finish();
+    yield* reviewFiles(review, choices);
+    const answers = yield* reviewDocuments(review, choices);
+    return yield* review.finish(answers);
+  });
+
 export const previewUpdate = (
   input: UpdateInput & { explain?: boolean; typecheck?: boolean | string },
 ) =>
-  Effect.gen(function* () {
-    const session = yield* loadUpdate(input);
-    const pending =
-      "reason" in session
-        ? session
-        : yield* finishInstallation(
-            input,
-            session,
-            beginReview(session.candidates, session.selectedRoots).changes(),
-          );
-    return yield* previewInstallation("update", input, pending);
-  });
+  planUpdate(input).pipe(
+    Effect.flatMap((pending) => previewInstallation("update", input, pending)),
+  );

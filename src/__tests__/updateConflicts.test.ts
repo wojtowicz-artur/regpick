@@ -425,6 +425,44 @@ it("offers only skips or cancellation for incompatible owners", async () => {
   expect(await read(LOCKFILE_NAME)).toBe(before);
 });
 
+it("reopens earlier document decisions when a later skip changes the owners", async () => {
+  await documentFixture();
+  const before = await read(LOCKFILE_NAME);
+  const css = await read("theme.css");
+  const json = await read("tokens.json");
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("registry"))
+    .mockReturnValueOnce(Effect.succeed("skip:0"))
+    .mockReturnValueOnce(Effect.succeed("skip:0"));
+  await guidedUpdate();
+  const questions = prompt.info.mock.calls
+    .flat()
+    .filter((message: string) => message.includes("· Owners:"));
+  expect(questions).toEqual([
+    expect.stringContaining(":root --radius"),
+    expect.stringContaining("/theme/radius"),
+    expect.stringContaining(":root --radius"),
+  ]);
+  expect(prompt.select.mock.calls[2][0].options.map((option) => option.value)).toEqual([
+    "skip:0",
+    "abort",
+  ]);
+  expect(await read("theme.css")).toBe(css);
+  expect(await read("tokens.json")).toBe(json);
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+});
+
+it("rejects an unavailable document answer even when a host returns it", async () => {
+  await documentFixture();
+  const before = await read(LOCKFILE_NAME);
+  const css = await read("theme.css");
+  prompt.multiselect.mockReturnValueOnce(Effect.succeed(["0"]));
+  prompt.select.mockReturnValueOnce(Effect.succeed("local"));
+  await expect(guidedUpdate()).rejects.toThrow(/Unavailable document conflict answer/);
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+  expect(await read("theme.css")).toBe(css);
+});
+
 it("does not offer to replace a nested JSON subtree or expose its fields", async () => {
   await documentFixture();
   const json = '{"theme":{"radius":{"secret":"hidden"}}}';

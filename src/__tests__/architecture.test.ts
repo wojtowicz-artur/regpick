@@ -256,6 +256,18 @@ it("keeps CLI exit decisions independent of rendering and runtime services", () 
   for (const dependency of graph.get(file) ?? []) expect(dependency).toMatch(/^domain\/models\//);
 });
 
+it("keeps the conflict graph and installation planning behind project adapters", () => {
+  for (const [file, imports] of graph) {
+    if (imports.includes("engine/review.ts")) expect(file).toMatch(/^project\//);
+    if (file === "interfaces/cli/add.ts" || file === "interfaces/cli/update.ts") {
+      for (const target of imports)
+        expect(target, file).not.toMatch(
+          /^(engine\/|domain\/(addPlan|updateChanges|updatePlan)\.|project\/(installation|selection)\.|workflows\/(changes|documents)\.)/,
+        );
+    }
+  }
+});
+
 it("routes writes through the application and one locked transaction session", () => {
   for (const [file, imports] of graph) {
     for (const target of imports) {

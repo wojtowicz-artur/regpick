@@ -26,10 +26,10 @@ import { nonInteractive } from "@/interfaces/prompt/nonInteractive.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { registryLayer } from "./registryLayer.js";
 import { settings } from "@/interfaces/cli/settings.js";
-import { planCliAdd } from "@/interfaces/cli/add.js";
+import { planCliAdd, previewCliAdd } from "@/interfaces/cli/add.js";
 import { manageCache } from "@/workflows/cache.js";
 import { reviewInstallation, reportInstallation } from "@/interfaces/cli/install.js";
-import { checkedScope, previewInstallation } from "@/workflows/preview.js";
+import { checkedScope } from "@/workflows/preview.js";
 import { initWorkflow } from "@/workflows/init/workflow.js";
 import { listWorkflow } from "@/workflows/list/workflow.js";
 import { packWorkflow } from "@/workflows/pack/workflow.js";
@@ -183,11 +183,7 @@ export function commandProgram(
       const registry = registryLayer(intent.flags, signal);
       if (intent.flags.dryRun) {
         const preview =
-          intent.command === "update"
-            ? previewUpdate(intent.flags)
-            : planCliAdd(intent).pipe(
-                Effect.flatMap((pending) => previewInstallation("add", intent.flags, pending)),
-              );
+          intent.command === "update" ? previewUpdate(intent.flags) : previewCliAdd(intent);
         return preview.pipe(
           Effect.provide(registry),
           Effect.provideService(LockfilePort, LockfileService),

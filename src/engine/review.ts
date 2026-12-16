@@ -42,7 +42,7 @@ function conflicts(scope: ComponentChange[], operation: "add" | "update"): Confl
 export function beginReview(
   candidates: ComponentChange[],
   roots: ComponentChange[],
-  operation: "add" | "update" = "update",
+  operation: "add" | "update",
 ) {
   let scope = selectUpdateScope(candidates, roots);
   let included = new Set(scope);
@@ -94,7 +94,6 @@ export function beginReview(
     },
     decisions,
     questions: () => questions.filter((q) => pending.has(q.id) && included.has(q.component)),
-    active: (question: Conflict) => included.has(question.component) && pending.has(question.id),
     changes: () =>
       scope.map((component) => {
         const decisions = choices.get(component);

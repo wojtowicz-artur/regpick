@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
-import { beginReview, type Conflict, type Decision } from "@/engine/review.js";
+import type { Conflict, Decision } from "@/engine/review.js";
 import { validateUpdateSelection } from "@/domain/selection.js";
 import { fileDiff } from "@/workflows/diff.js";
 import { fingerprint } from "./approval.js";
-import { finishInstallation, type InstallationInput } from "./installation.js";
+import { openReview, type InstallationInput } from "./installation.js";
 import type { Operation } from "./contract.js";
 import { loadAdd } from "./add.js";
 import { loadUpdate } from "./update.js";
@@ -36,7 +36,7 @@ export const startReview = (
         ? yield* loadUpdate(input)
         : yield* loadAdd({ source: request.registry, flags: input });
     if ("reason" in session) return session;
-    const review = beginReview(session.candidates, session.selectedRoots, kind);
+    const review = openReview(input, session);
     const draftId = () =>
       fingerprint({
         format: kind === "add" ? "regpick.add.draft.v1" : "regpick.draft.v1",
@@ -68,16 +68,11 @@ export const replayInstallation = (
       if (resume || previousAnswers.length) return { status: "stale" } as const;
       return { status: "unchanged", pending: started } as const;
     }
-    const { session, review, draftId } = started;
-    for (const answer of previousAnswers)
-      if (!review.decide(answer)) return { status: "stale" } as const;
+    const { review, draftId } = started;
+    if (!review.restore(previousAnswers)) return { status: "stale" } as const;
     if (resume) {
       if (draftId() !== resume.draftId) return { status: "stale" } as const;
-      for (const answer of resume.answers)
-        if (!review.decide(answer))
-          return yield* new ValidationError({
-            message: "Unknown, duplicate or inactive conflict answer.",
-          });
+      for (const answer of resume.answers) yield* review.answer(answer);
     }
     const remaining = review.questions();
     if (remaining.length) {
@@ -96,7 +91,7 @@ export const replayInstallation = (
         questions,
       } as const;
     }
-    const pending = yield* finishInstallation(input, session, review.changes(), review.decisions);
+    const pending = yield* review.finish();
     if ("reason" in pending) return { status: "unchanged", pending } as const;
     if (!("planId" in pending))
       return yield* new ValidationError({ message: "Candidates are read-only." });

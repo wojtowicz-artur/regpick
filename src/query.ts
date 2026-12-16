@@ -10,8 +10,7 @@ import {
 import { registryLayer } from "./registryLayer.js";
 import { listWorkflow } from "./workflows/list/workflow.js";
 import { typecheckOption } from "./project/contract.js";
-import { loadAdd, finishAdd } from "./project/add.js";
-import { previewInstallation } from "./workflows/preview.js";
+import { previewAdd } from "./project/add.js";
 import { ValidationError, type AppError } from "./core/errors.js";
 import type { CommandIntent } from "./domain/models/intent.js";
 import type { FileSystemPort } from "./execution/fs/port.js";
@@ -132,11 +131,7 @@ function readOnly(
     case "track":
       return trackingForProject(intent, signal).pipe(Effect.map((p) => p.result));
     case "add":
-      return Effect.gen(function* () {
-        const session = yield* loadAdd(intent);
-        const pending = yield* finishAdd(intent.flags.cwd, session);
-        return yield* previewInstallation("add", intent.flags, pending);
-      }).pipe(Effect.provide(registryLayer(intent.flags, signal)));
+      return previewAdd(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
   }
 }
 

@@ -81,6 +81,38 @@ it("uses the same shadcn schema for SDK and CLI checks without resolving project
   });
 });
 
+it("shares skip and explicit overwrite policy without preparing add commands", async () => {
+  await manifest("incoming", ["react@18"]);
+  await write("button.ts", "local");
+  await write(
+    "regpick.json",
+    JSON.stringify({
+      install: { overwritePolicy: "skip", packageManager: "unavailable" },
+    }),
+  );
+  const input = { registry: "registry.json", components: ["button"] };
+  const args = ["add", "registry.json", "button", "--dry-run", "--yes"];
+  const skipped = await compare(client.plan(input), args);
+  expect(skipped).toMatchObject({
+    components: [],
+    skipped: ["button.ts"],
+    reason: "no_selection",
+    packages: { dependencies: [] },
+  });
+  const replacement = await compare(client.plan({ ...input, overwrite: true }), [
+    ...args,
+    "--overwrite",
+  ]);
+  expect(replacement).toMatchObject({
+    components: [{ files: { details: [{ action: "replace" }] } }],
+    packages: { dependencies: ["react@18"] },
+    skipped: [],
+  });
+  expect(replacement).not.toHaveProperty("planId");
+  expect(await read("button.ts")).toBe("local");
+  expect(await readdir(cwd)).not.toContain(LOCKFILE_NAME);
+});
+
 it("matches registry and add previews without recovery, installation or state changes", async () => {
   await manifest("private code", ["react@18"]);
   await write(JOURNAL_NAME, "pending");
