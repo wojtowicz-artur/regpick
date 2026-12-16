@@ -178,3 +178,59 @@ describe("config discovery and initialization", () => {
     expect(await fs.readFile(other, "utf8")).toBe("created elsewhere");
   });
 });
+
+describe("configuration evidence before merging", () => {
+  it.each([
+    ["regpick.json", '{"install":{"overwritePolicy":"skip","overwritePolicy":"overwrite"}}'],
+    ["regpick.config.json", String.raw`{"registry":{"sources":{"ui":"one","u\u0069":"two"}}}`],
+    [".regpickrc", '{"plugins":[],"plugins":[]}'],
+    ["package.json", '{"regpick":{},"regpick":{}}'],
+    [
+      "package.json",
+      String.raw`{"regpick":{"install":{"packageManager":"npm","package\u004danager":"pnpm"}}}`,
+    ],
+    [
+      "regpick.json",
+      Buffer.concat([
+        Buffer.from('{"registry":{"sources":{"ui":"'),
+        Buffer.from([255]),
+        Buffer.from('"}}}'),
+      ]),
+    ],
+  ] as const)("rejects ambiguous or invalid JSON from %s", async (name, raw) => {
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "regpick-json-"));
+    try {
+      const file = path.join(cwd, name);
+      await fs.writeFile(file, raw);
+      const child = path.join(cwd, "child");
+      await fs.mkdir(child);
+      await fs.writeFile(
+        path.join(child, "regpick.json"),
+        '{"install":{"overwritePolicy":"prompt"}}',
+      );
+      const result = await Effect.runPromise(Effect.result(readConfig(child)));
+      expect(result).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "ConfigError", message: expect.stringContaining("unique keys") },
+      });
+      expect(await fs.readFile(file)).toEqual(Buffer.from(raw));
+    } finally {
+      await fs.rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("limits the package key check to Regpick settings", async () => {
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "regpick-package-"));
+    try {
+      await fs.writeFile(
+        path.join(cwd, "package.json"),
+        '{"other":{"key":1,"key":2},"regpick":{"install":{"overwritePolicy":"skip"}}}',
+      );
+      expect((await Effect.runPromise(readConfig(cwd))).config.install.overwritePolicy).toBe(
+        "skip",
+      );
+    } finally {
+      await fs.rm(cwd, { recursive: true, force: true });
+    }
+  });
+});

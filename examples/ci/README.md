@@ -423,12 +423,16 @@ count distinct items. `report.external.retained` counts exclusions per
 project. The table shows up to three affected items per row.
 `report.differentExternalIds` lists all differing IDs in full.
 
-Update exporters and collectors together. A version 3 row enables the
-comparison automatically. Set `requireExternalRevisions: true` to catch a
-roster made entirely of older summaries as well. A live registry can still
-use `summarizeProject(updateResult, doctorResult)` (version 2) with
-`reviewTable(rows, undefined, { requireDoctor: true })`.
-`summarizeUpdate(updateResult)` emits version 1 for upstream-only clients.
+Update exporters and collectors together. Regenerate every report from the
+same project checkout and candidate. The development collector requires
+version 3 when a candidate ID is supplied or inferred. Keep the expected
+digest in trusted CI configuration. Use `requireExternalRevisions: true` to
+require version 3 even when no project reports an ID.
+
+For a live registry, use `summarizeProject(updateResult, doctorResult)`
+(version 2) with `reviewTable(rows)`. Every project must pass doctor.
+`summarizeUpdate(updateResult)` emits version 1 for upstream counts only.
+Setting either policy flag to false cannot waive the required evidence.
 
 Each version 3 summary shares only the ID and revision for each external
 item, with `null` for a retained revision. The hashes allow matching items

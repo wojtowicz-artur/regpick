@@ -5,6 +5,8 @@ import {
   configOptions,
   type RegpickConfig,
 } from "@/domain/configModel.js";
+import { decodeUtf8 } from "@/core/text.js";
+import { configJson, packageSettings } from "./json.js";
 import { pluginMigration } from "./plugins.js";
 import { configSources } from "./sources.js";
 import { Context, Effect, Schema as S } from "effect";
@@ -32,11 +34,25 @@ function validateSource(input: unknown, file: string) {
   }
 }
 
+async function readJsonSource(file: string, fromPackage = false) {
+  const bytes = await fs.readFile(file);
+  let input: unknown;
+  try {
+    const text = decodeUtf8(bytes);
+    input = fromPackage ? packageSettings(text) : configJson(text).value;
+  } catch {
+    throw new ConfigError({
+      message: `Invalid config in ${file}. Use strict UTF-8 JSON with unique keys in Regpick settings.`,
+    });
+  }
+  return input === undefined ? undefined : validateSource(input, file);
+}
+
 const configFiles = {
   async parser(file: string) {
     const ext = path.extname(file);
     if (ext === ".json" || ext === ".config" || !ext) {
-      return validateSource(JSON.parse(await fs.readFile(file, "utf8")), file);
+      return readJsonSource(file);
     }
     return validateSource(await readProjectModule(path.dirname(file), file), file);
   },
@@ -62,12 +78,7 @@ export function readConfig(
             {
               files: "package.json",
               extensions: [],
-              rewrite(config: unknown, file: string) {
-                if (typeof config === "object" && config !== null && "regpick" in config) {
-                  return validateSource(config.regpick, file);
-                }
-                return undefined;
-              },
+              parser: (file: string) => readJsonSource(file, true),
             },
           ],
           defaults: DEFAULT_CONFIG,

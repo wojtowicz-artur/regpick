@@ -54,6 +54,8 @@ The `$schema` field enables editor suggestions with a local install.
 
 `npx regpick init` creates `regpick.config.ts` if there’s a `tsconfig.json`, `regpick.config.cjs` for a CommonJS package or `regpick.config.mjs` otherwise. You can also write `regpick.config.json` or `regpick.json` yourself.
 
+The development build checks each JSON source before merging. Save the file as valid UTF-8 and use each key once per object. For example, two `install.overwritePolicy` keys in a parent file cause a configuration error even when the child overrides the policy. Inspect the raw text before formatting, keep the intended value and rerun `npx regpick config show`. Escaped spellings of the same key also conflict. In `package.json`, the uniqueness check covers the top-level `regpick` key and its subtree. Avoid `__proto__` in JSON settings. Executable modules still run as code.
+
 Regpick merges settings from parent directories. The closest config wins. The `regpick` field in `package.json` supplies fallback settings.
 
 </details>

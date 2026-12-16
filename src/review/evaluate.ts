@@ -10,6 +10,7 @@ export type ReviewProject = {
 };
 
 export type ReleasePolicy = {
+  /** Retained for existing callers. A successful release always requires doctor evidence. */
   readonly requireDoctor?: boolean;
   readonly requireExternalRevisions?: boolean;
   readonly approval?: RevisionApproval;
@@ -58,12 +59,14 @@ export function evaluateSummaries(
     expectedCandidate ??
     options.approval?.candidateId ??
     (ids.size === 1 ? [...ids][0] : undefined);
+  // The trusted target determines the minimum evidence even when every
+  // exporter supplied an older version. An inferred candidate also needs v3.
   const requireExternal =
-    !!checkApproval ||
+    candidate !== undefined ||
+    ids.size > 0 ||
     !!options.requireExternalRevisions ||
     input.some((r) => r.summary.version === 3);
-  const requireDoctor =
-    requireExternal || !!options.requireDoctor || input.some((r) => r.summary.version === 2);
+  const minimumVersion = requireExternal ? 3 : 2;
 
   const names = new Set<string>();
   const groups = new Map<string | undefined, (readonly SharedRevision[])[]>();
@@ -77,7 +80,7 @@ export function evaluateSummaries(
     if (compared(status)) {
       if ((candidate && candidate !== summary.candidateId) || (!candidate && ids.size > 1))
         status = "wrong_candidate";
-      else if (requireExternal && summary.version !== 3) status = "not_checked";
+      else if (summary.version < minimumVersion) status = "not_checked";
     }
     const entries =
       summary.version === 3 && compared(status) ? summary.externalDependencies : undefined;
@@ -107,10 +110,7 @@ export function evaluateSummaries(
       ["not_checked", "wrong_candidate", "failed", "untracked"] as Outcome[]
     ).includes(status);
     const legacy =
-      requireExternal &&
-      summary.version !== 3 &&
-      compared(summary.outcome) &&
-      status === "not_checked";
+      summary.version < minimumVersion && compared(summary.outcome) && status === "not_checked";
     const doctor = summary.version !== 1 ? summary.doctor : undefined;
     const health = doctor && {
       status: doctor.status,
@@ -124,10 +124,7 @@ export function evaluateSummaries(
     const problems = entries && comparisons.get(profile)!.problems(entries);
     const approval = checkApproval?.(project, profile, entries);
     const ok =
-      status === "current" &&
-      !problems?.length &&
-      !approval?.length &&
-      (!requireDoctor || health?.status === "ok");
+      status === "current" && !problems?.length && !approval?.length && health?.status === "ok";
     const { components, writes, merges, conflicts, missingBases, detached, packages, warnings } =
       summary;
     return {
@@ -149,7 +146,7 @@ export function evaluateSummaries(
   return {
     ok: rows.length > 0 && passed === rows.length,
     candidate,
-    requireDoctor,
+    requireDoctor: true,
     rows,
     passed,
     total: rows.length,

@@ -947,6 +947,23 @@ The SDK leaves that journal intact.
 Use `project.previewCandidate({ registry: "@acme", candidate: "release.json" })`
 for proposed releases. It returns a read-only update result without an applicable reference.
 
+## Choose a review summary
+
+In the development build, choose the exporter by the decision your CI job needs to make. Summary versions are independent of CLI JSON `schemaVersion`.
+
+| Goal | Export from each project | Collect in CI |
+| --- | --- | --- |
+| Display upstream changes | `summarizeUpdate(update)` · v1 | Read the outcome and counts for display only |
+| Confirm all projects are current against a live registry | `summarizeProject(update, doctor)` · v2 | `evaluateRelease(rows)` |
+| Confirm all projects are current against one candidate | `summarizeCandidate(update, doctor)` · v3 | `evaluateRelease(rows, candidateId)` |
+| Decide whether candidate changes are ready for review | `summarizeReadiness(update, doctor)` · v4 | `evaluateReadiness(rows, candidateId)` |
+
+For v4, collect the [required checks](/preview/#review-a-candidate) including types, plugin information and portable originals. A ready application may still need changes. Release evaluation requires every application to be current and pass doctor.
+
+To migrate a collector, rerun the update and doctor checks against the same checkout and export fresh summaries. Keep the roster and expected candidate digest in trusted CI inputs. Include each expected project even if its job failed. A matching digest in a v1 or v2 report cannot establish which external revisions were checked. Use v3 even when the candidate has no external dependencies.
+
+`reviewTable` uses the same rules as `evaluateRelease`. Incomplete older comparisons return `ok: false` and do not count as assessed. The Markdown table names the exporter version to use. Existing callers can still pass `requireDoctor` and `requireExternalRevisions`. Setting either to false cannot lower the minimum. Set `requireExternalRevisions: true` to require candidate evidence even when the roster has no candidate identifier.
+
 ## Check approved external revisions
 
 Build the roster in a trusted CI collector. Include every expected application,

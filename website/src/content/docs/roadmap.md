@@ -39,6 +39,19 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 
 **Proposed deprecation policy for 1.x** — Announce a replacement in the changelog and mark deprecated TypeScript declarations with `@deprecated`. Keep the old form working through the rest of the major version. Document the migration before removing it in a new major. A breaking change to default JSON results also requires a new schema version. Diagnostics must keep JSON stdout machine-readable.
 
+### Compatibility audit for 0.86
+
+The development package retains four import paths with 25 JavaScript values and 69 type-only exports. The audit checks declarations against 0.59.0 and 0.72.0 with the [plugin migration](/configuration_reference/#migrate-unversioned-plugins) and generic consumer checks documented separately. Matching declarations alone cannot guarantee an unchanged CI decision.
+
+| Import | Values / types | Decision |
+| --- | --- | --- |
+| `regpick` | 3 / 41 | Keep the client and configuration helpers. Validate JSON sources before merging. Retain parent files, package settings and executable modules because they have distinct loading behavior. |
+| `regpick/plugin` | 7 / 9 | Keep the versioned source, transform and resource protocols. The helper version follows the kind of plugin. |
+| `regpick/write` | 1 / 4 | Keep writes separate from planning. Recompute plan references after an upgrade. |
+| `regpick/review` | 14 / 15 | Keep the exporters and renderers. [Require sufficient evidence](/commands_stories/#choose-a-review-summary) before accepting a release. |
+
+The packed consumer test compares three exports of the same current candidate. Only v3 includes external revisions. The v4 readiness collector remains separate because it can accept changes ready for review.
+
 ### Plugin compatibility before 1.0
 
 The development build retires the four unversioned configuration variants.

@@ -220,12 +220,18 @@ async function installPackage() {
     `
     import assert from "node:assert/strict";
     import {createRegpick} from "regpick";
-    import {summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown,reviewReadiness,summarizeReadiness,evaluateReadiness,renderReadinessMarkdown} from "regpick/review";
+    import {summarizeUpdate,summarizeProject,summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown,reviewReadiness,summarizeReadiness,evaluateReadiness,renderReadinessMarkdown} from "regpick/review";
     const client=createRegpick({cwd:process.cwd(),offline:true});
     const result=await client.planUpdate({registry:"@demo",candidate:"release.json"});
     assert.equal(result.reason,"no_updates",JSON.stringify(result));
     assert.equal(result.externalDependencies[0].name,"@shared/mark");
-    const summary=summarizeCandidate(result,await client.doctor());
+    const health=await client.doctor();
+    const summary=summarizeCandidate(result,health);
+    for(const partial of [summarizeUpdate(result),summarizeProject(result,health)]) {
+      const row={project:"app",owner:"UI",summary:partial};
+      assert.equal(evaluateRelease([row]).ok,false);
+      assert.equal(reviewTable([row],result.candidateId).assessed,0);
+    }
     assert.equal(summary.version,3);
     assert.doesNotMatch(JSON.stringify(summary),/@shared|1\\.2\\.0|mark/);
     const report=reviewTable([{project:"app",owner:"UI",summary}],result.candidateId,{requireExternalRevisions:true});

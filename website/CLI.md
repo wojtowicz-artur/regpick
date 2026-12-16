@@ -439,7 +439,10 @@ For a candidate, use `summarizeCandidate(updateResult, doctorResult)` from
 `reviewTable(rows, candidateId, { requireExternalRevisions: true })`.
 Keep raw CLI output local. Update all exporters and the collector together.
 For live updates, `summarizeProject` returns version 2 with separate upstream
-and local results. `summarizeUpdate` returns version 1 for upstream-only clients.
+and local results. In the development build a successful release requires
+doctor evidence and v2 for live checks or v3 for a candidate. Regenerate
+all summaries before collecting them. `summarizeUpdate` returns version 1
+for displaying upstream changes only.
 
 ### Compare candidate readiness across applications
 
