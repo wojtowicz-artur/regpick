@@ -4,7 +4,7 @@ import { indexComponents } from "./componentIndex.js";
 import { hasFileChanges } from "./updatePlan.js";
 import type { JsxSuggestion, PluginUse } from "./models/results.js";
 import type { MergeIssue } from "./merge.js";
-import type { ComponentLockItem, ProjectState } from "./models/state.js";
+import type { InstalledComponent, ProjectState } from "./models/state.js";
 import type { RegistryItem } from "./models/registry.js";
 import type { DependencyPlan, Write } from "./models/plan.js";
 
@@ -42,8 +42,8 @@ export type ComponentChange = {
   item: RegistryItem;
   files: FileChange[];
   detached: string[];
-  previous?: ComponentLockItem;
-  record: ComponentLockItem;
+  previous?: InstalledComponent;
+  record: InstalledComponent;
   registryDependencies?: { current: string[] | null; planned: string[] };
   packages: DependencyPlan;
   changed: boolean;
@@ -52,7 +52,7 @@ export type ComponentChange = {
 // An unchanged upstream file never needs a write, even if it was deleted locally.
 // Only an explicit override may replace an independently edited file.
 function classifyFile(
-  base: ComponentLockItem["files"][number] | undefined,
+  base: InstalledComponent["files"][number] | undefined,
   local: string | null,
   incoming: string,
   overwrite: boolean,
@@ -71,7 +71,7 @@ const different = (a?: string[], b?: string[]) =>
 export function planComponent(
   source: string,
   item: RegistryItem,
-  stored: ComponentLockItem | undefined,
+  stored: InstalledComponent | undefined,
   prepared: PreparedFile[],
   skipped: string[],
   command: "add" | "update",
@@ -90,7 +90,7 @@ export function planComponent(
         : classifyFile(base, file.before.hash, file.hash, overwrite);
     return { ...file, action };
   });
-  const tracked: ComponentLockItem["files"] = files.map(({ path, hash, shadcnTransform }) => ({
+  const tracked: InstalledComponent["files"] = files.map(({ path, hash, shadcnTransform }) => ({
     ...previous.get(path),
     path,
     hash,
@@ -136,7 +136,7 @@ export function planComponent(
         v.value !== next.value
       );
     });
-  const record: ComponentLockItem = {
+  const record: InstalledComponent = {
     ...existing,
     ...(cssVariables.length ? { cssVariables } : {}),
     ...(jsonProperties.length ? { jsonProperties } : {}),

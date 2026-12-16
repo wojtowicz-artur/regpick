@@ -1,6 +1,7 @@
 import { indexComponents } from "@/domain/componentIndex.js";
 import { ValidationError, type FileSystemError } from "@/core/errors.js";
-import { LockfileSchema, type ProjectState, type RegpickLockfile } from "@/domain/models/state.js";
+import { LockfileSchema, type RegpickLockfile } from "@/execution/lockfile/schema.js";
+import { type ProjectState } from "@/domain/models/state.js";
 import { Context, Effect } from "effect";
 import { checkedBytes } from "../stateFile.js";
 

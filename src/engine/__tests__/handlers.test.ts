@@ -3,14 +3,13 @@ import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { FileCandidate, FileChange } from "@/domain/changeSet.js";
 import { packageContext } from "@/domain/dependencies.js";
-import type { CssVariable, RegpickLockfile } from "@/domain/models/state.js";
+import type { CssVariable, ProjectState } from "@/domain/models/state.js";
 import { cssKey, indexResources } from "@/domain/resources.js";
 import { reconcileMembers } from "../members.js";
 import { resourceHandlers } from "../handlers.js";
 import { planFileRemoval, planFileResources } from "../resourcePlan.js";
 
-const state = (components: RegpickLockfile["components"]): RegpickLockfile => ({
-  lockfileVersion: 4,
+const state = (components: ProjectState["components"]): ProjectState => ({
   components,
 });
 const variable: CssVariable = {
@@ -127,7 +126,6 @@ it("distinguishes JSON null from deletion and preserves matching pre-existing pr
   const empty = state({});
   const installed = {
     ...state({ button: { installedAt: "", files: [], jsonProperties: [property] } }),
-    lockfileVersion: 5 as const,
   };
   const add = indexResources(empty, installed).properties.values().next().value!;
   const remove = indexResources(installed, empty).properties.values().next().value!;

@@ -14,12 +14,8 @@ import { planInstallation } from "../changes.js";
 import * as pathPolicy from "@/domain/pathPolicy.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
-import type {
-  JournalEntry,
-  RegistryItem,
-  ProjectState,
-  ResolvedRegpickConfig,
-} from "@/domain/models/index.js";
+import type { JournalEntry } from "@/execution/journal/schema.js";
+import type { RegistryItem, ProjectState, ResolvedRegpickConfig } from "@/domain/models/index.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";

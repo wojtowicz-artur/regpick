@@ -5,7 +5,7 @@ import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { RemoveIntent } from "@/domain/models/intent.js";
 import type { RemovalFile, RemovalResult } from "@/domain/models/results.js";
-import { isStatePath, type ComponentLockItem } from "@/domain/models/state.js";
+import { isStatePath, type InstalledComponent } from "@/domain/models/state.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import type { ResourceIndex } from "@/domain/resources.js";
 import { selectRemoval } from "@/domain/removePlan.js";
@@ -16,7 +16,7 @@ import { readProjectState } from "@/execution/lockfile/port.js";
 import { documentView, type DocumentPlan } from "@/workflows/documents.js";
 import { prepareResources } from "@/workflows/resources.js";
 
-type Selected = [string, ComponentLockItem][];
+type Selected = [string, InstalledComponent][];
 
 export const inspectRemoval = (
   cwd: string,

@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { unresolvedOwnership } from "./componentIndex.js";
 import { ValidationError } from "@/core/errors.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
-import type { ComponentLockItem, ProjectState } from "@/domain/models/state.js";
+import type { InstalledComponent, ProjectState } from "@/domain/models/state.js";
 import {
   componentsSource,
   installedNameFilter,
@@ -120,8 +120,8 @@ export function groupBySource(lockfile: ProjectState, cwd: string): Map<string, 
 }
 
 export function hasFileChanges(
-  stored: ComponentLockItem,
-  incoming: ComponentLockItem["files"],
+  stored: InstalledComponent,
+  incoming: InstalledComponent["files"],
 ): boolean {
   if (stored.files.length !== incoming.length) return true;
   const hashes = new Map(stored.files.map((file) => [file.path, file.hash]));

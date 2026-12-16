@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
 import { indexComponents } from "@/domain/componentIndex.js";
 import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
-import type { RegpickLockfile } from "@/domain/models/state.js";
+import type { ProjectState } from "@/domain/models/state.js";
 import { groupBySource, hasFileChanges, selectUpdateRoots } from "@/domain/updatePlan.js";
 
 const button = {
@@ -30,8 +30,7 @@ describe("update plan core", () => {
 
   it("indexes path aliases and updates the right storage key across registries", () => {
     const cwd = process.cwd();
-    const previous: RegpickLockfile = {
-      lockfileVersion: 3,
+    const previous: ProjectState = {
       components: {
         button: { ...stored, source: "a.json" },
         "button#2": { ...stored, source: "./b.json", name: "button", version: "2" },
@@ -74,7 +73,6 @@ describe("update plan core", () => {
     const groups = Effect.runSync(
       selectUpdateRoots(
         {
-          lockfileVersion: 3,
           components: { legacy: stored, "button#2": { ...stored, name: "button", source } },
         },
         { cwd: process.cwd(), registry: "ui", components: ["button"] },
@@ -103,7 +101,6 @@ describe("update plan core", () => {
     const lock = { ...stored, source: "local.json" };
     const groups = groupBySource(
       {
-        lockfileVersion: 3,
         components: { button: lock, card: { ...lock, source: "./local.json" }, legacy: stored },
       },
       process.cwd(),

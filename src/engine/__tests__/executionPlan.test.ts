@@ -52,7 +52,7 @@ function changes(): ChangeSet {
   };
   const { candidates, ...plan } = buildChangeSet(
     "/app",
-    { lockfileVersion: 3, components: {} },
+    { components: {} },
     [{ ...change, files: [merged, kept] }],
     "now",
   );

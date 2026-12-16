@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
-import type { RegpickLockfile } from "@/domain/models/state.js";
+import type { RegpickLockfile } from "@/execution/lockfile/schema.js";
 
 describe("installation and update", () => {
   const entry = path.resolve("dist/index.mjs");

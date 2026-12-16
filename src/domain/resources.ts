@@ -1,5 +1,5 @@
 import type {
-  ComponentLockItem,
+  InstalledComponent,
   CssVariable,
   OwnedJsonProperty,
   ProjectState,
@@ -24,7 +24,7 @@ type Building<R extends Resource> = Omit<R, "previous" | "next" | "affected"> & 
   affected: boolean;
 };
 
-type FileClaim = Claim & { file: ComponentLockItem["files"][number] };
+type FileClaim = Claim & { file: InstalledComponent["files"][number] };
 type VariableClaim = Claim & { variable: CssVariable };
 type PropertyIdentity = Pick<OwnedJsonProperty, "path" | "pointer">;
 export type PropertyResource = ResourceState<
@@ -204,7 +204,7 @@ export function indexResources(previous: ProjectState, next: ProjectState): Reso
   const affected = (key: string) =>
     previous === next || previous.components[key] !== next.components[key];
 
-  function collect(entries: [string, ComponentLockItem][], side: Side) {
+  function collect(entries: [string, InstalledComponent][], side: Side) {
     for (const [owner, record] of entries) {
       const changed = affected(owner);
       for (const file of record.files) {

@@ -1,5 +1,5 @@
 import type { FileSystemError } from "@/core/errors.js";
-import type { JournalEntry, TransactionStep } from "@/domain/models/state.js";
+import type { JournalEntry, TransactionStep } from "@/execution/journal/schema.js";
 import { Context, Effect } from "effect";
 
 export type NewTransaction = JournalEntry & {
