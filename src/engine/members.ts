@@ -6,7 +6,7 @@ import {
   type PropertyResource,
   type VariableResource,
 } from "@/domain/resources.js";
-import type { MemberAction } from "@/domain/models/results.js";
+import type { MemberAction } from "@/domain/models/preview.js";
 import { ValidationError } from "@/core/errors.js";
 
 type Member = VariableResource | PropertyResource;

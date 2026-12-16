@@ -7,12 +7,8 @@ import { planFileResources, planPackageResources } from "@/engine/resourcePlan.j
 import { unresolvedOwnership, type InstalledComponents } from "@/domain/componentIndex.js";
 import type { ResourceIndex } from "@/domain/resources.js";
 import { installedGraph } from "@/domain/registryGraph.js";
-import type {
-  DependencyIssue,
-  ExternalDependency,
-  PreviewResult,
-  ValidationDetails,
-} from "@/domain/models/results.js";
+import type { DependencyIssue, ValidationDetails } from "@/domain/models/resultFields.js";
+import type { ExternalDependency, PreviewResult } from "@/domain/models/preview.js";
 import {
   buildChangeSet,
   planComponent,

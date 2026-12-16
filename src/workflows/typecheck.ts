@@ -1,4 +1,4 @@
-import type { TypecheckResult } from "@/domain/models/results.js";
+import type { TypecheckResult } from "@/domain/models/preview.js";
 import { checkProjectTypes } from "@/execution/typescript.js";
 import type { Installation, noChanges } from "./changes.js";
 

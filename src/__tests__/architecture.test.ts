@@ -255,6 +255,17 @@ it("keeps CLI argument decoding independent of prompts, renderers and project se
   }
 });
 
+it("keeps review validation and decisions independent of report formatting and CLI schemas", () => {
+  for (const [file, imports] of graph) {
+    if (!file.startsWith("review/")) continue;
+    for (const target of imports) {
+      expect(target, file).not.toBe("domain/models/results.ts");
+      if (file !== "review/readinessMarkdown.ts")
+        expect(target, file).not.toMatch(/^review\/(markdown|readinessMarkdown)\.ts$/);
+    }
+  }
+});
+
 it("keeps CLI exit decisions independent of rendering and runtime services", () => {
   const file = "interfaces/cli/outcome.ts";
   expect(external.get(file)).toEqual([]);

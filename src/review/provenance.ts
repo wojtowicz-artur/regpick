@@ -1,43 +1,56 @@
 import { Schema as S } from "effect";
 import { computeHash } from "../core/hash.js";
 import { registryIdentity } from "../domain/namespaces.js";
-import { update } from "../domain/models/results.js";
+import { origin, type PluginUse } from "../domain/models/preview.js";
+import { sha256 } from "../domain/models/resultFields.js";
 import { revisionIndex } from "./revisions.js";
-import { compared, summarizeUpdate } from "./summary.js";
+import { compared } from "./artifacts.js";
+import { readUpdate, type UpdateEvidence } from "./summary.js";
 
-const decode = S.decodeUnknownOption(update);
+const decodeOrigins = S.decodeUnknownOption(S.Array(origin));
 const key = (source: string, name: string) => JSON.stringify([source, name]);
 
-/** Local detail only. A preview from an older client has unknown coverage. */
-export function reviewProvenance(input: unknown) {
-  if (!compared(summarizeUpdate(input).outcome)) return undefined;
-  const decoded = decode(input);
-  if (decoded._tag === "None") return undefined;
-  const { provenance, scope, components } = decoded.value;
+function pluginCoverage({ plan, summary }: UpdateEvidence) {
+  if (!plan || !compared(summary.outcome)) return undefined;
+  const { provenance, scope, components } = plan;
   if (!provenance?.length || provenance.length !== scope?.components) return undefined;
   const registries = new Set<string>();
   const seen = new Set<string>();
   const changed = new Set(components.map((c) => key(c.source, c.name)));
   if (changed.size !== components.length) return undefined;
-  const identities = new Map<string, string>();
+  const identities = new Map<string, PluginUse>();
   for (const origin of provenance) {
     const id = key(origin.source, origin.component);
     if (seen.has(id) || changed.delete(id) !== origin.changed) return undefined;
     seen.add(id);
     registries.add(registryIdentity(origin.source, origin.component));
     for (const plugin of origin.plugins) {
-      const identity = JSON.stringify([plugin.type, plugin.apiVersion, plugin.version]);
-      if (identities.has(plugin.name) && identities.get(plugin.name) !== identity) return undefined;
-      identities.set(plugin.name, identity);
+      const previous = identities.get(plugin.name);
+      if (
+        previous &&
+        (previous.type !== plugin.type ||
+          previous.apiVersion !== plugin.apiVersion ||
+          previous.version !== plugin.version)
+      )
+        return undefined;
+      identities.set(plugin.name, plugin);
     }
   }
-  return changed.size || registries.size !== scope.registries ? undefined : provenance;
+  if (changed.size || registries.size !== scope.registries) return undefined;
+  return { provenance, identities };
 }
 
-const hash = S.String.check(S.isPattern(/^[a-f0-9]{64}$/));
+/** Local detail only. Decode the returned projection to strip undeclared fields. */
+export function reviewProvenance(input: unknown) {
+  const coverage = pluginCoverage(readUpdate(input));
+  if (!coverage) return undefined;
+  const decoded = decodeOrigins(coverage.provenance);
+  return decoded._tag === "Some" ? decoded.value : undefined;
+}
+
 export const provenanceSummary = S.Struct({
   version: S.Literal(1),
-  plugins: S.Array(S.Struct({ id: hash, revision: hash })),
+  plugins: S.Array(S.Struct({ id: sha256, revision: sha256 })),
 });
 export type ProvenanceSummary = {
   readonly version: 1;
@@ -48,19 +61,20 @@ export const pluginId = (name: string) => computeHash(JSON.stringify(["regpick.p
 
 /** Compare equality without exporting private component names or plugin metadata. */
 export function summarizeProvenance(input: unknown): ProvenanceSummary | undefined {
-  const origins = reviewProvenance(input);
-  if (!origins) return undefined;
-  const plugins = new Map<string, string>();
-  for (const { plugins: uses } of origins) {
-    for (const { type, name, apiVersion, version } of uses) {
-      const id = pluginId(name);
-      plugins.set(id, computeHash(JSON.stringify([id, type, apiVersion, version])));
-    }
-  }
-  return {
-    version: 1,
-    plugins: [...plugins.keys()].sort().map((id) => ({ id, revision: plugins.get(id)! })),
-  };
+  return provenanceFrom(readUpdate(input));
+}
+
+// Each distinct plugin version needs one digest even when it transformed
+// many files. Never copy a path or a plugin name into a shared artifact.
+export function provenanceFrom(evidence: UpdateEvidence): ProvenanceSummary | undefined {
+  const coverage = pluginCoverage(evidence);
+  if (!coverage) return undefined;
+  const plugins = [...coverage.identities.values()].map(({ type, name, apiVersion, version }) => {
+    const id = pluginId(name);
+    return { id, revision: computeHash(JSON.stringify([id, type, apiVersion, version])) };
+  });
+  plugins.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { version: 1, plugins };
 }
 
 const valid = S.is(provenanceSummary);

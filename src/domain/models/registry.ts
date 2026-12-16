@@ -4,7 +4,7 @@ import type {
   RegistrySourceMeta,
 } from "../registryModel.js";
 import type { CssVariable } from "./state.js";
-import type { ExternalDependency, PluginUse } from "./results.js";
+import type { ExternalDependency, PluginUse } from "./preview.js";
 import type { shadcnVariants } from "../namespaces.js";
 
 // The SDK accepts optional inputs for fields that the decoder supplies by default.

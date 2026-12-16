@@ -1,5 +1,5 @@
 import { computeHash } from "@/core/hash.js";
-import type { PluginUse, PreviewResult } from "@/domain/models/results.js";
+import type { PluginUse, PreviewResult } from "@/domain/models/preview.js";
 import { componentsSource, namespaceOf } from "@/domain/namespaces.js";
 import { countLabel, terminalLabel } from "../terminal.js";
 

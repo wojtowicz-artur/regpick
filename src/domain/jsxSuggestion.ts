@@ -1,6 +1,6 @@
 import { parse } from "@babel/parser";
 import type { JSXOpeningElement } from "@babel/types";
-import type { JsxSuggestion } from "./models/results.js";
+import type { JsxSuggestion } from "./models/preview.js";
 import { syntaxNodes } from "./moduleSpecifiers.js";
 
 type Attribute = { key: string; start: number; raw: string };

@@ -1,4 +1,4 @@
-import type { Outcome, ProjectSummary } from "./summary.js";
+import type { Outcome, ProjectSummary } from "./artifacts.js";
 import type { ReleaseReport } from "./evaluate.js";
 
 const decisions: Record<Outcome, [string, string]> = {

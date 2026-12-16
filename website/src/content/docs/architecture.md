@@ -495,6 +495,8 @@ updates, interrupted writes and recovery.
 | Command options, help and shell completion | `src/interfaces/cli/options.ts`, `help.ts`, `completion.ts` | `src/interfaces/cli/__tests__/parser.test.ts` and `src/__tests__/e2e/completion.e2e.test.ts` |
 | Command selection and project arguments | `src/interfaces/cli/parser.ts`, `projectArgs.ts` | `src/interfaces/cli/__tests__/parser.test.ts` |
 | Command results and terminal or JSON output | `src/domain/models/results.ts`, `src/interfaces/cli/output.ts` | `src/__tests__/e2e/json.e2e.test.ts` |
+| Preview and inspection results | `src/domain/models/preview.ts`, `inspection.ts`, `resultFields.ts`, `src/domain/previewFiles.ts` | `src/__tests__/readiness.test.ts` and the CLI result schema tests |
+| Review evidence, decisions and Markdown | `src/review/evidence.ts`, `readiness.ts`, `readinessMarkdown.ts` | `src/__tests__/review.test.ts` and `src/__tests__/e2e/review.e2e.test.ts` |
 | CLI exit codes | `src/interfaces/cli/outcome.ts` | `src/interfaces/cli/__tests__/outcome.test.ts` and the JSON and review end-to-end tests |
 | Programmatic plans and inspections | `src/sdk/client.ts`, `src/client.ts`, `src/query.ts` | `src/__tests__/e2e/client.e2e.test.ts` and `npm run test:package` |
 | Configuration defaults and validation | `src/domain/configModel.ts`, `src/configuration` | `npm run schema:generate` and the configuration tests |
@@ -554,13 +556,40 @@ definitions and adds rules for inline components, references and file sources.
 The [registry schema](/registry_format/#check-a-manifest-in-your-editor) is
 checked against the example registries and output from `pack`.
 
-The result models in `src/domain/models/results.ts` provide the TypeScript
-types. `src/interfaces/cli/resultSchema.ts` adds the version field, help
+In `src/domain/models`, `preview.ts` defines add and update results,
+`inspection.ts` defines status and doctor results and `resultFields.ts`
+holds shared fields. `results.ts` assembles the command union.
+`src/interfaces/cli/resultSchema.ts` adds the version field, help
 response and application error codes. End-to-end tests check real stdout
 against the published `regpick.result.schema.json` with Ajv. Effect Codegen
 also generates the standalone `RegpickResult` union in `src/sdk/results.generated.ts`.
-The consumer type tests compile this union without installing Effect. The CLI uses
-type-only imports for these models and loads no result validator at runtime.
+The consumer type tests compile this union without installing Effect. Formatting
+CLI output uses type-only imports. Review validates incoming results at runtime.
+
+The preview producer and Review use `countPreviewFiles` to count the same
+actions. A merge counts as a modification. Detaching a file adds no write.
+Review rejects a mismatch between the counters and the actions before it
+can report a candidate as ready.
+
+In `src/review/summary.ts`, Effect Schema checks each incoming update and
+doctor result once per collection. Keeping the original fields lets Review
+detect unexpected revisions on retained dependencies. The local
+`reviewProvenance` helper decodes only the origins it returns to remove
+undeclared fields. Shared reports include plugin digests computed once per
+distinct plugin within a project.
+
+Versions 1–3 include compiler failures in the update outcome. Version 4
+records the compiler result separately so that file conflicts stay visible.
+The CLI validates each incoming v4 report while it can identify the roster
+row. The public evaluator validates reports supplied by its caller. Both
+paths use the same decision logic and render Markdown only on request.
+
+Run `node scripts/benchmark-review.mjs` after building to measure collection
+separately from roster evaluation and rendering. With 10,000 synthetic
+components sharing one plugin, local `summarizeReadiness` time fell from
+127.60 ms at `7c01266` to 33.17 ms on Node.js 24.22.3. These are medians
+of nine runs after three warm-ups. Each component had one TypeScript file
+and a portable original. The measurement excludes disk access and compilation.
 
 The 0.89.0 SDK exports `PluginConfig`, `PackageManagerPlugin` and
 `RegpickPlugin` as types from `regpick`. File transforms receive `TransformInput`

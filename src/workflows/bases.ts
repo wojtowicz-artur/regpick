@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { BaseReport, InspectionResult, RevisionState } from "@/domain/models/results.js";
+import type { BaseReport, InspectionResult, RevisionState } from "@/domain/models/inspection.js";
 import {
   BASE_DIRECTORY,
   LOCKFILE_NAME,

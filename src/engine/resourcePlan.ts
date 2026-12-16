@@ -2,7 +2,7 @@ import { ValidationError } from "@/core/errors.js";
 import type { FileCandidate, FileChange } from "@/domain/changeSet.js";
 import { packageContext, type PackageSelection } from "@/domain/dependencies.js";
 import type { DependencyPlan, Write } from "@/domain/models/plan.js";
-import type { DependencyIssue } from "@/domain/models/results.js";
+import type { DependencyIssue } from "@/domain/models/resultFields.js";
 import {
   registryPackages,
   type ComponentPackages,

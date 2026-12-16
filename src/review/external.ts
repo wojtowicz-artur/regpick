@@ -1,4 +1,4 @@
-import type { UpdateScope } from "../domain/models/results.js";
+import type { UpdateScope } from "../domain/models/preview.js";
 import { revisionIndex } from "./revisions.js";
 
 // Only candidate-scoped digests leave the consumer. null records an explicit

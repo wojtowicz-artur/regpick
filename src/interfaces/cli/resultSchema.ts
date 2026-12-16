@@ -1,7 +1,8 @@
 import { Codegen, Schema as S, SchemaRepresentation } from "effect";
 import { format } from "oxfmt";
 import { appErrorKinds } from "@/core/errors.js";
-import { commandResults, validationDetails } from "@/domain/models/results.js";
+import { commandResults } from "@/domain/models/results.js";
+import { validationDetails } from "@/domain/models/resultFields.js";
 import { schemaVersion } from "../result.js";
 
 // Schema generation and tests only. Runtime output uses the corresponding

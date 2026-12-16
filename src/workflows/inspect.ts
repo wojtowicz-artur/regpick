@@ -4,7 +4,7 @@ import type { AppError } from "@/core/errors.js";
 import { installedGraph } from "@/domain/registryGraph.js";
 import { fileStatus } from "@/engine/files.js";
 import { planPackageResources } from "@/engine/resourcePlan.js";
-import type { InspectionResult } from "@/domain/models/results.js";
+import type { InspectionResult } from "@/domain/models/inspection.js";
 import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { baseHistory } from "@/execution/history.js";
 import { inspectBases, summarizeBases, unreferencedBases } from "./bases.js";
