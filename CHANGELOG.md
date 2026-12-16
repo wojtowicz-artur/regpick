@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.87.0](https://github.com/akariworks-dev/regpick/compare/v0.86.0...v0.87.0) (2026-12-16)
+
+### Features
+
+* **cli:** centralize exit decisions and verify reader parity ([9637e3d](https://github.com/akariworks-dev/regpick/commit/9637e3d37e9cab6420a2796d06ea5179678ba049))
+
 ## [0.86.0](https://github.com/akariworks-dev/regpick/compare/v0.85.0...v0.86.0) (2026-12-16)
 
 ### Features
