@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { completionScript } from "@/interfaces/cli/completion.js";
-import { commandNames, parseCliArgs, supportedOptions } from "@/interfaces/cli/parser.js";
+import { parseCliArgs } from "@/interfaces/cli/parser.js";
+import { commandNames, supportedOptions } from "@/interfaces/cli/options.js";
 import { readResult } from "../helpers/jsonResult.js";
 
 const bin = path.resolve("bin/regpick.js");

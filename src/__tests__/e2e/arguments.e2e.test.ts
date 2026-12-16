@@ -46,6 +46,11 @@ describe("argument validation before side effects", () => {
     await writeFile(journal, "pending");
     await expect(run("ad")).rejects.toThrow(/Unknown command/);
     await expect(run("add")).rejects.toThrow(/Missing registry/);
+    await expect(run("add", "ui", "button", " ", "--yes")).rejects.toThrow(
+      /non-empty component name/,
+    );
+    await expect(run("pack", " ", "release.json", "--force")).rejects.toThrow(/Expected pack/);
+    expect((await readdir(cwd)).sort()).toEqual([".regpick-journal.json", "regpick.mjs"]);
     expect(await readFile(journal, "utf8")).toBe("pending");
   });
 

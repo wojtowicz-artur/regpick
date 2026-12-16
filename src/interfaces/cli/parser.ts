@@ -1,134 +1,18 @@
 import path from "node:path";
-import { parseArgs } from "node:util";
 import { ValidationError } from "@/core/errors.js";
 import type { CommandIntent } from "@/domain/models/intent.js";
-import { isQualified, namespacePattern } from "@/domain/namespaces.js";
-import { validateUpdateSelection } from "@/domain/selection.js";
-
-const options = {
-  "max-rows": { type: "string" },
-  offline: { type: "boolean" },
-  cache: { type: "boolean" },
-  json: { type: "boolean" },
-  "dry-run": { type: "boolean" },
-  diff: { type: "boolean" },
-  check: { type: "boolean" },
-  bases: { type: "boolean" },
-  typecheck: { type: "boolean" },
-  tsconfig: { type: "string" },
-  explain: { type: "boolean" },
-  cwd: { type: "string" },
-  yes: { type: "boolean", short: "y" },
-  all: { type: "boolean", short: "a" },
-  force: { type: "boolean", short: "f" },
-  overwrite: { type: "boolean" },
-  "http-only": { type: "boolean" },
-  "no-save-base": { type: "boolean" },
-  "save-base": { type: "boolean" },
-  portable: { type: "boolean" },
-  from: { type: "string" },
-  merge: { type: "boolean" },
-  "expect-plan": { type: "string" },
-  candidate: { type: "string" },
-  format: { type: "string" },
-  type: { type: "string" },
-  registry: { type: "string" },
-  exclude: { type: "string", multiple: true },
-  select: { type: "string" },
-  help: { type: "boolean", short: "h" },
-} as const;
-
-export type OptionName = keyof typeof options;
-
-const basicPreview = ["dry-run"] as const;
-const filePreviews = [...basicPreview, "diff"] as const;
-export const updatePreviews = [...filePreviews, "check", "explain", "typecheck"] as const;
-const previewFlags = updatePreviews.map((name) => "--" + name).join(", ");
-
-export const supportedOptions: Record<CommandIntent["command"], readonly OptionName[]> = {
-  completion: [],
-  review: ["candidate", "offline", "check", "format", "max-rows"],
-  conflicts: ["offline", "json", "check", "registry", "exclude", "merge"],
-  cache: ["json", "yes", "http-only"],
-  doctor: ["bases", "json"],
-  status: ["json"],
-  add: [
-    "save-base",
-    "no-save-base",
-    "portable",
-    "cache",
-    "offline",
-    ...filePreviews,
-    "typecheck",
-    "tsconfig",
-    "yes",
-    "all",
-    "overwrite",
-    "select",
-    "json",
-  ],
-  track: ["bases", "portable", "from", ...filePreviews, "json", "yes", "offline", "cache"],
-  init: ["yes", "force"],
-  create: ["type", "dry-run", "yes"],
-  config: ["dry-run", "yes"],
-  registry: ["dry-run", "yes"],
-  list: ["cache", "offline", "json"],
-  validate: ["cache", "offline", "format", "registry", "select", "json"],
-  remove: ["registry", "yes", ...basicPreview, "json"],
-  pack: ["force", "format", "registry", "select"],
-  update: [
-    "save-base",
-    "portable",
-    "merge",
-    "expect-plan",
-    "candidate",
-    "cache",
-    "offline",
-    ...updatePreviews,
-    "tsconfig",
-    "yes",
-    "all",
-    "overwrite",
-    "json",
-    "registry",
-    "exclude",
-  ],
-};
-
-function parseOptions(args: string[]) {
-  try {
-    const parsed = parseArgs({ args, options, strict: true, allowPositionals: true, tokens: true });
-    const seen = new Set<OptionName>();
-    for (const token of parsed.tokens) {
-      if (token.kind !== "option") continue;
-      const spec = options[token.name];
-      if (spec.type !== "string" || "multiple" in spec) continue;
-      if (seen.has(token.name)) throw new Error(`Specify --${token.name} only once.`);
-      seen.add(token.name);
-    }
-    return parsed;
-  } catch (error) {
-    throw new ValidationError({ message: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-function componentNames(option: "select" | "exclude", lists: string[]) {
-  const names = lists.flatMap((list) => list.split(",").map((name) => name.trim()));
-  if (names.includes(""))
-    throw new ValidationError({ message: `Expected component names for --${option}.` });
-  return [...new Set(names)];
-}
-
-function isCommand(value: string): value is CommandIntent["command"] {
-  return Object.hasOwn(supportedOptions, value);
-}
-
-export const previewCommands = new Set(["add", "track", "update", "remove"]);
-
-export const commandNames = [...Object.keys(supportedOptions), "demo", "preview", "help"];
-export const valueOptions = Object.entries(options)
-  .filter(([, spec]) => spec.type === "string")
-  .map(([name]) => "--" + name);
+import { namespacePattern } from "@/domain/namespaces.js";
+import {
+  componentNames,
+  helpTopic,
+  isCommand,
+  isPreviewCommand,
+  parseOptions,
+  rejectedOptions,
+  supportedOptions,
+  commandNames,
+} from "./options.js";
+import { projectArgs } from "./projectArgs.js";
 
 // Only suggest a unique one-edit match. Never reinterpret the user's command.
 function suggestion(input: string) {
@@ -152,17 +36,6 @@ function suggestion(input: string) {
   return matches.length === 1 ? ` Did you mean regpick ${matches[0]}?` : "";
 }
 
-export function helpCommand(args: string[]) {
-  const [name, topic] = parseOptions(args).positionals;
-  if (name === "help") {
-    if (topic === "demo" || topic === "start" || topic === "preview" || isCommand(topic))
-      return topic;
-    return undefined;
-  }
-  if (name === "preview") return previewCommands.has(topic) && isCommand(topic) ? topic : "preview";
-  return name === "demo" || isCommand(name) ? name : undefined;
-}
-
 export function parseCliArgs(
   args: string[],
   interactive = true,
@@ -170,7 +43,7 @@ export function parseCliArgs(
 ): CommandIntent | null {
   const { values, positionals } = parseOptions(args);
   if (positionals[0] === "help") {
-    if (positionals.length > 2 || (positionals.length === 2 && !helpCommand(args)))
+    if (positionals.length > 2 || (positionals.length === 2 && !helpTopic(positionals)))
       throw new ValidationError({
         message:
           "Use regpick help start or regpick help <command>. Run regpick --help for the list.",
@@ -180,7 +53,7 @@ export function parseCliArgs(
   if (positionals[0] === "preview") {
     if (positionals.length === 1 || values.help) return null;
     positionals.shift();
-    if (!previewCommands.has(positionals[0]))
+    if (!isPreviewCommand(positionals[0]))
       throw new ValidationError({
         message: "Use regpick preview with add, track, update or remove.",
       });
@@ -210,44 +83,33 @@ export function parseCliArgs(
       throw new ValidationError({ message: `Expected a value for --${option}.` });
   }
   const cwd = path.resolve(values.cwd ?? ".");
-  const { yes, all, force, overwrite, json } = values;
+  const { yes, force, json } = values;
   if (values.offline && values.cache)
     throw new ValidationError({
       message: "Choose --cache for online use or --offline for cached reads.",
     });
-  if (
-    (command === "pack" || command === "validate") &&
-    values.registry &&
-    (values.format !== "shadcn" || !namespacePattern.test(values.registry))
-  )
-    throw new ValidationError({
-      message: "Use --registry @namespace with a built directory and --format shadcn.",
-    });
   const selection = values.select ? componentNames("select", [values.select]) : undefined;
-  if ((command === "pack" || command === "validate") && selection && values.format !== "shadcn")
-    throw new ValidationError({
-      message: "Use --select name[,name] with a built directory and --format shadcn.",
-    });
+  if (command === "pack" || command === "validate") {
+    if (values.registry && (values.format !== "shadcn" || !namespacePattern.test(values.registry)))
+      throw new ValidationError({
+        message: "Use --registry @namespace with a built directory and --format shadcn.",
+      });
+    if (selection && values.format !== "shadcn")
+      throw new ValidationError({
+        message: "Use --select name[,name] with a built directory and --format shadcn.",
+      });
+  }
   if (values.tsconfig && !values.typecheck)
     throw new ValidationError({ message: "Use --tsconfig with --typecheck to preview changes." });
   const network = { cache: values.cache, offline: values.offline };
-  const preview = {
-    ...network,
-    saveBase: values["save-base"] || values.merge || values.portable,
-    portable: values.portable,
-    json,
-    dryRun: values.bases || updatePreviews.some((name) => values[name]) || undefined,
-    diff: values.diff,
-    check: values.check,
-    typecheck: values.tsconfig ?? values.typecheck,
-  };
-  if (
-    json &&
-    (command === "add" || command === "update" || command === "remove" || command === "track") &&
-    !preview.dryRun
-  )
-    throw new ValidationError({
-      message: `Use ${command} --dry-run with --json to preview changes.`,
+  const guided = interactive && (!ci || ci === "false") && !yes;
+  if (isPreviewCommand(command) || command === "conflicts")
+    return projectArgs(command, positionals.slice(1), values, {
+      cwd,
+      interactive,
+      guided,
+      bare: args.length === 1,
+      selection,
     });
   switch (command) {
     case "completion":
@@ -292,15 +154,16 @@ export function parseCliArgs(
       };
     }
     case "create": {
-      const guided = interactive && (!ci || ci === "false") && !yes;
       const plugin = values.type;
       if (
         (source !== undefined && source !== "registry" && source !== "plugin") ||
+        (source ? rejectedOptions(command, source, values) : plugin !== undefined) ||
         rest.length > 1 ||
         (rest.length && !rest[0].trim()) ||
         (plugin !== undefined &&
-          (source !== "plugin" ||
-            (plugin !== "source" && plugin !== "transform" && plugin !== "resource"))) ||
+          plugin !== "source" &&
+          plugin !== "transform" &&
+          plugin !== "resource") ||
         (!guided && (!source || !rest.length || (source === "plugin" && !plugin)))
       )
         throw new ValidationError({
@@ -319,12 +182,15 @@ export function parseCliArgs(
     case "registry": {
       const flags = { cwd, yes, dryRun: values["dry-run"] };
       const read = command === "config" ? "show" : "list";
-      if ((source === undefined || source === read) && !rest.length && !yes && !flags.dryRun)
+      if (rejectedOptions(command, source ?? read, values))
+        throw new ValidationError({
+          message: `Invalid ${command} arguments. Run regpick help ${command}.`,
+        });
+      if ((source === undefined || source === read) && !rest.length)
         return { command, operation: read, flags };
       const [key, value] = rest;
       if (key?.trim() && rest.length === 1) {
-        if (source === "get" && !yes && !flags.dryRun)
-          return { command, operation: source, key, flags };
+        if (source === "get") return { command, operation: source, key, flags };
         if (
           (command === "config" && source === "unset") ||
           (command === "registry" && source === "remove")
@@ -342,41 +208,10 @@ export function parseCliArgs(
         message: `Invalid ${command} arguments. Run regpick help ${command}.`,
       });
     }
-    case "conflicts": {
-      const flags = { cwd, json, offline: values.offline, check: values.check };
-      if (source === "add") {
-        const [registry, ...names] = rest;
-        if (!registry?.trim() || !names.length || values.registry || values.exclude || values.merge)
-          throw new ValidationError({
-            message:
-              "Use conflicts add <registry> <components...> without --registry, --exclude or --merge.",
-          });
-        return {
-          command,
-          flags,
-          request: { kind: "add", registry, components: [...new Set(names)] },
-        };
-      }
-      if (source !== "update")
-        throw new ValidationError({ message: "Expected conflicts update or conflicts add." });
-      return {
-        command,
-        flags,
-        request: {
-          kind: "update",
-          ...(rest.length && { components: [...new Set(rest)] }),
-          ...(values.registry && { registry: values.registry }),
-          ...(values.exclude && {
-            exclude: componentNames("exclude", values.exclude),
-          }),
-          ...(values.merge && { merge: true }),
-        },
-      };
-    }
     case "cache":
       if (rest.length || (source !== "list" && source !== "clean"))
         throw new ValidationError({ message: "Expected cache list or cache clean." });
-      if ((source === "list" && (yes || values["http-only"])) || (source === "clean" && json))
+      if (rejectedOptions(command, source, values))
         throw new ValidationError({
           message: "Use cache list [--json] or cache clean [--http-only] [--yes].",
         });
@@ -395,7 +230,7 @@ export function parseCliArgs(
         throw new ValidationError({ message: "Use init --cwd to select a project directory." });
       return { command, flags: { cwd, yes, force } };
     case "list":
-      if (rest.length)
+      if (rest.length || (source !== undefined && !source.trim()))
         throw new ValidationError({ message: "Expected at most one registry for list." });
       return { command, source, flags: { cwd, json, ...network } };
     case "validate":
@@ -420,71 +255,8 @@ export function parseCliArgs(
         };
       }
       return { command, source, flags: { cwd, json, ...network } };
-    case "track": {
-      if (!source || (!isQualified(source) && !rest.length) || rest.some((name) => !name.trim()))
-        throw new ValidationError({
-          message: "Expected track @namespace/item or track <registry> <components...>.",
-        });
-      if (!interactive && !yes && !preview.dryRun)
-        throw new ValidationError({
-          message: "Review track --dry-run, then use --yes to record the verified files.",
-        });
-      return {
-        command,
-        source,
-        flags: {
-          cwd,
-          yes,
-          json,
-          from: values.from,
-          bases: values.bases,
-          portable: values.portable,
-          components: [...new Set(rest)],
-          ...network,
-          dryRun: preview.dryRun,
-          diff: values.diff,
-        },
-      };
-    }
-    case "add": {
-      if (!source) throw new ValidationError({ message: "Missing registry source for 'add'." });
-      const components = [...new Set([...rest, ...(selection ?? [])])];
-      if (all && (components.length || isQualified(source)))
-        throw new ValidationError({ message: "Choose either --all or specific components." });
-      if ((!interactive || json) && !all && !components.length && !isQualified(source))
-        throw new ValidationError({
-          message: "Specify component names or use --all for a non-interactive add.",
-        });
-      if (!interactive && !yes && !preview.dryRun)
-        throw new ValidationError({
-          message:
-            "Review add --dry-run, then use --yes for a non-interactive install. Use --overwrite to replace conflicting files.",
-        });
-      if (values["no-save-base"] && preview.saveBase)
-        throw new ValidationError({ message: "Choose --no-save-base, --save-base or --portable." });
-      const autoBase =
-        interactive &&
-        (!ci || ci === "false") &&
-        !yes &&
-        !preview.dryRun &&
-        !preview.saveBase &&
-        !values["no-save-base"];
-      return {
-        command,
-        source,
-        flags: {
-          cwd,
-          yes,
-          all,
-          overwrite,
-          components,
-          ...preview,
-          ...(autoBase && { autoBase: true }),
-        },
-      };
-    }
     case "pack":
-      if (!source || rest.length > 1)
+      if (!source?.trim() || rest.length > 1 || (rest.length && !rest[0].trim()))
         throw new ValidationError({ message: "Expected pack <directory> [manifest.json]." });
       if (values.format !== undefined) {
         if (values.format !== "shadcn")
@@ -504,62 +276,5 @@ export function parseCliArgs(
         output: rest[0] ?? path.join(source, "registry.json"),
         flags: { cwd, force },
       };
-    case "remove": {
-      const components = [...new Set(positionals.slice(1))];
-      if (!components.length || components.some((name) => !name.trim()))
-        throw new ValidationError({ message: "Expected remove <component> [components...]." });
-      return {
-        command,
-        flags: { cwd, components, registry: values.registry, yes, json, dryRun: preview.dryRun },
-      };
-    }
-    case "update": {
-      const guidedUpdate = args.length === 1 && interactive && (!ci || ci === "false");
-      const components = [...new Set(positionals.slice(1))];
-      if (components.some((name) => !name.trim()))
-        throw new ValidationError({ message: "Expected a non-empty component name." });
-      if (all && components.length)
-        throw new ValidationError({ message: "Choose either --all or specific components." });
-      const exclude = componentNames("exclude", values.exclude ?? []);
-      validateUpdateSelection(components, exclude, values);
-      if (values.candidate && (!preview.dryRun || !values.registry))
-        throw new ValidationError({
-          message: `Use --candidate with --registry and a read-only preview flag (${previewFlags}).`,
-        });
-      const expectPlan = values["expect-plan"];
-      if (expectPlan !== undefined) {
-        if (!/^[a-f0-9]{64}$/.test(expectPlan))
-          throw new ValidationError({
-            message: "Expected a 64-character lowercase SHA-256 identifier for --expect-plan.",
-          });
-        if (preview.dryRun)
-          throw new ValidationError({
-            message: `Use --expect-plan when applying a reviewed update, without preview flags (${previewFlags}).`,
-          });
-        if (!interactive && !yes)
-          throw new ValidationError({
-            message:
-              "Use --yes to approve a reviewed update in a non-interactive terminal. --expect-plan only checks the plan.",
-          });
-      }
-      return {
-        command,
-        flags: {
-          cwd,
-          yes,
-          all,
-          overwrite,
-          merge: guidedUpdate || values.merge,
-          ...(guidedUpdate && { guidedUpdate: true }),
-          explain: values.explain,
-          expectPlan,
-          candidate: values.candidate,
-          components,
-          registry: values.registry,
-          exclude,
-          ...preview,
-        },
-      };
-    }
   }
 }

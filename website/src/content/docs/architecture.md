@@ -492,7 +492,8 @@ updates, interrupted writes and recovery.
 
 | Concern | Source | Test the change with |
 | --- | --- | --- |
-| Arguments, aliases for flags, command selection | `src/interfaces/cli/parser.ts` | `src/interfaces/cli/__tests__` |
+| Command options, help and shell completion | `src/interfaces/cli/options.ts`, `help.ts`, `completion.ts` | `src/interfaces/cli/__tests__/parser.test.ts` and `src/__tests__/e2e/completion.e2e.test.ts` |
+| Command selection and project arguments | `src/interfaces/cli/parser.ts`, `projectArgs.ts` | `src/interfaces/cli/__tests__/parser.test.ts` |
 | Command results and terminal or JSON output | `src/domain/models/results.ts`, `src/interfaces/cli/output.ts` | `src/__tests__/e2e/json.e2e.test.ts` |
 | CLI exit codes | `src/interfaces/cli/outcome.ts` | `src/interfaces/cli/__tests__/outcome.test.ts` and the JSON and review end-to-end tests |
 | Programmatic plans and inspections | `src/sdk/client.ts`, `src/client.ts`, `src/query.ts` | `src/__tests__/e2e/client.e2e.test.ts` and `npm run test:package` |
@@ -504,8 +505,19 @@ updates, interrupted writes and recovery.
 | Resource planning and command workflows | `src/engine`, `src/workflows` | `src/engine/__tests__`, `src/workflows/__tests__` |
 | File operations, HTTP, recovery and package managers | `src/execution` | `src/execution` tests and `npm run test:integration` |
 
-The parser converts arguments to a typed command and resolves the project directory
-once. Both `src/index.ts` and `src/project/runtime.ts` provide `ProjectLive`,
+The parser resolves the project directory once. The option definitions supply
+the accepted flags for each command, the preview triggers and the subcommand
+exclusions used by Bash and Zsh. For example, `--check` puts `update` in
+preview mode. On `conflicts` it controls the exit code. The parser rejects
+a request for JSON on an operation that would modify the project.
+
+`output.ts` dispatches the result to the terminal or JSON stream. Inside
+`src/interfaces/cli`, `checks.ts` presents project and registry checks,
+`preview.ts` renders installation previews and shared document changes, and
+`track.ts` and `remove.ts` reuse their plan displays before confirmation.
+The JSON path serializes the original values before any terminal formatting.
+
+Both `src/index.ts` and `src/project/runtime.ts` provide `ProjectLive`,
 which combines the Node.js filesystem adapter and `LockfileReader`. Only
 `withWriteSession` supplies `LockfileWriter` and the journal service under
 the project lock. The reader decodes v3 through v5. The writer emits v5.

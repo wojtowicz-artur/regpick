@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type { PackageExecution } from "@/engine/executionPlan.js";
 import { documentView } from "@/workflows/documents.js";
-import { showDocumentChanges } from "./output.js";
+import { showDocumentChanges } from "./preview.js";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { AddFlags, DependencyPlan, UpdateIntent } from "@/domain/models/index.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";

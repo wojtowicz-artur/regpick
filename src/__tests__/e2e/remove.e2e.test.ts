@@ -460,3 +460,21 @@ it("never deletes a source-less owner or resolves it by selecting another regist
   expect(await read(LOCKFILE_NAME)).toBe(raw);
   await clean();
 }, 15000);
+
+it.skipIf(process.platform === "win32")(
+  "keeps a newline in a file name inside a single removal row",
+  async () => {
+    const name = "edited.ts\n  delete         other.ts";
+    await write(name, "modified");
+    await save({ button: component(name) });
+    const { stdout } = await run("preview", "remove", "button");
+    expect(stdout).toContain(JSON.stringify(name));
+    expect(stdout).not.toContain(name);
+    expect(await preview("button")).toMatchObject({
+      components: [{ files: [{ path: name, action: "keep_modified" }] }],
+    });
+    expect(await read(name)).toBe("modified");
+    expect(await read("other.ts")).toBe("original");
+    await clean();
+  },
+);
