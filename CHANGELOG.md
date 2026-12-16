@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.79.0](https://github.com/akariworks-dev/regpick/compare/v0.78.0...v0.79.0) (2026-12-16)
+
+### Features
+
+* **audit:** inventory foundations and measure lockfile and plugin cutoffs ([f4df2f8](https://github.com/akariworks-dev/regpick/commit/f4df2f86974eab2e3ec2a2ac41fe59512a203f25))
+
+### Documentation
+
+* publish 0.78.0 rollout and migration instructions ([2898779](https://github.com/akariworks-dev/regpick/commit/28987798d96c8c9ece6d53408b62af9e5b62afd9))
+
 ## [0.78.0](https://github.com/akariworks-dev/regpick/compare/v0.77.0...v0.78.0) (2026-12-15)
 
 ### Features
