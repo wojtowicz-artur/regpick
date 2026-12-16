@@ -1,3 +1,4 @@
+import * as executor from "@/execution/exec/service.js";
 import { Effect } from "effect";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -243,3 +244,60 @@ it("uses the supplied lockfile reader for status without a write session", async
   expect(result).toMatchObject({ command: "status", components: [] });
   expect(read).toHaveBeenCalledExactlyOnceWith(intent.flags.cwd);
 });
+
+it.each(["decline", "approve", "optional"] as const)(
+  "handles %s package consent on an update",
+  async (mode) => {
+    const prompt = createMockPrompt();
+    const run = (...args: string[]) =>
+      Effect.runPromise(
+        commandProgram(parseCliArgs([...args, "--cwd", cwd], true, "false")!).pipe(
+          Effect.provideService(PromptPort, prompt),
+          Effect.provide(ProjectLive),
+        ),
+      );
+    const publish = (content: string, dependencies: string[]) =>
+      writeFile(
+        path.join(cwd, "registry.json"),
+        JSON.stringify([
+          { name: "demo", dependencies, files: [{ path: "card.ts", target: "card.ts", content }] },
+        ]),
+      );
+    await publish("old", []);
+    await install(prompt, "--yes");
+    const lock = path.join(cwd, LOCKFILE_NAME);
+    const before = await readFile(lock, "utf8");
+    await publish("new", ["react@18"]);
+    const preview = await run("update", "demo", "--diff");
+    if (!preview || preview.command !== "update" || !preview.planId)
+      throw new Error("Missing plan");
+    const execute = vi.spyOn(executor, "installPackages").mockReturnValue(Effect.void);
+    const journal = vi.spyOn(JournalService, "write");
+    prompt.confirmDependencyInstall.mockReturnValueOnce(Effect.succeed(mode === "approve"));
+    const apply =
+      mode === "optional"
+        ? run("update", "--all")
+        : run("update", "demo", "--expect-plan", preview.planId);
+    if (mode === "decline") {
+      await expect(apply).rejects.toThrow(/Package installation was not approved/);
+      expect(journal).not.toHaveBeenCalled();
+      expect(await readFile(lock, "utf8")).toBe(before);
+      expect(prompt.warn).not.toHaveBeenCalledWith(expect.stringContaining("installation skipped"));
+    } else {
+      await apply;
+      expect(journal.mock.calls[0][0].installDependencies).toBe(mode === "approve");
+      if (mode === "optional")
+        expect(prompt.warn).toHaveBeenCalledWith(expect.stringContaining("installation skipped"));
+    }
+    expect(prompt.confirmDependencyInstall).toHaveBeenCalledOnce();
+    expect(execute).toHaveBeenCalledTimes(mode === "approve" ? 1 : 0);
+    if (mode === "approve")
+      expect(execute).toHaveBeenCalledWith(cwd, [
+        { command: "npm", args: ["install", "react@18"] },
+      ]);
+    expect(await readFile(path.join(cwd, "card.ts"), "utf8")).toBe(
+      mode === "decline" ? "old" : "new",
+    );
+    expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+  },
+);

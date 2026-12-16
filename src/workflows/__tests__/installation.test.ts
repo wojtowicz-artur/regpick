@@ -168,23 +168,15 @@ describe("installation steps", () => {
           commands: [{ command: "npm", args: ["install", "react"] }],
         }),
         allowOutside: false,
-        installPackages:
+        installDependencies:
           scenario === "packages declined"
             ? undefined
-            : (target, commands) => {
+            : Effect.gen(function* () {
                 expect(calls.at(-1)).toBe("commit_lockfile");
-                return Effect.gen(function* () {
-                  expect(target).toBe(cwd);
-                  expect(commands).toEqual([{ command: "npm", args: ["install", "react"] }]);
-                  yield* record("deps").pipe(
-                    Effect.andThen(
-                      scenario === "deps failure"
-                        ? Effect.fail(new InstallError({ message: "install failed" }))
-                        : Effect.void,
-                    ),
-                  );
-                });
-              },
+                yield* record("deps");
+                if (scenario === "deps failure")
+                  return yield* new InstallError({ message: "install failed" });
+              }),
       }).pipe(
         Effect.provideService(JournalPort, {
           read: () => Effect.succeed(null),

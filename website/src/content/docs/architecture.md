@@ -70,6 +70,36 @@ A configured source provides inline data. Regpick parses the manifest, looks up 
 
 The [plugin contract reference](/configuration_reference/#plugin-contract-reference) describes the inputs and results. The [upgrade tests](/roadmap/#plugin-compatibility-before-10) exercise previously compiled modules. The host can reject invalid output before applying project changes. JavaScript already executed by the plugin has the permissions of the Node.js process.
 
+## Architecture review after the transaction changes
+
+The same `scripts/audit-foundations.mjs` inventory was run on the 0.89
+configuration changes and the 0.99 package consent changes. It counts
+TypeScript files in `src`, including generated declarations, type imports
+and literal dynamic imports. Tests and their helpers are counted separately.
+
+| Measure | 0.89 (`1efa7da`) | 0.99 |
+| --- | ---: | ---: |
+| Production files | 204 | 222 |
+| Production lines | 19,536 | 20,084 |
+| Distinct file dependencies | 1,004 | 1,073 |
+| Test and helper lines | 18,284 | 19,721 |
+
+The new application and transaction directories account for six files.
+The application selects the write policy and handles consent. Transactions
+own the lock, commit sequence and rollback. Project readers can rebuild
+plans without importing any of those writers. The architecture tests enforce
+that boundary for transitive imports.
+
+Neither snapshot contained a file cycle or an unreachable module after
+including the schema generator. The inventory found imports for every
+runtime dependency. Static reachability alone cannot establish that every
+branch of a module is still useful.
+
+Keep v3 and v4 readable while projects written by 0.78 can still need them
+for recovery. New writes use v5. Keep the three historical consumer tests
+until a new compatibility baseline covers their upgrade and recovery cases.
+The source inventory gives no reason to introduce a new disk format.
+
 ## Foundations review before 1.0
 
 Regpick 0.78.0 is the reference for this review. Compare its [lockfile rules](/roadmap/#review-the-lockfile-diff) with Regpick 0.89.0. The following
@@ -258,6 +288,21 @@ a reviewed reference and explicit consent. Both paths acquire the same
 project lock before rebuilding the operation. Only `src/application/apply.ts`
 calls the component writers. A plan ID establishes equality with a previous
 review. It cannot grant permission to run a package manager.
+
+Project planning passes the resolved outside-project write policy to the
+application. The writer needs no access to the configuration service.
+Only `src/application/apply.ts` imports the package executor. With consent,
+it binds the project directory and planned arguments to a lazy Effect.
+The transaction runs it after committing and verifying the lockfile.
+
+| Decision when the plan requires packages | Result |
+| --- | --- |
+| Approve the install | Commit files and lockfile, then run the planned commands. |
+| Decline during an ordinary CLI installation | Warn, commit the project and skip package installation. |
+| Decline with `--expect-plan` or deny in the SDK | Stop before saving originals or creating a journal. |
+
+An offline plan carries no executable commands. Denying package installation
+still permits its project changes. The SDK reports the deferred installation.
 
 | Request with a pending journal | Behavior before planning |
 | --- | --- |
