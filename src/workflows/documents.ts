@@ -81,7 +81,7 @@ function documentConflict(member: Member, local: Local, disagreement: boolean): 
   };
 }
 
-export type DocumentQuestion = {
+type DocumentQuestion = {
   id: string;
   conflict: DocumentConflict;
   local?: string;

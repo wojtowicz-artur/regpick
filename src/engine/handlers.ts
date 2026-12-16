@@ -21,7 +21,7 @@ type Planning = {
 
 // Each handler sees one indexed resource and only the evidence needed to plan it.
 // No filesystem, editor, writer, or package manager is passed into the engine.
-export type ResourceHandler<R extends Resource> = (
+type ResourceHandler<R extends Resource> = (
   resource: R,
   evidence: Planning[R["kind"]]["evidence"],
 ) => Planning[R["kind"]]["decision"];

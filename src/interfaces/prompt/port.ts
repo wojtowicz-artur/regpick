@@ -4,7 +4,7 @@ import type { InstallPlan, OverwritePolicy, PlannedWrite } from "@/domain/models
 import type { RegistryItem } from "@/domain/models/registry.js";
 import { Context, Effect } from "effect";
 
-export type ResolvedConflicts = {
+type ResolvedConflicts = {
   writes: PlannedWrite[];
   skipped: PlannedWrite[];
 };

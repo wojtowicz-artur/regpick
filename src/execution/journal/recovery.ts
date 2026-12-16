@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type { JournalEntry } from "@/domain/models/state.js";
 
-export type RecoveryAction =
+type RecoveryAction =
   | "rollback_files"
   | "rollback_full"
   | "warn_deps_incomplete"

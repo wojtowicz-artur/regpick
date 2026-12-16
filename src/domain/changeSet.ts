@@ -51,7 +51,7 @@ export type ComponentChange = {
 
 // An unchanged upstream file never needs a write, even if it was deleted locally.
 // Only an explicit override may replace an independently edited file.
-export function classifyFile(
+function classifyFile(
   base: ComponentLockItem["files"][number] | undefined,
   local: string | null,
   incoming: string,

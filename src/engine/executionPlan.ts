@@ -36,7 +36,7 @@ export type PackageExecution =
   | { readonly kind: "none" | "offline"; readonly commands: readonly [] }
   | InstallPackages;
 
-export type ResourceOperation = FileOperation | Deletion | InstallPackages;
+type ResourceOperation = FileOperation | Deletion | InstallPackages;
 type TargetOperation = Extract<ResourceOperation, { kind: "check" | "write" }>;
 
 // The host keeps these operations private and rebuilds them under the project
@@ -51,11 +51,11 @@ export type RemovalExecution = {
   readonly targets: readonly TargetOperation[];
   readonly deletions: readonly Deletion[];
 };
-export type TrackingExecution = {
+type TrackingExecution = {
   readonly kind: "tracking";
   readonly targets: readonly Extract<ResourceOperation, { kind: "check" }>[];
 };
-export type ExecutionPlan = InstallationExecution | RemovalExecution | TrackingExecution;
+type ExecutionPlan = InstallationExecution | RemovalExecution | TrackingExecution;
 
 function check({ id, path, before }: Target, resource: TargetOperation["resource"]) {
   return { kind: "check", resource, id, path, before: { ...before }, after: before.hash } as const;

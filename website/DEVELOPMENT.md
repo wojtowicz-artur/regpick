@@ -6,6 +6,12 @@ Run these commands from the repository root unless a step specifies another dire
 
 See the [architecture guide](src/content/docs/architecture.md) for the command flow, code layout, and recovery limits.
 
+Read the [0.90 foundations review](FOUNDATIONS-0.90.md) for the current
+compatibility recommendations. Run `npm run --silent audit:exports` to
+identify internal exports for manual review. See the [sequential release
+instructions](../.github/release/README.md#sequential-minor-releases) before
+merging a stack of release PRs.
+
 Read the [0.79 foundations audit](FOUNDATIONS.md) for the module decisions,
 lockfile experiments and extension boundaries. Run
 `npm run --silent audit:foundations` to print the current source inventory as
