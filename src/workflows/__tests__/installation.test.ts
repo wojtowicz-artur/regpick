@@ -196,6 +196,7 @@ describe("installation steps", () => {
             );
           },
           readLockfileBackup: () => Effect.die("Unexpected recovery"),
+          verify: () => Effect.die("Unexpected recovery"),
           checkRollback: () => Effect.die("Unexpected recovery"),
           restore: () => Effect.void,
           updateStep: ({ id }, step) => record(step).pipe(Effect.as({ id, hash: step })),

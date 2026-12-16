@@ -224,7 +224,11 @@ describe("installation state files", () => {
     ).rejects.toThrow(/Journal ID mismatch/);
     expect(await Effect.runPromise(JournalService.read(cwd))).toEqual({ entry, revision });
     const bytes = await readFile(path.join(cwd, JOURNAL_NAME), "utf8");
+    await Effect.runPromise(JournalService.verify(revision, cwd));
     await writeFile(path.join(cwd, JOURNAL_NAME), bytes + "\n");
+    await expect(Effect.runPromise(JournalService.verify(revision, cwd))).rejects.toThrow(
+      /Journal changed/,
+    );
     await expect(
       Effect.runPromise(JournalService.updateStep(revision, "commit_files", cwd)),
     ).rejects.toThrow(/Journal changed/);

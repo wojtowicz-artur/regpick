@@ -24,6 +24,7 @@ export class JournalPort extends Context.Service<
   JournalPort,
   {
     write(entry: NewTransaction, cwd: string): Effect.Effect<JournalRevision, FileSystemError>;
+    verify(revision: JournalRevision, cwd: string): Effect.Effect<void, FileSystemError>;
     checkRollback(revision: JournalRevision, cwd: string): Effect.Effect<void, FileSystemError>;
     readLockfileBackup(
       entry: JournalEntry,

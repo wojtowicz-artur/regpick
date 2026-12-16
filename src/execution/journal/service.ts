@@ -72,6 +72,7 @@ export const JournalService = JournalPort.of({
       ),
       Effect.tap((revision) => current(cwd, revision)),
     ),
+  verify: (revision, cwd) => Effect.asVoid(current(cwd, revision)),
   checkRollback: (revision, cwd) =>
     Effect.gen(function* () {
       const entry = yield* current(cwd, revision);
