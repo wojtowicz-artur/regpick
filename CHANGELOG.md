@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.82.0](https://github.com/akariworks-dev/regpick/compare/v0.81.0...v0.82.0) (2026-12-16)
+
+### Features
+
+* **state:** reject ambiguous component ownership before planning ([7c6f03f](https://github.com/akariworks-dev/regpick/commit/7c6f03fab4c09b338c85a8bd0d745be405735a3d))
+
 ## [0.81.0](https://github.com/akariworks-dev/regpick/compare/v0.80.0...v0.81.0) (2026-12-16)
 
 ### Features
