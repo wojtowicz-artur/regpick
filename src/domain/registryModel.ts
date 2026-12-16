@@ -1,8 +1,8 @@
-import { appError, type AppError } from "@/core/errors.js";
+import { ValidationError } from "@/core/errors.js";
 import { Effect, Schema as S } from "effect";
 import { resourceDeclaration } from "./resourceDeclaration.js";
 import { jsonProperty } from "./jsonProperties.js";
-import { shadcnImports } from "./namespaces.js";
+import type { ShadcnImports } from "./namespaces.js";
 
 export const RegistryFileSchema = S.Struct({
   path: S.optionalKey(S.String),
@@ -32,16 +32,16 @@ export const RegistryItemSchema = S.Struct({
   ),
 });
 
-const RegistrySourceMetaSchema = S.Struct({
-  type: S.String,
-  originalSource: S.optionalKey(S.String),
-  missingName: S.optionalKey(S.Boolean),
-  unsupported: S.optionalKey(S.Array(S.String)),
-  shadcnImports: S.optionalKey(shadcnImports),
-  pluginState: S.optionalKey(S.Record(S.String, S.Unknown)),
-});
+// Host metadata is constructed after decoding. It is never read from a manifest.
+export type RegistrySourceMeta = {
+  readonly type: string;
+  readonly originalSource?: string;
+  readonly missingName?: boolean;
+  readonly unsupported?: readonly string[];
+  readonly shadcnImports?: ShadcnImports;
+  readonly inheritedHash?: string;
+};
 
-export type RegistrySourceMeta = typeof RegistrySourceMetaSchema.Type;
 export type RegistryItem = typeof RegistryItemSchema.Type & {
   name: string;
   sourceMeta: RegistrySourceMeta;
@@ -74,44 +74,43 @@ export function unsupportedOperations(raw: unknown) {
   return fields;
 }
 
-export function normalizeItem(
+const decodeItem = S.decodeUnknownEffect(RegistryItemSchema);
+
+export const normalizeItem = Effect.fnUntraced(function* (
   rawItem: unknown,
   sourceMeta: RegistrySourceMeta,
-): Effect.Effect<RegistryItem, AppError> {
-  return Effect.gen(function* () {
-    const parsed = yield* S.decodeUnknownEffect(RegistryItemSchema)(rawItem).pipe(
-      Effect.mapError((e) =>
-        appError("ValidationError", `Manifest validation failed: ${e.message}`),
-      ),
-    );
+): Effect.fn.Return<RegistryItem, ValidationError> {
+  const parsed = yield* decodeItem(rawItem).pipe(
+    Effect.mapError(
+      (e) => new ValidationError({ message: `Manifest validation failed: ${e.message}` }),
+    ),
+  );
 
-    if (sourceMeta.type === "shadcn" && parsed.resources)
-      return yield* appError("ValidationError", "resources requires a native Regpick manifest.");
-    if (sourceMeta.type === "shadcn" && parsed.jsonProperties)
-      return yield* appError(
-        "ValidationError",
-        "jsonProperties requires a native Regpick manifest.",
-      );
-    const unsupported = unsupportedOperations(rawItem);
-    const meta = unsupported.length ? { ...sourceMeta, unsupported } : sourceMeta;
-    const name = parsed.name ?? (parsed.title || "unnamed-item");
-    const title = parsed.title ?? name;
-    // A block can include registry:file entries with explicit destinations.
-    // Replacing their type with registry:block would lose the file semantics.
-    const files = parsed.files.map((file) => ({
-      ...file,
-      type: file.type === "registry:file" && !file.target ? parsed.type : file.type,
-    }));
+  if (sourceMeta.type === "shadcn" && parsed.resources)
+    return yield* new ValidationError({ message: "resources requires a native Regpick manifest." });
+  if (sourceMeta.type === "shadcn" && parsed.jsonProperties)
+    return yield* new ValidationError({
+      message: "jsonProperties requires a native Regpick manifest.",
+    });
+  const unsupported = unsupportedOperations(rawItem);
+  const meta = unsupported.length ? { ...sourceMeta, unsupported } : sourceMeta;
+  const name = parsed.name ?? (parsed.title || "unnamed-item");
+  const title = parsed.title ?? name;
+  // A block can include registry:file entries with explicit destinations.
+  // Replacing their type with registry:block would lose the file semantics.
+  const files = parsed.files.map((file) => ({
+    ...file,
+    type: file.type === "registry:file" && !file.target ? parsed.type : file.type,
+  }));
 
-    return {
-      ...parsed,
-      name,
-      title,
-      files,
-      sourceMeta: !parsed.name && !parsed.title ? { ...meta, missingName: true } : meta,
-    };
-  });
-}
+  return {
+    ...parsed,
+    name,
+    title,
+    files,
+    sourceMeta: !parsed.name && !parsed.title ? { ...meta, missingName: true } : meta,
+  };
+});
 
 export const referenceKeys = ["url", "href", "path"] as const;
 

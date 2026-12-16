@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { RegistryError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { readManifest } from "@/registry/adapters/manifest.js";
+import { readManifest } from "@/registry/manifest.js";
 import { decodeUtf8, parseJsonText } from "@/core/text.js";
 
 // A candidate is one complete, self-contained publication artifact. References

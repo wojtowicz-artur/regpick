@@ -29,10 +29,7 @@ export class FileSystemPort extends Context.Service<
       content: string | Uint8Array,
       options?: { exclusive?: boolean; expectedHash?: string | null; journalId?: string },
     ): Effect.Effect<void, FileSystemError>;
-    readFile(
-      path: string,
-      encoding?: BufferEncoding,
-    ): Effect.Effect<string | Uint8Array, FileSystemError>;
+    readFile(path: string): Effect.Effect<string | Uint8Array, FileSystemError>;
     readJsonSync<T = unknown>(path: string): Effect.Effect<T, JsonError>;
     writeJson(
       path: string,

@@ -39,7 +39,7 @@ const item: RegistryItem = {
       target: "src/custom/check.tsx",
     },
   ],
-  sourceMeta: { type: "directory", pluginState: { baseDir: "/registry" } },
+  sourceMeta: { type: "directory" },
 };
 
 describe("path policy core", () => {

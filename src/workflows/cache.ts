@@ -3,7 +3,7 @@ import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { CacheIntent } from "@/domain/models/intent.js";
 import type { CacheResult } from "@/domain/models/results.js";
 import type { ProjectCache } from "@/execution/cache.js";
-import { useCache } from "@/execution/cacheEffect.js";
+import { useCache, writeCache } from "@/execution/cacheEffect.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 
 export const manageCache = ({ operation, flags }: CacheIntent, cache: ProjectCache) =>
@@ -31,6 +31,6 @@ export const manageCache = ({ operation, flags }: CacheIntent, cache: ProjectCac
       )
         return yield* new UserCancelled({ message: "Cache cleanup cancelled." });
     }
-    const count = yield* useCache(() => cache.clean(entries.map((entry) => entry.name)));
+    const count = yield* writeCache(() => cache.clean(entries.map((entry) => entry.name)));
     yield* prompt.success(`Removed cached entries: ${count}`);
   });

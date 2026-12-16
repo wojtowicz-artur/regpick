@@ -2,11 +2,11 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 import { Effect } from "effect";
-import { ValidationError } from "@/core/errors.js";
+import { FileSystemError, ValidationError } from "@/core/errors.js";
 import { BASE_DIRECTORY, LOCKFILE_NAME } from "@/domain/models/state.js";
 import { computeHash } from "@/core/hash.js";
 import { decodeUtf8, parseJsonText } from "@/core/text.js";
-import type { ProjectFiles } from "@/sdk/RegistryAdapter.js";
+import type { ProjectFiles } from "./fs/project.js";
 
 const run = promisify(execFile);
 
@@ -92,27 +92,43 @@ async function openTree(cwd: string, revision: string, signal?: AbortSignal, pat
     return git("cat-file", "blob", object);
   }
   function overlay(live: ProjectFiles): ProjectFiles {
+    const originalFile = (file: string) =>
+      Effect.tryPromise({
+        try: () => read(file),
+        catch: (cause) =>
+          new FileSystemError({
+            message: cause instanceof Error ? cause.message : "Cannot read historical file.",
+            cause,
+          }),
+      });
     return {
-      ...live,
-      readConfig: read,
+      readConfig: originalFile,
       existsSync: (file) => has(file) || live.existsSync(file),
-      async readFile(file, encoding) {
-        if (!has(file)) return live.readFile(file, encoding);
-        const bytes = await read(file);
-        if (key(file) === "components.json") {
-          // Restore historical transforms but never contact a host supplied
-          // only by an old revision. Endpoints come from today's project.
-          const original = parseJsonText(decodeUtf8(bytes));
-          const current = parseJsonText(decodeUtf8(await live.readFile(file)));
-          if (!original || typeof original !== "object" || !current || typeof current !== "object")
-            throw new Error("Invalid components.json.");
-          return JSON.stringify({
-            ...original,
-            registries: "registries" in current ? current.registries : undefined,
-          });
-        }
-        return encoding ? bytes.toString(encoding) : bytes;
-      },
+      readFile: Effect.fnUntraced(function* (file: string) {
+        if (!has(file)) return yield* live.readFile(file);
+        const bytes = yield* originalFile(file);
+        if (key(file) !== "components.json") return bytes;
+        // Historical settings can affect layout, but only today's project can select hosts.
+        const currentBytes = yield* live.readFile(file);
+        return yield* Effect.try({
+          try: () => {
+            const original = parseJsonText(decodeUtf8(bytes));
+            const current = parseJsonText(decodeUtf8(currentBytes));
+            if (
+              !original ||
+              typeof original !== "object" ||
+              !current ||
+              typeof current !== "object"
+            )
+              throw new Error("Invalid components.json.");
+            return JSON.stringify({
+              ...original,
+              registries: "registries" in current ? current.registries : undefined,
+            });
+          },
+          catch: () => new FileSystemError({ message: "Invalid components.json." }),
+        });
+      }),
     };
   }
   return {

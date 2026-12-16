@@ -19,7 +19,6 @@ describe("registry model core", () => {
     const normalized = Effect.runSync(
       normalizeItem(payload.items[0], {
         type: "file",
-        pluginState: { baseDir: "/registry" },
       }),
     );
     expect(itemReference(payload.items[0])).toBeUndefined();

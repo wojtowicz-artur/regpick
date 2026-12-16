@@ -1,3 +1,4 @@
+import { projectMutation } from "@/execution/mutation.js";
 import { Effect } from "effect";
 import { unlink } from "node:fs/promises";
 import path from "node:path";
@@ -43,7 +44,7 @@ export const LockfileService = LockfilePort.of({
       // Recheck the file after the component rollback. Only the exact
       // lockfile created by this installation may be removed.
       const file = path.join(cwd, LOCKFILE_NAME);
-      yield* Effect.tryPromise({
+      yield* projectMutation({
         try: () => discardLinkedTemp(file, journalId),
         catch: (cause) =>
           new FileSystemError({ message: "Failed to clean up lockfile link", cause }),
@@ -52,7 +53,7 @@ export const LockfileService = LockfilePort.of({
       if (hash === null) return;
       if (hash !== expectedHash)
         return yield* new FileSystemError({ message: "Project lockfile changed during recovery." });
-      yield* Effect.tryPromise({
+      yield* projectMutation({
         try: () => unlink(file),
         catch: (cause) => new FileSystemError({ message: `Failed to remove ${file}`, cause }),
       });

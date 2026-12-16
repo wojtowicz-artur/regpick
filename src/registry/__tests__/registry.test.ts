@@ -1,63 +1,34 @@
 import { Effect, Result } from "effect";
 import type { RegistryFile, RegistryItem } from "@/domain/models/registry.js";
-import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
+import type { RegistryContext } from "../port.js";
 import path from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRegistryService } from "../service.js";
-import {
-  ShadcnRegistryAdapter,
-  HttpRegistryAdapter,
-  FileRegistryAdapter,
-  DirectoryRegistryAdapter,
-} from "../adapters/index.js";
+import { createFetchHttpLive } from "@/execution/http/fetch.js";
+import { HttpPort } from "@/execution/http/port.js";
 
 vi.stubGlobal("fetch", vi.fn());
 
-describe("RegistryService (Infra Adapters)", () => {
+describe("RegistryService", () => {
   const mockFs = {
     existsSync: vi.fn(() => true),
-    readFile: vi.fn<AdapterContext["fs"]["readFile"]>(),
-    stat: vi.fn<AdapterContext["fs"]["stat"]>(),
-    readdir: vi.fn<AdapterContext["fs"]["readdir"]>(),
+    readFile: vi.fn<RegistryContext["fs"]["readFile"]>(),
+    readConfig: vi.fn<RegistryContext["fs"]["readConfig"]>(),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  const mockHttp = {
-    getJson: async <T>(url: string) => {
-      const res = await fetch(url);
-      return res.json() as Promise<T>;
-    },
-    getText: async (url: string) => {
-      const res = await fetch(url);
-      return res.text();
-    },
-  };
-
-  const adapterCtx = {
-    cwd: "/",
-    fs: mockFs,
-    http: mockHttp,
-  };
-
-  const RegistryService = createRegistryService(
-    [
-      new ShadcnRegistryAdapter(),
-      new HttpRegistryAdapter(),
-      new FileRegistryAdapter(),
-      new DirectoryRegistryAdapter(),
-    ],
-    adapterCtx,
-  );
+  const http = Effect.runSync(Effect.service(HttpPort).pipe(Effect.provide(createFetchHttpLive())));
+  const RegistryService = createRegistryService({ cwd: "/", fs: mockFs, http });
 
   const loadManifest = (src: string) =>
     Effect.runPromise(Effect.result(RegistryService.loadManifest(src)));
   const loadFileContent = (file: RegistryFile, item: RegistryItem) =>
     Effect.runPromise(Effect.result(RegistryService.loadFileContent(file, item)));
 
-  it("should fetch HTTP registry using HttpRegistryAdapter", async () => {
+  it("should fetch HTTP registry", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ items: [{ name: "btn" }] }));
     const result = await loadManifest("https://ui.shadcn.test/registry.json");
     expect(Result.isSuccess(result)).toBe(true);
@@ -66,11 +37,13 @@ describe("RegistryService (Infra Adapters)", () => {
     }
   });
 
-  it("should load a registry from a local json file using FileRegistryAdapter", async () => {
-    mockFs.readFile.mockResolvedValueOnce(
-      JSON.stringify({
-        items: [{ name: "local-btn" }],
-      }),
+  it("should load a registry from a local json file", async () => {
+    mockFs.readFile.mockReturnValueOnce(
+      Effect.succeed(
+        JSON.stringify({
+          items: [{ name: "local-btn" }],
+        }),
+      ),
     );
 
     const result = await loadManifest("file:///abs/path/local.json");
@@ -91,17 +64,25 @@ describe("RegistryService (Infra Adapters)", () => {
       )
       .mockResolvedValueOnce(new Response("button content"));
     const manifest = await Effect.runPromise(RegistryService.loadManifest("shadcn://button.json"));
-    expect(fetch).toHaveBeenNthCalledWith(1, "https://ui.shadcn.com/r/button.json");
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      "https://ui.shadcn.com/r/button.json",
+      expect.anything(),
+    );
     const [item] = manifest.items;
     expect(item.name).toBe("button");
     const result = await Effect.runPromise(RegistryService.loadFileContent(item.files[0], item));
     expect(result).toBe("button content");
-    expect(fetch).toHaveBeenNthCalledWith(2, "https://ui.shadcn.com/r/src/button.ts");
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      "https://ui.shadcn.com/r/src/button.ts",
+      expect.anything(),
+    );
   });
 
   it("decodes a local file URL and reads UTF-8 bytes from the adapter", async () => {
-    mockFs.readFile.mockResolvedValueOnce(
-      new TextEncoder().encode(JSON.stringify([{ name: "próba", files: [] }])),
+    mockFs.readFile.mockReturnValueOnce(
+      Effect.succeed(new TextEncoder().encode(JSON.stringify([{ name: "próba", files: [] }]))),
     );
     const manifest = await Effect.runPromise(
       RegistryService.loadManifest("file:///my%20registry/catalog.json"),
@@ -137,7 +118,7 @@ describe("RegistryService (Infra Adapters)", () => {
   });
 
   it("should read local file content correctly", async () => {
-    mockFs.readFile.mockResolvedValueOnce("local-content");
+    mockFs.readFile.mockReturnValueOnce(Effect.succeed("local-content"));
 
     const item = {
       name: "comp",
@@ -160,14 +141,14 @@ describe("RegistryService (Infra Adapters)", () => {
 it("resolves remote references relative to their own manifests and refuses a switch to local files", async () => {
   const getJson = vi
     .fn()
-    .mockResolvedValueOnce({ items: [{ name: "button", href: "./items/card.json" }] })
-    .mockResolvedValueOnce({ name: "card", files: [{ path: "./card.ts" }] })
-    .mockResolvedValueOnce({ items: [{ path: "file:///local.json" }] });
-  const getText = vi.fn().mockResolvedValueOnce("remote source");
-  const service = createRegistryService([new HttpRegistryAdapter()], {
+    .mockReturnValueOnce(Effect.succeed({ items: [{ name: "button", href: "./items/card.json" }] }))
+    .mockReturnValueOnce(Effect.succeed({ name: "card", files: [{ path: "./card.ts" }] }))
+    .mockReturnValueOnce(Effect.succeed({ items: [{ path: "file:///local.json" }] }));
+  const getText = vi.fn().mockReturnValueOnce(Effect.succeed("remote source"));
+  const service = createRegistryService({
     cwd: "/",
     http: { getText, getJson },
-    fs: { readFile: vi.fn(), stat: vi.fn(), readdir: vi.fn(), existsSync: vi.fn() },
+    fs: { readFile: vi.fn(), readConfig: vi.fn(), existsSync: vi.fn() },
   });
   const url = "https://registry.test/index.json";
   const {

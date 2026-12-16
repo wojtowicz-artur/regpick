@@ -592,7 +592,9 @@ it("discovers only direct TypeScript candidates under the configured UI alias", 
     "-bad.ts",
   ])
     await write("src/design/" + name, "");
-  expect(await discoverUI(cwd)).toEqual({
+  expect(
+    await Effect.runPromise(discoverUI(cwd).pipe(Effect.provide(createNodeFileSystemLive()))),
+  ).toEqual({
     directory: "src/design",
     names: ["button", "card"],
     scopes: ["@shadcn", "@team"],

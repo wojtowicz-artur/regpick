@@ -5,7 +5,8 @@ import {
   ObjectWithItemsManifestSchema,
   SingleItemManifestSchema,
 } from "@/domain/registryModel.js";
-import type { RawRegistryData } from "@/sdk/RegistryAdapter.js";
+
+type RawRegistryData = { items: unknown[]; source: string };
 
 const isArray = S.is(ArrayManifestSchema);
 const isManifest = S.is(ObjectWithItemsManifestSchema);

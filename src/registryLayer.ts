@@ -8,14 +8,7 @@ import { FileSystemPort } from "@/execution/fs/port.js";
 import { createFetchHttpLive } from "@/execution/http/fetch.js";
 import { HttpPort } from "@/execution/http/port.js";
 import { ConfigTag } from "@/configuration/port.js";
-import {
-  ShadcnRegistryAdapter,
-  HttpRegistryAdapter,
-  FileRegistryAdapter,
-  DirectoryRegistryAdapter,
-  createAdapterContext,
-} from "@/registry/adapters/index.js";
-import { sourceAdapter } from "@/registry/adapters/source.js";
+import { projectFiles } from "@/execution/fs/project.js";
 import { RegistryPort } from "@/registry/port.js";
 import { createRegistryService } from "@/registry/service.js";
 
@@ -34,22 +27,13 @@ export function registryLayer(
       const http = yield* HttpPort;
       const fs = yield* FileSystemPort;
       const config = yield* ConfigTag;
-      const context = createAdapterContext(http, fs, cwd);
-      if (history) context.fs = history.overlay(context.fs);
+      const files = projectFiles(cwd, fs);
       return createRegistryService(
-        [
-          ...config.plugins
-            .filter((plugin) => plugin.type === "source")
-            .map((plugin) =>
-              sourceAdapter(plugin, !!offline, signal ?? new AbortController().signal),
-            ),
-          new ShadcnRegistryAdapter(),
-          new HttpRegistryAdapter(),
-          new FileRegistryAdapter(),
-          new DirectoryRegistryAdapter(),
-        ],
-        context,
+        { cwd, http, fs: history ? history.overlay(files) : files },
         {
+          signal,
+          offline,
+          sources: config.plugins.filter((plugin) => plugin.type === "source"),
           historical: !!history,
           integrations: [shadcnIntegration],
           definitions: config.plugins.filter((plugin) => plugin.type === "resource"),

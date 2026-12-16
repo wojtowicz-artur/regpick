@@ -289,3 +289,17 @@ it("keeps disk versions outside the planning model", () => {
       expect(readFileSync(path.join("src", file), "utf8"), file).not.toMatch(/\blockfileVersion\b/);
   }
 });
+
+it("keeps Effect runners at the CLI, SDK and plugin Promise boundaries", () => {
+  const boundaries = new Set([
+    "index.ts",
+    "project/runtime.ts",
+    "pluginTests.ts",
+    "registry/source.ts",
+  ]);
+  for (const file of graph.keys()) {
+    if (!file.endsWith(".ts") || boundaries.has(file)) continue;
+    const source = readFileSync(path.join("src", file), "utf8");
+    expect(source, file).not.toMatch(/\bEffect\.run(?:Promise|Sync|Fork|Callback)\w*\s*\(/);
+  }
+});

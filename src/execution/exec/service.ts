@@ -1,3 +1,4 @@
+import { projectMutation } from "@/execution/mutation.js";
 import { Effect } from "effect";
 import { InstallError } from "@/core/errors.js";
 import { ExecPort } from "./port.js";
@@ -7,9 +8,10 @@ export const ExecService = ExecPort.of({
     Effect.forEach(
       commands,
       ({ command, args }) =>
-        Effect.tryPromise({
+        projectMutation({
           try: async (signal) => {
             const { execa } = await import("execa");
+            signal.throwIfAborted();
             await execa(command, args, {
               cwd,
               stdio: "inherit",

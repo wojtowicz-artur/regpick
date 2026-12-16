@@ -1,3 +1,4 @@
+import { projectMutation } from "@/execution/mutation.js";
 import { FileSystemError, JsonError } from "@/core/errors.js";
 import { removeProjectFile } from "./removal.js";
 import { Effect, Layer } from "effect";
@@ -26,7 +27,7 @@ export const createNodeFileSystemLive = () =>
         catch: (cause) => new FileSystemError({ message: `Failed to resolve ${file}`, cause }),
       }),
     removeProjectFile: (cwd, file, expectedHash, guard) =>
-      Effect.tryPromise({
+      projectMutation({
         try: () => removeProjectFile(cwd, file, expectedHash, guard),
         catch: (cause) =>
           new FileSystemError({
@@ -35,7 +36,7 @@ export const createNodeFileSystemLive = () =>
           }),
       }),
     ensureDir: (path) =>
-      Effect.tryPromise({
+      projectMutation({
         try: () => fsPromises.mkdir(path, { recursive: true }),
         catch: (cause) =>
           new FileSystemError({
@@ -44,7 +45,7 @@ export const createNodeFileSystemLive = () =>
           }),
       }),
     writeFile: (path, content, options) =>
-      Effect.tryPromise({
+      projectMutation({
         try: () =>
           options?.expectedHash === undefined
             ? writeContent(path, content, options?.exclusive)
@@ -55,9 +56,9 @@ export const createNodeFileSystemLive = () =>
             cause,
           }),
       }),
-    readFile: (path, encoding) =>
+    readFile: (path) =>
       Effect.tryPromise({
-        try: () => fsPromises.readFile(path, encoding ?? null),
+        try: (signal) => fsPromises.readFile(path, { signal }),
         catch: (cause) =>
           new FileSystemError({
             message: `Failed to read file: ${path}`,
@@ -73,7 +74,7 @@ export const createNodeFileSystemLive = () =>
         catch: (cause) => new JsonError({ message: `Failed to read JSON: ${path}`, cause }),
       }),
     writeJson: (path, value, opts) =>
-      Effect.tryPromise({
+      projectMutation({
         try: () => {
           const content = JSON.stringify(value, null, opts?.spaces ?? 2);
           return writeContent(path, content, opts?.exclusive);

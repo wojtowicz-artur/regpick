@@ -1,28 +1,31 @@
+import { Effect } from "effect";
+import type { RegistryContext } from "./port.js";
 import type { SourceContext, SourcePlugin } from "@/sdk/extensions.js";
-import type { RegistryAdapter } from "@/sdk/RegistryAdapter.js";
 import { parseManifest } from "./manifest.js";
+
+// Only the public SourceContext callback needs an Effect-to-Promise bridge.
+// Forward interruption of this specific load, including failure of a sibling reference.
+export const readSource = (
+  plugin: SourcePlugin,
+  locator: string,
+  http: RegistryContext["http"],
+  offline: boolean,
+  signal?: AbortSignal,
+) =>
+  Effect.tryPromise({
+    try: (interrupted) => {
+      const abort = signal ? AbortSignal.any([signal, interrupted]) : interrupted;
+      return loadSource(plugin, locator, {
+        offline,
+        signal: abort,
+        getText: (url) => Effect.runPromise(http.getText(url), { signal: abort }),
+      });
+    },
+    catch: (cause) => (cause instanceof Error ? cause.message : "Cannot load registry."),
+  });
 
 // Keep the format boundary on the host. A source cannot ask the host to
 // follow extra paths or URLs from untrusted manifest data.
-export function sourceAdapter(
-  plugin: SourcePlugin,
-  offline: boolean,
-  signal: AbortSignal,
-): RegistryAdapter {
-  const name = "source:" + plugin.name;
-  return {
-    type: "registry-adapter",
-    name,
-    canHandle: (locator) => locator.startsWith(plugin.scheme + "://"),
-    async load(locator, { http }) {
-      return loadSource(plugin, locator, { offline, signal, getText: (url) => http.getText(url) });
-    },
-    async loadFileContent() {
-      throw new Error("Source plugins require inline file content.");
-    },
-  };
-}
-
 export async function loadSource(plugin: SourcePlugin, locator: string, context: SourceContext) {
   let data;
   try {
