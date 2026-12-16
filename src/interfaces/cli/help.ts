@@ -147,7 +147,6 @@ const options: Record<OptionName, string> = {
   force: "--force                Replace an existing config or manifest",
   all: "--all                  Select all items",
   select: "--select=a,b,c         Choose items with their registry dependencies",
-  components: "--components=a,b,c     Alias for --select",
   registry: "--registry=<source>    Select a registry or name a shadcn build namespace",
   exclude: "--exclude=a,b,c        Keep installed versions of selected components (repeatable)",
   overwrite:

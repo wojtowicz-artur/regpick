@@ -432,11 +432,15 @@ Unknown fields cause a config error. Rename older settings as follows.
 
 ## CLI overrides
 
+Pass each option that takes a value once. The exception is `--exclude`, which accepts repeated lists such as `--exclude=button,card --exclude=dialog`. Empty entries, including a trailing comma, are invalid.
+
+When migrating scripts for `add`, `validate` or `pack`, replace `--components` with `--select`. Combine multiple selections into one list. For example, change `--components=button --select=card` to `--select=button,card`. The TypeScript API still uses the `components` field. Regenerate installed Bash and Zsh completion scripts after upgrading.
+
 Flags like `--force`, `--overwrite` and `--yes` take no value. Omit a flag to leave it off. Regpick rejects unknown and inapplicable options.
 
 - `--cwd=<path>` selects the project directory for config, local registries and output.
 - `init --yes` keeps an existing config. `init --force` replaces it with defaults.
-- `add <source> button card` selects components by name. Use `--select=button,card` or `--components=button,card` for the same selection. Use `--all` alone for the full registry.
+- `add <source> button card` selects components by name. Use `--select=button,card` for the same selection. Use `--all` alone for the full registry.
 - `update --yes` approves updates and new packages. Unresolved conflicts still block the update.
 - [`--save-base` and `--merge`](/commands_stories/#merge-local-edits) help combine local edits with registry updates.
 - [`remove`](/commands_stories/#remove-components) needs names. `--yes` approves removal of clean tracked files. Modified and external files stay on disk.

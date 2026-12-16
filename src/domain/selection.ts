@@ -2,17 +2,6 @@ import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import type { AddFlags, RegistryItem } from "@/domain/models/index.js";
 
-export function parseSelectedNames(rawSelectFlag: string | undefined): string[] {
-  if (!rawSelectFlag) {
-    return [];
-  }
-
-  return rawSelectFlag
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-}
-
 export function validateUpdateSelection(
   components: string[],
   exclude: string[],
