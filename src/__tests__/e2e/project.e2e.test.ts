@@ -144,6 +144,43 @@ it("round trips decisions, preserving a local edit against the new upstream orig
   );
 });
 
+const interactivePlan = (prompt: ReturnType<typeof createMockPrompt>) =>
+  Effect.runPromise(
+    planCliUpdate({ flags: { cwd, components: [...request.components] } }).pipe(
+      Effect.provideService(PromptPort, prompt),
+      Effect.provideService(LockfilePort, LockfileService),
+      Effect.provide(registryLayer({ cwd })),
+      Effect.provide(createNodeFileSystemLive()),
+    ),
+  );
+
+it("binds the same conflict IDs and group decisions to CLI and SDK approvals", async () => {
+  await write("card.ts", "my card");
+  await write("other.ts", "my other");
+  const before = await read(LOCKFILE_NAME);
+  const project = openProject({ cwd });
+  const first = draft(await project.plan(request));
+  const ids = first.questions.map(({ id }) => id);
+  expect(ids).toHaveLength(2);
+  const plan = ready(
+    await project.resolve(
+      first,
+      ids.map((id) => ({ id, choice: "registry" as const })),
+    ),
+  );
+  const prompt = createMockPrompt();
+  prompt.select
+    .mockReturnValueOnce(Effect.succeed("group"))
+    .mockReturnValueOnce(Effect.succeed("registry"));
+  const pending = await interactivePlan(prompt);
+  expect(prompt.multiselect.mock.calls[0][0].options.map(({ value }) => value)).toEqual(ids);
+  expect(prompt.confirm).toHaveBeenCalledOnce();
+  expect(pending).toMatchObject({ planId: plan.ref.planId });
+  expect(await read("card.ts")).toBe("my card");
+  expect(await read("other.ts")).toBe("my other");
+  expect(await read(LOCKFILE_NAME)).toBe(before);
+});
+
 it("agrees with the interactive CLI on a resolved conflict, including the final plan ID", async () => {
   await write("card.ts", "my card");
   const project = openProject({ cwd });
@@ -155,14 +192,7 @@ it("agrees with the interactive CLI on a resolved conflict, including the final 
   prompt.select
     .mockReturnValueOnce(Effect.succeed("diff"))
     .mockReturnValueOnce(Effect.succeed("local"));
-  const pending = await Effect.runPromise(
-    planCliUpdate({ flags: { cwd, components: [...request.components] } }).pipe(
-      Effect.provideService(PromptPort, prompt),
-      Effect.provideService(LockfilePort, LockfileService),
-      Effect.provide(registryLayer({ cwd })),
-      Effect.provide(createNodeFileSystemLive()),
-    ),
-  );
+  const pending = await interactivePlan(prompt);
   expect(prompt.log).toHaveBeenCalledWith(expect.stringContaining("-my card"));
   expect(pending).toMatchObject({ planId: plan.ref.planId });
   expect(await read("card.ts")).toBe("my card");

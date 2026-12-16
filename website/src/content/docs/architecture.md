@@ -182,6 +182,27 @@ state and recovery format.
 | `track` | Resolved Git commit when requested, hashes of working files and originals, verification results and previous state | Save verified bases and conditionally write the lockfile. Source files stay untouched. |
 | `remove` | Explicit selection, previous lockfile, proposed state and inspected file actions | Journal file deletions and any CSS or JSON edits, then update the lockfile. |
 
+### Planning and conflict decisions
+
+The CLI and Node.js client use the same add and update previews. The
+terminal supplies selections, shows diffs and asks for consent. Project
+code owns the snapshot, the active dependency graph and the decisions
+that contribute to an approval.
+
+| Stage | Responsibility |
+| --- | --- |
+| `src/project/add.ts` | Read target snapshots once, apply the overwrite policy and recalculate dependencies after skips. An add preview stops before package command preparation. |
+| `src/project/update.ts` | Load installed roots and their dependencies, then open a review for the selected roots. |
+| `src/project/installation.ts` | Bind the scope, file answers, document changes and plan ID to one snapshot. Candidate previews stop before command preparation and have no plan ID. |
+| `src/project/updateReview.ts` | Process individual and grouped file answers. After a document owner is skipped, discard previous document answers and ask again for the remaining owners. |
+| `src/project/replay.ts` | Rebuild a draft from the current project, verify the draft ID and apply answers through the same review used by the CLI. |
+
+For example, choosing the registry version of two conflicting files as a
+group in the CLI yields the same update plan ID as answering both questions
+through `openProject().resolve()` on the same inputs. A duplicate answer or
+an answer for a component removed from scope stops the review. If a
+previously approved answer no longer applies, the writer returns `stale`.
+
 ### Write sessions
 
 The CLI asks for selections and decisions during a command. The SDK supplies

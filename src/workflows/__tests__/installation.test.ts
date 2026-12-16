@@ -22,7 +22,7 @@ import { FileWriter } from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { approveDependencies } from "@/interfaces/cli/install.js";
-import { approveInstallation } from "@/interfaces/cli/add.js";
+import { approveInstallation } from "@/project/add.js";
 import { commitChanges } from "@/transactions/commit.js";
 
 const item: RegistryItem = {
@@ -54,9 +54,8 @@ describe("installation steps", () => {
       Effect.succeed({ skipped: [plan.plannedWrites[0]], writes: [] }),
     );
     const result = await Effect.runPromise(
-      approveInstallation(plan, { cwd }, { roots: [item], installed: new Map() }).pipe(
+      approveInstallation(plan, { cwd }, { roots: [item], installed: new Map() }, prompt).pipe(
         Effect.provideService(ConfigTag, config),
-        Effect.provideService(PromptPort, prompt),
         Effect.provide(createNodeFileSystemLive()),
       ),
     );
@@ -113,9 +112,8 @@ describe("installation steps", () => {
     const plan = Effect.runSync(buildInstallPlan([item], cwd, cwdConfig));
     prompt.confirmInstall.mockReturnValue(Effect.fail(new UserCancelled({ message: "cancelled" })));
     const result = await Effect.runPromise(
-      approveInstallation(plan, { cwd }, { roots: [item], installed: new Map() }).pipe(
+      approveInstallation(plan, { cwd }, { roots: [item], installed: new Map() }, prompt).pipe(
         Effect.provideService(ConfigTag, cwdConfig),
-        Effect.provideService(PromptPort, prompt),
         Effect.provide(createNodeFileSystemLive()),
         Effect.result,
       ),

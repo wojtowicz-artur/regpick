@@ -1,18 +1,18 @@
 import { Effect } from "effect";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
-import type { FileChange } from "@/domain/changeSet.js";
-import { beginReview, type Conflict } from "@/engine/review.js";
+import type { ComponentChange } from "@/domain/changeSet.js";
+import type { FileQuestion, DocumentQuestion } from "@/project/updateReview.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { changedPlan, matchesPlan } from "@/project/approval.js";
-import { finishInstallation, reviewUpdateDocuments } from "@/project/installation.js";
-import { loadUpdate } from "@/project/update.js";
+import { planUpdate } from "@/project/update.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel, terminalLabel } from "@/interfaces/terminal.js";
 import { fileDiff } from "@/workflows/diff.js";
 import { describeFile } from "@/workflows/merge.js";
 
-const chooseFile = (file: FileChange, component: string, remaining: number) =>
+const chooseFile = ({ file, component: { item, source } }: FileQuestion, remaining: number) =>
   Effect.gen(function* () {
+    const component = item.name + " from " + source;
     const prompt = yield* PromptPort;
     while (true) {
       const choice = yield* prompt.select({
@@ -35,14 +35,14 @@ const chooseFile = (file: FileChange, component: string, remaining: number) =>
         ],
       });
       if (choice === "local" || choice === "registry" || choice === "skip" || choice === "group")
-        return choice;
+        return choice === "skip" ? ("skip-component" as const) : choice;
       if (choice !== "diff") return yield* new UserCancelled({ message: "Update cancelled." });
       const patch = yield* fileDiff(file);
       yield* prompt.log(patch ?? "Diff too large. Review this file separately.");
     }
   });
 
-const chooseGroup = (questions: readonly Conflict[]) =>
+const chooseGroup = (questions: readonly FileQuestion[]) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     const ids = yield* prompt.multiselect({
@@ -98,172 +98,125 @@ const chooseGroup = (questions: readonly Conflict[]) =>
     }
   });
 
-const chooseDocuments = (
-  cwd: string,
-  previous: Parameters<typeof reviewUpdateDocuments>[1],
-  review: ReturnType<typeof beginReview>,
-) =>
+const chooseDocument = ({
+  conflict,
+  local,
+  incoming,
+  missingParent,
+  allowLocal,
+  allowRegistry,
+  owners,
+}: DocumentQuestion) =>
   Effect.gen(function* () {
-    const answers = new Map<string, "local" | "registry">();
     const prompt = yield* PromptPort;
-    // Skipping an owner can change requirements even for earlier questions.
-    reviewScope: while (true) {
-      answers.clear();
-      const questions = yield* reviewUpdateDocuments(cwd, previous, review.changes());
-      for (const { id, conflict, local, incoming, missingParent, owners } of questions) {
-        const key =
-          conflict.kind === "css-variable"
-            ? conflict.selector + " " + conflict.name
-            : conflict.pointer;
-        yield* prompt.info(
-          terminalLabel(`${conflict.path} · ${key} · Owners: ${conflict.owners.join(", ")}`),
-        );
-        const disagreement = conflict.reason === "differing_requirements";
-        if (disagreement)
-          yield* prompt.warn(
-            "Owners require different values. Select compatible updates together.",
-          );
-        else {
-          yield* prompt.log(terminalLabel("Local: " + (local ?? "(missing)")));
-          if (incoming !== undefined) yield* prompt.log(terminalLabel("Registry: " + incoming));
-          else if (missingParent)
-            yield* prompt.warn("Create the missing parent object before restoring this property.");
-          else yield* prompt.warn("A scalar cannot replace a local object or array.");
-        }
-        const choice = yield* prompt.select({
-          message: "Resolve shared document conflict",
-          options: [
-            ...(!disagreement
-              ? [
-                  {
-                    value: "local",
-                    label: local === undefined ? "Keep missing" : "Keep local value",
-                    hint: "Leave this member unmanaged",
-                  },
-                ]
-              : []),
-            ...(incoming !== undefined
-              ? [
-                  {
-                    value: "registry",
-                    label: "Accept registry value",
-                    hint: "Regpick will manage this member",
-                  },
-                ]
-              : []),
-            ...owners.map(({ owner }, i) => ({
-              value: "skip:" + i,
-              label: terminalLabel("Skip component " + owner),
-              hint: "Also skip updates that require it",
-            })),
-            { value: "abort", label: "Cancel update" },
-          ],
-        });
-        const skipped = owners.find((_, i) => choice === "skip:" + i);
-        if (skipped) {
-          const removed = review.skip(skipped.change);
-          yield* prompt.warn(
-            terminalLabel("Skipped updates: " + removed.map((c) => c.item.name).join(", ")),
-          );
-          continue reviewScope;
-        }
-        if (
-          (choice === "local" && !disagreement) ||
-          (choice === "registry" && incoming !== undefined)
-        )
-          answers.set(id, choice);
-        else return yield* new UserCancelled({ message: "Update cancelled." });
-      }
-      break;
+    const key =
+      conflict.kind === "css-variable" ? conflict.selector + " " + conflict.name : conflict.pointer;
+    yield* prompt.info(
+      terminalLabel(`${conflict.path} · ${key} · Owners: ${conflict.owners.join(", ")}`),
+    );
+    if (!allowLocal)
+      yield* prompt.warn("Owners require different values. Select compatible updates together.");
+    else {
+      yield* prompt.log(terminalLabel("Local: " + (local ?? "(missing)")));
+      if (incoming !== undefined) yield* prompt.log(terminalLabel("Registry: " + incoming));
+      else if (missingParent)
+        yield* prompt.warn("Create the missing parent object before restoring this property.");
+      else yield* prompt.warn("A scalar cannot replace a local object or array.");
     }
-    return answers;
+    const choice = yield* prompt.select({
+      message: "Resolve shared document conflict",
+      options: [
+        ...(allowLocal
+          ? [
+              {
+                value: "local",
+                label: local === undefined ? "Keep missing" : "Keep local value",
+                hint: "Leave this member unmanaged",
+              },
+            ]
+          : []),
+        ...(allowRegistry
+          ? [
+              {
+                value: "registry",
+                label: "Accept registry value",
+                hint: "Regpick will manage this member",
+              },
+            ]
+          : []),
+        ...owners.map(({ owner }, i) => ({
+          value: "skip:" + i,
+          label: terminalLabel("Skip component " + owner),
+          hint: "Also skip updates that require it",
+        })),
+        { value: "abort", label: "Cancel update" },
+      ],
+    });
+    const skipped = owners.find((_, i) => choice === "skip:" + i);
+    if (skipped) return { skip: skipped.owner };
+    if (choice === "local" || choice === "registry") return choice;
+    return yield* new UserCancelled({ message: "Update cancelled." });
   });
 
-// Selection, menus and consent live at the terminal boundary.
+const chooseRoots = (updates: readonly ComponentChange[], guided?: boolean) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    if (!prompt.interactive)
+      return yield* new ValidationError({
+        message: "Select updates by name or use --all or --yes in a non-interactive terminal.",
+      });
+    if (guided) {
+      const files = updates.flatMap((change) => change.files);
+      const merges = files.filter((file) => file.action === "merge").length;
+      const conflicts = files.filter((file) => file.action === "conflict");
+      const missing = conflicts.filter((file) => file.mergeIssue === "missing_base").length;
+      yield* prompt.info(
+        `Available updates for ${countLabel(updates.length, "component")}. ${countLabel(merges, "automatic merge")}, ${countLabel(conflicts.length, "file conflict")}.`,
+      );
+      if (missing)
+        yield* prompt.warn(
+          `Missing verified originals for ${countLabel(missing, "file")}. Run regpick doctor --bases to investigate before replacing local edits.`,
+        );
+    }
+    const selected = yield* prompt.multiselect({
+      message: "Select components to update, including their required dependencies",
+      options: updates.map(({ item, source, files }, i) => ({
+        ...(guided && {
+          hint: files.some((f) => f.action === "conflict")
+            ? "Review file conflicts"
+            : files.some((f) => f.action === "merge")
+              ? "Includes automatic merges"
+              : undefined,
+        }),
+        value: String(i),
+        label: `${item.name} (${source})`,
+      })),
+    });
+    return updates.filter((_, i) => selected.includes(String(i)));
+  });
+
 export const planCliUpdate = ({ flags }: UpdateIntent) =>
   Effect.gen(function* () {
     if (flags.candidate)
       return yield* new ValidationError({ message: "Candidates are read-only." });
-    const session = yield* loadUpdate({ ...flags, diff: false });
-    if ("reason" in session) {
-      if (flags.expectPlan) return yield* changedPlan();
-      return session;
-    }
-    const { candidates, selectedRoots, filtered, updates } = session;
     const prompt = yield* PromptPort;
     const interactive = !flags.all && !flags.yes && !flags.expectPlan;
-    let roots = selectedRoots;
-    if (!filtered && interactive) {
-      if (!prompt.interactive)
-        return yield* new ValidationError({
-          message: "Select updates by name or use --all or --yes in a non-interactive terminal.",
-        });
-      if (flags.guidedUpdate) {
-        const files = updates.flatMap((change) => change.files);
-        const merges = files.filter((file) => file.action === "merge").length;
-        const conflicts = files.filter((file) => file.action === "conflict");
-        const missing = conflicts.filter((file) => file.mergeIssue === "missing_base").length;
-        yield* prompt.info(
-          `Available updates for ${countLabel(updates.length, "component")}. ${countLabel(merges, "automatic merge")}, ${countLabel(conflicts.length, "file conflict")}.`,
-        );
-        if (missing)
-          yield* prompt.warn(
-            `Missing verified originals for ${countLabel(missing, "file")}. Run regpick doctor --bases to investigate before replacing local edits.`,
-          );
-      }
-      const selected = yield* prompt.multiselect({
-        message: "Select components to update, including their required dependencies",
-        options: updates.map(({ item, source, files }, i) => ({
-          ...(flags.guidedUpdate && {
-            hint: files.some((f) => f.action === "conflict")
-              ? "Review file conflicts"
-              : files.some((f) => f.action === "merge")
-                ? "Includes automatic merges"
+    const pending = yield* planUpdate(
+      { ...flags, diff: false },
+      interactive
+        ? {
+            roots: (updates) => chooseRoots(updates, flags.guidedUpdate),
+            files:
+              prompt.interactive && !flags.overwrite
+                ? { choose: chooseFile, group: chooseGroup }
                 : undefined,
-          }),
-          value: String(i),
-          label: `${item.name} (${source})`,
-        })),
-      });
-      roots = updates.filter((_, i) => selected.includes(String(i)));
-    }
-    const review = beginReview(candidates, roots);
-    if (interactive && prompt.interactive && !flags.overwrite) {
-      // Rebuild the queue only when a group or a skip changes the remaining selection.
-      let pending = review.questions().reverse();
-      while (pending.length) {
-        const { id, component, file } = pending.pop()!;
-        const choice = yield* chooseFile(
-          file,
-          component.item.name + " from " + component.source,
-          pending.length + 1,
-        );
-        if (choice === "group") {
-          const decisions = yield* chooseGroup(review.questions());
-          for (const decision of decisions ?? []) review.decide(decision);
-          pending = review.questions().reverse();
-          continue;
-        }
-        const removed = review.decide({
-          id,
-          choice: choice === "skip" ? "skip-component" : choice,
-        });
-        if (removed?.length) {
-          pending = review.questions().reverse();
-          yield* prompt.warn("Skipped updates: " + removed.map((c) => c.item.name).join(", "));
-        }
-      }
-    }
-    const answers =
-      flags.guidedUpdate && interactive && prompt.interactive
-        ? yield* chooseDocuments(flags.cwd, session.previous, review)
-        : undefined;
-    const pending = yield* finishInstallation(
-      flags,
-      session,
-      review.changes(),
-      review.decisions,
-      answers,
+            document: prompt.interactive && flags.guidedUpdate ? chooseDocument : undefined,
+            skipped: (removed) =>
+              prompt.warn(
+                terminalLabel("Skipped updates: " + removed.map((c) => c.item.name).join(", ")),
+              ),
+          }
+        : undefined,
     );
     if (flags.expectPlan) {
       if (!matchesPlan(flags.expectPlan, pending)) return yield* changedPlan();
