@@ -26,7 +26,7 @@ export class ValidationError extends Data.TaggedError("ValidationError")<{
   readonly cause?: unknown;
 }> {}
 
-export class RuntimeError extends Data.TaggedError("RuntimeError")<{
+class RuntimeError extends Data.TaggedError("RuntimeError")<{
   readonly message: string;
   readonly cause?: unknown;
 }> {}

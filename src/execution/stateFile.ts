@@ -69,7 +69,7 @@ export function readState<A, I>(
   });
 }
 
-export const serializeState = (value: unknown) => JSON.stringify(value, null, 2);
+const serializeState = (value: unknown) => JSON.stringify(value, null, 2);
 
 // Publish exactly the bytes that were checked against the recovery reader.
 export function checkedBytes<A, I>(schema: S.Codec<A, I>, message: string) {

@@ -32,7 +32,7 @@ export const RegistryItemSchema = S.Struct({
   ),
 });
 
-export const RegistrySourceMetaSchema = S.Struct({
+const RegistrySourceMetaSchema = S.Struct({
   type: S.String,
   originalSource: S.optionalKey(S.String),
   missingName: S.optionalKey(S.Boolean),
@@ -41,7 +41,6 @@ export const RegistrySourceMetaSchema = S.Struct({
   pluginState: S.optionalKey(S.Record(S.String, S.Unknown)),
 });
 
-export type RegistryFile = typeof RegistryFileSchema.Type;
 export type RegistrySourceMeta = typeof RegistrySourceMetaSchema.Type;
 export type RegistryItem = typeof RegistryItemSchema.Type & {
   name: string;

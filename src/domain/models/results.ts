@@ -21,13 +21,13 @@ const dependency = {
   requirements: S.mutable(S.Array(requirement)),
   reason: S.Literals(["incompatible", "ambiguous", "unverified"]),
 };
-export const dependencyIssue = S.Struct(dependency).annotate({ identifier: "DependencyIssue" });
+const dependencyIssue = S.Struct(dependency).annotate({ identifier: "DependencyIssue" });
 const conflict = S.Struct({ code: S.Literal("dependency_conflict"), ...dependency }).annotate({
   identifier: "DependencyConflict",
 });
 export type DependencyIssue = typeof dependencyIssue.Type;
 
-export const list = S.Struct({
+const list = S.Struct({
   command: S.Literal("list"),
   status: S.Literal("ok"),
   source: text,
@@ -214,7 +214,7 @@ const preview = {
   warnings: S.Array(dependencyIssue),
   reason: S.optionalKey(S.Literals(["no_components", "no_updates", "no_selection"])),
 };
-export const add = S.Struct({
+const add = S.Struct({
   command: S.Literal("add"),
   status: S.Literal("preview"),
   ...preview,
@@ -305,7 +305,7 @@ const registryIssue = S.Union([
   conflict,
 ]).annotate({ identifier: "RegistryIssue" });
 export type RegistryIssue = typeof registryIssue.Type;
-export const validation = S.Struct({
+const validation = S.Struct({
   command: S.Literal("validate"),
   format: S.optionalKey(S.Literal("shadcn")),
   schema: S.optionalKey(S.Literals(["registry", "registry-item"])),
@@ -344,7 +344,7 @@ const evidence = S.Struct({
   diff: S.optionalKey(nullable),
 });
 export type TrackingFile = typeof evidence.Type;
-export const tracking = S.Struct({
+const tracking = S.Struct({
   ...documentChanges,
   command: S.Literal("track"),
   status: S.Literals(["ready", "unverified", "already_tracked"]),
@@ -381,7 +381,7 @@ const removalFile = S.Struct({
   ]),
 });
 export type RemovalFile = typeof removalFile.Type;
-export const removal = S.Struct({
+const removal = S.Struct({
   ...documentChanges,
   command: S.Literal("remove"),
   status: S.Literal("preview"),
@@ -397,7 +397,7 @@ export const removal = S.Struct({
 });
 export type RemovalResult = typeof removal.Type;
 
-export const cache = S.Struct({
+const cache = S.Struct({
   command: S.Literal("cache"),
   operation: S.Literal("list"),
   status: S.Literal("ok"),

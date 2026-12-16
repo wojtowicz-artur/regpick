@@ -93,7 +93,8 @@
     "prepare": "husky",
     "benchmark:workspace": "node scripts/benchmark-registry.mjs --local --workspace",
     "test:guides": "npm run docs:build && npm run test:demo --prefix website --",
-    "audit:foundations": "node scripts/audit-foundations.mjs"
+    "audit:foundations": "node scripts/audit-foundations.mjs",
+    "audit:exports": "node scripts/audit-exports.mjs"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
@@ -130,7 +131,8 @@
   },
   "overrides": {
     "release-it": {
-      "undici": "7.30.5"
+      "undici": "7.30.5",
+      "semver": "7.8.6"
     },
     "get-uri": {
       "basic-ftp": "6.2.6"

@@ -1,7 +1,7 @@
 import type { PluginTemplate } from "./models/intent.js";
 import { ValidationError } from "@/core/errors.js";
 
-export type Template = "registry" | PluginTemplate;
+type Template = "registry" | PluginTemplate;
 
 const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 const label = "export function label(value: string) {\n  return value.trim();\n}\n";

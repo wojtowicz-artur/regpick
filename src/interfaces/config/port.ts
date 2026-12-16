@@ -6,7 +6,7 @@ export class ConfigTag extends Context.Service<ConfigTag, ResolvedRegpickConfig>
   "RegpickConfig",
 ) {}
 
-export type ConfigTarget = {
+type ConfigTarget = {
   filePath: string;
   exists: boolean;
   write: Effect.Effect<void, AppError>;

@@ -12,7 +12,7 @@ const defaultTargets = {
   "registry:file": "src/components/ui",
 };
 
-export const OverwritePolicySchema = S.Literals(["prompt", "overwrite", "skip"]);
+const OverwritePolicySchema = S.Literals(["prompt", "overwrite", "skip"]);
 
 function setting<A>(schema: S.Codec<A>, fallback: () => NoInfer<A>, description: string) {
   return schema
