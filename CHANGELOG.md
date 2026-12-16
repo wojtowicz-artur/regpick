@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.90.0](https://github.com/akariworks-dev/regpick/compare/v0.89.0...v0.90.0) (2026-12-16)
+
+### Features
+
+* **tooling:** audit internal exports and consolidate release tooling dependencies ([08b29da](https://github.com/akariworks-dev/regpick/commit/08b29da74d6169b1ff8e4fd721aa7d2f915d1800))
+
+### Bug Fixes
+
+* **release:** validate sequential publications and stop on divergent history ([864555b](https://github.com/akariworks-dev/regpick/commit/864555bde39ebefc10b76f24e2d77a53a8f7c9ce))
+
+### Documentation
+
+* align installation and migration guides with 0.89.0 ([1de9976](https://github.com/akariworks-dev/regpick/commit/1de997602d7a219a0270deb8687ca367609d18be))
+
 ## [0.89.0](https://github.com/akariworks-dev/regpick/compare/v0.88.0...v0.89.0) (2026-12-16)
 
 ### Features
