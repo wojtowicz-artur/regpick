@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.83.0](https://github.com/akariworks-dev/regpick/compare/v0.82.0...v0.83.0) (2026-12-16)
+
+### Features
+
+* **state:** require lockfile v3 or newer and retire v2 recovery markers ([431aa16](https://github.com/akariworks-dev/regpick/commit/431aa16ac80f38340629620ef8c0f3f110edd4bf))
+
 ## [0.82.0](https://github.com/akariworks-dev/regpick/compare/v0.81.0...v0.82.0) (2026-12-16)
 
 ### Features
