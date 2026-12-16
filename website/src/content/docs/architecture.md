@@ -551,7 +551,7 @@ keeps private copies of overwritten project files and the original lockfile
 in the system temporary directory until cleanup. Retry from the same project
 with the same temporary directory.
 
-The development build validates each transaction marker before writing it.
+The development build validates the same transaction format on write and recovery. Each new file must have exactly one checksum. Missing or extra hash entries, duplicate file names and unknown steps stop recovery before rollback or cleanup.
 The four steps are `write_journal`, `commit_files`, `commit_lockfile` and,
 when installing packages, `reconcile_deps`. Finish pending operations with
 the CLI that started them. Older CLIs cannot read the new transaction marker.
@@ -568,10 +568,8 @@ version, even a formatting-only edit, also stops recovery. Back up your work
 and review the journal before retrying.
 
 If the project started without a lockfile, rollback removes the first lockfile
-only if its bytes still match the interrupted write. Older journals may contain
-only a parsed lockfile. The development build stops before rolling back project
-files if it would need to recreate the lockfile from that parsed copy.
-Preserve the journal and temporary backups and inspect your checkpoint.
+only if its bytes still match the interrupted write.
+
 Regpick refuses to delete files without checksums. External files and package manager operations require manual review.
 
 Removal records the original file hash and permissions, with `after: null`
@@ -591,6 +589,22 @@ review and `--diff` use the same patch generator. Skipping a component
 recalculates the selection through unchanged dependencies before checking
 ownership and package requirements. A batch update stops on conflicts unless
 the user explicitly passes `--overwrite`.
+
+### Unsupported recovery journal
+
+The development build requires `currentStep` to be `transaction`. A journal
+from 0.78.0 can have `currentStep` set to `write_journal` even after the
+component files have been committed. This older marker stops recovery.
+The same string remains valid in `lastCompletedStep` for a new transaction.
+
+Keep the original project path and temporary directory. Save a separate
+copy of the project, journal and backups. Use the exact CLI that began the
+operation to [recover the interrupted write](/how_to/#recover-after-an-interrupted-write).
+For example, after a 0.78.0 installation stops just after replacing the
+lockfile, use 0.78.0 to recover before upgrading. Compare the restored files
+and lockfile with your checkpoint. Changing the marker by hand can lead to
+an incorrect rollback. If the original CLI cannot recover, preserve the
+failed checkout and restore a verified checkpoint in another directory.
 
 ## Three-way merge
 

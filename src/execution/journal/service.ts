@@ -15,6 +15,10 @@ const snapshot = (cwd: string) =>
     journalPath(cwd),
     JournalSchema,
     "Preserve the journal and backups. Check permissions and recover with the Regpick version that started the operation.",
+    (raw) =>
+      raw && typeof raw === "object" && "currentStep" in raw && raw.currentStep !== "transaction"
+        ? "Unsupported recovery journal. Preserve the journal and backups and recover with the Regpick version that started the operation."
+        : undefined,
   );
 const read = (cwd: string) => Effect.map(snapshot(cwd), ({ value }) => value);
 
@@ -68,11 +72,7 @@ export const JournalService = JournalPort.of({
         commit_lockfile: "reconcile_deps",
       } as const;
       const step = entry.lastCompletedStep;
-      if (
-        entry.currentStep !== "transaction" ||
-        !(step === "write_journal" || step === "commit_files" || step === "commit_lockfile") ||
-        expected[step] !== completedStep
-      )
+      if (step === "reconcile_deps" || expected[step] !== completedStep)
         return yield* new FileSystemError({ message: "Invalid journal transition." });
       yield* publish(cwd, { ...entry, lastCompletedStep: completedStep }, hash);
     }),

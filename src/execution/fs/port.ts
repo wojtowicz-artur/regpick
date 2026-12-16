@@ -21,7 +21,7 @@ export class FileSystemPort extends Context.Service<
     removeProjectFile(
       cwd: string,
       file: string,
-      expectedHash: string | undefined,
+      expectedHash: string,
       guard: RemovalGuard,
     ): Effect.Effect<void, FileSystemError>;
     writeFile(

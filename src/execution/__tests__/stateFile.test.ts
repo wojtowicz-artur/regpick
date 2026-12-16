@@ -155,6 +155,18 @@ describe("installation state files", () => {
     expect(await Effect.runPromise(JournalService.read(cwd))).toEqual(base);
     for (const change of [
       { command: "update" },
+      { lockfileBeforeHash: computeHash("unexpected") },
+      { plannedHashes: { "extra.ts": computeHash("extra") } },
+      {
+        plannedFiles: ["a.ts", "a.ts"],
+        plannedHashes: { "a.ts": computeHash("a"), "b.ts": computeHash("b") },
+      },
+      { lastCompletedStep: "reconcile_deps" },
+      { installDependencies: undefined },
+      { backups: undefined },
+      { hasExternalFiles: undefined },
+      { lockfileWasAbsent: false },
+      { lockfileWasAbsent: undefined },
       { lockfileAfterHash: undefined },
       {
         lockfileBackup: {
