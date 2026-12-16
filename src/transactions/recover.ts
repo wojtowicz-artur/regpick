@@ -4,9 +4,13 @@ import { JournalPort } from "@/execution/journal/port.js";
 import { determineRecoveryAction, executeRecovery } from "@/execution/journal/recovery.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { PromptPort } from "@/interfaces/prompt/port.js";
 
-export const recoverPending = (cwd: string) =>
+export type RecoveryReporter = {
+  warn: (message: string) => Effect.Effect<void>;
+  success: (message: string) => Effect.Effect<void>;
+};
+
+export const recoverPending = (cwd: string, report: RecoveryReporter) =>
   Effect.gen(function* () {
     const journal = yield* JournalPort;
     const entry = yield* journal.read(cwd);
@@ -14,9 +18,8 @@ export const recoverPending = (cwd: string) =>
 
     const fs = yield* FileSystemPort;
     const lockfile = yield* LockfilePort;
-    const prompt = yield* PromptPort;
     const action = determineRecoveryAction(entry);
-    yield* prompt.warn(`Previous incomplete operation detected. Recovering (${action})...`);
+    yield* report.warn(`Previous incomplete operation detected. Recovering (${action})...`);
     // A crash can happen on either side of the atomic lockfile replacement.
     // Refuse to roll back a third version written while the command was down.
     let restoreLockfile: Effect.Effect<void, FileSystemError> = Effect.void;
@@ -45,7 +48,7 @@ export const recoverPending = (cwd: string) =>
         fs.removeProjectFile(cwd, file, entry.plannedHashes[file], { journalId: entry.id }),
       restoreLockfile: () => restoreLockfile,
       deleteJournalEntry: () => journal.clear(cwd, entry.id),
-      warn: prompt.warn,
+      warn: report.warn,
     }).pipe(
       Effect.mapError(
         (cause) =>
@@ -55,5 +58,5 @@ export const recoverPending = (cwd: string) =>
           }),
       ),
     );
-    yield* prompt.success("Recovery completed.");
+    yield* report.success("Recovery completed.");
   });

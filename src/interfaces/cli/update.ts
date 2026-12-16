@@ -3,7 +3,7 @@ import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { FileChange } from "@/domain/changeSet.js";
 import { beginReview, type Conflict } from "@/engine/review.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
-import { changedPlan } from "@/project/approval.js";
+import { changedPlan, matchesPlan } from "@/project/approval.js";
 import { finishInstallation, reviewUpdateDocuments } from "@/project/installation.js";
 import { loadUpdate } from "@/project/update.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -266,8 +266,7 @@ export const planCliUpdate = ({ flags }: UpdateIntent) =>
       answers,
     );
     if (flags.expectPlan) {
-      if (!("planId" in pending) || pending.planId !== flags.expectPlan)
-        return yield* changedPlan();
+      if (!matchesPlan(flags.expectPlan, pending)) return yield* changedPlan();
       if (
         !flags.yes &&
         !(yield* prompt.confirm({

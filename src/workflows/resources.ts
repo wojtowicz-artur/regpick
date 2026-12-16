@@ -1,10 +1,23 @@
 import { Effect } from "effect";
 import type { ProjectState } from "@/domain/models/state.js";
-import { checkResourceAccess, type ResourceAccess } from "@/engine/ownership.js";
-import { indexResources } from "@/domain/resources.js";
+import {
+  ownershipConflict,
+  resourcePaths,
+  checkResourceAccess,
+  type ResourceAccess,
+} from "@/engine/ownership.js";
+import { indexResources, type ResourceIndex } from "@/domain/resources.js";
 import { reconcileMembers } from "@/engine/members.js";
 import { planDocuments, type DocumentAnswers } from "./documents.js";
-import { checkOwnership } from "./targets.js";
+import { resolveLocations } from "@/execution/fs/targets.js";
+
+// Both snapshots must agree on physical ownership, including symlink aliases.
+export const checkOwnership = (cwd: string, resources: ResourceIndex) =>
+  Effect.gen(function* () {
+    const locations = yield* resolveLocations(cwd, resourcePaths(resources));
+    const error = ownershipConflict(resources, locations);
+    if (error) return yield* error;
+  });
 
 // All consumer operations check the same index before reading declarations.
 // Keep the original proposal for dependency selection, and the reconciled

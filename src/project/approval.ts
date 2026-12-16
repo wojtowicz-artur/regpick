@@ -1,3 +1,7 @@
+import { configIdentity } from "@/configuration/identity.js";
+import type { Removal } from "./remove.js";
+import type { TrackingPlan } from "./track.js";
+import type { Operation } from "./contract.js";
 import path from "node:path";
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
@@ -7,7 +11,11 @@ import { componentsSource } from "@/domain/namespaces.js";
 import type { UpdateIntent } from "@/domain/models/intent.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { ConfigTag } from "@/configuration/port.js";
-import { documentInputs, type InstallationExecution } from "@/engine/executionPlan.js";
+import {
+  deletionBackups,
+  documentInputs,
+  type InstallationExecution,
+} from "@/engine/executionPlan.js";
 import type { Installation } from "@/workflows/changes.js";
 import type { Decision } from "@/engine/review.js";
 
@@ -30,21 +38,6 @@ export const changedPlan = () =>
     message:
       "The update no longer matches --expect-plan. Review a new update --diff before applying changes.",
   });
-
-export function configIdentity({ registry, install, resolve, plugins }: typeof ConfigTag.Service) {
-  return {
-    registry,
-    install,
-    resolve,
-    plugins: plugins.map((plugin) => ({
-      type: plugin.type,
-      name: plugin.name,
-      apiVersion: plugin.apiVersion,
-      version: plugin.version,
-      ...(plugin.type === "source" && { scheme: plugin.scheme }),
-    })),
-  };
-}
 
 export type ApprovalScope =
   | { kind: "update" }
@@ -143,3 +136,44 @@ export const installationPlanId = (
       declarations: Object.fromEntries(declarations),
     });
   });
+
+export function removalPlanId(request: Extract<Operation, { kind: "remove" }>, pending: Removal) {
+  const { result, root, snapshots } = pending.inspection;
+  return fingerprint({
+    format: "regpick.remove.v1",
+    request,
+    previous: pending.lockHash,
+    next: pending.next,
+    inspection: { result, root, snapshots, backups: deletionBackups(pending.executionPlan) },
+    ...documentInputs(pending.executionPlan),
+  });
+}
+
+export function trackingPlanId(
+  request: Extract<Operation, { kind: "track" }>,
+  pending: TrackingPlan,
+) {
+  const { result, previous, config, candidates } = pending;
+  // The resolved Git object ID and local hashes are binding, even when a
+  // different working copy would also qualify for metadata-only tracking.
+  return fingerprint({
+    format: "regpick.track.v1",
+    request,
+    config,
+    previous: previous.hash,
+    commit: result.commit,
+    ...documentInputs(pending.executionPlan),
+    components: result.components.map(({ files, ...component }) => ({
+      ...component,
+      files: files.map((file) => ({ ...file, diff: undefined })),
+    })),
+    candidates: candidates.map(({ record, files }) => ({
+      record,
+      files: files.map(({ path, before, hash }) => ({ path, before, hash })),
+    })),
+  });
+}
+
+export function matchesPlan(expected: string, planned: object): planned is { planId: string } {
+  return "planId" in planned && planned.planId === expected;
+}

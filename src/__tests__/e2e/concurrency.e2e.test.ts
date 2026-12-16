@@ -1,3 +1,5 @@
+import { openProject } from "@/config.js";
+import { openWriter } from "@/write.js";
 import { execa } from "execa";
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -57,6 +59,35 @@ it("keeps live journals intact, rejects concurrent writers and permits retry", a
   }
   await run("add", "registry.json", "beta", "--yes");
   expect(Object.keys(JSON.parse(await read(LOCKFILE_NAME)).components)).toEqual(["alpha", "beta"]);
+}, 20000);
+
+it("shares the CLI lock with the SDK and invalidates a waiting approval after commit", async () => {
+  const project = openProject({ cwd });
+  const request = { kind: "add", registry: "registry.json", components: ["beta"] } as const;
+  const before = await project.plan(request);
+  if (before.status !== "ready") throw new Error(JSON.stringify(before));
+  const writer = openWriter({ cwd });
+  const consent = { project: true, packages: "deny" } as const;
+  const active = run("add", "registry.json", "alpha", "--yes");
+  try {
+    await expect.poll(() => read("ready").catch(() => ""), { timeout: 8000 }).toBe("ok");
+    const journal = await read(JOURNAL_NAME);
+    expect(await writer.apply(before.ref, consent)).toMatchObject({
+      status: "error",
+      error: { code: "FileSystemError", message: expect.stringContaining("Cannot lock project") },
+    });
+    expect(await read(JOURNAL_NAME)).toBe(journal);
+    expect(await readdir(cwd)).not.toContain("beta.ts");
+  } finally {
+    await write("continue", "ok");
+    await active;
+  }
+  expect(await writer.apply(before.ref, consent)).toEqual({ status: "stale" });
+  const after = await project.plan(request);
+  if (after.status !== "ready") throw new Error(JSON.stringify(after));
+  expect(await writer.apply(after.ref, consent)).toMatchObject({ status: "applied" });
+  expect(await read("beta.ts")).toBe("beta");
+  expect(await readdir(cwd)).not.toContain(PROJECT_LOCK);
 }, 20000);
 
 it("reclaims a dead writer's lock before the next write", async () => {

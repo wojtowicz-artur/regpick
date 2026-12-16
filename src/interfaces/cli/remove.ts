@@ -4,9 +4,8 @@ import type { RemoveIntent } from "@/domain/models/intent.js";
 import type { Removal } from "@/project/remove.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel } from "@/interfaces/terminal.js";
-import { writeRemoval } from "@/writer/remove.js";
 
-export const applyRemoval = ({ flags: { cwd, yes } }: RemoveIntent, pending: Removal) =>
+export const confirmRemoval = ({ flags: { yes } }: RemoveIntent, pending: Removal) =>
   Effect.gen(function* () {
     const prompt = yield* PromptPort;
     if (!yes) {
@@ -21,6 +20,5 @@ export const applyRemoval = ({ flags: { cwd, yes } }: RemoveIntent, pending: Rem
       });
       if (!confirmed) return yield* new UserCancelled({ message: "Removal cancelled." });
     }
-    yield* writeRemoval(cwd, pending);
-    yield* prompt.success(`Removed ${countLabel(pending.selected.length, "component")}.`);
+    return () => prompt.success(`Removed ${countLabel(pending.selected.length, "component")}.`);
   });

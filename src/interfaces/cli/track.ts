@@ -4,8 +4,7 @@ import type { TrackIntent } from "@/domain/models/intent.js";
 import type { TrackingPlan } from "@/project/track.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel } from "@/interfaces/terminal.js";
-import { writeTracking } from "@/writer/track.js";
-export const applyTracking = ({ flags: { cwd, yes } }: TrackIntent, pending: TrackingPlan) =>
+export const confirmTracking = ({ flags: { yes } }: TrackIntent, pending: TrackingPlan) =>
   Effect.gen(function* () {
     const { result, next, changes } = pending;
     const prompt = yield* PromptPort;
@@ -14,7 +13,10 @@ export const applyTracking = ({ flags: { cwd, yes } }: TrackIntent, pending: Tra
         message:
           "Could not verify every original. Supply the installation commit and matching registry files. Nothing was tracked.",
       });
-    if (!next) return yield* prompt.info("The selected files are already tracked.");
+    if (!next) {
+      yield* prompt.info("The selected files are already tracked.");
+      return;
+    }
     if (
       !yes &&
       !(yield* prompt.confirm({
@@ -23,6 +25,5 @@ export const applyTracking = ({ flags: { cwd, yes } }: TrackIntent, pending: Tra
       }))
     )
       return yield* new UserCancelled({ message: "Tracking cancelled." });
-    yield* writeTracking(cwd, pending);
-    yield* prompt.success("Tracking " + countLabel(changes.length, "component") + ".");
+    return () => prompt.success("Tracking " + countLabel(changes.length, "component") + ".");
   });

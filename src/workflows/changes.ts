@@ -33,7 +33,15 @@ import { prepareResources } from "./resources.js";
 import { verifyImports } from "./verifyImports.js";
 import { prepareFiles } from "./files.js";
 import { describeDependency, readDeclaredPackages } from "./dependencies.js";
-import { inspectInstallTargets } from "./targets.js";
+import { inspectTargets } from "@/execution/fs/targets.js";
+
+// Validate the entire batch before opening the journal or creating directories.
+export const inspectInstallTargets = (cwd: string, targets: string[]) =>
+  inspectTargets(
+    cwd,
+    targets,
+    Effect.map(ConfigTag, (config) => config.install.allowOutsideProject),
+  );
 
 export const prepareChanges = (
   command: "add" | "update" | "track",

@@ -16,7 +16,7 @@ import { type JournalEntry } from "@/execution/journal/schema.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { lockfileBytes, LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
-import { inspectTargets } from "./targets.js";
+import { inspectTargets } from "@/execution/fs/targets.js";
 
 type ProjectChange = {
   command: JournalEntry["command"];

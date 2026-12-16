@@ -8,8 +8,12 @@ import {
   type AddSelection,
 } from "@/domain/addPlan.js";
 import type { AddFlags, AddIntent, InstallPlan, PlannedWrite } from "@/domain/models/index.js";
-import { noChanges, planInstallation, prepareChanges } from "@/workflows/changes.js";
-import { inspectInstallTargets } from "@/workflows/targets.js";
+import {
+  inspectInstallTargets,
+  noChanges,
+  planInstallation,
+  prepareChanges,
+} from "@/workflows/changes.js";
 import { loadSelection, type ChooseItems } from "./selection.js";
 
 export const inspectAdd = (plan: InstallPlan, flags: AddFlags, selection: AddSelection) =>

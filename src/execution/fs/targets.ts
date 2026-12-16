@@ -1,8 +1,5 @@
 import { Effect, Result } from "effect";
 import path from "node:path";
-import { ownershipConflict, resourcePaths } from "@/engine/ownership.js";
-import type { ResourceIndex } from "@/domain/resources.js";
-import { ConfigTag } from "@/configuration/port.js";
 import { type AppError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { Snapshot } from "@/domain/changeSet.js";
@@ -22,19 +19,6 @@ function* batches<T>(items: readonly T[]) {
 function readBatch<T, A, E>(items: readonly T[], read: (item: T) => Effect.Effect<A, E>) {
   return Effect.forEach(items, (item) => Effect.result(read(item)), { concurrency: batchSize });
 }
-
-// Validate the entire batch before opening the journal or creating directories.
-export const inspectInstallTargets = (
-  cwd: string,
-  targets: string[],
-  writes: readonly Write[] = [],
-) =>
-  inspectTargets(
-    cwd,
-    targets,
-    Effect.map(ConfigTag, (config) => config.install.allowOutsideProject),
-    writes,
-  );
 
 // Registry authors can check the same output policy without reading the
 // contents of any existing installation or project files.
@@ -147,13 +131,12 @@ export const inspectTargets = <R>(
     return { backups, snapshots, checked, plannedHashes, hasExternalFiles };
   });
 
-// Compare physical destinations, including aliases through a symlinked directory.
-// Check both states so a single command cannot silently transfer ownership.
-export const checkOwnership = (cwd: string, resources: ResourceIndex) =>
+// Preserve both the logical target and its current physical destination.
+export const resolveLocations = (cwd: string, paths: ReadonlySet<string>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystemPort;
     const locations = new Map<string, string>();
-    for (const batch of batches([...resourcePaths(resources)])) {
+    for (const batch of batches([...paths])) {
       const results = yield* readBatch(batch, (relative) =>
         fs.inspectPath(path.resolve(cwd, relative)),
       );
@@ -162,6 +145,5 @@ export const checkOwnership = (cwd: string, resources: ResourceIndex) =>
         locations.set(batch[index], result.success.resolved);
       }
     }
-    const error = ownershipConflict(resources, locations);
-    if (error) return yield* error;
+    return locations;
   });

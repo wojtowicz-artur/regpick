@@ -4,8 +4,7 @@ import type { Decision } from "@/engine/review.js";
 import { ConfigTag } from "@/configuration/port.js";
 import type { ProjectContext } from "@/projectOptions.js";
 import { registryLayer } from "@/registryLayer.js";
-import { deletionBackups, documentInputs } from "@/engine/executionPlan.js";
-import { fingerprint } from "./approval.js";
+import { removalPlanId, trackingPlanId } from "./approval.js";
 import type { Operation } from "./contract.js";
 import { trackingForProject, removalForProject } from "./read.js";
 import { replayInstallation, installationInput, type Resume } from "./replay.js";
@@ -30,15 +29,7 @@ export const planOperation = (
       const pending = yield* removalForProject({
         flags: { cwd, registry: request.registry, components: [...new Set(request.components)] },
       });
-      const { result, root, snapshots } = pending.inspection;
-      const planId = fingerprint({
-        format: "regpick.remove.v1",
-        request,
-        previous: pending.lockHash,
-        next: pending.next,
-        inspection: { result, root, snapshots, backups: deletionBackups(pending.executionPlan) },
-        ...documentInputs(pending.executionPlan),
-      });
+      const planId = removalPlanId(request, pending);
       return { kind: "remove", status: "ready", planId, pending, ...metadata } as const;
     }
     if (request.kind === "track") {
@@ -56,29 +47,12 @@ export const planOperation = (
         },
         signal,
       );
-      const { result, previous, config, candidates } = pending;
+      const { result } = pending;
       if (result.status === "unverified")
         return { kind: "track", status: "blocked", pending } as const;
       if (result.status === "already_tracked")
         return { kind: "track", status: "unchanged", pending } as const;
-      // The resolved Git object ID and local hashes are binding, even when a
-      // different working copy would also qualify for metadata-only tracking.
-      const planId = fingerprint({
-        format: "regpick.track.v1",
-        request,
-        config,
-        previous: previous.hash,
-        commit: result.commit,
-        ...documentInputs(pending.executionPlan),
-        components: result.components.map(({ files, ...component }) => ({
-          ...component,
-          files: files.map((file) => ({ ...file, diff: undefined })),
-        })),
-        candidates: candidates.map(({ record, files }) => ({
-          record,
-          files: files.map(({ path, before, hash }) => ({ path, before, hash })),
-        })),
-      });
+      const planId = trackingPlanId(request, pending);
       return { kind: "track", status: "ready", planId, pending, ...metadata } as const;
     }
     const input = installationInput(context, request, diff);

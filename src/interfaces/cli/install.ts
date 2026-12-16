@@ -1,17 +1,15 @@
 import { Effect } from "effect";
-import { installationExecution, type PackageExecution } from "@/engine/executionPlan.js";
+import type { PackageExecution } from "@/engine/executionPlan.js";
 import { documentView } from "@/workflows/documents.js";
 import { showDocumentChanges } from "./output.js";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
 import type { AddFlags, DependencyPlan, UpdateIntent } from "@/domain/models/index.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel, terminalLabel } from "@/interfaces/terminal.js";
-import { preparePackages } from "@/project/packages.js";
+import { checkInstallation, prepareExecution } from "@/project/installation.js";
 import type { Installation } from "@/workflows/changes.js";
 import { describeDependency } from "@/workflows/dependencies.js";
 import { fileDiff } from "@/workflows/diff.js";
-import { saveBases } from "@/writer/bases.js";
-import { checkInstallation, writeInstallation } from "@/writer/installation.js";
 
 export const approveDependencies = (
   plan: DependencyPlan,
@@ -83,7 +81,7 @@ const reviewUpdate = (pending: Installation) =>
     }
   });
 
-export const applyInstallation = (
+export const reviewInstallation = (
   command: "add" | "update",
   flags: UpdateIntent["flags"],
   pending: Installation,
@@ -120,54 +118,29 @@ export const applyInstallation = (
       if (change.detached.length)
         yield* prompt.warn(`No longer tracked, left on disk: ${change.detached.join(", ")}`);
     }
-    const executionPlan =
-      pending.executionPlan ??
-      installationExecution(
-        pending.plan,
-        pending.documents,
-        yield* preparePackages(packages, flags),
-      );
+    const executionPlan = yield* prepareExecution(pending, flags);
     const autoBase =
       command === "update" && flags.guidedUpdate ? yield* reviewUpdate(pending) : flags.autoBase;
     const approvePackages = yield* approveDependencies(packages, flags, executionPlan.packages);
-    if (
-      "expectPlan" in flags &&
-      flags.expectPlan &&
-      !flags.offline &&
-      (packages.dependencies.length || packages.devDependencies.length) &&
-      !approvePackages
-    )
-      return yield* new ValidationError({
-        message: "The reviewed plan requires package installation. Nothing was applied.",
-      });
-    yield* writeInstallation(
-      command,
-      { ...pending, executionPlan },
-      !!flags.saveBase,
-      approvePackages,
-    );
-    if (autoBase && pending.plan.mutations.size) {
-      // Optional caching runs only after a successful commit. Portable originals
-      // and explicit --save-base remain mandatory in writeInstallation.
-      const privateChanges = changes
-        .filter((change) => !change.record.portableBases)
-        .map((change) => ({
-          ...change,
-          files: change.files.filter((file) => pending.plan.mutations.has(file)),
-        }));
-      yield* saveBases(flags.cwd, privateChanges).pipe(
-        Effect.matchEffect({
-          onSuccess: (count) =>
-            count
-              ? prompt.info(`Saved ${countLabel(count, "private original")} for future merges.`)
-              : Effect.void,
-          onFailure: () =>
-            prompt.warn(
-              "Installation succeeded but some private originals could not be saved. Check cache permissions and run regpick doctor --bases before editing.",
-            ),
-        }),
+    return { executionPlan, autoBase, approvePackages };
+  });
+
+export const reportInstallation = (
+  command: "add" | "update",
+  flags: UpdateIntent["flags"],
+  pending: Installation,
+  { executionPlan }: Effect.Success<ReturnType<typeof reviewInstallation>>,
+  cached: number | "failed",
+) =>
+  Effect.gen(function* () {
+    const prompt = yield* PromptPort;
+    const { changes } = pending.plan;
+    if (cached === "failed")
+      yield* prompt.warn(
+        "Installation succeeded but some private originals could not be saved. Check cache permissions and run regpick doctor --bases before editing.",
       );
-    }
+    else if (cached)
+      yield* prompt.info(`Saved ${countLabel(cached, "private original")} for future merges.`);
     if (command === "add" && prompt.interactive && !flags.yes) {
       const written = executionPlan.targets.filter(
         (target) => target.resource === "file" && target.kind === "write",

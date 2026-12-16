@@ -15,7 +15,7 @@ import { ConfigTag } from "@/configuration/port.js";
 import { RegistryPort } from "@/registry/port.js";
 import { inspectMembers } from "@/engine/members.js";
 import { registryMembers } from "@/domain/resources.js";
-import { resolveTargets } from "./targets.js";
+import { resolveTargets } from "@/execution/fs/targets.js";
 
 // Check the registry as a whole, independently of any packages or components
 // installed in the author's project. Keep independent findings in one report.

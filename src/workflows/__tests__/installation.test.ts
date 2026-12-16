@@ -23,7 +23,7 @@ import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { approveDependencies } from "@/interfaces/cli/install.js";
 import { approveInstallation } from "@/interfaces/cli/add.js";
-import { commitChanges } from "../commit.js";
+import { commitChanges } from "@/transactions/commit.js";
 
 const item: RegistryItem = {
   name: "button",
