@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { Effect, Schema as S } from "effect";
-import { RegpickPluginSchema } from "./domain/configModel.js";
+import { validPlugin } from "./domain/configModel.js";
 import { normalizeItem } from "./domain/registryModel.js";
 import { resourceValue } from "./domain/resourceDeclaration.js";
 import { registryMembers } from "./domain/resources.js";
@@ -19,7 +19,6 @@ import type {
   SourceFixture,
 } from "./sdk/extensions.js";
 
-const valid = S.is(RegpickPluginSchema);
 const validResourceInput = S.is(S.Struct({ component: S.NonEmptyString, value: resourceValue }));
 const validTransformInput = S.is(
   S.Struct({ component: S.NonEmptyString, path: S.NonEmptyString, content: S.String }),
@@ -30,7 +29,7 @@ const validSourceFixture = S.is(
 type Extension = ResourceDefinition | FileTransform | SourcePlugin;
 
 async function repeat<T>(plugin: Extension, type: Extension["type"], run: () => Promise<T>) {
-  if (!valid(plugin) || plugin.type !== type)
+  if (!validPlugin(plugin) || plugin.type !== type)
     throw new Error("Invalid " + type + " plugin definition.");
   // Snapshot before invoking the plugin again. A plugin may reuse a mutable buffer.
   const first = structuredClone(await run());

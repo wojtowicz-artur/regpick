@@ -238,12 +238,35 @@ it("validates the replay envelope and consent, rejects candidates and leaves rec
   expect(await read("card.ts")).toBe("base");
 });
 
+it("invalidates approval on a manager version change with identical commands", async () => {
+  const configure = (version: string) =>
+    write(
+      "regpick.mjs",
+      `export default {plugins:[{
+    type:"package-manager",apiVersion:1,version:${JSON.stringify(version)},name:"custom",
+    detect:()=>true,buildInstallCommands:()=>[{command:process.execPath,args:["-v"]}]
+  }]}`,
+    );
+  await manifest({ ...item("card", "new"), dependencies: ["zod"] }, item("other", "next"));
+  await configure("1");
+  const project = openProject({ cwd });
+  const first = ready(await project.plan(request));
+  await configure("2");
+  const second = ready(await project.plan(request));
+  expect(second.execution.commands).toEqual(first.execution.commands);
+  expect(second.ref.planId).not.toBe(first.ref.planId);
+  expect(await openWriter({ cwd }).apply(first.ref, { ...consent, packages: "allow" })).toEqual({
+    status: "stale",
+  });
+  expect(await read("card.ts")).toBe("base");
+});
+
 it("binds exact manager arguments, executes once and handles separate package consent", async () => {
   await write(
     "regpick.mjs",
     `
     import {readFileSync} from "node:fs";
-    export default {plugins:[{type:"package-manager",name:"custom",lockfiles:[],
+    export default {plugins:[{type: "package-manager", apiVersion: 1, version: "1",name:"custom",
       detect:()=>true, buildInstallCommands:deps=>[{
         command:process.execPath, args:["manager.cjs",readFileSync(new URL("./mode", import.meta.url),"utf8"),...deps]
       }]}]}`,
@@ -280,7 +303,7 @@ it("reports an install failure after committing files and requires recovery befo
   await write(
     "regpick.mjs",
     `
-    export default {plugins:[{type:"package-manager",name:"broken",lockfiles:[],
+    export default {plugins:[{type: "package-manager", apiVersion: 1, version: "1",name:"broken",
       detect:()=>true, buildInstallCommands:()=>[{command:process.execPath,args:["-e","process.exit(1)"]}]}]}`,
   );
   await manifest({ ...item("card", "new"), dependencies: ["zod"] }, item("other", "next"));

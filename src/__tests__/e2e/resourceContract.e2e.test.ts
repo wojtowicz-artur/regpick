@@ -81,7 +81,7 @@ beforeEach(async () => {
     "regpick.mjs",
     `
     export default {install:{jsonTargets:["tokens.json"]},plugins:[{
-      type:"package-manager",name:"local",lockfiles:[],detect:()=>true,
+      type: "package-manager", apiVersion: 1, version: "1",name:"local",detect:()=>true,
       buildInstallCommands:deps=>[{command:process.execPath,args:["manager.cjs",...deps]}]
     }]};`,
   );

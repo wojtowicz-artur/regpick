@@ -146,7 +146,7 @@ it("checks aliases, references and packages without using project state, transfo
     `export default {
     registry:{sources:{ui:"./catalog"}},
     install:{packageManager:"not-installed"},
-    plugins:[{type:"transform",name:"never",transform(){throw new Error("Do not transform")}}]
+    plugins:[{type: "file-transform", apiVersion: 1, version: "1",name:"never",transform(){throw new Error("Do not transform")}}]
   }`,
   );
   await json("package.json", { dependencies: { react: "17" } });

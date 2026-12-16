@@ -26,7 +26,7 @@ beforeEach(async () => {
     "regpick.mjs",
     `
     export default { plugins: [{
-      type: "package-manager", name: "test", lockfiles: [], detect: () => true,
+      type: "package-manager", apiVersion: 1, version: "1", name: "test", detect: () => true,
       buildInstallCommands: () => [{command: process.execPath, args: ["pause.cjs"]}],
     }] };`,
   );
@@ -63,7 +63,7 @@ it("reclaims a dead writer's lock before the next write", async () => {
   await write(
     "regpick.mjs",
     `export default {plugins: [{
-    type:"transform",name:"stop",transform(){ process.exit(9) }
+    type: "file-transform", apiVersion: 1, version: "1",name:"stop",transform(){ process.exit(9) }
   }]}`,
   );
   await expect(run("add", "registry.json", "beta", "--yes")).rejects.toMatchObject({ exitCode: 9 });

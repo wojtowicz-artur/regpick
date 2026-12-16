@@ -44,7 +44,7 @@ describe("installation and update", () => {
       export default {
         install: { overwritePolicy: "skip" },
         resolve: { aliases: { "@/util": "./util" }, targets: { "registry:component": "ui" } },
-        plugins: [{ type: "transform", name: "banner", transform: code => "// generated\\n" + code }],
+        plugins: [{ type: "file-transform", apiVersion: 1, version: "1", name: "banner", transform: ({content: code}) => "// generated\\n" + code }],
       };`,
     );
     return () => rm(cwd, { force: true, recursive: true });
@@ -102,11 +102,11 @@ describe("installation and update", () => {
       path.join(cwd, "regpick.mjs"),
       `
       export default { plugins: [{
-        type: "transform", name: "bad", transform() { throw new Error("broken"); }
+        type: "file-transform", apiVersion: 1, version: "1", name: "bad", transform() { throw new Error("broken"); }
       }] };`,
     );
     await expect(cli("add", "registry.json", "button", "--yes")).rejects.toThrow(
-      /PluginError.*bad.*broken/,
+      /PluginError.*bad.*transform failed/,
     );
     for (const file of [
       ".regpick-journal.json",

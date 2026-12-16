@@ -22,7 +22,11 @@ export function resolvePackageManager(
 
     for (const plugin of plugins) {
       const isDetected = yield* Effect.tryPromise({
-        try: () => Promise.resolve(plugin.detect(cwd, runtime.fs)),
+        try: async () => {
+          const result = await plugin.detect(cwd, runtime.fs);
+          if (typeof result !== "boolean") throw new Error("Expected a boolean detection result.");
+          return result;
+        },
         catch: (cause) =>
           new PluginError({ message: `Failed to detect package manager ${plugin.name}`, cause }),
       });

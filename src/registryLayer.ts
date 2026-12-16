@@ -65,7 +65,6 @@ export function registryLayer(
             .map((plugin) =>
               sourceAdapter(plugin, !!offline, signal ?? new AbortController().signal),
             ),
-          ...config.plugins.filter((plugin) => plugin.type === "registry-adapter"),
           new ShadcnRegistryAdapter(),
           new HttpRegistryAdapter(),
           new FileRegistryAdapter(),

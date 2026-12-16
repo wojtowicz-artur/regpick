@@ -94,6 +94,11 @@ async function compareApi(candidate, version) {
       for (const [key, original] of previous) {
         const replacement = next.get(key);
         const label = name + "." + key;
+        // The positional transform was retired. All other exports remain required.
+        if (label === "regpick.TransformContext") {
+          assert.ok(!replacement, "Removed transform context reintroduced");
+          continue;
+        }
         assert.ok(replacement, "Removed export " + label);
         assert.equal(replacement.value, original.value, "Changed export kind " + label);
         (original.value ? values : types).push(key);
@@ -101,6 +106,12 @@ async function compareApi(candidate, version) {
         if (
           name === "regpick" &&
           [
+            // The consumer checks the exact new plugin union and the surrounding configuration.
+            "RegpickPlugin",
+            "PluginConfig",
+            "RegpickConfig",
+            "RegpickConfigInput",
+            "defineConfig",
             "RegpickResponse",
             "Project",
             "openProject",
@@ -125,6 +136,7 @@ async function compareApi(candidate, version) {
         name,
         values: values.sort(),
         types: types.sort(),
+        removed: [...previous.keys()].filter((k) => !next.has(k)).sort(),
         added: [...next.keys()].filter((k) => !previous.has(k)).sort(),
       });
     }

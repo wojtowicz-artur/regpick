@@ -92,7 +92,7 @@ it.each([1, 2])(
     await write(
       "regpick.mjs",
       `export default {plugins: [{
-    type:"package-manager",name:"test",lockfiles:[],detect:()=>true,
+    type: "package-manager", apiVersion: 1, version: "1",name:"test",detect:()=>true,
     buildInstallCommands:(deps,dev)=>[{command:process.execPath,args:["pm.cjs",...deps,...dev]}]
   }]}`,
     );

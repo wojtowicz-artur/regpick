@@ -41,7 +41,6 @@ export type {
   TrackPlan,
   TrackRequest,
   TrackingPlanOptions,
-  TransformContext,
   UpdateDraft,
   UpdatePlanOptions,
   UpdateRequest,

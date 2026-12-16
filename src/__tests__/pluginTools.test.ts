@@ -76,6 +76,12 @@ it("checks plugin metadata before invoking the transform", async () => {
   await expect(testTransform(plugin, file)).rejects.toThrow("Invalid file-transform");
   expect(transform).not.toHaveBeenCalled();
 });
+it("rejects unexpected fields in plugin exports before invoking a callback", async () => {
+  const transform = vi.fn(() => null);
+  const plugin = { ...defineTransform({ name: "test", version: "1", transform }), extra: true };
+  await expect(testTransform(plugin, file)).rejects.toThrow("Invalid file-transform");
+  expect(transform).not.toHaveBeenCalled();
+});
 it("checks changed files and null transform results", async () => {
   const plugin = defineTransform({
     name: "test",

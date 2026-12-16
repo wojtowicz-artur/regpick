@@ -44,8 +44,9 @@ describe("resolvePackageManager", () => {
         plugins: [
           {
             type: "package-manager",
+            apiVersion: 1,
+            version: "1",
             name: "broken",
-            lockfiles: [],
             detect: async () => {
               throw new Error("detection failed");
             },

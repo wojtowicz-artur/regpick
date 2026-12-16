@@ -45,14 +45,19 @@ The writer validates the serialized v5 lockfile before publishing the journal.
 It hashes and writes the same bytes. Introducing v6 would require stronger
 guarantees about record identity or ownership.
 
-The extension audit found three versioned plugin kinds and four unversioned
+The 0.78.0 audit found three versioned plugin kinds and four unversioned
 configuration hooks. Source and file transforms use protocol 1. Resources use
 protocol 2. These numbers identify different contracts. Removing all protocol
 1 extensions would also remove the current source and transform helpers.
 
+The development build accepts source, file-transform and package-manager v1
+plus resource v2. Internal registry adapters still read built-in formats.
+The [migration guide](/configuration_reference/#migrate-unversioned-plugins)
+covers removed callbacks, path selection and custom managers.
+
 Run `npm run --silent audit:foundations` after installing the repository
 dependencies to inspect direct imports, module sizes and version references.
-The source graph includes 201 TypeScript files outside tests and 989 distinct
+The 0.78.0 source graph includes 201 TypeScript files outside tests and 989 distinct
 file-to-file edges. Three files are used only by schema generation and tests.
 The audit found no file cycles.
 
@@ -424,8 +429,9 @@ also generates the standalone `RegpickResult` union in `src/sdk/results.generate
 The consumer type tests compile this union without installing Effect. The CLI uses
 type-only imports for these models and loads no result validator at runtime.
 
-Plugin authors can import `PluginConfig`, `TransformContext` and `RegpickPlugin`
-as types from `regpick`. The SDK defines the settings available to a plugin.
+The development SDK exports `PluginConfig`, `PackageManagerPlugin` and
+`RegpickPlugin` as types from `regpick`. File transforms receive `TransformInput`
+from `regpick/plugin`.
 Type tests compare `RegpickConfigInput` and `RegpickConfig` with the schema's
 input and output types, and `PluginConfig` with the resolved configuration
 after module resolution. The CLI owns validation and defaults.

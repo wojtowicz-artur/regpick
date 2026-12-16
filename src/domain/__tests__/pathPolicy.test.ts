@@ -110,57 +110,23 @@ describe("path policy core", () => {
     expect(target.relativeTarget).toBe("src/check.tsx");
   });
 
-  it("applies path resolvers over built-in targets", () => {
-    const configWithResolvers: ResolvedRegpickConfig = {
-      ...baseConfig,
-      plugins: [
-        {
-          type: "path-resolver",
-          name: "test-resolver",
-          resolve: (file, _item, defaultPath) => {
-            if (file.path?.endsWith(".test.tsx")) return `tests/${defaultPath}`;
-            return undefined;
-          },
-        },
-      ],
-    };
-
-    const testFile = {
-      ...item.files[0],
-      path: "icons/check.test.tsx",
-      target: "src/custom/check.test.tsx",
-    };
-
-    const outputRes = Effect.runSync(
-      resolveOutputPathFromPolicy(item, testFile, "/tmp/project", configWithResolvers),
-    );
-    expect(outputRes.relativeTarget).toBe("tests/src/custom/check.test.tsx");
+  it("allows a generated manifest to route a test file to a nested target", () => {
+    const file = { path: "icons/check.test.tsx", target: "tests/src/custom/check.test.tsx" };
+    expect(
+      Effect.runSync(resolveOutputPathFromPolicy(item, file, "/tmp/project", baseConfig))
+        .relativeTarget,
+    ).toBe(file.target);
   });
 
-  it("applies path resolvers to items without explicit targets", () => {
-    const configWithResolvers: ResolvedRegpickConfig = {
+  it("checks containment after applying a directory mapping", () => {
+    const config = {
       ...baseConfig,
-      plugins: [
-        {
-          type: "path-resolver",
-          name: "test-resolver-2",
-          resolve: (file) => {
-            if (file.path?.endsWith(".css")) return "styles/theme.css";
-            return null;
-          },
-        },
-      ],
+      resolve: { ...baseConfig.resolve, targets: { "registry:style": "../outside" } },
     };
-
-    const cssFile = {
-      type: "registry:style" as const,
-      path: "styles/test.css",
-    };
-
-    const outputRes = Effect.runSync(
-      resolveOutputPathFromPolicy(item, cssFile, "/tmp/project", configWithResolvers),
-    );
-    expect(outputRes.relativeTarget).toBe("styles/theme.css");
+    const file = { type: "registry:style", path: "styles/theme.css" };
+    expect(() =>
+      Effect.runSync(resolveOutputPathFromPolicy(item, file, "/tmp/project", config)),
+    ).toThrow(/outside project/);
   });
 });
 

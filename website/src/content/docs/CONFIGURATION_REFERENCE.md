@@ -109,9 +109,51 @@ In JSON, `plugins` is an array of module names or paths such as `["./plugins/ban
 JavaScript and TypeScript configurations can also include inline plugins. Plugins run
 as code on your machine. Only load plugins you trust.
 
-For a package manager plugin, put the executable in `command` and each argument in a separate `args` entry. Avoid shell syntax. Regpick checks the plugin and prepares its commands before writing files.
+Use `defineConfig` in `regpick.config.ts` for editor completion. Choose a unique name for every configured plugin, including plugins loaded from modules. Bump the implementation version whenever its behavior changes.
 
-Use `defineConfig` in `regpick.config.ts` for editor completion. For new transforms, use the versioned helper below. If you have an older `type: "transform"` callback, it receives the text, absolute file path and project context as separate arguments. When migrating, read `content`, `path` and `component` from one object. Check any path comparisons because the new path is relative to the project. Test the output before switching an existing project.
+### Migrate unversioned plugins
+
+**Development build after 0.78.0.** The configuration accepts four versioned kinds. Update all inline objects and module exports together. Remove extra fields from exported objects. Keep private settings inside the module. Referenced JavaScript still runs when imported, even if validation later rejects its export.
+
+| Previous configuration | Migration |
+| --- | --- |
+| `transform` | Use `defineTransform` (file-transform v1). Replace the positional arguments with `{ content, path, component }`. Compare project-relative paths and move configuration into a closure. Import `TransformInput` from `regpick/plugin` in place of the removed `TransformContext`. |
+| `registry-adapter` | Use `defineSource` (source v1) with a dedicated scheme. Assemble the native JSON manifest and inline all file contents before returning it. For separate downloads, handle fetching and offline behavior in the source or build the catalog ahead of time. The host provides no custom `loadFileContent` callback. |
+| `path-resolver` | Set `resolve.targets` for a file type. For per-file rules, generate an explicit `target` in the manifest and check `registry.preferManifestTarget`. Arbitrary project-side resolver callbacks have been removed. |
+| `package-manager` | Add `apiVersion: 1` and `version`. Move lockfile detection into `detect` and remove the `lockfiles` field. Choose a name distinct from `auto`, `npm`, `pnpm`, `yarn` and `bun`. |
+
+Resource definitions keep protocol 2. Compare the old and new previews in separate project copies. Verify destination paths, transformed content and package commands before applying anything. A changed target can leave a locally edited file at its previous path. Recompute approved plans after migration.
+
+### Custom package managers
+
+The development build exports `PackageManagerPlugin` from `regpick`. With `install.packageManager` set to `auto`, the first custom detector returning `true` wins, in configuration order. Built-in detection follows, with npm as the fallback. An explicit name skips detection. A detector can return a boolean or a promise of one. A thrown error or any other result stops planning.
+
+This example opts into npm with lifecycle scripts disabled. Some packages need those scripts to finish installation. Test the application before adopting this policy.
+
+```ts
+import { join } from "node:path";
+import { defineConfig, type PackageManagerPlugin } from "regpick";
+
+const manager: PackageManagerPlugin = {
+  type: "package-manager",
+  apiVersion: 1,
+  name: "team-npm",
+  version: "1.0.0",
+  detect(cwd, fs) {
+    return fs.existsSync(join(cwd, "package-lock.json"));
+  },
+  buildInstallCommands(deps, devDeps) {
+    const commands = [];
+    if (deps.length) commands.push({ command: "npm", args: ["install", "--ignore-scripts", ...deps] });
+    if (devDeps.length) commands.push({ command: "npm", args: ["install", "--ignore-scripts", "-D", ...devDeps] });
+    return commands;
+  },
+};
+
+export default defineConfig({ plugins: [manager], install: { packageManager: manager.name } });
+```
+
+Return commands synchronously and keep each argument separate. Never run commands from the callback. Inspect the package plan in a disposable project with a dependency and a development dependency. Offline plans skip package preparation. The manager version and planned arguments participate in approval. Regpick executes approved commands after committing component files and the lockfile. Package manager side effects require manual recovery.
 
 ### Source and file extensions
 
@@ -249,8 +291,10 @@ plugin's implementation version. Import only from `regpick/plugin`.
 Each factory takes one object with a nonempty, trimmed `name` and `version`,
 plus the fields in the table. It returns a shallow copy with the indicated
 `type` and `apiVersion`. Factories neither run callbacks nor validate metadata.
-Configuration loading and test helpers check the definitions. Versioned
-extensions share one namespace across all three kinds.
+Configuration loading and test helpers check the definitions. Names are unique
+across the three factories. The development build also checks those names
+against [custom package managers](#custom-package-managers) and rejects
+extra fields in plugin definitions, including in the test helpers.
 
 | Factory and return type | Additional required fields | Callback contract |
 | --- | --- | --- |
@@ -347,7 +391,7 @@ assert.deepEqual(shared[0], shared[1]);
 
 Request local details with `update --explain --json`, `client.planUpdate({ explain: true })` or `project.plan({ kind: "update" }, { explain: true })`. For projects, keep `explain` in the display options. It does not change the plan ID or become part of a write request.
 
-Pass the resulting update preview or the project's update `view` to `reviewProvenance` from `regpick/review`. The local report covers every checked component, including current ones. For each versioned plugin, it shows the source, transform or resource operation and declared version. A preview without provenance or with inconsistent coverage returns `undefined`. Each shadcn namespace counts as a separate registry, even when both use the same `components.json`.
+Pass the resulting update preview or the project's update `view` to `reviewProvenance` from `regpick/review`. The local report covers every checked component, including current ones. It shows source, transform and resource operations with their declared versions. Package managers are project-wide and do not appear in component provenance. A preview without provenance or with inconsistent coverage returns `undefined`. Each shadcn namespace counts as a separate registry, even when both use the same `components.json`.
 
 For CI, export only `summarizeProvenance(view)`. Pass an array of these summaries to `comparePluginVersions`, including `undefined` for missing projects. The result lists incomplete projects by index and shared plugins with different revisions by ID. Use `pluginId(name)` locally to identify the plugin. These fingerprints support comparisons across trusted projects and can reveal common names through guessing. Keep raw previews private.
 

@@ -104,7 +104,7 @@ it("reports undeclared packages and skips already declared versions in both prev
   await write(
     "regpick.mjs",
     `export default {plugins: [{
-    type:"package-manager",name:"test",lockfiles:[],detect:()=>true,
+    type: "package-manager", apiVersion: 1, version: "1",name:"test",detect:()=>true,
     buildInstallCommands:(deps)=>[{command:process.execPath,args:["pm.cjs",...deps]}]
   }]}`,
   );
@@ -124,7 +124,7 @@ it("does not commit when a target changes during preparation", async () => {
   await write(
     "regpick.mjs",
     `import fs from "node:fs";
-  export default {plugins:[{type:"transform",name:"test",transform(code){
+  export default {plugins:[{type: "file-transform", apiVersion: 1, version: "1",name:"test",transform({content: code}){
     fs.writeFileSync("button.ts","concurrent change");
     return code;
   }}]}`,

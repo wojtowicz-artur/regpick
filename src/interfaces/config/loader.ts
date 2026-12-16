@@ -5,6 +5,7 @@ import {
   configOptions,
   type RegpickConfig,
 } from "@/domain/configModel.js";
+import { pluginMigration } from "./plugins.js";
 import { configSources } from "./sources.js";
 import { Context, Effect, Schema as S } from "effect";
 import fs from "node:fs/promises";
@@ -18,6 +19,15 @@ function validateSource(input: unknown, file: string) {
   try {
     return decodeInput(input);
   } catch (cause) {
+    if (input && typeof input === "object" && "plugins" in input && Array.isArray(input.plugins)) {
+      for (const [index, plugin] of input.plugins.entries()) {
+        const hint = pluginMigration(plugin);
+        if (hint)
+          throw new ConfigError({
+            message: `Invalid config in ${file}, plugins[${index}]. ${hint}`,
+          });
+      }
+    }
     throw new ConfigError({ message: `Invalid config in ${file}: ${String(cause)}` });
   }
 }

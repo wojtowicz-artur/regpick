@@ -54,16 +54,6 @@ export const resolveOutputPathFromPolicy = (
       relativeTarget = path.join(mappedBase || "src", name);
     }
 
-    // Allow custom path resolvers to override the fallback logic
-    for (const resolver of config.plugins) {
-      if (resolver.type !== "path-resolver") continue;
-      const resolved = resolver.resolve(file, item, relativeTarget, config);
-      if (resolved) {
-        relativeTarget = resolved;
-        break;
-      }
-    }
-
     const absoluteTarget = path.resolve(cwd, normalizeSlashes(relativeTarget));
     const relative = path.relative(cwd, absoluteTarget);
     if (!config.install.allowOutsideProject && !isProjectRelativePath(relative)) {

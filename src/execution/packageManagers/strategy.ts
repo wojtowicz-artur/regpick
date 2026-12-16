@@ -5,11 +5,11 @@ import { isPackageSpec } from "@/domain/dependencies.js";
 import type { DependencyPlan, RegpickConfig } from "@/domain/models/index.js";
 import type { InstallCommand, PackageManagerPlugin } from "@/sdk/index.js";
 
-function builtIn(name: string, verb: "add" | "install", lockfiles: string[]): PackageManagerPlugin {
+type Manager = Pick<PackageManagerPlugin, "name" | "detect" | "buildInstallCommands">;
+
+function builtIn(name: string, verb: "add" | "install", lockfiles: string[]): Manager {
   return {
-    type: "package-manager",
     name,
-    lockfiles,
     detect: (cwd, fs) => lockfiles.some((file) => fs.existsSync(path.join(cwd, file))),
     buildInstallCommands: (deps, devDeps) => {
       const commands: InstallCommand[] = [];
@@ -27,12 +27,12 @@ const builtIns = [
   builtIn("bun", "add", ["bun.lockb", "bun.lock"]),
 ];
 
-export function getAllPackageManagerPlugins(config?: RegpickConfig): PackageManagerPlugin[] {
+export function getAllPackageManagerPlugins(config?: RegpickConfig): Manager[] {
   const custom = (config?.plugins ?? []).filter(
     (plugin): plugin is PackageManagerPlugin =>
       typeof plugin !== "string" && plugin.type === "package-manager",
   );
-  return [...custom, ...builtIns.filter((pm) => !custom.some(({ name }) => name === pm.name))];
+  return [...custom, ...builtIns];
 }
 
 export function getPackageManagerPlugin(name: string, config?: RegpickConfig) {

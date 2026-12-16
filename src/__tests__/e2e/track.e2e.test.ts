@@ -404,7 +404,7 @@ it("does not speculate on transforms or run plugins twice to find a matching dir
     `
     const seen = new Set()
     export default { plugins: [{
-      type: "transform", name: "once", transform(content, file) {
+      type: "file-transform", apiVersion: 1, version: "1", name: "once", transform({content, path: file}) {
         if (seen.has(file)) throw Error("Duplicate invocation")
         seen.add(file)
         return content

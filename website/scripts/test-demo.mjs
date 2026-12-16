@@ -128,6 +128,7 @@ async function testArchive(root) {
   const installed = (await exec(process.execPath, [cli, "--version"], { cwd })).stdout.trim();
   assert.equal(installed, expected);
   await testCommandIndex(cli, cwd);
+  if (candidate || version !== "0.78.0") await testManager(join(cwd, "manager"));
   await testSharedToken(cli, join(cwd, "shared"));
   await testLocalMerge({ root, cli });
   await testMigration({ root, cli });
@@ -148,6 +149,44 @@ async function testCommandIndex(cli, cwd) {
     .filter((name) => name !== "regpick");
   assert.ok(commands.includes("add") && commands.includes("preview"));
   assert.deepEqual(names.sort(), [...new Set(commands)].sort(), "Update the command reference");
+}
+
+async function testManager(cwd) {
+  const guide = await readFile(
+    new URL("../src/content/docs/CONFIGURATION_REFERENCE.md", import.meta.url),
+    "utf8",
+  );
+  const section = guide.split("### Custom package managers")[1].split("\n### ")[0];
+  const config = section.match(/```ts\r?\n([\s\S]*?)```/)?.[1];
+  assert.ok(config, "Expected the custom manager example");
+  await mkdir(cwd);
+  await writeFile(join(cwd, "regpick.config.ts"), config);
+  await writeFile(join(cwd, "registry.json"), JSON.stringify({
+    items: [{
+      name: "label",
+      files: [{ path: "label.ts", content: "export const label = 1;" }],
+      dependencies: ["clsx"],
+      devDependencies: ["typescript"],
+    }],
+  }));
+  // Load the installed API and plan both commands without installing anything.
+  const { stdout } = await exec(process.execPath, ["--input-type=module", "-e", `
+    import { openProject } from "regpick";
+    const plan = await openProject({ cwd: process.cwd() }).plan({
+      kind: "add", registry: "./registry.json", components: ["label"],
+    });
+    if (plan.status !== "ready") throw new Error(JSON.stringify(plan));
+    console.log(JSON.stringify(plan.execution));
+  `], { cwd });
+  assert.deepEqual(JSON.parse(stdout), {
+    kind: "install", manager: "team-npm",
+    commands: [
+      { command: "npm", args: ["install", "--ignore-scripts", "clsx"] },
+      { command: "npm", args: ["install", "--ignore-scripts", "-D", "typescript"] },
+    ],
+  });
+  assert.deepEqual((await readdir(cwd)).sort(), ["registry.json", "regpick.config.ts"]);
+  console.log("Verified the custom manager example without executing package commands.");
 }
 
 async function testSharedToken(cli, cwd) {
