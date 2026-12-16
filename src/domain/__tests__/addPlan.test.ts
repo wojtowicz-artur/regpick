@@ -264,7 +264,12 @@ describe("partial installs", () => {
     const newFile = { path: added.relativeTarget, hash: "new" };
     const previous: ProjectState = {
       components: {
-        check: { source: "registry.json", files: [previousFile], installedAt: "before" },
+        check: {
+          name: "check",
+          source: "registry.json",
+          files: [previousFile],
+          installedAt: "before",
+        },
       },
     };
     const change = planComponent(

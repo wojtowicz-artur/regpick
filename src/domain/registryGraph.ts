@@ -46,28 +46,28 @@ export function registryGraph<T extends Node>(
   return { ordered: [...resolved.values()], missing, cycle };
 }
 
-type Named = InstalledComponent & { name: string };
-
 // The incoming manifest and the installed version can both be acyclic even
 // though mixing their records via --exclude or a skipped file creates a cycle.
 // The proposed lockfile shares unchanged records with the previous one.
 export function installedGraph(cwd: string, state: ProjectState, previous?: ProjectState) {
   const unknownOwners = new Set<string>();
-  const groups = new Map<string, { source: string; items: Named[]; roots: Named[] }>();
+  const groups = new Map<
+    string,
+    { source: string; items: InstalledComponent[]; roots: InstalledComponent[] }
+  >();
   for (const [key, record] of Object.entries(state.components)) {
-    const item = { ...record, name: record.name ?? key };
     if (!record.source) {
-      unknownOwners.add(item.name);
+      unknownOwners.add(record.name);
       continue;
     }
     const id = registryId(record.source, cwd);
     const group = groups.get(id) ?? { source: record.source, items: [], roots: [] };
     groups.set(id, group);
-    group.items.push(item);
-    if (previous?.components[key] !== record) group.roots.push(item);
+    group.items.push(record);
+    if (previous?.components[key] !== record) group.roots.push(record);
   }
 
-  const required: Named[] = [];
+  const required: InstalledComponent[] = [];
   const unresolved = new Set<string>();
   const unverified: { name: string; source: string }[] = [];
   const cycles: { source: string; cycle: string[] }[] = [];

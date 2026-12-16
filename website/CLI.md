@@ -302,8 +302,8 @@ the [read-only review](#check-an-unpublished-registry-candidate) in each
 consumer before publishing. See the [two-project example](../examples/ci/README.md#build-one-candidate-for-two-projects).
 
 You can also [track existing shadcn components](https://akariworks.dev/regpick/preview/).
-Keep your lockfile and pin the same version in CI and locally. Versions before
-0.36.0 may suggest unnecessary changes to files first tracked with 0.36.0.
+Keep your lockfile and pin the same version in CI and locally. Check the import diff when
+updating items that declare a dependency on the `cn` package.
 Use `npx regpick` to run a local installation in the examples below.
 
 ## Conflict report types (since 0.55.0)
@@ -491,7 +491,7 @@ tests before applying any update.
 
 **Using the TypeScript API**
 
-Regpick 0.49.0 and later export `summarizeReadiness` and `reviewReadiness` from
+Import `summarizeReadiness` and `evaluateReadiness` from
 `regpick/review`. Run each candidate preview with `--merge --explain --typecheck`
 and check the same checkout with `doctor --bases`. Share the version 4 summary
 with the collector. Keep full diagnostics, Git commits, plugin names and
@@ -830,7 +830,7 @@ import type { ResourceTestCase } from "regpick/plugin";
 The existing method signatures still accept inline options. The
 [architecture and API audit](src/content/docs/architecture.md#architecture-and-api-audit-for-0600)
 covers dependency boundaries and the public declarations shipped in 0.59.0.
-Run `npm run build` and `npm run --silent audit:api` in the repository to reproduce the comparison.
+Run `npm run build` and `npm run --silent audit:api` in the repository to check the current alpha export list and schemas.
 
 ### What's new in 0.58.0
 
@@ -878,7 +878,7 @@ the originals before merging.
 Evaluate every application with `evaluateReadiness` from `regpick/review`.
 Use `renderReadinessMarkdown(report, { maxRows: 20 })` for a shorter CI table
 that prioritizes blockers and missing evidence. The limit affects only the
-display. Existing `reviewReadiness` calls still return the complete table.
+display. Use `renderReadinessMarkdown(report)` for the complete table.
 See the [CI example](../examples/ci/README.md#limit-the-ci-table).
 
 ### What's new in 0.49.0

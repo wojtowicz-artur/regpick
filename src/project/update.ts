@@ -50,7 +50,7 @@ const detectUpdates = (
       const excluded = (name: string) => filter(source, name);
       const retained = new Set([...installed.keys()].filter(excluded));
       const manifest = yield* registry.loadManifest(source, {
-        names: keys.map((key) => lockfile.components[key].name ?? key),
+        names: keys.map((key) => lockfile.components[key].name),
         retained,
         previous: (name) => installed.get(name)?.record,
         candidate,
@@ -64,7 +64,7 @@ const detectUpdates = (
       const items = new Map(manifest.items.map((item) => [item.name, item]));
       const roots = [];
       for (const key of keys) {
-        const name = lockfile.components[key].name ?? key;
+        const name = lockfile.components[key].name;
         const item = items.get(name);
         if (!item)
           return yield* new RegistryError({

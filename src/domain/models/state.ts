@@ -28,7 +28,7 @@ export type OwnedJsonProperty = JsonProperty & { readonly managed: boolean };
 // updates. Missing dependency evidence is different from a verified empty list.
 export type InstalledComponent = {
   readonly [key: string]: unknown;
-  readonly name?: string;
+  readonly name: string;
   readonly source?: string;
   readonly version?: string;
   readonly installedAt: string;

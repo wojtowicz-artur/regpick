@@ -2096,12 +2096,6 @@
                     "shadcnTransform": {
                       "type": "object",
                       "properties": {
-                        "cn": {
-                          "type": "string",
-                          "enum": [
-                            "declared"
-                          ]
-                        },
                         "useClient": {
                           "type": "string",
                           "enum": [

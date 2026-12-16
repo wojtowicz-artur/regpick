@@ -35,7 +35,7 @@ it.each([url, "@team/button", "fixture://button"])(
     );
     if (source.startsWith("fixture:"))
       await writeFile(
-        path.join(cwd, "regpick.mjs"),
+        path.join(cwd, "regpick.config.mjs"),
         `export default { plugins: [{
         type: "source", apiVersion: 1, version: "1.0.0", scheme: "fixture", name: "test",
         load: (_, ctx) => ctx.getText("${url}")

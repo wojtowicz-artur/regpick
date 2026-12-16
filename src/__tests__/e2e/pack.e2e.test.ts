@@ -144,7 +144,7 @@ export const load = () => import(/* lazy */ '@/ui/modal');
     await run(publisher, "pack", source);
     expect(JSON.parse(await readFile(manifest, "utf8")).items[0].dependencies).toEqual([]);
     await writeFile(
-      path.join(consumer, "regpick.json"),
+      path.join(consumer, "regpick.config.json"),
       JSON.stringify({
         resolve: { aliases: { "@/": "./", "@/ui/": "./lib/" } },
       }),
@@ -180,7 +180,7 @@ export const load = () => import(/* lazy */ '@/ui/modal');
     );
     expect(await readFile(manifest, "utf8")).toBe(before);
     await writeFile(
-      path.join(consumer, "regpick.json"),
+      path.join(consumer, "regpick.config.json"),
       JSON.stringify({
         resolve: { aliases: { "@/": "./" } },
       }),

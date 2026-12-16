@@ -98,8 +98,7 @@ branch of a module is still useful.
 The development build uses a single v5 schema for reads, writes and
 lockfile backups in journals. During alpha we have no known installations
 that require the old formats. The same v5 record supports files, CSS and
-JSON ownership. A new disk format would add no capability here. Historical
-consumer checks still exercise public declarations and plugins using v5 data.
+JSON ownership. A new disk format would add no capability here. Installed package tests exercise public declarations and plugins using v5 data.
 
 ## Foundations review before 1.0
 
@@ -156,12 +155,7 @@ every release review module as well as every engine module. The CLI adapter
 `reviewProjects.ts` can read reports. The evaluator in `regpick/review`
 works with the supplied data.
 
-The candidate retains all 25 runtime exports and 69 type-only exports
-from 0.72.0 across four entry points. All three JSON schemas match.
-The 0.59.0 comparison alone could miss removal of the four types added
-in 0.60.0. The installed package test now checks both published versions.
-In the JSON output of `npm run --silent audit:api`, the top-level comparison
-still uses 0.59.0. The `recent` field contains the 0.72.0 comparison.
+The 0.75.0 candidate retained all 25 runtime exports and 69 type-only exports from 0.72.0 across four entry points. All three JSON schemas matched. The comparison with 0.72.0 covered four types added after 0.59.0.
 
 In isolated copies, the checks rejected a removed `ResourceTestCase` export,
 a writer import in the configuration entry point and a `node:fs` import in
@@ -183,9 +177,9 @@ file. SDK source files may import only SDK files. Imports through the package's
 own name would bypass the local graph, so the tests reject them.
 
 The previous package check compared the current JavaScript exports with
-the current declarations. Removing a name from both could pass. The new
-audit compares the built declarations against a checksum-verified copy of
-0.59.0 and requires the three published JSON schemas to match.
+the current declarations. Removing a name from both could pass. The 0.60.0
+audit compared the built declarations against a checksum-verified copy of
+0.59.0 and required the three published JSON schemas to match.
 
 | Entry point | Runtime exports | Type-only exports in 0.59 → 0.60 | Added types |
 | --- | ---: | ---: | --- |
@@ -194,7 +188,7 @@ audit compares the built declarations against a checksum-verified copy of
 | `regpick/write` | 1 | 4 → 4 | None |
 | `regpick/review` | 14 | 15 → 15 | None |
 
-Run these checks at the repository root with Node.js 24 and tar.
+Run the current checks at the repository root with Node.js 24.
 
 ```bash
 npm run build
@@ -203,13 +197,7 @@ npm test -- src/__tests__/architecture.test.ts src/sdk/__tests__/contract.test.t
 npm run test:package
 ```
 
-The audit prints JSON with the retained names and additions per entry point.
-It checks whether replacements for existing functions accept their previous
-signatures and compares type aliases in both directions. The TypeScript
-fixture specializes generic project methods by operation because TypeScript
-can reject a direct comparison even between two copies of the same generic
-interface. The package test repeats the audit outside the checkout and
-checks actual runtime exports against the declarations.
+The [current alpha checks](/roadmap/#check-the-current-alpha-contracts) compare the export list and schema hashes with a local snapshot. Package tests compile consumer fixtures against the installed declarations and check actual runtime exports.
 
 These checks cover static imports and structural types. They cannot establish
 behavioral compatibility for every plugin or dynamically constructed import.

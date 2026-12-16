@@ -74,9 +74,8 @@ export function parseSpec(spec: string) {
 }
 
 type Side = "previous" | "next";
-type PackageOwner = Partial<DependencyPlan> & { name?: string; source?: string };
-type Entry = readonly [string, PackageOwner];
-export type ComponentPackages = PackageOwner & { name: string };
+export type ComponentPackages = Partial<DependencyPlan> & { name: string; source?: string };
+type Entry = readonly [string, ComponentPackages];
 
 // The four resource kinds differ in identity and evidence. Every claim
 // participates in the same ordered pair of snapshots, even for an unchanged owner.
@@ -117,7 +116,7 @@ function collectPackages(
           {
             owner,
             section,
-            component: item.name ?? owner,
+            component: item.name,
             source: item.source,
             version,
           },

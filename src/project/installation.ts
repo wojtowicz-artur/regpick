@@ -55,7 +55,7 @@ const reviewUpdateDocuments = (cwd: string, previous: ProjectState, scope: Compo
       allowRegistry: question.incoming !== undefined,
       owners: question.conflict.owners.flatMap((owner) => {
         const record = next.components[owner];
-        const change = selected.get(JSON.stringify([record.source, record.name ?? owner]));
+        const change = selected.get(JSON.stringify([record.source, record.name]));
         return change ? [{ owner, change }] : [];
       }),
     }));

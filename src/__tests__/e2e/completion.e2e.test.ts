@@ -14,7 +14,7 @@ let cwd: string;
 const run = (...args: string[]) => execa(process.execPath, [bin, ...args], { cwd, reject: false });
 beforeEach(async () => {
   cwd = await mkdtemp(path.join(tmpdir(), "regpick completion "));
-  await writeFile(path.join(cwd, "regpick.mjs"), 'throw new Error("config loaded")');
+  await writeFile(path.join(cwd, "regpick.config.mjs"), 'throw new Error("config loaded")');
   return () => rm(cwd, { recursive: true, force: true });
 });
 
@@ -25,7 +25,7 @@ it.each(["bash", "zsh"] as const)(
     expect(result.exitCode).toBe(0);
     expect(result.stdout + "\n").toBe(completionScript(shell));
     expect(result.stderr).toBe("");
-    expect(await readdir(cwd)).toEqual(["regpick.mjs"]);
+    expect(await readdir(cwd)).toEqual(["regpick.config.mjs"]);
   },
 );
 
@@ -46,7 +46,7 @@ it("suggests only unambiguous typos without executing them", async () => {
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toContain("Did you mean regpick init?");
   expect((await run("something-else")).stderr).not.toContain("Did you mean");
-  expect(await readdir(cwd)).toEqual(["regpick.mjs"]);
+  expect(await readdir(cwd)).toEqual(["regpick.config.mjs"]);
 });
 
 for (const shell of ["bash", "zsh"] as const) {
@@ -104,7 +104,7 @@ ${bash ? "COMP_WORDBREAKS='='\nprobe review apps.json --format=j\nprobe review a
       for (const [i, options] of Object.values(supportedOptions).entries())
         expect(lines[9 + i]).toEqual(["--cwd", "--help", ...options.map((name) => "--" + name)]);
       if (bash) expect(lines.slice(-2)).toEqual([["json"], ["json"]]);
-      expect(await readdir(cwd)).toEqual(["regpick.mjs"]);
+      expect(await readdir(cwd)).toEqual(["regpick.config.mjs"]);
     },
   );
 }

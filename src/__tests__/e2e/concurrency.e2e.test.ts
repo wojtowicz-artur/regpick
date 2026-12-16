@@ -25,7 +25,7 @@ beforeEach(async () => {
     }),
   );
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `
     export default { plugins: [{
       type: "package-manager", apiVersion: 1, version: "1", name: "test", detect: () => true,
@@ -92,13 +92,13 @@ it("shares the CLI lock with the SDK and invalidates a waiting approval after co
 
 it("reclaims a dead writer's lock before the next write", async () => {
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `export default {plugins: [{
     type: "file-transform", apiVersion: 1, version: "1",name:"stop",transform(){ process.exit(9) }
   }]}`,
   );
   await expect(run("add", "registry.json", "beta", "--yes")).rejects.toMatchObject({ exitCode: 9 });
-  await write("regpick.mjs", "export default {}");
+  await write("regpick.config.mjs", "export default {}");
   await run("add", "registry.json", "beta", "--yes");
   expect(await read("beta.ts")).toBe("beta");
   await expect(read(PROJECT_LOCK)).rejects.toMatchObject({ code: "ENOENT" });

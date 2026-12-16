@@ -1,7 +1,6 @@
 import { evaluateRelease, type ReleasePolicy, type ReviewProject } from "./review/evaluate.js";
 import { renderMarkdown } from "./review/markdown.js";
-import type { RevisionApproval } from "./review/approval.js";
-import { evaluateReadiness, type ReadinessEvaluation } from "./review/readiness.js";
+import { evaluateReadiness } from "./review/readiness.js";
 import { renderReadinessMarkdown } from "./review/readinessMarkdown.js";
 
 export { summarizeUpdate, summarizeProject, summarizeCandidate } from "./review/summary.js";
@@ -48,14 +47,3 @@ export type {
   ReadinessDecision,
   ReadinessBlocker,
 } from "./review/readiness.js";
-export type ReadinessReport = ReadinessEvaluation & { markdown: string };
-
-/** Compatibility wrapper for consumers that need both the decision and the full table. */
-export function reviewReadiness(
-  roster: readonly ReviewProject[],
-  expectedCandidate: string,
-  options: { readonly approval?: RevisionApproval } = {},
-): ReadinessReport {
-  const report = evaluateReadiness(roster, expectedCandidate, options);
-  return { ...report, markdown: renderReadinessMarkdown(report) };
-}

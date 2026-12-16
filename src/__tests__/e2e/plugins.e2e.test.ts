@@ -24,11 +24,14 @@ describe("regpick e2e (plugins)", () => {
         const plugin = `{type:${JSON.stringify(type)},name:"retired",${methods}}`;
         await fs.writeFile(path.join(cwd, "plugin.mjs"), "export default " + plugin);
         for (const entry of [plugin, '"./plugin.mjs"']) {
-          await fs.writeFile(path.join(cwd, "regpick.mjs"), `export default {plugins:[${entry}]}`);
+          await fs.writeFile(
+            path.join(cwd, "regpick.config.mjs"),
+            `export default {plugins:[${entry}]}`,
+          );
           await expect(
             execa(process.execPath, [entryPath, "add", "missing.json", "card", "--yes"], { cwd }),
           ).rejects.toThrow(hint);
-          expect((await fs.readdir(cwd)).sort()).toEqual(["plugin.mjs", "regpick.mjs"]);
+          expect((await fs.readdir(cwd)).sort()).toEqual(["plugin.mjs", "regpick.config.mjs"]);
         }
       } finally {
         await fs.rm(cwd, { recursive: true, force: true });
@@ -36,7 +39,7 @@ describe("regpick e2e (plugins)", () => {
     },
   );
 
-  it("should install a component using an inline custom source defined in regpick.mjs", async () => {
+  it("should install a component using an inline custom source defined in regpick.config.mjs", async () => {
     const testDir = path.join(tmpdir(), `regpick-adapter-e2e-${Date.now()}`);
     await fs.mkdir(testDir, { recursive: true });
 
@@ -47,7 +50,7 @@ describe("regpick e2e (plugins)", () => {
         JSON.stringify({ name: "e2e-test", version: "1.0.0" }),
       );
 
-      // Write regpick.mjs with our custom source
+      // Write regpick.config.mjs with our custom source
       const configContent = `
 export default {
   resolve: { targets: {
@@ -62,7 +65,7 @@ export default {
   ]
 };
 `;
-      await fs.writeFile(path.join(testDir, "regpick.mjs"), configContent);
+      await fs.writeFile(path.join(testDir, "regpick.config.mjs"), configContent);
 
       // The source must work for both listing and installation.
       const listResult = await execa(
@@ -125,7 +128,7 @@ export default {
   plugins: ["./custom-adapter.mjs"]
 };
 `;
-      await fs.writeFile(path.join(testDir, "regpick.mjs"), configContent);
+      await fs.writeFile(path.join(testDir, "regpick.config.mjs"), configContent);
 
       const listResult = await execa("node", [entryPath, "list", "external-proto://test"], {
         cwd: testDir,

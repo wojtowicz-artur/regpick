@@ -78,7 +78,7 @@ beforeEach(async () => {
   await write(targets["json-property"], '{"theme":{},"private":"local data"}\n');
   await write(targets.package, { private: true });
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `
     export default {install:{jsonTargets:["tokens.json"]},plugins:[{
       type: "package-manager", apiVersion: 1, version: "1",name:"local",detect:()=>true,

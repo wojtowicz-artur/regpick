@@ -13,14 +13,8 @@ export function materializeVariant({
   rewrite,
 }: FileInput) {
   const variants = file[shadcnVariants];
-  let shadcnTransform: ShadcnTransform | undefined = previous
-    ? previous.shadcnTransform
-    : variants?.builtIn
-      ? { cn: "declared" }
-      : undefined;
-  let content = rewrite(
-    variants?.legacy !== undefined && !shadcnTransform?.cn ? variants.legacy : text,
-  );
+  let shadcnTransform: ShadcnTransform | undefined = previous?.shadcnTransform;
+  let content = rewrite(text);
   let needsInstallationCommit = false;
   if (variants?.directive) {
     const retained = variants.directive + content;

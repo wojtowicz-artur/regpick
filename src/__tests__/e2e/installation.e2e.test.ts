@@ -39,7 +39,7 @@ describe("installation and update", () => {
     await mkdir(path.join(cwd, "ui"));
     await writeFile(path.join(cwd, "ui/util.ts"), "export const x = 1");
     await writeFile(
-      path.join(cwd, "regpick.mjs"),
+      path.join(cwd, "regpick.config.mjs"),
       `
       export default {
         install: { overwritePolicy: "skip" },
@@ -99,7 +99,7 @@ describe("installation and update", () => {
 
   it("reports a synchronous transform error before touching the journal or files", async () => {
     await writeFile(
-      path.join(cwd, "regpick.mjs"),
+      path.join(cwd, "regpick.config.mjs"),
       `
       export default { plugins: [{
         type: "file-transform", apiVersion: 1, version: "1", name: "bad", transform() { throw new Error("broken"); }

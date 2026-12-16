@@ -69,9 +69,9 @@ describe("package manager integration", () => {
       /Cannot prepare installation commands/,
     ],
   ] as const)("rejects %s before touching component files or state", async (_, source, failure) => {
-    await write("regpick.mjs", source);
+    await write("regpick.config.mjs", source);
     await expect(install()).rejects.toThrow(failure);
-    expect((await readdir(cwd)).sort()).toEqual(["registry.json", "regpick.mjs"]);
+    expect((await readdir(cwd)).sort()).toEqual(["registry.json", "regpick.config.mjs"]);
   });
 
   it("rejects command-line options in registry dependencies before writing", async () => {
@@ -101,7 +101,7 @@ describe("package manager integration", () => {
         ],
       }),
     );
-    await write("regpick.mjs", 'export default {install:{packageManager:"not-installed"}}');
+    await write("regpick.config.mjs", 'export default {install:{packageManager:"not-installed"}}');
     const before = await readdir(cwd);
     for (const flag of ["--dry-run", "--overwrite"]) {
       const { exitCode, stderr } = await execa(
@@ -123,7 +123,7 @@ describe("package manager integration", () => {
     await registry(["@org/ui@>=1 <4", "react@^18"], ["@org/ui@>=2 <5", "react"]);
     await write("package.json", JSON.stringify({ optionalDependencies: { react: "~18.3.0" } }));
     await write(
-      "regpick.mjs",
+      "regpick.config.mjs",
       `export default {plugins: [{
       type: "package-manager", apiVersion: 1, version: "1", name:"test", detect: () => true,
       buildInstallCommands:(deps,dev)=>[{command:process.execPath,args:["pm.cjs", ...deps, ...dev]}]
@@ -277,7 +277,7 @@ describe("package manager integration", () => {
     `,
     );
     await write(
-      "regpick.mjs",
+      "regpick.config.mjs",
       `export default {
       plugins: [{
         type: "package-manager", apiVersion: 1, version: "1", name: "local",

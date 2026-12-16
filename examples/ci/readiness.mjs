@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createRegpick } from "regpick";
-import { reviewReadiness, summarizeReadiness } from "regpick/review";
+import { evaluateReadiness, renderReadinessMarkdown, summarizeReadiness } from "regpick/review";
 
 const require = createRequire(import.meta.url);
 const cli = join(dirname(require.resolve("regpick/package.json")), "bin/regpick.js");
@@ -47,7 +47,7 @@ async function consumer(project, owner, mode, pluginVersion) {
     );
   if (pluginVersion) {
     write(
-      "regpick.mjs",
+      "regpick.config.mjs",
       `export default { plugins: [{
       type: "file-transform", apiVersion: 1, name: "private-banner",
       version: ${JSON.stringify(pluginVersion)}, transform: () => null,
@@ -119,7 +119,7 @@ try {
     await consumer("Invoices", "Finance", "current", "2"),
     { project: "Mobile", owner: "Apps" },
   ];
-  const result = reviewReadiness(rows, expected);
+  const result = evaluateReadiness(rows, expected);
   // Mix local previews with CI summaries for the same candidate.
   writeFileSync(join(root, "release.json"), candidate);
   const projects = rows.map(({ project, owner, summary }, index) => {
@@ -136,12 +136,12 @@ try {
       { cwd: root, encoding: "utf8" },
     );
   };
-  assert.equal(review(projects), result.markdown);
+  assert.equal(review(projects), renderReadinessMarkdown(result));
   const passing = JSON.parse(review(projects.slice(0, 2), "--format", "json", "--check"));
   assert.equal(passing.ok, true);
   assert.equal(passing.ready, 1);
   assert.equal(passing.current, 1);
-  console.log(result.markdown);
+  console.log(renderReadinessMarkdown(result));
   assert.deepEqual(
     result.rows.map((row) => row.decision),
     ["ready", "current", "blocked", "blocked", "blocked", "blocked", "blocked", "incomplete"],
@@ -153,7 +153,7 @@ try {
   assert.deepEqual(result.rows[5].blockers, ["drift"]);
   assert.deepEqual(result.rows[6].blockers, ["drift"]);
   assert.equal(result.ok, false);
-  assert.equal(reviewReadiness(rows.slice(0, 2), expected).ok, true);
+  assert.equal(evaluateReadiness(rows.slice(0, 2), expected).ok, true);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

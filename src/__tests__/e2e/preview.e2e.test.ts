@@ -32,7 +32,7 @@ beforeEach(async () => {
 it("previews add without running package commands, recovering or writing", async () => {
   await manifest("original\n", ["demo"]);
   await write(JOURNAL_NAME, "incomplete");
-  await write("regpick.mjs", `export default {install:{packageManager:"unavailable"}}`);
+  await write("regpick.config.mjs", `export default {install:{packageManager:"unavailable"}}`);
   const files = await readdir(cwd);
   const preview = await cli("add", "registry.json", "button", "--dry-run", "--yes");
   expect(preview.stdout).toMatch(/create +button.ts/);
@@ -62,7 +62,7 @@ it("requires explicit replacement consent even with --yes and reports the same c
 
 it("supports a deliberate overwrite policy without changing the default", async () => {
   await write("button.ts", "customized");
-  await write("regpick.json", JSON.stringify({ install: { overwritePolicy: "overwrite" } }));
+  await write("regpick.config.json", JSON.stringify({ install: { overwritePolicy: "overwrite" } }));
   await cli("add", "registry.json", "button", "--yes");
   expect(await read("button.ts")).not.toBe("customized");
 });
@@ -102,7 +102,7 @@ it("reports undeclared packages and skips already declared versions in both prev
     JSON.stringify({ dependencies: { react: "18", "@example/kit": "^2" } }),
   );
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `export default {plugins: [{
     type: "package-manager", apiVersion: 1, version: "1",name:"test",detect:()=>true,
     buildInstallCommands:(deps)=>[{command:process.execPath,args:["pm.cjs",...deps]}]
@@ -122,7 +122,7 @@ it("reports undeclared packages and skips already declared versions in both prev
 
 it("does not commit when a target changes during preparation", async () => {
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `import fs from "node:fs";
   export default {plugins:[{type: "file-transform", apiVersion: 1, version: "1",name:"test",transform({content: code}){
     fs.writeFileSync("button.ts","concurrent change");
@@ -166,7 +166,7 @@ it("distinguishes an empty tracking scope from a clean project", async () => {
 
 it("inspects local files without executing the project's configuration", async () => {
   await cli("add", "registry.json", "button", "--yes");
-  await write("regpick.mjs", 'throw new Error("config evaluated")');
+  await write("regpick.config.mjs", 'throw new Error("config evaluated")');
   expect((await cli("status")).stdout).toMatch(/clean +button.ts/);
   expect((await cli("doctor")).stdout).toContain("Project checks passed.");
   await expect(cli("list", "registry.json")).rejects.toThrow(/ConfigError/);

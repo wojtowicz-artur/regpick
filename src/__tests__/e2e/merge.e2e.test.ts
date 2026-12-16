@@ -98,7 +98,7 @@ it("merges replacements inside a run of empty lines without inserting a spare li
 
 it("can prepare existing installs using verified, transformed registry content without project writes", async () => {
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     'export default {plugins: [{type: "file-transform", apiVersion: 1, version: "1", name:"capitalize", transform: ({content: s}) => s.replace("start","START")}]}',
   );
   await add("--save-base", "--dry-run");

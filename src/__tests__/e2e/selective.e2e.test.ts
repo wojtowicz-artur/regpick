@@ -40,7 +40,7 @@ beforeEach(async () => {
   cwd = await mkdtemp(path.join(tmpdir(), "regpick-selective-"));
   await mkdir(path.join(cwd, "catalog"));
   await write(
-    "regpick.json",
+    "regpick.config.json",
     JSON.stringify({ registry: { sources: { ui: "./catalog", other: "./other.json" } } }),
   );
   await catalog("1");

@@ -194,7 +194,7 @@ it("binds the resolved Git commit and the precise local edit to a tracking appro
 it("checks keep and delete decisions on removal without loading unused project plugins", async () => {
   const project = openProject({ cwd });
   expect(await apply(ready(await project.plan(add)).ref)).toMatchObject({ status: "applied" });
-  await write("regpick.mjs", 'throw new Error("should not be loaded")');
+  await write("regpick.config.mjs", 'throw new Error("should not be loaded")');
   const first = ready(await project.plan(remove));
   await write("card.ts", "edit");
   expect(await apply(first.ref)).toEqual({ status: "stale" });

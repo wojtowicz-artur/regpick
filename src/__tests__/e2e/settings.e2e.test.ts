@@ -74,7 +74,7 @@ it.each(["ts", "mjs", "cjs"])(
 
 it("uses local overrides without copying parent or package settings", async () => {
   const parent = '{"registry":{"sources":{"ui":"./inherited"}}}';
-  await write("../regpick.json", parent);
+  await write("../regpick.config.json", parent);
   const pkg = '{"regpick":{"install":{"packageManager":"pnpm"}}}';
   await write("package.json", pkg);
   await expect(run("registry", "remove", "ui", "--yes")).rejects.toThrow(/local override/);
@@ -83,7 +83,7 @@ it("uses local overrides without copying parent or package settings", async () =
   expect(JSON.parse(await read(file))).toEqual({ install: { packageManager: "npm" } });
   await run("config", "unset", "install.packageManager", "--yes");
   expect((await run("config", "get", "install.packageManager")).stdout).toContain("pnpm");
-  expect(await read("../regpick.json")).toBe(parent);
+  expect(await read("../regpick.config.json")).toBe(parent);
   expect(await read("package.json")).toBe(pkg);
 });
 
@@ -149,7 +149,7 @@ it.each(["changed", "created", "other"])("rejects stale config writes (%s)", asy
       flags: { cwd },
     }).pipe(Effect.provide(layer)),
   );
-  const target = change === "other" ? "regpick.json" : file;
+  const target = change === "other" ? "regpick.config.mjs" : file;
   await write(target, '{"install":{}}');
   await expect(Effect.runPromise(plan.write.pipe(Effect.provide(layer)))).rejects.toThrow(
     /changed|Failed to write|Multiple local/,

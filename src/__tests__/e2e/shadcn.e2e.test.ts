@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
-import { computeHash } from "@/core/hash.js";
 import { LOCKFILE_NAME } from "@/domain/models/state.js";
 
 const bin = path.resolve("bin/regpick.js");
@@ -376,7 +375,7 @@ it("rejects a name mismatch, an unbuilt item and ambiguous paths", async () => {
 });
 
 it.each(["cn", "cn@0.5.2"])(
-  "uses %s as declared but keeps pre-0.36 locks on the utils alias",
+  "keeps %s as a declared package on install and update",
   async (spec) => {
     const button = "src/design/button.tsx";
     const content =
@@ -389,30 +388,18 @@ it.each(["cn", "cn@0.5.2"])(
     expect(await read(button)).toBe(expected);
     const lock = JSON.parse(await read(LOCKFILE_NAME));
     const file = lock.components["@shadcn/button"].files[0];
-    expect(file.shadcnTransform).toEqual({ cn: "declared" });
+    expect(file.shadcnTransform).toBeUndefined();
     expect((await result("update", "--check")).reason).toBe("no_updates");
 
-    const legacy = expected.replace('from "cn"', 'from "~/shared/cn"');
-    delete file.shadcnTransform;
-    file.hash = computeHash(legacy);
-    await write(LOCKFILE_NAME, lock);
-    const before = await read(LOCKFILE_NAME);
-    for (const local of [
-      legacy,
-      legacy.replace("sm", "lg"),
-      legacy.replace("~/shared/cn", "~/custom"),
-    ]) {
-      await write(button, local);
-      expect((await result("update", "--check", "--merge")).reason).toBe("no_updates");
-      expect((await result("track", "@shadcn/button", "--dry-run")).status).toBe("already_tracked");
-      expect(await read(button)).toBe(local);
-      expect(await read(LOCKFILE_NAME)).toBe(before);
-    }
-    await write(button, legacy);
+    const local = expected.replace("sm", "custom");
+    await write(button, local);
+    expect((await result("update", "--check", "--merge")).reason).toBe("no_updates");
+    expect(await read(button)).toBe(local);
+    await write(button, expected);
     manifest.files[0].content = content.replace("sm", "lg");
     await write("new-york-v4/button.json", manifest);
     await cli("update", "--yes");
-    expect(await read(button)).toBe(legacy.replace("sm", "lg"));
+    expect(await read(button)).toBe(expected.replace("sm", "lg"));
   },
   20000,
 );

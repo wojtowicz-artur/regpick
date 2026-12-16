@@ -93,7 +93,7 @@ it("binds unchanged dependencies, declared versions, configuration, selected nam
   await write("package.json", JSON.stringify({ dependencies: { lib: "1.0.0" } }));
   await expect(apply(current.planId)).rejects.toThrow(/no longer matches/);
   current = await preview();
-  await write("regpick.json", JSON.stringify({ install: { packageManager: "yarn" } }));
+  await write("regpick.config.json", JSON.stringify({ install: { packageManager: "yarn" } }));
   await expect(apply(current.planId)).rejects.toThrow(/no longer matches/);
   current = await preview();
   await release(16, ["zod"]);

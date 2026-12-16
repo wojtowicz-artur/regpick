@@ -288,7 +288,7 @@ it("validates the replay envelope and consent, rejects candidates and leaves rec
 it("invalidates approval on a manager version change with identical commands", async () => {
   const configure = (version: string) =>
     write(
-      "regpick.mjs",
+      "regpick.config.mjs",
       `export default {plugins:[{
     type:"package-manager",apiVersion:1,version:${JSON.stringify(version)},name:"custom",
     detect:()=>true,buildInstallCommands:()=>[{command:process.execPath,args:["-v"]}]
@@ -310,7 +310,7 @@ it("invalidates approval on a manager version change with identical commands", a
 
 it("binds exact manager arguments, executes once and handles separate package consent", async () => {
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `
     import {readFileSync} from "node:fs";
     export default {plugins:[{type: "package-manager", apiVersion: 1, version: "1",name:"custom",
@@ -348,7 +348,7 @@ it("binds exact manager arguments, executes once and handles separate package co
 
 it("reports an install failure after committing files and requires recovery before another write", async () => {
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `
     export default {plugins:[{type: "package-manager", apiVersion: 1, version: "1",name:"broken",
       detect:()=>true, buildInstallCommands:()=>[{command:process.execPath,args:["-e","process.exit(1)"]}]}]}`,
@@ -372,7 +372,7 @@ it("rejects ambiguous source registrations across inline and module plugins", as
     `export default {type:"source",name:"two",apiVersion:1,version:"1",scheme:"acme",load:async()=>"[]"}`,
   );
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `export default {plugins:[
     {type:"source",name:"one",apiVersion:1,version:"1",scheme:"acme",load:async()=>"[]"},
     "./plugin.mjs"
@@ -386,7 +386,7 @@ it("rejects ambiguous source registrations across inline and module plugins", as
 
 it("rejects references from inline source plugins and invalid transform results", async () => {
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `export default {plugins:[
     {type:"source",name:"one",apiVersion:1,version:"1",scheme:"acme",load:async()=>JSON.stringify({
        items:[{name:"badge",files:[{path:"badge.ts",url:"https://example.invalid/badge"}]}]
@@ -409,7 +409,7 @@ it("rejects references from inline source plugins and invalid transform results"
 it("binds the extension version and defers packages only for an offline plan", async () => {
   const config = (version: string) =>
     write(
-      "regpick.mjs",
+      "regpick.config.mjs",
       `export default {plugins:[
     {type:"file-transform",apiVersion:1,name:"banner",version:${JSON.stringify(version)},transform:()=>null}
   ]}`,
@@ -438,15 +438,31 @@ it("binds the extension version and defers packages only for an offline plan", a
   expect(await read("card.ts")).toBe("new");
 });
 
+it.each(["export const plugin = ", "export default { plugin: "])(
+  "rejects indirect plugin exports before planning (%s)",
+  async (prefix) => {
+    const plugin =
+      '{type:"file-transform",apiVersion:1,name:"banner",version:"1",transform:()=>null}';
+    await write("regpick.config.json", JSON.stringify({ plugins: ["./banner.mjs"] }));
+    await write("banner.mjs", prefix + plugin + (prefix.includes("{") ? "}" : ""));
+    const before = await read(LOCKFILE_NAME);
+    expect(await openProject({ cwd }).plan(request)).toMatchObject({
+      status: "error",
+      error: { message: expect.stringContaining("Export the plugin directly") },
+    });
+    expect(await read(LOCKFILE_NAME)).toBe(before);
+  },
+);
+
 it.each(["mjs", "cjs"])(
   "rechecks the configured .%s plugin entry when applying in the same process",
   async (ext) => {
     const name = "banner." + ext;
-    await write("regpick.json", JSON.stringify({ plugins: ["./" + name] }));
+    await write("regpick.config.json", JSON.stringify({ plugins: ["./" + name] }));
     const plugin = (version: string) =>
       write(
         name,
-        (ext === "mjs" ? "export const plugin = " : "module.exports = ") +
+        (ext === "mjs" ? "export default " : "module.exports = ") +
           `{type:"file-transform",apiVersion:1,name:"banner",version:${JSON.stringify(version)},transform:()=>null}`,
       );
     await plugin("1");
@@ -513,7 +529,7 @@ it.each([
 ])("distinguishes transform failures before writing (%s)", async (body, diagnostic) => {
   const lock = await read(LOCKFILE_NAME);
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `export default {plugins:[
     {type:"file-transform",apiVersion:1,name:"banner",version:"1",async transform(){${body}}}
   ]}`,
@@ -534,7 +550,7 @@ it("replays transforms in configuration order and rejects approval after reorder
   const upper =
     '{type:"file-transform",apiVersion:1,name:"upper",version:"1",transform:({content})=>content.toUpperCase()}';
   const configure = (...plugins: string[]) =>
-    write("regpick.mjs", `export default {plugins:[${plugins.join(",")}]}`);
+    write("regpick.config.mjs", `export default {plugins:[${plugins.join(",")}]}`);
   const project = openProject({ cwd });
   const writer = openWriter({ cwd });
   await configure(prefix, upper);
@@ -555,7 +571,7 @@ it("binds the ordered plugin configuration across two registries even with ident
       '{type:"file-transform",apiVersion:1,name:"keep",version:"1",transform:()=>null}';
     const plugins = reverse ? [transform, source] : [source, transform];
     await write(
-      "regpick.mjs",
+      "regpick.config.mjs",
       `import {readFile} from "node:fs/promises";
       export default {plugins:[${plugins.join(",")}]}`,
     );

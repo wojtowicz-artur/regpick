@@ -15,8 +15,7 @@ unrecognized state or an unfinished journal must remain intact.
 
 Before adopting a new writer, verify the first installation, recovery after
 each commit step, shared ownership and local edits on all supported platforms.
-Keep the old readers until rejection or import can be tested independently
-from rollback. Review the API and command surface after those boundaries are
+Test rejection of unsupported formats independently from rollback. Review the API and command surface after those boundaries are
 settled.
 
 ## Validate guided updates
@@ -41,14 +40,14 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 
 ### Compatibility audit for 0.89
 
-The 0.89.0 package retains four import paths with 25 JavaScript values and 69 type-only exports. The audit checks declarations against 0.59.0 and 0.72.0 with the [plugin migration](/configuration_reference/#migrate-unversioned-plugins) and generic consumer checks documented separately. Matching declarations alone cannot guarantee an unchanged CI decision.
+The development package exposes 24 JavaScript values and 68 type-only exports across four import paths. Review the [plugin migration](/configuration_reference/#migrate-unversioned-plugins) before upgrading.
 
 | Import | Values / types | Decision |
 | --- | --- | --- |
 | `regpick` | 3 / 41 | Keep the client and configuration helpers. Validate JSON sources before merging. Retain parent files, package settings and executable modules because they have distinct loading behavior. |
 | `regpick/plugin` | 7 / 9 | Keep the versioned source, transform and resource protocols. The helper version follows the kind of plugin. |
 | `regpick/write` | 1 / 4 | Keep writes separate from planning. Recompute plan references after an upgrade. |
-| `regpick/review` | 14 / 15 | Keep the exporters and renderers. [Require sufficient evidence](/commands_stories/#choose-a-review-summary) before accepting a release. |
+| `regpick/review` | 13 / 14 | Keep the exporters and renderers. [Require sufficient evidence](/commands_stories/#choose-a-review-summary) before accepting a release. |
 
 The packed consumer test compares three exports of the same current candidate. Only v3 includes external revisions. The v4 readiness collector remains separate because it can accept changes ready for review.
 
@@ -67,21 +66,7 @@ The order of transforms, the meaning of `null`, inline source loading and
 ownership of valid claims are part of that review. Exact diagnostic wording,
 callback counts during planning and plan IDs across releases are outside it.
 
-Run `npm run build` and `npm run test:package`. The package suite uses
-SHA-256-pinned npm archives and the candidate's installed runtime dependencies.
-
-| Earlier release | Install and upgrade a source, transform and resolver | Run previously compiled tests for all four helpers |
-| --- | --- | --- |
-| 0.44.0 | Yes | Helpers unavailable |
-| 0.59.0 | Yes | Yes |
-| 0.72.0 | Yes | Yes |
-
-Each old CLI installs a component. The candidate loads the same emitted plugin
-module, validates the catalog, rejects an approval after a resolver version
-change and updates a JSON property while keeping an unrelated local field.
-A second check must find no pending changes. Removal must leave the local field
-intact. These fixtures cover selected releases and inputs. Test third-party
-plugins against their own dependency versions as well.
+Run `npm run build` and `npm run test:package`. The suite compiles consumer and plugin fixtures against the installed package. It exercises installation, rejection of stale approval after a resolver version change, update and removal. Unrelated local fields must survive. Test third-party plugins against their own dependency versions as well.
 
 **Proposed change policy for 0.x.** Allow deliberate breaking changes during the foundations review. For an incompatible
 callback protocol, introduce a new `apiVersion` and provide an example migration.
@@ -91,20 +76,11 @@ previously accepted unsafe declarations. Document the rejected input and how
 to correct it. Experimental exports have no fixed support period. Apply the
 1.x policy above only to contracts explicitly promoted to stable.
 
-### Check public declarations against 0.59.0
+### Check the current alpha contracts
 
-Run `npm run build` and `npm run --silent audit:api` to compare a checkout with both 0.59.0 and 0.72.0. The [follow-up audit](/architecture/#architecture-and-api-audit-for-0750) covers four entry points, three JSON schemas and the dependency rules for source directories and root files. The same declaration checks run as part of the installed package tests.
+After `npm run build`, run `npm run --silent audit:api`. It compares exported names, value and type classifications and three JSON schema hashes with `scripts/public-api.json`. To review an intentional change, run `node scripts/audit-api.mjs --snapshot` and inspect the differences before updating the file.
 
-The API audit reports the removal of `TransformContext` and addition of
-`PackageManagerPlugin`. It checks the revised plugin union and configuration
-types against the retained baseline shapes, including the new manager identity.
-The 0.44.0 consumer fixture omits its unused import of the retired context.
-
-### Check a package against 0.44.0
-
-From the repository root, run `npm ci`, `npm run build` and `npm run test:package` with Node.js 24 and `tar`. The package test compiles the same TypeScript consumer against each package independently. It creates a v5 project with the candidate CLI, then passes current, pending and invalid update results from the candidate CLI through both schemas and both consumers.
-
-The 0.44.0 schema rejects unknown fields. Default previews omit plugin provenance. For `--explain --json` or the new Tailwind `@theme` selector, use the schema and types from 0.45.0 or later. Code that exhaustively checks CSS selectors needs to handle `@theme` when upgrading.
+The package suite also compares runtime exports with declarations. The consumer fixtures check selected calls. Changes to other signatures can pass this audit.
 
 ## Verify upgrades and recovery
 

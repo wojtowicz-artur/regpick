@@ -47,8 +47,8 @@ test("resolves normalized sources independently even when names and lockfile key
   const item = { files: [], installedAt: "" };
   const graph = installedGraph(process.cwd(), {
     components: {
-      button: { ...item, source: "./ui.json", registryDependencies: ["label"] },
-      label: { ...item, source: "other.json", registryDependencies: ["button"] },
+      button: { ...item, name: "button", source: "./ui.json", registryDependencies: ["label"] },
+      label: { ...item, name: "label", source: "other.json", registryDependencies: ["button"] },
       "label#2": { ...item, source: "ui.json", name: "label" },
     },
   });
@@ -60,10 +60,10 @@ test("resolves normalized sources independently even when names and lockfile key
 });
 
 test("isolates unknown dependency lists by registry and by reachability", () => {
-  const stored = { files: [], installedAt: "before", source: "./ui.json" };
+  const stored = { name: "unrelated", files: [], installedAt: "before", source: "./ui.json" };
   const previous = {
     components: {
-      label: { ...stored, source: "other.json", registryDependencies: [] },
+      label: { ...stored, name: "label", source: "other.json", registryDependencies: [] },
       "label#2": { ...stored, name: "label" },
       unrelated: stored,
       "legacy#2": { files: [], installedAt: "before", name: "label" },
@@ -72,7 +72,7 @@ test("isolates unknown dependency lists by registry and by reachability", () => 
   const proposed = {
     components: {
       ...previous.components,
-      button: { ...stored, source: "ui.json", registryDependencies: ["label"] },
+      button: { ...stored, name: "button", source: "ui.json", registryDependencies: ["label"] },
     },
   };
   const graph = installedGraph(process.cwd(), proposed, previous);

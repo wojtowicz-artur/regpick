@@ -198,7 +198,7 @@ it("warms all referenced files, skips package commands offline and keeps output 
   expect(loaded.entries).toHaveLength(3);
   expect(JSON.stringify(loaded)).not.toMatch(/secret|private/);
   await writeFile(
-    path.join(cwd, "regpick.json"),
+    path.join(cwd, "regpick.config.json"),
     JSON.stringify({ install: { packageManager: "not-installed" } }),
   );
   const result = await run("add", url, "card", "--offline", "--yes");

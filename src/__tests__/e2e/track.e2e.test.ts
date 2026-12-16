@@ -83,13 +83,25 @@ beforeEach(async () => {
   await write("components.json", components);
   await write("tsconfig.json", { compilerOptions: { paths: { "~/*": ["./src/*"] } } });
   await write("package.json", { name: "consumer", private: true });
-  await write("regpick.json", { install: { packageManager: "not-available" } });
+  await write("regpick.config.json", { install: { packageManager: "not-available" } });
   await write(".env", "LOCAL=value");
   await write("app.css", "body {}");
   await manifest();
   await write(button, installed);
   await write(focus, border);
   return () => rm(root, { recursive: true, force: true });
+});
+
+it("does not silently substitute live settings for a retired historical config", async () => {
+  await write("regpick.json", await read("regpick.config.json"));
+  await rm(path.join(cwd, "regpick.config.json"));
+  await saveCommit();
+  await rm(path.join(cwd, "regpick.json"));
+  await expect(cli("track", "@team/button", "--from", "HEAD", "--yes")).rejects.toThrow(
+    /Unsupported historical regpick.json/,
+  );
+  expect(await read(button)).toBe(installed);
+  await expect(read(LOCKFILE_NAME)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
 it("tracks transformed originals at the installation commit and updates both files without losing edits", async () => {
@@ -286,7 +298,7 @@ it("only accepts the retained directive from an exact Git original and replays i
           {
             evidence: "git",
             local: "modified",
-            shadcnTransform: { cn: "declared", useClient: "keep" },
+            shadcnTransform: { useClient: "keep" },
           },
           { evidence: "git", local: "unchanged" },
         ],
@@ -300,8 +312,8 @@ it("only accepts the retained directive from an exact Git original and replays i
   expect(lock.lockfileVersion).toBe(5);
   const record = lock.components["@shadcn/button"];
   expect(record.trackedFrom).toBe(sha);
-  expect(record.files[0].shadcnTransform).toEqual({ cn: "declared", useClient: "keep" });
-  expect(record.files[1].shadcnTransform.useClient).toBeUndefined();
+  expect(record.files[0].shadcnTransform).toEqual({ useClient: "keep" });
+  expect(record.files[1].shadcnTransform).toBeUndefined();
   expect(await read(".regpick/bases/" + record.files[0].hash)).toBe(directive + external);
   expect(await json("update", "--merge", "--check")).toMatchObject({
     code: 0,
@@ -316,8 +328,8 @@ it("only accepts the retained directive from an exact Git original and replays i
   const update = ["update", "@shadcn/button", "--merge", "--offline"];
   const reviewed = await json(...update, "--diff");
   expect(reviewed.planId).toMatch(/^[a-f0-9]{64}$/);
-  // A changed transformation invalidates an approval even when the file has no cn import.
-  delete record.files[1].shadcnTransform;
+  // Removing the recorded directive invalidates the approval.
+  delete record.files[0].shadcnTransform;
   await write(LOCKFILE_NAME, lock);
   await expect(cli(...update, "--expect-plan", reviewed.planId, "--yes")).rejects.toThrow(
     /no longer matches/,
@@ -398,9 +410,9 @@ it("reports missing and corrupt portable originals without attempting to replace
 it("does not speculate on transforms or run plugins twice to find a matching directive", async () => {
   await shadcn(false);
   await saveCommit();
-  await rm(path.join(cwd, "regpick.json"));
+  await rm(path.join(cwd, "regpick.config.json"));
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `
     const seen = new Set()
     export default { plugins: [{

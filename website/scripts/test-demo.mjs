@@ -215,7 +215,7 @@ async function testSharedToken(cli, cwd) {
     else assert.match(css, new RegExp("--radius:\\s*" + value + "px"));
   };
   await mkdir(cwd);
-  await write("regpick.mjs", config);
+  await write("regpick.config.mjs", config);
   await write("tokens.json", '{"theme": {}}');
   await write("theme.css", ":root {}");
   await write("registry.json", catalog);

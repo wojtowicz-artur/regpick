@@ -5,9 +5,7 @@ import { Schema as S } from "effect";
 export const shadcnImports = S.Record(S.String, S.Literals(["components", "ui"]));
 export type ShadcnImports = typeof shadcnImports.Type;
 
-// Missing in pre-0.36 locks. Such files keep the original utils alias.
 export const shadcnTransform = S.Struct({
-  cn: S.optionalKey(S.Literal("declared")),
   useClient: S.optionalKey(S.Literal("keep")),
 });
 export type ShadcnTransform = typeof shadcnTransform.Type;

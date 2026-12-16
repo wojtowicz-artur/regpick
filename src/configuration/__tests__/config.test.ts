@@ -34,19 +34,19 @@ describe("readConfig", () => {
     }
   });
 
-  it("reads regpick.json and merges with defaults", async () => {
+  it("reads regpick.config.json and merges with defaults", async () => {
     const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "regpick-"));
     try {
       const custom = {
         registry: { sources: { testreg: "./r" } },
         install: { overwritePolicy: "overwrite" },
       };
-      await fs.writeFile(path.join(tmp, "regpick.json"), JSON.stringify(custom), "utf8");
+      await fs.writeFile(path.join(tmp, "regpick.config.json"), JSON.stringify(custom), "utf8");
 
       const { config, configPath } = await Effect.runPromise(readConfig(tmp));
 
       expect(configPath).not.toBeNull();
-      expect(configPath?.endsWith("regpick.json")).toBe(true);
+      expect(configPath?.endsWith("regpick.config.json")).toBe(true);
       expect(config.registry.sources.testreg).toBe("./r");
       expect(config.install.overwritePolicy).toBe("overwrite");
       expect(config.resolve.targets).toBeDefined();
@@ -60,7 +60,7 @@ describe("readConfig", () => {
     try {
       // write config in parent
       const custom = { registry: { sources: { parentreg: "./pr" } } };
-      await fs.writeFile(path.join(tmp, "regpick.json"), JSON.stringify(custom), "utf8");
+      await fs.writeFile(path.join(tmp, "regpick.config.json"), JSON.stringify(custom), "utf8");
 
       // create nested folder and run readConfig from there
       const nested = path.join(tmp, "a", "b", "c");
@@ -70,8 +70,8 @@ describe("readConfig", () => {
 
       expect(configPath).not.toBeNull();
       expect(
-        configPath?.endsWith(path.join(path.basename(tmp), "regpick.json")) ||
-          configPath?.endsWith("regpick.json"),
+        configPath?.endsWith(path.join(path.basename(tmp), "regpick.config.json")) ||
+          configPath?.endsWith("regpick.config.json"),
       ).toBe(true);
       expect(config.registry.sources.parentreg).toBe("./pr");
     } finally {
@@ -105,6 +105,11 @@ describe("config discovery and initialization", () => {
   );
 
   it.each([
+    "regpick.json",
+    "regpick.mjs",
+    "regpick.ts",
+    "regpick.js",
+    "regpick.cjs",
     ".regpickrc",
     "regpickrc.json",
     ".regpickrc.ts",
@@ -117,7 +122,7 @@ describe("config discovery and initialization", () => {
     await fs.writeFile(file, raw);
     const child = path.join(cwd, "child");
     await fs.mkdir(child);
-    await fs.writeFile(path.join(child, "regpick.mjs"), raw);
+    await fs.writeFile(path.join(child, "regpick.config.mjs"), raw);
     await expect(Effect.runPromise(readConfig(child))).rejects.toThrow(
       /Unsupported config.*regpick.config/,
     );
@@ -126,7 +131,7 @@ describe("config discovery and initialization", () => {
   });
 
   it("rejects ambiguous local modules before evaluating them", async () => {
-    await fs.writeFile(path.join(cwd, "regpick.mjs"), 'throw new Error("executed")');
+    await fs.writeFile(path.join(cwd, "regpick.config.mjs"), 'throw new Error("executed")');
     await fs.writeFile(path.join(cwd, "regpick.config.json"), "{}");
     await expect(Effect.runPromise(readConfig(cwd))).rejects.toThrow(/Multiple local/);
     await expect(prepare(cwd)).rejects.toThrow(/Multiple local/);
@@ -163,7 +168,7 @@ describe("config discovery and initialization", () => {
   });
 
   it("inherits parent settings but never overwrites the parent on init", async () => {
-    const parent = path.join(cwd, "regpick.json");
+    const parent = path.join(cwd, "regpick.config.json");
     const text = '{"install":{"overwritePolicy":"skip"}}';
     await fs.writeFile(parent, text);
     const child = path.join(cwd, "child");
@@ -205,10 +210,10 @@ describe("config discovery and initialization", () => {
   });
 
   it("refuses to overwrite either file if a second config appears", async () => {
-    const original = path.join(cwd, "regpick.json");
+    const original = path.join(cwd, "regpick.config.json");
     await fs.writeFile(original, "broken");
     const target = await prepare(cwd);
-    const other = path.join(cwd, "regpick.config.json");
+    const other = path.join(cwd, "regpick.config.mjs");
     await fs.writeFile(other, "created elsewhere");
     await expect(Effect.runPromise(target.write)).rejects.toThrow(/Multiple local/);
     expect(await fs.readFile(original, "utf8")).toBe("broken");
@@ -218,7 +223,7 @@ describe("config discovery and initialization", () => {
 
 describe("configuration evidence before merging", () => {
   it.each([
-    ["regpick.json", '{"install":{"overwritePolicy":"skip","overwritePolicy":"overwrite"}}'],
+    ["regpick.config.json", '{"install":{"overwritePolicy":"skip","overwritePolicy":"overwrite"}}'],
     ["regpick.config.json", String.raw`{"registry":{"sources":{"ui":"one","u\u0069":"two"}}}`],
     ["regpick.config.json", '{"plugins":[],"plugins":[]}'],
     ["package.json", '{"regpick":{},"regpick":{}}'],
@@ -227,7 +232,7 @@ describe("configuration evidence before merging", () => {
       String.raw`{"regpick":{"install":{"packageManager":"npm","package\u004danager":"pnpm"}}}`,
     ],
     [
-      "regpick.json",
+      "regpick.config.json",
       Buffer.concat([
         Buffer.from('{"registry":{"sources":{"ui":"'),
         Buffer.from([255]),
@@ -242,7 +247,7 @@ describe("configuration evidence before merging", () => {
       const child = path.join(cwd, "child");
       await fs.mkdir(child);
       await fs.writeFile(
-        path.join(child, "regpick.json"),
+        path.join(child, "regpick.config.json"),
         '{"install":{"overwritePolicy":"prompt"}}',
       );
       const result = await Effect.runPromise(Effect.result(readConfig(child)));

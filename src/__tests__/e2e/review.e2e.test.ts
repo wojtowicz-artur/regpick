@@ -52,7 +52,7 @@ it("checks local projects and keeps missing CI jobs without leaking source detai
   );
   const lock = () => readFile(path.join(dir, LOCKFILE_NAME), "utf8");
   const before = await lock();
-  await write("shop/regpick.mjs", 'console.log("private log"); export default {}');
+  await write("shop/regpick.config.mjs", 'console.log("private log"); export default {}');
   await roster([missing, { ...app, profile: "stable" }]);
   const result = await review("--format", "json", "--check");
   expect(result.exitCode, result.stderr).toBe(2);
@@ -140,7 +140,7 @@ it("rejects invalid limits, ambiguous formats and write options", () => {
 
 it("explains local preview failures while keeping checkout details out of the report", async () => {
   await mkdir(path.join(cwd, "shop"));
-  await write("shop/regpick.mjs", 'throw new Error("private diagnostic")');
+  await write("shop/regpick.config.mjs", 'throw new Error("private diagnostic")');
   await roster([app, missing]);
   const result = await review("--format", "json", "--check");
   expect(result.exitCode).toBe(2);

@@ -49,7 +49,7 @@ beforeEach(async () => {
 it("reads its own version without loading user configuration or recovering a transaction", async () => {
   const { version } = JSON.parse(await readFile("package.json", "utf8"));
   await write("package.json", '{"version":"9.9.9"}');
-  await write("regpick.mjs", 'throw new Error("unexpected config access")');
+  await write("regpick.config.mjs", 'throw new Error("unexpected config access")');
   await write(JOURNAL_NAME, "pending");
   const before = await readdir(cwd);
   expect(await json(["--version"])).toEqual({ schemaVersion: 1, status: "version", version });
@@ -70,7 +70,7 @@ it("returns machine-readable help without opening a registry", async () => {
 
 it("lists an alias without exposing source code or mixing console messages into JSON", async () => {
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     'console.log("diagnostic"); export default {registry:{sources:{ui:"registry.json"}}}',
   );
   const output = await json(["list", "ui"]);
@@ -86,7 +86,7 @@ it("lists an alias without exposing source code or mixing console messages into 
 it("previews packages and skipped files without recovery, installation or config prompts", async () => {
   await manifest("1.0.0", ["react@18"]);
   await write(
-    "regpick.json",
+    "regpick.config.json",
     JSON.stringify({ install: { overwritePolicy: "skip", packageManager: "unavailable" } }),
   );
   await write(JOURNAL_NAME, "unchanged");
@@ -126,7 +126,7 @@ it("reports local file states and returns doctor findings as data with exit code
   await manifest("1.0.0", ["react@18", "clsx"]);
   await write("package.json", JSON.stringify({ dependencies: { react: "18", clsx: "2" } }));
   await install();
-  await write("regpick.mjs", 'throw new Error("should not load config")');
+  await write("regpick.config.mjs", 'throw new Error("should not load config")');
   await write("button.ts", "local edit");
   expect(await json(["status"])).toMatchObject({
     command: "status",
@@ -255,7 +255,7 @@ it.each(
 );
 
 it("shows only the selected command's flags and safe follow-up previews", async () => {
-  await write("regpick.mjs", 'throw new Error("Help loaded config")');
+  await write("regpick.config.mjs", 'throw new Error("Help loaded config")');
   const track = await json(["--cwd", ".", "track", "--help"]);
   expect(track.usage).toContain("--from <install-commit>");
   expect(track.usage).toContain("track @shadcn/button --diff");
@@ -273,7 +273,7 @@ it("shows only the selected command's flags and safe follow-up previews", async 
 });
 
 it("opens the starter guide without loading project configuration or recovering writes", async () => {
-  await write("regpick.mjs", 'throw new Error("unexpected config access")');
+  await write("regpick.config.mjs", 'throw new Error("unexpected config access")');
   await write(JOURNAL_NAME, "pending");
   expect(await json(["help", "start"])).toMatchObject({
     status: "help",

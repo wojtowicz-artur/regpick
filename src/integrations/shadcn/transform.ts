@@ -131,19 +131,13 @@ export function transformFiles(
           : undefined;
         const source = file.content.slice(directive?.length ?? 0);
         const imports = moduleSpecifiers(source, target);
-        const render = (aliasCn: boolean) =>
-          rewriteSpecifiers(source, imports, (value) =>
-            rewriteImport(value, layout, aliasCn, shorthand),
-          );
-        const content = render(builtIn && !declaredCn);
-        // Generate the old form from registry syntax, never by replacing
-        // strings in the installed file or reversing an alias.
-        const legacy =
-          declaredCn && imports.some(({ value }) => value === "cn") ? render(true) : undefined;
+        const content = rewriteSpecifiers(source, imports, (value) =>
+          rewriteImport(value, layout, builtIn && !declaredCn, shorthand),
+        );
         return {
           ...file,
           content,
-          [shadcnVariants]: { builtIn, legacy, directive, resolveAlias: layout.resolveAlias },
+          [shadcnVariants]: { directive, resolveAlias: layout.resolveAlias },
         };
       });
       const sourceMeta = {

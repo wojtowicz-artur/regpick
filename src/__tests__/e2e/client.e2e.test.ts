@@ -50,7 +50,7 @@ beforeEach(async () => {
   vi.stubEnv("REGPICK_CACHE_DIR", path.join(root, "cache"));
   client = createRegpick({ cwd });
   await write(
-    "regpick.json",
+    "regpick.config.json",
     JSON.stringify({
       registry: { sources: { ui: "registry.json" } },
       install: { packageManager: "unavailable" },
@@ -85,7 +85,7 @@ it("shares skip and explicit overwrite policy without preparing add commands", a
   await manifest("incoming", ["react@18"]);
   await write("button.ts", "local");
   await write(
-    "regpick.json",
+    "regpick.config.json",
     JSON.stringify({
       install: { overwritePolicy: "skip", packageManager: "unavailable" },
     }),

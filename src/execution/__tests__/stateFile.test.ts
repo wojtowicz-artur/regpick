@@ -51,7 +51,9 @@ describe("installation state files", () => {
   });
 
   it("rejects malformed state before publishing any lockfile", async () => {
-    const invalid = { components: { broken: { installedAt: "now", files: [{ path: "" }] } } };
+    const invalid = {
+      components: { broken: { name: "broken", installedAt: "now", files: [{ path: "" }] } },
+    };
     await expect(
       Effect.runPromise(LockfileWriterService.write(cwd, invalid, null)),
     ).rejects.toThrow(/Invalid proposed lockfile/);
@@ -74,6 +76,7 @@ describe("installation state files", () => {
     const file = path.join(cwd, LOCKFILE_NAME);
     const components = {
       button: {
+        name: "button",
         installedAt: "2025-01-02",
         files: [{ path: "button.ts" }],
         custom: "retained",
@@ -116,6 +119,7 @@ describe("installation state files", () => {
       custom: "retained",
       components: {
         button: {
+          name: "button",
           installedAt: "2025-01-02",
           files: [{ path: "button.ts", hash: 123, extension: true }],
         },
@@ -178,7 +182,7 @@ describe("installation state files", () => {
       {
         lockfileBackup: {
           lockfileVersion: 5,
-          components: { old: { installedAt: "before", files: [] } },
+          components: { old: { name: "old", installedAt: "before", files: [] } },
         },
       },
     ]) {

@@ -83,6 +83,7 @@ it.each(["decline", "edit", "change lockfile"])(
       lockfileVersion: 5,
       components: {
         demo: {
+          name: "demo",
           installedAt: "before",
           source: "registry.json",
           files: [{ path: "demo.ts", hash: computeHash(initial) }],
