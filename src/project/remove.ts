@@ -12,7 +12,7 @@ import { selectRemoval } from "@/domain/removePlan.js";
 import { removalExecution, type Deletion } from "@/engine/executionPlan.js";
 import { planFileRemoval } from "@/engine/resourcePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
+import { readProjectState } from "@/execution/lockfile/port.js";
 import { documentView, type DocumentPlan } from "@/workflows/documents.js";
 import { prepareResources } from "@/workflows/resources.js";
 
@@ -109,8 +109,7 @@ export const inspectRemoval = (
 
 export const planRemoval = ({ flags }: RemoveIntent, sources: Record<string, string>) =>
   Effect.gen(function* () {
-    const lockfile = yield* LockfilePort;
-    const { value: previous, hash: lockHash } = yield* lockfile.read(flags.cwd);
+    const { value: previous, hash: lockHash } = yield* readProjectState(flags.cwd);
     const { selected, next: proposed } = yield* selectRemoval(
       previous,
       registryFilter(flags, previous, sources),

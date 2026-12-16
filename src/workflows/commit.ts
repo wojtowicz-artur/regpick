@@ -15,19 +15,18 @@ import {
   LOCKFILE_NAME,
   type FileBackup,
   type JournalEntry,
-  type RegpickLockfile,
+  type ProjectState,
 } from "@/domain/models/state.js";
 import { JournalPort } from "@/execution/journal/port.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
+import { lockfileBytes, LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
-import { serializeState } from "@/execution/stateFile.js";
 import { inspectTargets } from "./targets.js";
 
 type ProjectChange = {
   command: JournalEntry["command"];
   cwd: string;
-  previous: RegpickLockfile;
-  next: RegpickLockfile;
+  lockHash: string | null;
+  next: ProjectState;
   backups: FileBackup[];
   plannedHashes: Record<string, string>;
   hasExternalFiles: boolean;
@@ -38,7 +37,7 @@ type ProjectChange = {
 const commitProjectChange = ({
   command,
   cwd,
-  previous,
+  lockHash,
   next,
   backups,
   plannedHashes,
@@ -50,28 +49,35 @@ const commitProjectChange = ({
     const journal = yield* JournalPort;
     const lockfile = yield* LockfilePort;
     const before = yield* lockfile.read(cwd);
-    if (!isDeepStrictEqual(previous, before.value))
+    if (lockHash !== before.hash)
       return yield* new ValidationError({
         message: "Project lockfile changed while planning. Retry the command.",
       });
+    if (before.hash === null && command !== "add")
+      return yield* new ValidationError({ message: "Expected an existing project lockfile." });
+    const bytes = yield* lockfileBytes(next);
     const id = randomUUID();
     // No disk mutations until the journal is durable. A failed operation leaves it for recovery.
     yield* journal.write(
       {
         id,
-        command,
         status: "pending",
-        currentStep: "write_journal",
-        lastCompletedStep: command === "remove" ? "write_journal" : "transform_files",
+        currentStep: "transaction",
+        lastCompletedStep: "write_journal",
         plannedFiles: Object.keys(plannedHashes),
         plannedHashes,
         backups,
         hasExternalFiles,
         installDependencies: Boolean(installDependencies),
-        lockfileBackup: previous,
-        lockfileWasAbsent: before.hash === null,
-        lockfileBeforeHash: before.hash ?? undefined,
-        lockfileAfterHash: computeHash(serializeState(next)),
+        ...(before.hash === null
+          ? { command: "add" as const, lockfileWasAbsent: true as const }
+          : {
+              command,
+              lockfileWasAbsent: false as const,
+              lockfileBackup: before.value,
+              lockfileBeforeHash: before.hash,
+            }),
+        lockfileAfterHash: computeHash(bytes),
         lockfilePath: path.join(cwd, LOCKFILE_NAME),
       },
       cwd,
@@ -82,7 +88,7 @@ const commitProjectChange = ({
         message: "Project lockfile changed while writing. Review the change before retrying.",
       });
     yield* journal.updateStep(id, "commit_files", cwd);
-    yield* lockfile.write(cwd, next, before.hash, id);
+    yield* lockfile.write(cwd, bytes, before.hash, id);
     yield* journal.updateStep(id, "commit_lockfile", cwd);
     if (installDependencies) {
       yield* installDependencies;
@@ -91,7 +97,7 @@ const commitProjectChange = ({
     yield* journal.clear(cwd, id);
   });
 
-type Commit = Pick<ProjectChange, "cwd" | "previous" | "next"> &
+type Commit = Pick<ProjectChange, "cwd" | "lockHash" | "next"> &
   (
     | {
         command: "add" | "update";
@@ -106,7 +112,7 @@ type Commit = Pick<ProjectChange, "cwd" | "previous" | "next"> &
 // deletion from a removal plan can add a null after-hash to the journal.
 export const commitChanges = (input: Commit) =>
   Effect.gen(function* () {
-    const { command, cwd, previous, next, executionPlan } = input;
+    const { command, cwd, lockHash, next, executionPlan } = input;
     const fs = yield* FileSystemPort;
     const writer = yield* FileWriter;
     const { targets } = executionPlan;
@@ -136,7 +142,7 @@ export const commitChanges = (input: Commit) =>
     yield* commitProjectChange({
       command,
       cwd,
-      previous,
+      lockHash,
       next,
       backups: [...deleted, ...backups],
       plannedHashes,

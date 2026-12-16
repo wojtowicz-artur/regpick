@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { RegpickLockfile } from "@/domain/models/state.js";
+import type { ProjectState } from "@/domain/models/state.js";
 import { componentsSource } from "@/domain/namespaces.js";
 import { indexResources } from "@/domain/resources.js";
 import { reconcileMembers } from "@/engine/members.js";
@@ -12,8 +12,8 @@ import { checkOwnership } from "./targets.js";
 // snapshot for the writer. Inspection passes the same state on both sides.
 export const checkedResources = (
   cwd: string,
-  previous: RegpickLockfile,
-  proposed: RegpickLockfile,
+  previous: ProjectState,
+  proposed: ProjectState,
   access:
     | "inspect"
     | "remove"
@@ -53,8 +53,8 @@ export const checkedResources = (
 
 export const prepareResources = (
   cwd: string,
-  previous: RegpickLockfile,
-  proposed: RegpickLockfile,
+  previous: ProjectState,
+  proposed: ProjectState,
   access: Parameters<typeof checkedResources>[3],
   answers?: DocumentAnswers,
 ) =>

@@ -1,4 +1,4 @@
-import type { ComponentLockItem, RegpickLockfile } from "./models/state.js";
+import type { ComponentLockItem, ProjectState } from "./models/state.js";
 import { registryId } from "./registrySource.js";
 
 type Node = { name: string; registryDependencies?: readonly string[] };
@@ -51,7 +51,7 @@ type Named = ComponentLockItem & { name: string };
 // The incoming manifest and the installed version can both be acyclic even
 // though mixing their records via --exclude or a skipped file creates a cycle.
 // The proposed lockfile shares unchanged records with the previous one.
-export function installedGraph(cwd: string, state: RegpickLockfile, previous?: RegpickLockfile) {
+export function installedGraph(cwd: string, state: ProjectState, previous?: ProjectState) {
   const groups = new Map<string, { source: string; items: Named[]; roots: Named[] }>();
   for (const [key, record] of Object.entries(state.components)) {
     const item = { ...record, name: record.name ?? key };

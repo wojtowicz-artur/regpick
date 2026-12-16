@@ -3,7 +3,7 @@ import type { BaseReport, InspectionResult, RevisionState } from "@/domain/model
 import {
   BASE_DIRECTORY,
   LOCKFILE_NAME,
-  type RegpickLockfile,
+  type ProjectState,
   type ComponentLockItem,
 } from "@/domain/models/state.js";
 import type { InstallationHistory } from "@/execution/history.js";
@@ -103,7 +103,7 @@ export const summarizeBases = (
 // this advisory separate from verification and checkout readiness.
 export const unreferencedBases = (
   cwd: string,
-  state: RegpickLockfile,
+  state: ProjectState,
   history?: InstallationHistory,
 ) =>
   Effect.gen(function* () {

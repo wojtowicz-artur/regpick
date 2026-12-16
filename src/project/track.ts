@@ -95,7 +95,9 @@ export const planTracking = (intent: TrackIntent, history?: InstallationHistory)
       bases: flags.portable ? "portable" : "private",
     };
     const installation =
-      status === "ready" ? yield* planInstallation(cwd, previous.value, changes) : undefined;
+      status === "ready"
+        ? yield* planInstallation(cwd, previous.value, previous.hash, changes)
+        : undefined;
     const documents = installation?.documents ?? [];
     const executionPlan = trackingExecution(candidates, documents);
     if (executionPlan instanceof ValidationError) return yield* executionPlan;

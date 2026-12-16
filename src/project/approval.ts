@@ -57,7 +57,7 @@ export const installationPlanId = (
   operation: ApprovalScope,
 ) =>
   Effect.gen(function* () {
-    const { plan, bases, packages, declarations, warnings } = pending;
+    const { bases, packages, declarations, warnings } = pending;
     const { cwd } = flags;
     const config = yield* ConfigTag;
     const fs = yield* FileSystemPort;
@@ -134,7 +134,7 @@ export const installationPlanId = (
         exclude: [...(flags.exclude ?? [])].sort(),
       },
       project: { ...configIdentity(config), configFiles },
-      previous: plan.previous,
+      previous: pending.lockHash,
       ...documentInputs(executionPlan),
       scope,
       packages,

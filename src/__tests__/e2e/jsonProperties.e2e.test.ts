@@ -106,7 +106,7 @@ it("previews only the claimed members and releases the final owner byte-for-byte
   });
   expect(await read(file)).toBe(original);
   expect(JSON.parse(await read(LOCKFILE_NAME))).toMatchObject({
-    lockfileVersion: 3,
+    lockfileVersion: 5,
     components: {},
   });
 });
@@ -396,7 +396,7 @@ it("keeps local lockfile extensions with their JSON pointer when claims change o
   ]);
 });
 
-it("applies a single update to CSS and JSON and keeps version 4 after the last JSON owner leaves", async () => {
+it("imports v4, updates CSS and JSON together and keeps v5 after the last JSON owner leaves", async () => {
   await mkdir(path.join(cwd, "r"));
   await write("components.json", {
     tailwind: { css: "./globals.css", cssVariables: true },
@@ -418,7 +418,9 @@ it("applies a single update to CSS and JSON and keeps version 4 after the last J
   );
   expect(await apply(box.ref)).toMatchObject({ status: "applied" });
   const v4 = JSON.parse(await read(LOCKFILE_NAME));
-  expect(v4.lockfileVersion).toBe(4);
+  expect(v4.lockfileVersion).toBe(5);
+  // Simulate a compatible CSS-only project from an earlier writer.
+  v4.lockfileVersion = 4;
   const owner = Object.keys(v4.components)[0];
   v4.components[owner].cssVariables[0].custom = { note: "original token" };
   await write(LOCKFILE_NAME, v4);
@@ -435,7 +437,7 @@ it("applies a single update to CSS and JSON and keeps version 4 after the last J
   expect(await apply(both.ref)).toMatchObject({ status: "applied" });
   await commit("remove", "button");
   const restored = JSON.parse(await read(LOCKFILE_NAME));
-  expect(restored.lockfileVersion).toBe(4);
+  expect(restored.lockfileVersion).toBe(5);
   expect(restored.components[owner].cssVariables[0]).toMatchObject({
     name: "--radius",
     value: "12px",

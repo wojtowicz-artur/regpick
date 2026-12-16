@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { JournalEntry, RegpickLockfile, WorkflowStep } from "@/domain/models/state.js";
+import type { JournalEntry, WorkflowStep } from "@/domain/models/state.js";
 
 export type RecoveryAction =
   | "rollback_files"
@@ -35,7 +35,7 @@ export function determineRecoveryAction(entry: {
 export interface RecoveryPorts {
   restoreFiles: () => Effect.Effect<void, Error>;
   removeFile: (path: string) => Effect.Effect<void, Error>;
-  restoreLockfile: (lockfile: RegpickLockfile) => Effect.Effect<void, Error>;
+  restoreLockfile: () => Effect.Effect<void, Error>;
   deleteJournalEntry: () => Effect.Effect<void, Error>;
   warn: (msg: string) => Effect.Effect<void, Error>;
 }
@@ -52,8 +52,8 @@ export function executeRecovery(entry: JournalEntry, ports: RecoveryPorts) {
       if (entry.backups?.length) yield* ports.restoreFiles();
       for (const file of entry.plannedFiles) yield* ports.removeFile(file);
     }
-    if (action === "rollback_full" && entry.lockfileBackup) {
-      yield* ports.restoreLockfile(entry.lockfileBackup);
+    if (action === "rollback_full") {
+      yield* ports.restoreLockfile();
     }
     if (action === "warn_deps_incomplete") {
       yield* ports.warn(

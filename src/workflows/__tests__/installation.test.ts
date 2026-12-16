@@ -16,7 +16,7 @@ import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import type {
   JournalEntry,
   RegistryItem,
-  RegpickLockfile,
+  ProjectState,
   ResolvedRegpickConfig,
 } from "@/domain/models/index.js";
 import { JournalPort } from "@/execution/journal/port.js";
@@ -131,7 +131,7 @@ describe("installation steps", () => {
     "deps failure",
   ] as const)("commits in order on %s", async (scenario) => {
     const calls: string[] = [];
-    const previous: RegpickLockfile = { lockfileVersion: 2, components: {} };
+    const previous: ProjectState = { components: {} };
     const physicalRoot = await realpath(cwd);
     const mutations = ["old.ts", "new.ts"].map((file) => ({
       id: path.join(cwd, file),
@@ -151,7 +151,7 @@ describe("installation steps", () => {
     const entries: JournalEntry[] = [];
     const change = planComponent("registry.json", item, undefined, mutations, [], "add", true);
     const { plan, documents } = await Effect.runPromise(
-      planInstallation(cwd, previous, [change]).pipe(
+      planInstallation(cwd, previous, null, [change]).pipe(
         Effect.provideService(ConfigTag, cwdConfig),
         Effect.provide(createNodeFileSystemLive()),
       ),
@@ -160,7 +160,7 @@ describe("installation steps", () => {
       commitChanges({
         command: "add",
         cwd,
-        previous,
+        lockHash: null,
         next: plan.next,
         executionPlan: installationExecution(plan, documents, {
           kind: "install",
@@ -204,7 +204,7 @@ describe("installation steps", () => {
             record("flush").pipe(Effect.andThen(scenario === "flush failure" ? fail : Effect.void)),
         }),
         Effect.provideService(LockfilePort, {
-          read: () => Effect.succeed({ value: previous, hash: null }),
+          read: () => Effect.succeed({ value: null, hash: null }),
           removeCreated: () => record("remove-created-lockfile"),
           write: () =>
             record("lockfile").pipe(

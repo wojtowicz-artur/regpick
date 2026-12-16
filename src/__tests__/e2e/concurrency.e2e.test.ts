@@ -125,7 +125,7 @@ it.each(["create", "replace", "lockfile"])(
       { cwd, reject: false },
     );
     expect(child.exitCode, child.stderr).toBe(1);
-    expect(await read(JOURNAL_NAME)).toContain("transform_files");
+    expect(await read(JOURNAL_NAME)).toContain("write_journal");
     expect(await readdir(path.join(cwd, "generated"))).toEqual(["card.ts"]);
     if (scenario === "lockfile") {
       expect(child.stderr).toContain("lockfile changed while writing");

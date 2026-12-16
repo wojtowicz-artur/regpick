@@ -24,8 +24,7 @@ The [plugin contract reference](/configuration_reference/#plugin-contract-refere
 
 ## Foundations review before 1.0
 
-Regpick 0.78.0 is the reference for this review. Its published [lockfile
-rules](/roadmap/#review-the-lockfile-diff) still apply. The following
+Regpick 0.78.0 is the reference for this review. Compare its [lockfile rules](/roadmap/#review-the-lockfile-diff) with the development build. The following
 experiments used disposable copies. They made no changes to published formats.
 
 A writer that always chose v5 passed all 1,113 tests after the expected output
@@ -36,10 +35,15 @@ correcting the placeholder and the journal check, 64 tests still failed,
 including interrupted writes and concurrent edits. Those cases must continue
 to protect the same behavior if their fixtures change.
 
-The proposed first step is to model an absent lockfile explicitly and separate
-journal recovery from normal project import. An unsupported document must stop
-a write and leave the project recoverable. A new format would need to define
-stronger guarantees about identity and ownership than the current v5 reader.
+The development build maps a missing file to a null snapshot. The planner
+receives empty ownership records in that case. It never picks a storage
+version. Add and update approvals include the SHA-256 of the original bytes
+or null for absence. Creating an empty file or changing only whitespace
+invalidates a previous approval. Generate a fresh plan before retrying.
+
+The writer validates the serialized v5 lockfile before publishing the journal.
+It hashes and writes the same bytes. Introducing v6 would require stronger
+guarantees about record identity or ownership.
 
 The extension audit found three versioned plugin kinds and four unversioned
 configuration hooks. Source and file transforms use protocol 1. Resources use
@@ -370,9 +374,8 @@ for a JSON null and `remove()` for an explicit deletion. Other actions leave
 the document unchanged. The public review projects only the location, action,
 owners and an optional diff. The writer never receives raw handler decisions.
 
-Lockfile version 5 records JSON claims and also accepts CSS claims. Releasing
-the last JSON claim returns to version 4 if CSS claims remain, otherwise
-version 3. See `src/__tests__/e2e/jsonProperties.e2e.test.ts` for combined
+Lockfile version 5 records both JSON and CSS claims. The development build
+keeps version 5 when the last owner leaves. See `src/__tests__/e2e/jsonProperties.e2e.test.ts` for combined
 updates, interrupted writes and recovery.
 
 ## Where a change belongs
@@ -540,7 +543,13 @@ keeps private copies of overwritten project files and the original lockfile
 in the system temporary directory until cleanup. Retry from the same project
 with the same temporary directory.
 
-New journals record the hashes of both the original and the planned lockfile.
+The development build validates each transaction marker before writing it.
+The four steps are `write_journal`, `commit_files`, `commit_lockfile` and,
+when installing packages, `reconcile_deps`. Finish pending operations with
+the CLI that started them. Older CLIs cannot read the new transaction marker.
+
+Journals record the planned lockfile hash and either the original hash or an
+explicit indication that the lockfile was absent.
 Before a full rollback, Regpick checks the current lockfile against both hashes.
 If the original is already in place, recovery skips the rewrite. If the planned
 replacement is in place, Regpick verifies the backup checksum and compares its
@@ -552,9 +561,10 @@ and review the journal before retrying.
 
 If the project started without a lockfile, rollback removes the first lockfile
 only if its bytes still match the interrupted write. Older journals may contain
-only a parsed lockfile, so recovery can change its formatting. Regpick refuses
-to delete files without checksums or overwrite a different lockfile it cannot
-verify. External files and package manager operations require manual review.
+only a parsed lockfile. The development build stops before rolling back project
+files if it would need to recreate the lockfile from that parsed copy.
+Preserve the journal and temporary backups and inspect your checkpoint.
+Regpick refuses to delete files without checksums. External files and package manager operations require manual review.
 
 Removal records the original file hash and permissions, with `after: null`
 for a planned deletion. Recovery restores a missing file by creating a hard
@@ -636,8 +646,10 @@ npm run --silent benchmark:registry -- --local --workspace --size=1000 --runs=5 
 ```
 
 `--local` skips HTTP. The two CLIs alternate on the same fixtures. A difference
-in exit status or JSON, including plan IDs, fails the comparison. The only
-ignored field is the version string from `--version`. Each row reports median
+in exit status or plan contents fails the comparison. Each CLI must produce
+a valid, repeatable plan ID for each available update. Approval inputs can
+change between releases, so the digest is checked within each CLI. The
+version string from `--version` is excluded. Each row reports median
 elapsed time and the median of individual CLI processes' peak resident memory
 in MiB. The parent process and fixture setup are excluded. Both percentage
 limits require a local comparison with at least three runs. These initial

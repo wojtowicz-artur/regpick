@@ -295,7 +295,9 @@ it("only accepts the retained directive from an exact Git original and replays i
   });
   await cli(...args, "--from", "HEAD", "--yes");
   expect(await read(button)).toBe(custom);
-  const lock = JSON.parse(await read(LOCKFILE_NAME));
+  const reviewedBytes = await read(LOCKFILE_NAME);
+  const lock = JSON.parse(reviewedBytes);
+  expect(lock.lockfileVersion).toBe(5);
   const record = lock.components["@shadcn/button"];
   expect(record.trackedFrom).toBe(sha);
   expect(record.files[0].shadcnTransform).toEqual({ cn: "declared", useClient: "keep" });
@@ -320,8 +322,7 @@ it("only accepts the retained directive from an exact Git original and replays i
   await expect(cli(...update, "--expect-plan", reviewed.planId, "--yes")).rejects.toThrow(
     /no longer matches/,
   );
-  record.files[1].shadcnTransform = { cn: "declared" };
-  await write(LOCKFILE_NAME, lock);
+  await write(LOCKFILE_NAME, reviewedBytes);
   await cli(...update, "--expect-plan", reviewed.planId, "--yes");
   expect(await read(button)).toBe(custom.replace("40", "48"));
   expect(await read(focus)).toBe(border.replace("1", "3"));

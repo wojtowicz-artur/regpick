@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
-import { JOURNAL_NAME, LOCKFILE_NAME, type JournalEntry } from "@/domain/models/state.js";
+import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import type { NewTransaction } from "../journal/port.js";
 import { JournalService } from "../journal/service.js";
 import { LockfileService } from "../lockfile/service.js";
 
@@ -15,10 +16,18 @@ describe("installation state files", () => {
     return () => rm(cwd, { force: true, recursive: true });
   });
 
+  it("rejects malformed state before publishing any lockfile", async () => {
+    const invalid = { components: { broken: { installedAt: "now", files: [{ path: "" }] } } };
+    await expect(Effect.runPromise(LockfileService.write(cwd, invalid, null))).rejects.toThrow(
+      /Invalid proposed lockfile/,
+    );
+    expect(await readdir(cwd)).toEqual([]);
+  });
+
   it("only starts empty when no state exists", async () => {
     expect(await Effect.runPromise(JournalService.read(cwd))).toBeNull();
     expect(await Effect.runPromise(LockfileService.read(cwd))).toEqual({
-      value: { lockfileVersion: 2, components: {} },
+      value: null,
       hash: null,
     });
     await Effect.runPromise(JournalService.clear(cwd, "unused"));
@@ -38,9 +47,10 @@ describe("installation state files", () => {
     await writeFile(file, raw);
     const { value: current, hash } = await Effect.runPromise(LockfileService.read(cwd));
     expect(hash).toEqual(computeHash(raw));
+    if (!current) throw new Error("Missing state");
     expect(current).toEqual({ lockfileVersion: 2, components });
     await Effect.runPromise(LockfileService.write(cwd, current, hash));
-    expect(JSON.parse(await readFile(file, "utf8"))).toEqual(current);
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ ...current, lockfileVersion: 5 });
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
   });
 
@@ -125,16 +135,29 @@ describe("installation state files", () => {
   });
 
   it("keeps the existing journal if updating a different operation", async () => {
-    const entry: JournalEntry = {
+    const entry: NewTransaction = {
       id: "original",
       command: "add",
       status: "pending",
-      currentStep: "write_journal",
-      lastCompletedStep: "transform_files",
+      currentStep: "transaction",
+      lastCompletedStep: "write_journal",
+      plannedHashes: {},
+      backups: [],
+      hasExternalFiles: false,
+      installDependencies: false,
+      lockfileWasAbsent: true,
+      lockfileAfterHash: computeHash("after"),
       plannedFiles: [],
       lockfilePath: path.join(cwd, LOCKFILE_NAME),
     };
+    await expect(
+      Effect.runPromise(JournalService.write({ ...entry, plannedFiles: ["unhashed"] }, cwd)),
+    ).rejects.toThrow(/Invalid recovery journal/);
+    expect(await readdir(cwd)).toEqual([]);
     await Effect.runPromise(JournalService.write(entry, cwd));
+    await expect(
+      Effect.runPromise(JournalService.updateStep(entry.id, "commit_lockfile", cwd)),
+    ).rejects.toThrow(/Invalid journal transition/);
     await expect(
       Effect.runPromise(JournalService.write({ ...entry, id: "other" }, cwd)),
     ).rejects.toThrow(/Failed to write/);

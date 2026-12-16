@@ -4,7 +4,7 @@ import { registryId } from "./registrySource.js";
 import { hasFileChanges } from "./updatePlan.js";
 import type { JsxSuggestion, PluginUse } from "./models/results.js";
 import type { MergeIssue } from "./merge.js";
-import type { ComponentLockItem, RegpickLockfile } from "./models/state.js";
+import type { ComponentLockItem, ProjectState } from "./models/state.js";
 import type { RegistryItem } from "./models/registry.js";
 import type { DependencyPlan, Write } from "./models/plan.js";
 
@@ -53,7 +53,7 @@ export type InstalledComponents = Map<string, { key: string; record: ComponentLo
 
 // Keep the original storage key even when a name occurs in several registries.
 // Index once per lockfile instead of scanning the entire project for each item.
-export function indexComponents(state: RegpickLockfile, cwd: string) {
+export function indexComponents(state: ProjectState, cwd: string) {
   const sources = new Map<string, InstalledComponents>();
   const bySource = (source: string) => {
     const id = registryId(source, cwd);
@@ -221,11 +221,11 @@ export function planComponent(
 // source + name, so a second "button" can safely use a different storage key.
 export function buildChangeSet(
   cwd: string,
-  previous: RegpickLockfile,
+  previous: ProjectState,
   changes: ComponentChange[],
   installedAt: string,
 ) {
-  const next: RegpickLockfile = {
+  const next: ProjectState = {
     ...previous,
     components: { ...previous.components },
   };
@@ -249,15 +249,7 @@ export function buildChangeSet(
     });
     for (const file of change.files) candidates.push({ operation: "install", owner: key, file });
   }
-  return { cwd, previous, next: withResourceVersion(next), changes, candidates };
-}
-export function withResourceVersion(state: RegpickLockfile): RegpickLockfile {
-  // A v3 writer must never silently discard the obligations of a shared owner.
-  const records = Object.values(state.components);
-  if (records.some((record) => record.jsonProperties?.length))
-    return { ...state, lockfileVersion: 5 };
-  const shared = records.some((record) => record.cssVariables?.length);
-  return { ...state, lockfileVersion: shared ? 4 : 3 };
+  return { cwd, previous, next, changes, candidates };
 }
 export type FileCandidate = {
   readonly operation: "install";

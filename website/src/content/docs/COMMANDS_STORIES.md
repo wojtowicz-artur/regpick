@@ -308,7 +308,7 @@ Updates include required components, even through unchanged ones. Repeat `--excl
 <details>
 <summary>Older lockfiles and duplicate names</summary>
 
-For projects without shared CSS variables, the next successful lockfile write [upgrades compatible v1 and v2 files to v3](/changelog/#upgrading-from-0220). Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
+The next successful lockfile write [upgrades compatible older records](/roadmap/#review-the-lockfile-diff). Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
 
 The first update may record missing dependency information even when files haven’t changed. `registry dependencies: not recorded -> none` means the registry has no required components. Files marked `preserve` keep your edits.
 
@@ -330,7 +330,7 @@ Read `typecheck.status` in JSON. Both `failed` (compiler diagnostics) and `incom
 ## Shared CSS variables
 
 :::caution[Use Regpick 0.39.0 or later for shared variables]
-Use the same release across the team and in CI before committing a v4 lockfile. Regpick uses v4 for CSS claims and v5 whenever [JSON claims](/registry_format/#shared-json-properties) are present. After the last CSS and JSON requirements go away, it writes v3 again.
+Use the same release across the team and in CI. Check the [lockfile format](/roadmap/#review-the-lockfile-diff) and remaining owners after releasing CSS or [JSON claims](/registry_format/#shared-json-properties).
 :::
 
 Suppose `@acme/button` and `@acme/card` both include this field in their built shadcn items.

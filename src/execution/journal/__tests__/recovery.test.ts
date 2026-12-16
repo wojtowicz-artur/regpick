@@ -42,7 +42,7 @@ describe("journal recovery", () => {
       await Effect.runPromise(executeRecovery(interrupted, ports));
       expect(ports.removeFile.mock.calls).toEqual(entry.plannedFiles.map((file) => [file]));
       if (lastCompletedStep === "commit_files") {
-        expect(ports.restoreLockfile).toHaveBeenCalledWith(entry.lockfileBackup);
+        expect(ports.restoreLockfile).toHaveBeenCalledOnce();
       } else {
         expect(ports.restoreLockfile).not.toHaveBeenCalled();
       }

@@ -93,20 +93,20 @@ The development test suite uses lockfiles produced by 0.22.0, 0.34.0 and 0.35.0.
 1. Save a clean checkpoint or a complete backup, including local edits, `regpick.lock.json`, any portable bases, package manifests and package manager lockfiles. Pause other writers. If a journal is present, [check the interrupted operation](/how_to/#recover-after-an-interrupted-write) first.
 2. [Install the chosen release](/getting-started/) and confirm it with `npm ls regpick --depth=0`. **Never rely on preview flags in 0.22.0.** That release can ignore them and write files.
 3. Run `npx regpick doctor --json` and `npx regpick update --merge --check --json` separately. In CI, capture both outputs even on exit 1. Resolve missing dependencies and check file conflicts locally with `npx regpick update --merge --diff`. Use `--registry` when names repeat.
-4. Apply the reviewed plan with the same selection and merge options. The next successful lockfile write can upgrade older records to v3, v4 for CSS claims or v5 for JSON claims. Run the project tests and repeat the preview. Commit the lockfile with the project changes.
+4. Apply the reviewed plan with the same selection and merge options. Check the [expected lockfile format](#review-the-lockfile-diff) for your CLI. Run the project tests and repeat the preview. Commit the lockfile with the project changes.
 5. If verification fails, stop writes and preserve the failed copy for diagnosis. Restore the entire checkpoint in a separate directory, including the previous CLI version and matching lockfiles. Reinstall dependencies from the restored package manager lockfile and verify the project before resuming work.
 
 ### Review the lockfile diff
 
-The CLI reads compatible v1 and v2 records without rewriting the file during a preview. An applied component change selects the format from the resources that remain in the project.
+Previews leave compatible v1 through v5 files untouched. The first applied change that writes the lockfile upgrades older formats. An unchanged project can keep its existing file.
 
-| Remaining resources | Written format |
-| --- | --- |
-| Any JSON property, with or without CSS variables | v5 |
-| CSS variables only, alongside any tracked files or packages | v4 |
-| No JSON properties or CSS variables | v3 |
+| Remaining resources | 0.78.0 | Development build |
+| --- | --- | --- |
+| Any JSON property, with or without CSS variables | v5 | v5 |
+| CSS variables only, alongside any tracked files or packages | v4 | v5 |
+| No JSON properties or CSS variables | v3 | v5 |
 
-Removing the last JSON owner can therefore change v5 to v4. Removing the last CSS owner as well can change v4 to v3. Check that the corresponding claims are gone and that other owners still have their records. Never edit the version number to force an older CLI to accept a newer file.
+In the development build, `add`, `update`, `track` and `remove` always write v5. Check the records when removing an owner. The released claim should disappear and other owners should retain their records. Never edit the version number to force an older CLI to accept a newer file.
 
 For a retained component, local extension fields on a CSS variable follow its stylesheet, selector and name. Fields on a JSON property follow its document and JSON pointer. Changing the value or reordering declarations keeps those fields. Renaming a member or moving it to another document creates a different identity. Keep a backup of local annotations before upgrading from a release that may have omitted them. Regpick cannot reconstruct fields that an earlier write already removed.
 

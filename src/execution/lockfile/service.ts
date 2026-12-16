@@ -5,18 +5,20 @@ import { FileSystemError } from "@/core/errors.js";
 import { LOCKFILE_NAME, LockfileSchema } from "@/domain/models/state.js";
 import { readState, writeState } from "../stateFile.js";
 import { discardLinkedTemp } from "../fs/files.js";
-import { LockfilePort } from "./port.js";
+import { lockfileBytes, LockfilePort } from "./port.js";
 
 export const LockfileService = LockfilePort.of({
   read: (cwd) =>
-    readState(path.join(cwd, LOCKFILE_NAME), LockfileSchema).pipe(
-      Effect.map(({ value, hash }) => ({
-        value: value ?? { lockfileVersion: 2 as const, components: {} },
-        hash,
-      })),
+    readState(
+      path.join(cwd, LOCKFILE_NAME),
+      LockfileSchema,
+      "Check permissions and the lockfile format (v1–v5). Preserve the file and use a compatible Regpick version before retrying.",
     ),
   write: (cwd, lockfile, expectedHash, journalId) =>
-    writeState(path.join(cwd, LOCKFILE_NAME), lockfile, expectedHash, journalId),
+    Effect.gen(function* () {
+      const bytes = lockfile instanceof Uint8Array ? lockfile : yield* lockfileBytes(lockfile);
+      yield* writeState(path.join(cwd, LOCKFILE_NAME), bytes, expectedHash, journalId);
+    }),
   removeCreated: (cwd, expectedHash, journalId) =>
     Effect.gen(function* () {
       // Recheck the file after the component rollback. Only the exact

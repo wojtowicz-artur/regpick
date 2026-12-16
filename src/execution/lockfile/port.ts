@@ -1,16 +1,23 @@
 import type { FileSystemError } from "@/core/errors.js";
-import type { RegpickLockfile } from "@/domain/models/state.js";
+import { LockfileSchema, type ProjectState, type RegpickLockfile } from "@/domain/models/state.js";
 import { Context, Effect } from "effect";
+import { checkedBytes } from "../stateFile.js";
+
+const encode = checkedBytes(
+  LockfileSchema,
+  "Invalid proposed lockfile. Check the planned resources.",
+);
+export const lockfileBytes = (state: ProjectState) => encode({ ...state, lockfileVersion: 5 });
+
+type Snapshot = { value: RegpickLockfile; hash: string } | { value: null; hash: null };
 
 export class LockfilePort extends Context.Service<
   LockfilePort,
   {
-    read(
-      cwd: string,
-    ): Effect.Effect<{ value: RegpickLockfile; hash: string | null }, FileSystemError>;
+    read(cwd: string): Effect.Effect<Snapshot, FileSystemError>;
     write(
       cwd: string,
-      lockfile: RegpickLockfile | Uint8Array,
+      lockfile: ProjectState | Uint8Array,
       expectedHash: string | null,
       journalId?: string,
     ): Effect.Effect<void, FileSystemError>;
@@ -21,3 +28,11 @@ export class LockfilePort extends Context.Service<
     ): Effect.Effect<void, FileSystemError>;
   }
 >()("LockfilePort") {}
+
+export const readProjectState = (cwd: string) =>
+  Effect.gen(function* () {
+    const { value, hash } = yield* (yield* LockfilePort).read(cwd);
+    if (!value) return { value: { components: {} } satisfies ProjectState, hash };
+    const { lockfileVersion: _version, ...state } = value;
+    return { value: state, hash };
+  });
