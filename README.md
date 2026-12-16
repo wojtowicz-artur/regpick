@@ -15,7 +15,7 @@ npm install --save-dev --save-exact regpick@latest
 npx regpick --version
 ```
 
-**Check `lockfileVersion` before upgrading.** The development build reads v3–v5.
+**Check `lockfileVersion` before upgrading.** Regpick 0.89.0 reads v3–v5.
 For v1 or v2, [migrate with Regpick 0.78.0](https://akariworks.dev/regpick/changelog/#upgrading-from-0220)
 in a separate copy first. Version 0.22.0 can write files even with `--dry-run` or `--diff`.
 

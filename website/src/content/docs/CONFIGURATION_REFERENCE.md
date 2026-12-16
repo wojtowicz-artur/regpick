@@ -54,7 +54,7 @@ The `$schema` field enables editor suggestions with a local install.
 
 `npx regpick init` creates `regpick.config.ts` if there’s a `tsconfig.json`, `regpick.config.cjs` for a CommonJS package or `regpick.config.mjs` otherwise. You can also write `regpick.config.json` or `regpick.json` yourself.
 
-The development build checks each JSON source before merging. Save the file as valid UTF-8 and use each key once per object. For example, two `install.overwritePolicy` keys in a parent file cause a configuration error even when the child overrides the policy. Inspect the raw text before formatting, keep the intended value and rerun `npx regpick config show`. Escaped spellings of the same key also conflict. In `package.json`, the uniqueness check covers the top-level `regpick` key and its subtree. Avoid `__proto__` in JSON settings. Executable modules still run as code.
+Regpick 0.89.0 checks each JSON source before merging. Save the file as valid UTF-8 and use each key once per object. For example, two `install.overwritePolicy` keys in a parent file cause a configuration error even when the child overrides the policy. Inspect the raw text before formatting, keep the intended value and rerun `npx regpick config show`. Escaped spellings of the same key also conflict. In `package.json`, the uniqueness check covers the top-level `regpick` key and its subtree. Avoid `__proto__` in JSON settings. Executable modules still run as code.
 
 Regpick merges settings from parent directories. The closest config wins. The `regpick` field in `package.json` supplies fallback settings.
 
@@ -129,7 +129,7 @@ Use `defineConfig` in `regpick.config.ts` for editor completion. Choose a unique
 
 ### Migrate unversioned plugins
 
-**Development build after 0.78.0.** The configuration accepts four versioned kinds. Update all inline objects and module exports together. Remove extra fields from exported objects. Keep private settings inside the module. Referenced JavaScript still runs when imported, even if validation later rejects its export.
+The configuration accepts four versioned kinds. Update all inline objects and module exports together. Remove extra fields from exported objects. Keep private settings inside the module. Referenced JavaScript still runs when imported, even if validation later rejects its export.
 
 | Previous configuration | Migration |
 | --- | --- |
@@ -142,7 +142,7 @@ Resource definitions keep protocol 2. Compare the old and new previews in separa
 
 ### Custom package managers
 
-The development build exports `PackageManagerPlugin` from `regpick`. With `install.packageManager` set to `auto`, the first custom detector returning `true` wins, in configuration order. Built-in detection follows, with npm as the fallback. An explicit name skips detection. A detector can return a boolean or a promise of one. A thrown error or any other result stops planning.
+Regpick 0.89.0 exports `PackageManagerPlugin` from `regpick`. With `install.packageManager` set to `auto`, the first custom detector returning `true` wins, in configuration order. Built-in detection follows, with npm as the fallback. An explicit name skips detection. A detector can return a boolean or a promise of one. A thrown error or any other result stops planning.
 
 This example opts into npm with lifecycle scripts disabled. Some packages need those scripts to finish installation. Test the application before adopting this policy.
 
@@ -308,7 +308,7 @@ Each factory takes one object with a nonempty, trimmed `name` and `version`,
 plus the fields in the table. It returns a shallow copy with the indicated
 `type` and `apiVersion`. Factories neither run callbacks nor validate metadata.
 Configuration loading and test helpers check the definitions. Names are unique
-across the three factories. The development build also checks those names
+across the three factories. Regpick 0.89.0 also checks those names
 against [custom package managers](#custom-package-managers) and rejects
 extra fields in plugin definitions, including in the test helpers.
 

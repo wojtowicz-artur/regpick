@@ -3,7 +3,7 @@ title: Roll out Regpick to a team
 description: Adopt an existing component, rehearse a lockfile migration, check a private release in CI and restore a verified checkpoint.
 ---
 
-Start with one application and a component whose local behavior you can test. This guide uses Regpick 0.78.0 and npm. Run commands in the package that owns the components. In a workspace, run dependency installation where the package manager keeps its lockfile.
+Start with one application and a component whose local behavior you can test. This guide uses Regpick 0.89.0 and npm. Run commands in the package that owns the components. In a workspace, run dependency installation where the package manager keeps its lockfile.
 
 ## Establish a checkpoint
 
@@ -52,7 +52,7 @@ npx regpick remove button --yes
 npx regpick remove card --yes
 ```
 
-| After | 0.78.0 | Development build | Expected result |
+| After | 0.78.0 | 0.89.0 | Expected result |
 | --- | --- | --- | --- |
 | Add label | v3 | v5 | Only the utility is tracked. |
 | Preview button and card | v3 | v5 | Both documents remain byte-for-byte unchanged. |
@@ -60,7 +60,7 @@ npx regpick remove card --yes
 | Remove button | v5 | v5 | Card still owns the radius. |
 | Remove card | v3 | v5 | The managed radius disappears. The original density and utility remain. |
 
-Upgrade all writers and CI jobs together. Resolve pending operations with the original CLI first. [Migrate v1 and v2 lockfiles](/roadmap/#migrate-a-v1-or-v2-lockfile) before switching to the development build. It writes v5 even for projects that only track files. Clients before 0.42.0 cannot read v5. Recreate approvals after switching versions or reformatting the lockfile. [Review the format and resource identities](/roadmap/#review-the-lockfile-diff) after an applied change. Moving a pointer can orphan custom annotations. Save those separately before moving it.
+Upgrade all writers and CI jobs together. Resolve pending operations with the original CLI first. [Migrate v1 and v2 lockfiles](/roadmap/#migrate-a-v1-or-v2-lockfile) before switching to Regpick 0.89.0. It writes v5 even for projects that only track files. Clients before 0.42.0 cannot read v5. Recreate approvals after switching versions or reformatting the lockfile. [Review the format and resource identities](/roadmap/#review-the-lockfile-diff) after an applied change. Moving a pointer can orphan custom annotations. Save those separately before moving it.
 
 ## Review a private release across applications
 

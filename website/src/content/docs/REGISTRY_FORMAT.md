@@ -145,7 +145,7 @@ module whose filename matches an external item is reported separately in
 are outside the candidate digest. [Compare their revisions](/preview/#compare-external-revisions)
 in each project with Regpick 0.38.0 or later. Test the result with your own
 aliases, dependencies, TypeScript compiler and runtime tests. The
-[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.78.0/examples/ci#build-one-candidate-for-two-projects)
+[two-project example](https://github.com/akariworks-dev/regpick/tree/v0.89.0/examples/ci#build-one-candidate-for-two-projects)
 shows one merge and one conflict for the same candidate.
 
 ## Supported registry sources
@@ -240,7 +240,7 @@ Named shadcn registries use their own format and reject these declarations. [Try
 
 **Requires Regpick 0.42.0 or later.** Upgrade all consumers and CI jobs
 before enabling this feature. Older clients ignore the manifest field and
-cannot read lockfile v5. The [development build](/roadmap/#review-the-lockfile-diff) keeps v5 after the final JSON claim is removed.
+cannot read lockfile v5. The [0.89.0 release](/roadmap/#review-the-lockfile-diff) keeps v5 after the final JSON claim is removed.
 
 A native Regpick item can request a single value in an existing JSON data file.
 For example, the application can keep its own theme settings and let two

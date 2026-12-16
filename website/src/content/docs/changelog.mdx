@@ -1,28 +1,63 @@
 ---
 title: Changelog
-description: Review the changes in Regpick 0.78.0, upgrade older lockfiles and browse previous releases.
+description: Review the changes in Regpick 0.89.0, upgrade older lockfiles and browse previous releases.
 ---
 
 import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
-## Unreleased
+## Regpick 0.89.0
+
+[Install 0.89.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.89.0) · [Compare with 0.78.0](https://github.com/akariworks-dev/regpick/compare/v0.78.0...v0.89.0)
 
 - **Breaking change** — [Keep one standalone config per directory](/configuration_reference/#migrate-configuration-files). Rename rc and extensionless files before upgrading. Initialization now rechecks the target and its contents before replacing a file.
+
+## Regpick 0.88.0
+
 - **Breaking change** — [Update CLI scripts](/configuration_reference/#cli-overrides) to use one `--select` list in place of `--components`. Only `--exclude` accepts repeated values. Empty list entries now fail validation.
+
+## Regpick 0.87.0
+
 - The CLI now decides [exit codes](/commands_stories/#read-json-in-scripts) independently of output formatting. New tests compare previews and inspections with the Node.js API. Existing codes and JSON formats are unchanged.
+
+## Regpick 0.86.0
+
 - **Breaking change** — [Release evaluation](/commands_stories/#choose-a-review-summary) requires a passing doctor check and a v2 summary for live updates or v3 for candidates. Regenerate reports in CI. The v1 exporter remains available for upstream counts.
+
 - [JSON configuration](/configuration_reference/#manage-settings-from-the-terminal) now rejects repeated settings and invalid UTF-8 before merging. Check inherited files as well as local overrides.
+
+## Regpick 0.85.0
+
 - A changed component now requires [recorded dependencies for retained versions](/commands_stories/#verify-a-dependency-kept-by-an-exclusion), including transitive ones. Restore missing ownership records before adding or removing another copy with the same name. An update selecting a record without a source now returns `ValidationError` in place of `RegistryError`. JSON previews include `error.details.unverifiedComponents`.
+
+## Regpick 0.84.0
+
 - **Breaking change** — Recovery requires a complete transaction journal. [Finish interrupted operations with their original CLI](/architecture/#unsupported-recovery-journal) before upgrading. Unsupported markers and incomplete file checksums stop recovery and leave the journal in place.
+
+## Regpick 0.83.0
+
 - **Breaking change** — The minimum readable lockfile format is v3. [Migrate compatible v1 and v2 files with 0.78.0](/roadmap/#migrate-a-v1-or-v2-lockfile) before upgrading. Resolve pending journals with the original CLI.
+
+## Regpick 0.82.0
+
 - Planning stops when two installed entries identify the same component in one registry. [Check both ownership records](/commands_stories/#older-lockfiles-and-duplicate-names) before retrying. State files with repeated JSON keys or invalid UTF-8 now fail validation.
+
+## Regpick 0.81.0
+
 - [Migrate unversioned plugins](/configuration_reference/#migrate-unversioned-plugins) before upgrading. External registry adapters, positional transforms and path resolver callbacks have been removed. Custom package managers require an explicit protocol and implementation version. Their names cannot override a built-in manager.
+
 - The root TypeScript entry removes `TransformContext` and adds `PackageManagerPlugin`. All configured plugins must have distinct names. Unknown fields in plugin module exports now fail validation.
+
+## Regpick 0.80.0
+
 - [Lockfile writes use v5](/roadmap/#review-the-lockfile-diff) for all resource combinations. Add and update approvals expire even after a formatting-only lockfile edit. Finish pending operations with the original CLI before upgrading. [Recovery](/architecture/#recovery-limits) stops when restoring a legacy lockfile would require an unverified copy.
+
+## Regpick 0.79.0
+
+- The [foundations review](/architecture/#foundations-review-before-10) measured the impact of changing lockfile readers, recovery and plugin protocols. This release kept the existing formats.
 
 ## Regpick 0.78.0
 
-[Install 0.78.0](/getting-started/) · [npm](https://www.npmjs.com/package/regpick/v/0.78.0) · [Compare with 0.77.0](https://github.com/akariworks-dev/regpick/compare/v0.77.0...v0.78.0)
+[npm](https://www.npmjs.com/package/regpick/v/0.78.0) · [Compare with 0.77.0](https://github.com/akariworks-dev/regpick/compare/v0.77.0...v0.78.0)
 
 - [Rehearse a team rollout](/production/) with a disposable project. Check the transition from lockfile v3 to v5 and back as two components claim and release a shared value.
 - The [CI example](/production/#check-the-candidate-in-github-actions) explains why an application that is current upstream can still be blocked. The guide tests cover missing reports, invalid rosters and portable originals in Git.
@@ -431,7 +466,7 @@ With the default policy, `add --yes` now stops before writing any file if it fin
 Regpick 0.22.0 can ignore unknown flags. A command with `--dry-run` or `--diff` can still write files in that version.
 :::
 
-Follow the [v1 and v2 migration guide](/roadmap/#migrate-a-v1-or-v2-lockfile). Pin 0.78.0 in a separate copy, review the plan and verify the resulting lockfile before moving to the development build. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`.
+Follow the [v1 and v2 migration guide](/roadmap/#migrate-a-v1-or-v2-lockfile). Pin 0.78.0 in a separate copy, review the plan and verify the resulting lockfile before moving to Regpick 0.89.0. Check your scripts for unsupported flags. For unattended installs, supply component names or explicitly select `--all`.
 
 ## Development build
 

@@ -3,7 +3,7 @@ title: Road to 1.0
 description: How Regpick will evaluate API stability, migration safety and documentation before 1.0.
 ---
 
-[Regpick 0.78.0](/changelog/) includes a [production rollout guide](/production/) and checks for lockfile migrations and application readiness. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
+[Regpick 0.89.0](/changelog/) includes a [production rollout guide](/production/) and checks for lockfile migrations and application readiness. Each stage has a concrete check to complete before the next release. Dates and version numbers for intermediate releases are open.
 
 ## Review foundations before freezing contracts
 
@@ -39,9 +39,9 @@ The following scope is proposed for 1.x. Regpick is still on 0.x. Experimental i
 
 **Proposed deprecation policy for 1.x** — Announce a replacement in the changelog and mark deprecated TypeScript declarations with `@deprecated`. Keep the old form working through the rest of the major version. Document the migration before removing it in a new major. A breaking change to default JSON results also requires a new schema version. Diagnostics must keep JSON stdout machine-readable.
 
-### Compatibility audit for 0.86
+### Compatibility audit for 0.89
 
-The development package retains four import paths with 25 JavaScript values and 69 type-only exports. The audit checks declarations against 0.59.0 and 0.72.0 with the [plugin migration](/configuration_reference/#migrate-unversioned-plugins) and generic consumer checks documented separately. Matching declarations alone cannot guarantee an unchanged CI decision.
+The 0.89.0 package retains four import paths with 25 JavaScript values and 69 type-only exports. The audit checks declarations against 0.59.0 and 0.72.0 with the [plugin migration](/configuration_reference/#migrate-unversioned-plugins) and generic consumer checks documented separately. Matching declarations alone cannot guarantee an unchanged CI decision.
 
 | Import | Values / types | Decision |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ The packed consumer test compares three exports of the same current candidate. O
 
 ### Plugin compatibility before 1.0
 
-The development build retires the four unversioned configuration variants.
+Regpick 0.89.0 retires the four unversioned configuration variants.
 [Follow the migration guide](/configuration_reference/#migrate-unversioned-plugins)
 before loading a project with these hooks. Compatibility tests below exercise
 versioned sources, file transforms and resource definitions.
@@ -95,7 +95,7 @@ to correct it. Experimental exports have no fixed support period. Apply the
 
 Run `npm run build` and `npm run --silent audit:api` to compare a checkout with both 0.59.0 and 0.72.0. The [follow-up audit](/architecture/#architecture-and-api-audit-for-0750) covers four entry points, three JSON schemas and the dependency rules for source directories and root files. The same declaration checks run as part of the installed package tests.
 
-The development audit reports the removal of `TransformContext` and addition of
+The API audit reports the removal of `TransformContext` and addition of
 `PackageManagerPlugin`. It checks the revised plugin union and configuration
 types against the retained baseline shapes, including the new manager identity.
 The 0.44.0 consumer fixture omits its unused import of the retired context.
@@ -108,11 +108,11 @@ The 0.44.0 schema rejects unknown fields. Default previews omit plugin provenanc
 
 ## Verify upgrades and recovery
 
-The development test suite checks that the v2 file from 0.22.0 is rejected unchanged and that v3 files from 0.34.0 and 0.35.0 upgrade to v5. It covers edited files, a missing registry dependency, same-name components from different registries, an interrupted write and a repeated update. Run `npm test -- src/__tests__/e2e/upgrade.e2e.test.ts` to repeat these scenarios. The release checklist still requires verification on each supported platform.
+The 0.89.0 test suite checks that the v2 file from 0.22.0 is rejected unchanged and that v3 files from 0.34.0 and 0.35.0 upgrade to v5. It covers edited files, a missing registry dependency, same-name components from different registries, an interrupted write and a repeated update. Run `npm test -- src/__tests__/e2e/upgrade.e2e.test.ts` to repeat these scenarios. The release checklist still requires verification on each supported platform.
 
 ### Migrate a v1 or v2 lockfile
 
-Check `lockfileVersion` in `regpick.lock.json`. The development build reads v3, v4 and v5. It stops on v1 and v2. [Older recovery journals](/architecture/#unsupported-recovery-journal) require the original CLI even when the lockfile is v3 or later. If the version is newer than v5, use the matching writer. Sending that file through an older CLI could lose data.
+Check `lockfileVersion` in `regpick.lock.json`. Regpick 0.89.0 reads v3, v4 and v5. It stops on v1 and v2. [Older recovery journals](/architecture/#unsupported-recovery-journal) require the original CLI even when the lockfile is v3 or later. If the version is newer than v5, use the matching writer. Sending that file through an older CLI could lose data.
 
 1. Pause CI and other writers. Preserve the complete checkout, including local edits, ignored originals and any recovery files. Finish an interrupted operation with the CLI that started it before switching versions. Keep the original journal and backups together.
 2. In a separate copy of the recovered project, verify that the JSON has unique keys and the registry points to the expected revision. Install `npm install --save-dev --save-exact regpick@0.78.0` and check `npx regpick --version`. This is the intermediate release for compatible v1 and v2 records.
@@ -130,17 +130,17 @@ Check `lockfileVersion` in `regpick.lock.json`. The development build reads v3, 
 
 ### Review the lockfile diff
 
-Regpick 0.78.0 accepts compatible v1 through v5 files. The development build requires [migration for v1 and v2](#migrate-a-v1-or-v2-lockfile). Previews leave supported files untouched. The first applied change that writes the lockfile upgrades older formats. An unchanged project can keep its existing file.
+Regpick 0.78.0 accepts compatible v1 through v5 files. Regpick 0.89.0 requires [migration for v1 and v2](#migrate-a-v1-or-v2-lockfile). Previews leave supported files untouched. The first applied change that writes the lockfile upgrades older formats. An unchanged project can keep its existing file.
 
-The development build requires valid UTF-8 and unique JSON keys in lockfiles, journals and lockfile backups. A repeated key can hide an earlier file hash or ownership record. If you see `Duplicate JSON property`, preserve the original bytes before opening the file in a formatter. Compare the raw text with a verified checkpoint. For an interrupted operation, keep the journal and backups together and follow the [recovery guidance](/architecture/#recovery-limits).
+Regpick 0.89.0 requires valid UTF-8 and unique JSON keys in lockfiles, journals and lockfile backups. A repeated key can hide an earlier file hash or ownership record. If you see `Duplicate JSON property`, preserve the original bytes before opening the file in a formatter. Compare the raw text with a verified checkpoint. For an interrupted operation, keep the journal and backups together and follow the [recovery guidance](/architecture/#recovery-limits).
 
-| Remaining resources | 0.78.0 | Development build |
+| Remaining resources | 0.78.0 | 0.89.0 |
 | --- | --- | --- |
 | Any JSON property, with or without CSS variables | v5 | v5 |
 | CSS variables only, alongside any tracked files or packages | v4 | v5 |
 | No JSON properties or CSS variables | v3 | v5 |
 
-In the development build, `add`, `update`, `track` and `remove` always write v5. Check the records when removing an owner. The released claim should disappear and other owners should retain their records. Never edit the version number to force an older CLI to accept a newer file.
+In Regpick 0.89.0, `add`, `update`, `track` and `remove` always write v5. Check the records when removing an owner. The released claim should disappear and other owners should retain their records. Never edit the version number to force an older CLI to accept a newer file.
 
 For a retained component, local extension fields on a CSS variable follow its stylesheet, selector and name. Fields on a JSON property follow its document and JSON pointer. Changing the value or reordering declarations keeps those fields. Renaming a member or moving it to another document creates a different identity. Keep a backup of local annotations before upgrading from a release that may have omitted them. Regpick cannot reconstruct fields that an earlier write already removed.
 
