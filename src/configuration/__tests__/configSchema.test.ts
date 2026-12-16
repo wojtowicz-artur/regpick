@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, RegpickConfigSchema, configOptions } from "@/domain/configModel.js";
 import { defineResource, defineSource, defineTransform } from "@/plugin.js";
 import { defineConfig } from "@/config.js";
-import { createConfigJsonSchema } from "@/interfaces/config/jsonSchema.js";
+import { createConfigJsonSchema } from "@/configuration/jsonSchema.js";
 
 const schema = createConfigJsonSchema();
 const validateJson = new Ajv2020({ strict: true }).compile(schema);

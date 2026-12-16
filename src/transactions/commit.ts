@@ -11,16 +11,12 @@ import { FileSystemPort } from "@/execution/fs/port.js";
 import type { ExecPort } from "@/execution/exec/port.js";
 import { ValidationError, type FileSystemError, type InstallError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
-import {
-  LOCKFILE_NAME,
-  type FileBackup,
-  type JournalEntry,
-  type ProjectState,
-} from "@/domain/models/state.js";
+import { LOCKFILE_NAME, type FileBackup, type ProjectState } from "@/domain/models/state.js";
+import { type JournalEntry } from "@/execution/journal/schema.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { lockfileBytes, LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
-import { inspectTargets } from "./targets.js";
+import { inspectTargets } from "@/execution/fs/targets.js";
 
 type ProjectChange = {
   command: JournalEntry["command"];

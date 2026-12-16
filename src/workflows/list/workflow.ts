@@ -3,7 +3,7 @@ import { ValidationError } from "@/core/errors.js";
 import { resolveListSourceDecision } from "@/domain/listCore.js";
 import type { ListIntent } from "@/domain/models/intent.js";
 import type { ListResult } from "@/domain/models/results.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import type { UserCancelled } from "@/core/errors.js";
 import { RegistryPort } from "@/registry/port.js";
 

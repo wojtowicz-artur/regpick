@@ -4,13 +4,9 @@ import path from "node:path";
 import { computeHash } from "@/core/hash.js";
 import { decodeState } from "../stateFile.js";
 import { isDeepStrictEqual } from "node:util";
-import {
-  LOCKFILE_NAME,
-  LockfileSchema,
-  isStatePath,
-  type JournalEntry,
-  type FileBackup,
-} from "@/domain/models/state.js";
+import { LOCKFILE_NAME, isStatePath, type FileBackup } from "@/domain/models/state.js";
+import { LockfileSchema } from "@/execution/lockfile/schema.js";
+import { type JournalEntry } from "@/execution/journal/schema.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import { discardLinkedTemp, inspectPath, writeAtomic } from "@/execution/fs/files.js";
 

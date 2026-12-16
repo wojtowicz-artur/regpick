@@ -1,4 +1,4 @@
-import type { ComponentLockItem, ProjectState } from "./models/state.js";
+import type { InstalledComponent, ProjectState } from "./models/state.js";
 import { registryId } from "./registrySource.js";
 
 type Node = { name: string; registryDependencies?: readonly string[] };
@@ -46,7 +46,7 @@ export function registryGraph<T extends Node>(
   return { ordered: [...resolved.values()], missing, cycle };
 }
 
-type Named = ComponentLockItem & { name: string };
+type Named = InstalledComponent & { name: string };
 
 // The incoming manifest and the installed version can both be acyclic even
 // though mixing their records via --exclude or a skipped file creates a cycle.

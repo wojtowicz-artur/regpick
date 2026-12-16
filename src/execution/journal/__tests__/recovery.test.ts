@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { computeHash } from "@/core/hash.js";
-import type { JournalEntry } from "@/domain/models/state.js";
+import type { JournalEntry } from "@/execution/journal/schema.js";
 import { determineRecoveryAction, executeRecovery, type RecoveryPorts } from "../recovery.js";
 
 const entry: JournalEntry = {

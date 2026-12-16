@@ -1,5 +1,5 @@
 import type { Snapshot, PreparedFile } from "@/domain/changeSet.js";
-import type { ComponentLockItem } from "@/domain/models/state.js";
+import type { InstalledComponent } from "@/domain/models/state.js";
 import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
 import type { RegistryError } from "@/core/errors.js";
 import type { Registry, RegistryFile, RegistryItem } from "@/domain/models/registry.js";
@@ -8,7 +8,7 @@ import { Context, Effect } from "effect";
 export type ManifestRequest = {
   names?: readonly string[];
   retained?: ReadonlySet<string>;
-  previous?: (name: string) => ComponentLockItem | undefined;
+  previous?: (name: string) => InstalledComponent | undefined;
   indexOnly?: boolean;
   candidate?: { id: string; registry: string; items: ReadonlyMap<string, unknown> };
 };
@@ -16,7 +16,7 @@ export type ManifestRequest = {
 export type FileInput = {
   sourceFile: RegistryFile;
   content: string;
-  previous?: ComponentLockItem["files"][number];
+  previous?: InstalledComponent["files"][number];
   before: Snapshot;
   allowVariants: boolean;
   rewrite(content: string): string;

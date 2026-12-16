@@ -161,7 +161,11 @@ engine. Only the terminal adapter displays menus.
 | `src/integrations/shadcn` | Interpret namespaced items, imports and file variants, including evidence from Git. |
 | `src/interfaces/cli` | Ask the user for selections, answers and approval. |
 | `src/projectApi.ts` and `src/project/contract.ts` | Validate public requests and expose drafts, ready plans and read-only previews. |
-| `src/write.ts` and `src/writer` | Acquire the project lock, replay the reviewed request and run the writer for its operation. |
+| `src/write.ts` | Decode the SDK reference and consent and return a public receipt. |
+| `src/application` | Choose recovery policy, replay SDK requests and dispatch approved operations to the writers. |
+| `src/transactions` | Own the locked write session, coordinate the journal and recover interrupted writes. |
+| `src/writer` | Recheck operation-specific evidence and commit the approved changes. |
+| `src/configuration` | Discover and decode configuration, load versioned plugins and identify the effective configuration for approval. |
 | `src/review` | Validate summaries, evaluate release policy and render reports independently of consumer projects. |
 
 The [project API](/commands_stories/#resolve-and-apply-an-update) exports
@@ -178,9 +182,39 @@ state and recovery format.
 | `track` | Resolved Git commit when requested, hashes of working files and originals, verification results and previous state | Save verified bases and conditionally write the lockfile. Source files stay untouched. |
 | `remove` | Explicit selection, previous lockfile, proposed state and inspected file actions | Journal file deletions and any CSS or JSON edits, then update the lockfile. |
 
-The SDK stops on a pending journal. Ordinary CLI writes can run recovery.
-Tracking never performs recovery automatically. The architecture tests walk imports, including type-only
-edges, and reject terminal dependencies in planning, writing and release review.
+### Write sessions
+
+The CLI asks for selections and decisions during a command. The SDK supplies
+a reviewed reference and explicit consent. Both paths acquire the same
+project lock before rebuilding the operation. Only `src/application/apply.ts`
+calls the component writers. A plan ID establishes equality with a previous
+review. It cannot grant permission to run a package manager.
+
+| Request with a pending journal | Behavior before planning |
+| --- | --- |
+| SDK apply | Return `recovery_required` without attempting recovery. |
+| CLI tracking, guided or previously approved update, settings change or shadcn pack | Stop and preserve the journal. |
+| Ordinary CLI add, update, remove, init or native pack | Attempt recovery under the lock. Stop if the journal is unreadable or recovery fails. |
+
+Read-only previews skip the write session. A second writer cannot recover
+a live transaction. A journal that appears while the user is confirming
+changes stops the component writer before it saves originals. The journal
+service also requires an unused destination when publishing a new journal.
+
+The architecture tests walk imports, including type-only edges. They keep
+planning separate from the writers and reject terminal dependencies in
+the application, transaction, planning, writing and release review modules.
+
+### Project state and persistence
+
+The planner uses `ProjectState` and `InstalledComponent` in
+`src/domain/models/state.ts`. The lockfile adapter decodes v3 through v5,
+retains extension fields and supplies the hash of the original bytes separately.
+An absent lockfile has a null hash. An absent dependency list means there
+is no evidence, while an empty list records that there are no dependencies.
+The writer validates the v5 serialization before committing. The journal
+has a separate schema and can restore the original lockfile bytes during
+rollback. See [lockfile migration](/roadmap/#review-the-lockfile-diff).
 
 ## Resource ownership
 
@@ -313,7 +347,7 @@ package installation on an ordinary install. A reviewed update that requires
 packages stops if permission is missing.
 
 Installations and removals share the journal writer in
-`src/workflows/commit.ts`. On removal, document writes precede file
+`src/transactions/commit.ts`. On removal, document writes precede file
 deletions. Only deletions produce a null after-hash. Replacing a stylesheet
 with an empty string produces the SHA-256 of an empty file. Tracking allows
 only check operations on project sources and uses its existing metadata-only
@@ -393,11 +427,12 @@ updates, interrupted writes and recovery.
 | Command results and terminal or JSON output | `src/domain/models/results.ts`, `src/interfaces/cli/output.ts` | `src/__tests__/e2e/json.e2e.test.ts` |
 | CLI exit codes | `src/interfaces/cli/outcome.ts` | `src/interfaces/cli/__tests__/outcome.test.ts` and the JSON and review end-to-end tests |
 | Programmatic plans and inspections | `src/sdk/client.ts`, `src/client.ts`, `src/query.ts` | `src/__tests__/e2e/client.e2e.test.ts` and `npm run test:package` |
-| Configuration defaults and validation | `src/domain/configModel.ts`, `src/interfaces/config` | `npm run schema:generate` and the configuration tests |
+| Configuration defaults and validation | `src/domain/configModel.ts`, `src/configuration` | `npm run schema:generate` and the configuration tests |
 | Plugin contracts | `src/sdk` | `npm run typecheck` and the plugin tests |
 | Dependency ordering, output policy, selection and tracking | `src/domain` | `src/domain/__tests__` |
 | Registry formats, source selection and adapters | `src/domain/registryModel.ts`, `src/registry` | `npm run schema:generate` and `src/registry/__tests__` |
-| Orchestration and user decisions | `src/workflows` | `src/workflows/__tests__` |
+| Operation policy and write coordination | `src/application`, `src/transactions` | `src/application/__tests__`, `src/__tests__/e2e/concurrency.e2e.test.ts` |
+| Resource planning and command workflows | `src/engine`, `src/workflows` | `src/engine/__tests__`, `src/workflows/__tests__` |
 | File operations, HTTP, recovery and package managers | `src/execution` | `src/execution` tests and `npm run test:integration` |
 
 The parser converts arguments to a typed command and resolves the project directory
@@ -516,7 +551,7 @@ reported separately.
    loading registry manifests. Both commands resolve registry dependencies
    before planning destinations. Retain the full lockfile when checking
    ownership and package compatibility for a partial update.
-2. **Read the project.** `src/workflows/targets.ts` checks destinations, including
+2. **Read the project.** `src/execution/fs/targets.ts` checks destinations, including
    linked directories, and snapshots file hashes. Regpick protects its state
    files and Git metadata at both the requested and resolved paths. For `add`, the user can skip
    existing files. Unmanaged paths skipped during installation stay excluded.
@@ -530,7 +565,7 @@ reported separately.
    Regpick checks ownership across registries and compares requested packages
    with the project's declarations before asking for approval.
 5. **Commit.** After dependency approval, Regpick rechecks package declarations.
-   `src/workflows/commit.ts` rechecks the project snapshot, writes
+   `src/transactions/commit.ts` rechecks the project snapshot, writes
    the journal and backs up existing project files. The file writer checks
    the destination and current hash immediately before replacement. The
    workflow checks the lockfile again, replaces it, runs approved
@@ -550,7 +585,7 @@ lockfile migration or a formatting change can produce different bytes even
 when the decoded values agree. Regpick cannot lock out editors between the
 last hash check and a rename. Avoid editing files during an installation.
 
-At the next ordinary CLI write command, `src/workflows/recover.ts` checks
+At the next ordinary CLI write command, `src/transactions/recover.ts` checks
 `.regpick-journal.json` before starting new work.
 
 | Last completed step    | Next command                                                                            |

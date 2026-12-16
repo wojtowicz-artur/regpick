@@ -20,7 +20,7 @@ import {
   JOURNAL_NAME,
   LOCKFILE_NAME,
   PROJECT_LOCK,
-  type ComponentLockItem,
+  type InstalledComponent,
 } from "@/domain/models/state.js";
 
 const bin = path.resolve("bin/regpick.js");
@@ -36,7 +36,7 @@ const clean = async () => {
   expect(entries.filter((name) => name.endsWith(".tmp"))).toEqual([]);
 };
 const tracked = (file: string) => ({ path: file, hash: computeHash("original") });
-const component = (file: string, overrides: Partial<ComponentLockItem> = {}) => ({
+const component = (file: string, overrides: Partial<InstalledComponent> = {}) => ({
   installedAt: "before",
   source: "registry.json",
   version: "1",
@@ -44,7 +44,7 @@ const component = (file: string, overrides: Partial<ComponentLockItem> = {}) => 
   registryDependencies: [],
   ...overrides,
 });
-const save = (components: Record<string, ComponentLockItem>) =>
+const save = (components: Record<string, InstalledComponent>) =>
   write(LOCKFILE_NAME, JSON.stringify({ lockfileVersion: 3, extension: "keep", components }));
 const preview = async (...names: string[]) =>
   readResult((await run("remove", ...names, "--dry-run", "--json")).stdout);

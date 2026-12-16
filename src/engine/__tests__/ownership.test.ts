@@ -1,14 +1,13 @@
 import { expect, it } from "vitest";
 import { indexResources } from "@/domain/resources.js";
-import type { ComponentLockItem, RegpickLockfile } from "@/domain/models/state.js";
+import type { InstalledComponent, ProjectState } from "@/domain/models/state.js";
 import { ownershipConflict, resourcePaths } from "../ownership.js";
 
-const state = (components: RegpickLockfile["components"]): RegpickLockfile => ({
-  lockfileVersion: 4,
+const state = (components: ProjectState["components"]): ProjectState => ({
   components,
 });
-const file = (path: string): ComponentLockItem => ({ installedAt: "", files: [{ path }] });
-const tokens: ComponentLockItem = {
+const file = (path: string): InstalledComponent => ({ installedAt: "", files: [{ path }] });
+const tokens: InstalledComponent = {
   installedAt: "",
   files: [],
   cssVariables: [

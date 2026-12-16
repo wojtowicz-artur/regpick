@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { JournalEntry } from "@/domain/models/state.js";
+import type { JournalEntry } from "@/execution/journal/schema.js";
 
 type RecoveryAction =
   | "rollback_files"

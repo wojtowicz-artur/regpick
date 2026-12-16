@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { computeHash } from "../src/core/hash.js";
-import { LOCKFILE_NAME, type RegpickLockfile } from "../src/domain/models/state.js";
+import { LOCKFILE_NAME } from "../src/domain/models/state.js";
+import { type RegpickLockfile } from "../src/execution/lockfile/schema.js";
 import { LockfileService } from "../src/execution/lockfile/service.js";
 import { serializeState } from "../src/execution/stateFile.js";
 

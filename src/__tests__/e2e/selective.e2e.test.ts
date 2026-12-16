@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { readResult } from "../helpers/jsonResult.js";
-import { JOURNAL_NAME, LOCKFILE_NAME, type RegpickLockfile } from "@/domain/models/state.js";
+import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
+import { type RegpickLockfile } from "@/execution/lockfile/schema.js";
 
 const bin = path.resolve("bin/regpick.js");
 let cwd: string;

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { cssKey, indexResources, type Resource } from "../resources.js";
-import type { ComponentLockItem, CssVariable, RegpickLockfile } from "../models/state.js";
+import type { InstalledComponent, CssVariable, ProjectState } from "../models/state.js";
 import { planPackageResources } from "@/engine/resourcePlan.js";
 import { groupMembers } from "@/engine/members.js";
 
@@ -11,15 +11,14 @@ const variable: CssVariable = {
   value: "1rem",
   managed: true,
 };
-const component = (input: Partial<ComponentLockItem> = {}): ComponentLockItem => ({
+const component = (input: Partial<InstalledComponent> = {}): InstalledComponent => ({
   installedAt: "",
   files: [],
   name: "button",
   source: "a.json",
   ...input,
 });
-const state = (components: RegpickLockfile["components"]): RegpickLockfile => ({
-  lockfileVersion: 4,
+const state = (components: ProjectState["components"]): ProjectState => ({
   components,
 });
 const keys = (resource: Resource) => ({

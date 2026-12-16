@@ -1,9 +1,9 @@
 import { ValidationError } from "@/core/errors.js";
 import type { ValidationDetails } from "./models/results.js";
-import type { ComponentLockItem, ProjectState } from "./models/state.js";
+import type { InstalledComponent, ProjectState } from "./models/state.js";
 import { registryId } from "./registrySource.js";
 
-export type InstalledComponents = Map<string, { key: string; record: ComponentLockItem }>;
+export type InstalledComponents = Map<string, { key: string; record: InstalledComponent }>;
 
 // Keep the original storage key even when a name occurs in several registries.
 // Index once per lockfile instead of scanning the entire project for each item.

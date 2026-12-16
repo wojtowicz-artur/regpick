@@ -9,11 +9,7 @@ import {
 } from "@/domain/addPlan.js";
 import { buildChangeSet, planComponent } from "@/domain/changeSet.js";
 import { planDependencies } from "@/engine/resourcePlan.js";
-import type {
-  RegpickLockfile,
-  RegistryItem,
-  ResolvedRegpickConfig,
-} from "@/domain/models/index.js";
+import type { ProjectState, RegistryItem, ResolvedRegpickConfig } from "@/domain/models/index.js";
 
 const config: ResolvedRegpickConfig = {
   resolve: {
@@ -270,8 +266,7 @@ describe("partial installs", () => {
 
     const previousFile = { path: tracked.relativeTarget, hash: "original" };
     const newFile = { path: added.relativeTarget, hash: "new" };
-    const previous: RegpickLockfile = {
-      lockfileVersion: 3,
+    const previous: ProjectState = {
       components: {
         check: { source: "registry.json", files: [previousFile], installedAt: "before" },
       },

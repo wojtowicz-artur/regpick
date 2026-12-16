@@ -1,5 +1,8 @@
+import { ValidationError } from "@/core/errors.js";
+import { conflictGuidance, describeFile } from "@/workflows/merge.js";
+import type { Installation } from "@/workflows/changes.js";
 import { Effect } from "effect";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { checkedResources } from "@/workflows/resources.js";
 import { documentQuestions, type DocumentAnswers } from "@/workflows/documents.js";
 import { buildChangeSet, type ComponentChange } from "@/domain/changeSet.js";
@@ -77,8 +80,7 @@ export const finishInstallation = (
     );
     if (session.kind === "update" && session.candidate)
       return { ...pending, candidate: session.candidate };
-    const packages = yield* preparePackages(pending.packages, flags);
-    const executionPlan = installationExecution(pending.plan, pending.documents, packages);
+    const executionPlan = yield* prepareExecution(pending, flags);
     const planId = yield* installationPlanId(
       flags,
       pending,
@@ -88,3 +90,27 @@ export const finishInstallation = (
     );
     return { ...pending, executionPlan, planId };
   });
+
+export function checkInstallation(pending: Installation) {
+  if (pending.candidate)
+    return Effect.fail(new ValidationError({ message: "Candidates are read-only." }));
+  const conflicts = pending.plan.changes.flatMap((change) =>
+    change.files.filter((file) => file.action === "conflict"),
+  );
+  return conflicts.length
+    ? Effect.fail(
+        new ValidationError({
+          message: `Local changes or untracked files conflict with registry files: ${conflicts.map(describeFile).join(", ")}. ${conflictGuidance(conflicts)} Use --overwrite only to discard the conflicting local versions.`,
+        }),
+      )
+    : Effect.void;
+}
+
+// Reviewed updates already carry the exact commands covered by their digest.
+// A CLI add builds them only after the user has reviewed document edits.
+export const prepareExecution = (pending: Installation, flags: InstallationInput) =>
+  pending.executionPlan
+    ? Effect.succeed(pending.executionPlan)
+    : Effect.map(preparePackages(pending.packages, flags), (packages) =>
+        installationExecution(pending.plan, pending.documents, packages),
+      );

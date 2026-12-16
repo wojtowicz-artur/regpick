@@ -17,12 +17,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
-import {
-  JOURNAL_NAME,
-  LOCKFILE_NAME,
-  PROJECT_LOCK,
-  type JournalEntry,
-} from "@/domain/models/state.js";
+import { JOURNAL_NAME, LOCKFILE_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
+import { type JournalEntry } from "@/execution/journal/schema.js";
 
 describe("CLI recovery", () => {
   const cli = path.resolve("dist/index.mjs");

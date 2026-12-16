@@ -1,5 +1,5 @@
 import type {
-  ComponentLockItem,
+  InstalledComponent,
   CssVariable,
   OwnedJsonProperty,
   ProjectState,
@@ -24,7 +24,7 @@ type Building<R extends Resource> = Omit<R, "previous" | "next" | "affected"> & 
   affected: boolean;
 };
 
-type FileClaim = Claim & { file: ComponentLockItem["files"][number] };
+type FileClaim = Claim & { file: InstalledComponent["files"][number] };
 type VariableClaim = Claim & { variable: CssVariable };
 type PropertyIdentity = Pick<OwnedJsonProperty, "path" | "pointer">;
 export type PropertyResource = ResourceState<
@@ -78,6 +78,25 @@ type PackageOwner = Partial<DependencyPlan> & { name?: string; source?: string }
 type Entry = readonly [string, PackageOwner];
 export type ComponentPackages = PackageOwner & { name: string };
 
+// The four resource kinds differ in identity and evidence. Every claim
+// participates in the same ordered pair of snapshots, even for an unchanged owner.
+function addClaim<R extends Resource>(
+  index: Map<string, Building<R>>,
+  key: string,
+  identity: Omit<R, "previous" | "next" | "affected">,
+  side: Side,
+  claim: R["next"][number],
+  changed: boolean,
+) {
+  let resource = index.get(key);
+  if (!resource) {
+    resource = { ...identity, previous: [], next: [], affected: false };
+    index.set(key, resource);
+  }
+  resource[side].push(claim);
+  resource.affected ||= changed;
+}
+
 function collectPackages(
   resources: Map<string, Building<PackageResource>>,
   entries: readonly Entry[],
@@ -90,19 +109,20 @@ function collectPackages(
     for (const [owner, item] of entries) {
       for (const spec of new Set(item[section])) {
         const { name, version } = parseSpec(spec);
-        let resource = resources.get(name);
-        if (!resource) {
-          resource = { kind: "package", name, previous: [], next: [], affected: false };
-          resources.set(name, resource);
-        }
-        resource[side].push({
-          owner,
-          section,
-          component: item.name ?? owner,
-          source: item.source,
-          version,
-        });
-        resource.affected ||= affected(owner);
+        addClaim<PackageResource>(
+          resources,
+          name,
+          { kind: "package", name },
+          side,
+          {
+            owner,
+            section,
+            component: item.name ?? owner,
+            source: item.source,
+            version,
+          },
+          affected(owner),
+        );
       }
     }
   }
@@ -131,15 +151,15 @@ function collectProperties(
   changed: boolean,
 ) {
   for (const property of entries) {
-    const key = propertyKey(property);
-    let resource = properties.get(key);
-    if (!resource) {
-      const { path, pointer } = property;
-      resource = { kind: "json-property", path, pointer, previous: [], next: [], affected: false };
-      properties.set(key, resource);
-    }
-    resource[side].push({ owner, property });
-    resource.affected ||= changed;
+    const { path, pointer } = property;
+    addClaim<PropertyResource>(
+      properties,
+      propertyKey(property),
+      { kind: "json-property", path, pointer },
+      side,
+      { owner, property },
+      changed,
+    );
   }
 }
 
@@ -151,23 +171,15 @@ function collectVariables(
   changed: boolean,
 ) {
   for (const variable of entries) {
-    const key = cssKey(variable);
-    let resource = variables.get(key);
-    if (!resource) {
-      const { path, selector, name } = variable;
-      resource = {
-        kind: "css-variable",
-        path,
-        selector,
-        name,
-        previous: [],
-        next: [],
-        affected: false,
-      };
-      variables.set(key, resource);
-    }
-    resource[side].push({ owner, variable });
-    resource.affected ||= changed;
+    const { path, selector, name } = variable;
+    addClaim<VariableResource>(
+      variables,
+      cssKey(variable),
+      { kind: "css-variable", path, selector, name },
+      side,
+      { owner, variable },
+      changed,
+    );
   }
 }
 
@@ -204,17 +216,18 @@ export function indexResources(previous: ProjectState, next: ProjectState): Reso
   const affected = (key: string) =>
     previous === next || previous.components[key] !== next.components[key];
 
-  function collect(entries: [string, ComponentLockItem][], side: Side) {
+  function collect(entries: [string, InstalledComponent][], side: Side) {
     for (const [owner, record] of entries) {
       const changed = affected(owner);
       for (const file of record.files) {
-        let resource = files.get(file.path);
-        if (!resource) {
-          resource = { kind: "file", path: file.path, previous: [], next: [], affected: false };
-          files.set(file.path, resource);
-        }
-        resource[side].push({ owner, file });
-        resource.affected ||= changed;
+        addClaim<FileResource>(
+          files,
+          file.path,
+          { kind: "file", path: file.path },
+          side,
+          { owner, file },
+          changed,
+        );
       }
       collectProperties(properties, record.jsonProperties ?? [], owner, side, changed);
       collectVariables(variables, record.cssVariables ?? [], owner, side, changed);

@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import path from "node:path";
 import { decideInit } from "@/domain/initCore.js";
 import type { InitIntent } from "@/domain/models/intent.js";
-import { InitConfigPort } from "@/interfaces/config/port.js";
+import { InitConfigPort } from "@/configuration/port.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 
 export const initWorkflow = ({ flags }: InitIntent) =>

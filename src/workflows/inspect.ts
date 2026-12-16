@@ -12,7 +12,7 @@ import { FileSystemPort } from "@/execution/fs/port.js";
 import { readProjectState } from "@/execution/lockfile/port.js";
 import { readDeclaredPackages } from "./dependencies.js";
 import { prepareResources } from "./resources.js";
-import { inspectTargets } from "./targets.js";
+import { inspectTargets } from "@/execution/fs/targets.js";
 
 export const inspectProject = (
   cwd: string,

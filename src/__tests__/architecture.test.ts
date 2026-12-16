@@ -47,7 +47,12 @@ it("keeps resource planning and release review independent of filesystem, networ
     for (const target of graph.get(file) ?? []) visit(target);
   }
   for (const file of graph.keys())
-    if (file.startsWith("engine/") || file.startsWith("review/") || file === "review.ts")
+    if (
+      file.startsWith("domain/") ||
+      file.startsWith("engine/") ||
+      file.startsWith("review/") ||
+      file === "review.ts"
+    )
       visit(file);
 });
 
@@ -55,6 +60,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
   const allowed: Record<string, string[]> = {
     // Root entry points and adapters are also part of the graph.
     "bootstrap.ts": [
+      "configuration",
       "core",
       "domain",
       "project",
@@ -62,12 +68,12 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "interfaces",
       "registryLayer.ts",
       "workflows",
-      "writer",
+      "application",
       "reviewProjects.ts",
     ],
     "client.ts": ["projectOptions.ts", "sdk", "query.ts", "projectApi.ts"],
     "config.ts": ["sdk", "client.ts"],
-    "demo.ts": ["bootstrap.ts", "interfaces"],
+    "demo.ts": ["configuration", "bootstrap.ts", "interfaces"],
     "index.ts": ["execution", "bootstrap.ts", "core", "interfaces", "demo.ts", "trackGuide.ts"],
     "plugin.ts": ["sdk", "pluginTests.ts"],
     "pluginTests.ts": ["domain", "engine", "registry", "sdk"],
@@ -93,7 +99,15 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "sdk",
       "projectOptions.ts",
     ],
-    "registryLayer.ts": ["integrations", "core", "domain", "execution", "interfaces", "registry"],
+    "registryLayer.ts": [
+      "configuration",
+      "integrations",
+      "core",
+      "domain",
+      "execution",
+      "interfaces",
+      "registry",
+    ],
     "review.ts": ["review"],
     "reviewProjects.ts": [
       "client.ts",
@@ -105,19 +119,26 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "review.ts",
     ],
     "trackGuide.ts": ["core", "domain", "execution", "integrations", "interfaces", "project"],
-    "write.ts": [
+    "write.ts": ["application", "interfaces", "project", "projectOptions.ts", "sdk"],
+    application: [
+      "application",
+      "configuration",
       "core",
       "domain",
+      "engine",
       "execution",
-      "interfaces",
       "project",
-      "writer",
       "projectOptions.ts",
-      "sdk",
+      "transactions",
+      "workflows",
+      "writer",
     ],
+    transactions: ["transactions", "core", "domain", "execution", "engine"],
+    configuration: ["configuration", "core", "domain", "execution", "sdk"],
     sdk: ["sdk"],
     integrations: ["integrations", "core", "domain", "engine", "sdk", "registry"],
     interfaces: [
+      "configuration",
       "interfaces",
       "core",
       "domain",
@@ -125,10 +146,10 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "project",
       "engine",
       "workflows",
-      "writer",
       "execution",
     ],
     project: [
+      "configuration",
       "project",
       "domain",
       "interfaces",
@@ -143,6 +164,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
     ],
     registry: ["registry", "domain", "sdk", "core", "execution"],
     workflows: [
+      "configuration",
       "workflows",
       "domain",
       "execution",
@@ -159,7 +181,7 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "execution",
       "core",
       "engine",
-      "interfaces",
+      "transactions",
       "workflows",
       "project",
     ],
@@ -195,7 +217,7 @@ it("has no cycles between source files", () => {
 
 it("keeps project planning and writing free of terminal dependencies, including indirect imports", () => {
   for (const root of [...graph.keys()].filter((file) =>
-    /^(engine\/|review\/|project\/|writer\/|integrations\/|registry\/|config\.|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
+    /^(application\/|transactions\/|engine\/|review\/|project\/|writer\/|integrations\/|registry\/|config\.|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
       file,
     ),
   )) {
@@ -210,7 +232,7 @@ it("keeps project planning and writing free of terminal dependencies, including 
         );
       if (root.startsWith("project/") || ["projectApi.ts", "client.ts", "query.ts"].includes(root))
         expect(file, root).not.toMatch(
-          /^(writer\/|write\.ts|execution\/(fileWriter\.|(journal|exec)\/)|workflows\/commit\.ts)/,
+          /^(application\/|transactions\/|writer\/|write\.ts|execution\/(fileWriter\.|(journal|exec)\/))/,
         );
       for (const dependency of graph.get(file) ?? []) visit(dependency);
     }
@@ -232,4 +254,26 @@ it("keeps CLI exit decisions independent of rendering and runtime services", () 
   const file = "interfaces/cli/outcome.ts";
   expect(external.get(file)).toEqual([]);
   for (const dependency of graph.get(file) ?? []) expect(dependency).toMatch(/^domain\/models\//);
+});
+
+it("routes writes through the application and one locked transaction session", () => {
+  for (const [file, imports] of graph) {
+    for (const target of imports) {
+      if (target.startsWith("writer/") && !file.startsWith("writer/"))
+        expect(file, target).toBe("application/apply.ts");
+      if (target === "execution/projectLock.ts") expect(file).toBe("transactions/session.ts");
+      if (target === "transactions/commit.ts") expect(file).toMatch(/^writer\//);
+      if (file === "bootstrap.ts" || file.startsWith("interfaces/cli/") || file === "write.ts")
+        expect(target, file).not.toMatch(
+          /^(transactions\/|writer\/|execution\/(?:journal\/|exec\/|fileWriter\.|projectLock\.))/,
+        );
+    }
+  }
+});
+
+it("keeps disk versions outside the planning model", () => {
+  for (const file of graph.keys()) {
+    if (/^(domain|engine|project)\//.test(file) && file.endsWith(".ts"))
+      expect(readFileSync(path.join("src", file), "utf8"), file).not.toMatch(/\blockfileVersion\b/);
+  }
 });

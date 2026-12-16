@@ -26,7 +26,7 @@ import { resourceHandlers } from "@/engine/handlers.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { stylesheet } from "@/integrations/stylesheet.js";
 import { jsonDocument } from "@/integrations/jsonDocument.js";
-import { resolveTargets } from "./targets.js";
+import { resolveTargets } from "@/execution/fs/targets.js";
 
 type Change = CssVariableChange | JsonPropertyChange;
 export type DocumentPlan = DocumentTarget & { changes: Change[] };

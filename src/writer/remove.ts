@@ -1,16 +1,13 @@
 import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
-import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { inspectRemoval, type Removal } from "@/project/remove.js";
-import { createFileWriter, FileWriter } from "@/execution/fileWriter.js";
-import { checkOwnership } from "@/workflows/targets.js";
-import { commitChanges } from "@/workflows/commit.js";
+import { checkOwnership } from "@/workflows/resources.js";
+import { commitChanges } from "@/transactions/commit.js";
 
 export const writeRemoval = (cwd: string, pending: Removal) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystemPort;
     const { next, selected, inspection, lockHash, documents } = pending;
     if ((yield* (yield* LockfilePort).read(cwd)).hash !== lockHash)
       return yield* new ValidationError({
@@ -32,5 +29,5 @@ export const writeRemoval = (cwd: string, pending: Removal) =>
       lockHash,
       next,
       executionPlan: pending.executionPlan,
-    }).pipe(Effect.provideService(FileWriter, createFileWriter(fs)));
+    });
   });

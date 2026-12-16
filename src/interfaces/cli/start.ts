@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { ValidationError } from "@/core/errors.js";
 import { isQualified } from "@/domain/namespaces.js";
 import { LOCKFILE_NAME } from "@/domain/models/state.js";
-import { settingChoices } from "../config/settings.js";
+import { settingChoices } from "@/configuration/settings.js";
 import { PromptPort } from "../prompt/port.js";
 
 export function needsMenu(args: string[], interactive: boolean, ci: string | undefined) {

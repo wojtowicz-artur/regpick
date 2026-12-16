@@ -1,6 +1,6 @@
 import { InvalidTransformResult, runTransform } from "@/domain/transform.js";
 import { Effect } from "effect";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { PluginError, ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import type { InstallPlan } from "@/domain/models/plan.js";

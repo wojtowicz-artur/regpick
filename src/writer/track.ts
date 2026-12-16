@@ -1,21 +1,10 @@
-import path from "node:path";
+import { assertNoPendingOperation } from "@/transactions/session.js";
 import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
-import { JOURNAL_NAME } from "@/domain/models/state.js";
-import { FileSystemPort } from "@/execution/fs/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { readPlannedFile } from "@/workflows/diff.js";
 import type { TrackingPlan } from "@/project/track.js";
 import { saveBases } from "./bases.js";
-
-export const assertNoPendingOperation = (cwd: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystemPort;
-    if (yield* fs.pathExists(path.join(cwd, JOURNAL_NAME)))
-      return yield* new ValidationError({
-        message: "Resolve the pending operation before tracking files or applying a reviewed plan.",
-      });
-  });
 
 export const writeTracking = (
   cwd: string,

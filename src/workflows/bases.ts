@@ -4,7 +4,7 @@ import {
   BASE_DIRECTORY,
   LOCKFILE_NAME,
   type ProjectState,
-  type ComponentLockItem,
+  type InstalledComponent,
 } from "@/domain/models/state.js";
 import type { InstallationHistory } from "@/execution/history.js";
 import { portableBaseNames } from "@/execution/portableBases.js";
@@ -25,7 +25,7 @@ function compareHead(history: InstallationHistory | undefined, path: string, has
 // private copy for portable records or treat the working tree as an original.
 export const inspectBases = (
   cwd: string,
-  record: ComponentLockItem,
+  record: InstalledComponent,
   details = false,
   revision?: { history?: InstallationHistory },
 ) =>

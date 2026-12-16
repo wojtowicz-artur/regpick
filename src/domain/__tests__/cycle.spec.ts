@@ -46,7 +46,6 @@ test("resolves long chains without overflowing the call stack", () => {
 test("resolves normalized sources independently even when names and lockfile keys differ", () => {
   const item = { files: [], installedAt: "" };
   const graph = installedGraph(process.cwd(), {
-    lockfileVersion: 3,
     components: {
       button: { ...item, source: "./ui.json", registryDependencies: ["label"] },
       label: { ...item, source: "other.json", registryDependencies: ["button"] },

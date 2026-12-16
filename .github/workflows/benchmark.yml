@@ -9,7 +9,7 @@ on:
       - 'scripts/benchmark-lockfile.ts'
       - 'src/execution/lockfile/**'
       - 'src/domain/pathPolicy.ts'
-      - 'src/workflows/targets.ts'
+      - 'src/execution/fs/targets.ts'
       - 'src/execution/fs/files.ts'
 
 permissions:

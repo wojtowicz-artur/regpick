@@ -5,7 +5,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockPrompt } from "@/__tests__/helpers/integration.js";
 import { computeHash } from "@/core/hash.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 import { FileSystemError, InstallError, UserCancelled } from "@/core/errors.js";
 import { planComponent } from "@/domain/changeSet.js";
 import { installationExecution } from "@/engine/executionPlan.js";
@@ -14,12 +14,8 @@ import { planInstallation } from "../changes.js";
 import * as pathPolicy from "@/domain/pathPolicy.js";
 import { buildInstallPlan } from "@/domain/addPlan.js";
 import { DEFAULT_CONFIG } from "@/domain/configModel.js";
-import type {
-  JournalEntry,
-  RegistryItem,
-  ProjectState,
-  ResolvedRegpickConfig,
-} from "@/domain/models/index.js";
+import type { JournalEntry } from "@/execution/journal/schema.js";
+import type { RegistryItem, ProjectState, ResolvedRegpickConfig } from "@/domain/models/index.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { FileWriter } from "@/execution/fileWriter.js";
@@ -27,7 +23,7 @@ import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { approveDependencies } from "@/interfaces/cli/install.js";
 import { approveInstallation } from "@/interfaces/cli/add.js";
-import { commitChanges } from "../commit.js";
+import { commitChanges } from "@/transactions/commit.js";
 
 const item: RegistryItem = {
   name: "button",

@@ -4,7 +4,7 @@ import type { DependencyPlan } from "@/domain/models/plan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { resolvePackageManager } from "@/execution/packageManagers/resolver.js";
 import { planInstallCommands } from "@/execution/packageManagers/strategy.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
+import { ConfigTag } from "@/configuration/port.js";
 
 // Materialize commands once. The writer uses the same arguments that were
 // fingerprinted, even for custom managers with non-deterministic callbacks.

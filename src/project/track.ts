@@ -9,14 +9,14 @@ import { FileSystemPort } from "@/execution/fs/port.js";
 import type { InstallationHistory } from "@/execution/history.js";
 import { trackingExecution } from "@/engine/executionPlan.js";
 import { classifyTracking } from "@/engine/tracking.js";
-import { ConfigTag } from "@/interfaces/config/port.js";
-import { configIdentity } from "./approval.js";
+import { ConfigTag } from "@/configuration/port.js";
+import { configIdentity } from "@/configuration/identity.js";
 import { loadSelection } from "./selection.js";
 import { planInstallation, prepareChanges } from "@/workflows/changes.js";
 import { documentView } from "@/workflows/documents.js";
 import { fileDiff } from "@/workflows/diff.js";
 import { inspectBases } from "@/workflows/bases.js";
-import { inspectTargets } from "@/workflows/targets.js";
+import { inspectTargets } from "@/execution/fs/targets.js";
 
 export const planTracking = (intent: TrackIntent, history?: InstallationHistory) =>
   Effect.gen(function* () {

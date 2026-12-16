@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
 import { ValidationError } from "@/core/errors.js";
 import { packageContext } from "@/domain/dependencies.js";
-import type { ComponentLockItem, RegpickLockfile } from "@/domain/models/state.js";
+import type { InstalledComponent, ProjectState } from "@/domain/models/state.js";
 import { indexResources, type Resource, type ResourceIndex } from "@/domain/resources.js";
 import { resourceHandlers } from "../handlers.js";
 
@@ -13,7 +13,7 @@ const file = {
   content: "original",
   hash: computeHash("original"),
 };
-const item: ComponentLockItem = {
+const item: InstalledComponent = {
   name: "button",
   installedAt: "",
   files: [{ path: file.path, hash: file.hash }],
@@ -21,8 +21,7 @@ const item: ComponentLockItem = {
   jsonProperties: [{ path: "tokens.json", pointer: "/gap", value: 8, managed: true }],
   dependencies: ["tokens@^2"],
 };
-const state = (components: RegpickLockfile["components"]): RegpickLockfile => ({
-  lockfileVersion: 5,
+const state = (components: ProjectState["components"]): ProjectState => ({
   components,
 });
 const empty = state({});

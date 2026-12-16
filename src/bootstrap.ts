@@ -9,16 +9,10 @@ import {
   validateForProject,
 } from "@/project/read.js";
 import { createProjectCache } from "@/execution/cache.js";
-import { ExecPort } from "@/execution/exec/port.js";
-import { ExecService } from "@/execution/exec/service.js";
-import { FileWriter, createFileWriter } from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { JournalPort } from "@/execution/journal/port.js";
-import { JournalService } from "@/execution/journal/service.js";
 import { LockfilePort } from "@/execution/lockfile/port.js";
 import { LockfileService } from "@/execution/lockfile/service.js";
-import { withProjectLock } from "@/execution/projectLock.js";
 import {
   presentCommand,
   showNoChanges,
@@ -26,7 +20,7 @@ import {
   showRemovalPlan,
   showTrackingPlan,
 } from "@/interfaces/cli/output.js";
-import { InitConfigLive } from "@/interfaces/config/init.js";
+import { InitConfigLive } from "@/configuration/init.js";
 import { createClackPromptLive } from "@/interfaces/prompt/clack.js";
 import { nonInteractive } from "@/interfaces/prompt/nonInteractive.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
@@ -34,31 +28,27 @@ import { registryLayer } from "./registryLayer.js";
 import { settings } from "@/interfaces/cli/settings.js";
 import { planCliAdd } from "@/interfaces/cli/add.js";
 import { manageCache } from "@/workflows/cache.js";
-import { applyInstallation } from "@/interfaces/cli/install.js";
+import { reviewInstallation, reportInstallation } from "@/interfaces/cli/install.js";
 import { checkedScope, previewInstallation } from "@/workflows/preview.js";
 import { initWorkflow } from "@/workflows/init/workflow.js";
 import { listWorkflow } from "@/workflows/list/workflow.js";
-import { saveBases } from "@/writer/bases.js";
 import { packWorkflow } from "@/workflows/pack/workflow.js";
-import { recoverPending } from "@/workflows/recover.js";
-import { applyRemoval } from "@/interfaces/cli/remove.js";
-import { applyTracking } from "@/interfaces/cli/track.js";
-import { assertNoPendingOperation } from "@/writer/track.js";
+import { confirmRemoval } from "@/interfaces/cli/remove.js";
+import { confirmTracking } from "@/interfaces/cli/track.js";
 import { planCliUpdate } from "@/interfaces/cli/update.js";
 import { collectConflicts } from "@/project/conflicts.js";
 import { installationInput } from "@/project/replay.js";
 import { decode, install } from "@/project/contract.js";
 import { previewUpdate } from "@/project/update.js";
+import { applyOperation, saveOriginals } from "@/application/apply.js";
+import {
+  runWriteCommand,
+  applyCommandInstallation,
+  type WriteIntent,
+} from "@/application/command.js";
 
-// Lock ownership covers service setup, recovery and the entire write operation.
-function withWriteServices<R>(cwd: string, operation: Effect.Effect<void, AppError, R>) {
-  return withProjectLock(
-    cwd,
-    operation.pipe(
-      Effect.provideService(JournalPort, JournalService),
-      Effect.provideService(LockfilePort, LockfileService),
-    ),
-  );
+function writeCommand<R>(intent: WriteIntent, program: Effect.Effect<void, AppError, R>) {
+  return Effect.flatMap(PromptPort, (report) => runWriteCommand(intent, report, program));
 }
 
 export function commandProgram(
@@ -125,30 +115,21 @@ export function commandProgram(
         intent.flags.dryRun
       )
         return settings(intent);
-      return withWriteServices(
-        cwd,
-        Effect.andThen(assertNoPendingOperation(cwd), settings(intent)),
-      );
+      return writeCommand(intent, settings(intent));
     case "init":
-      return withWriteServices(
-        cwd,
-        Effect.andThen(recoverPending(cwd), initWorkflow(intent)).pipe(
-          Effect.provide(InitConfigLive),
-        ),
-      );
+      return writeCommand(intent, initWorkflow(intent).pipe(Effect.provide(InitConfigLive)));
     case "pack":
       if (intent.flags.format === "shadcn")
-        return withWriteServices(
-          cwd,
+        return writeCommand(
+          intent,
           Effect.gen(function* () {
-            yield* assertNoPendingOperation(cwd);
             const { packBuild } = yield* Effect.promise(
               () => import("./interfaces/cli/packBuild.js"),
             );
             yield* packBuild(intent);
           }),
         );
-      return withWriteServices(cwd, Effect.andThen(recoverPending(cwd), packWorkflow(intent)));
+      return writeCommand(intent, packWorkflow(intent));
     case "list":
       return Effect.gen(function* () {
         const prompt = yield* PromptPort;
@@ -167,13 +148,15 @@ export function commandProgram(
           Effect.map(({ result }) => result),
           Effect.provideService(LockfilePort, LockfileService),
         );
-      return withWriteServices(
-        cwd,
+      return writeCommand(
+        intent,
         Effect.gen(function* () {
-          yield* assertNoPendingOperation(cwd);
           const pending = yield* planning;
           yield* showTrackingPlan(pending.result);
-          yield* applyTracking(intent, pending);
+          const success = yield* confirmTracking(intent, pending);
+          if (!success) return;
+          yield* applyOperation({ kind: "track", pending });
+          yield* success();
         }),
       );
     }
@@ -184,13 +167,14 @@ export function commandProgram(
           Effect.map(({ inspection }) => inspection.result),
           Effect.provideService(LockfilePort, LockfileService),
         );
-      return withWriteServices(
-        cwd,
+      return writeCommand(
+        intent,
         Effect.gen(function* () {
-          yield* recoverPending(cwd);
           const pending = yield* planning;
           yield* showRemovalPlan(pending.inspection.result);
-          yield* applyRemoval(intent, pending);
+          const success = yield* confirmRemoval(intent, pending);
+          yield* applyOperation({ kind: "remove", pending });
+          yield* success();
         }),
       );
     }
@@ -216,26 +200,19 @@ export function commandProgram(
             const summary = showNoChanges(pending.reason, checkedScope(pending.bases));
             if (!intent.flags.saveBase || !pending.bases.length) return summary;
             return Effect.gen(function* () {
-              const count = yield* saveBases(cwd, pending.bases);
+              const count = yield* saveOriginals(pending.bases);
               yield* (yield* PromptPort).info(`Saved merge bases: ${count}`);
               yield* summary;
             });
           }
-          return applyInstallation(intent.command, intent.flags, pending).pipe(
-            Effect.provideService(ExecPort, ExecService),
-            Effect.provideServiceEffect(FileWriter, Effect.map(FileSystemPort, createFileWriter)),
-          );
+          return Effect.gen(function* () {
+            const review = yield* reviewInstallation(intent.command, intent.flags, pending);
+            const cached = yield* applyCommandInstallation(intent, pending, review);
+            yield* reportInstallation(intent.command, intent.flags, pending, review, cached);
+          });
         }),
       );
-      return withWriteServices(
-        cwd,
-        Effect.andThen(
-          intent.command === "update" && (intent.flags.expectPlan || intent.flags.guidedUpdate)
-            ? assertNoPendingOperation(cwd)
-            : recoverPending(cwd),
-          install,
-        ).pipe(Effect.provide(registry)),
-      );
+      return writeCommand(intent, install.pipe(Effect.provide(registry)));
     }
   }
 }

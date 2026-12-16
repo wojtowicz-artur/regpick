@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commandProgram } from "@/bootstrap.js";
 import { computeHash } from "@/core/hash.js";
-import { LOCKFILE_NAME } from "@/domain/models/state.js";
+import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 import { createProjectCache } from "@/execution/cache.js";
 import * as writer from "@/execution/fileWriter.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
@@ -153,6 +153,17 @@ it("picks from the shadcn index before fetching built files and dependencies", a
     components: [{ name: "@acme/icon" }, { name: "@acme/card" }],
   });
   expect(await readdir(cwd)).not.toContain("src");
+});
+
+it("refuses a journal created during confirmation before saving portable originals", async () => {
+  const prompt = createMockPrompt();
+  const journal = path.join(cwd, JOURNAL_NAME);
+  prompt.confirmInstall.mockReturnValueOnce(
+    Effect.promise(() => writeFile(journal, "other transaction")),
+  );
+  await expect(install(prompt, "--portable")).rejects.toThrow(/pending operation/);
+  expect(await readFile(journal, "utf8")).toBe("other transaction");
+  expect((await readdir(cwd)).sort()).toEqual([JOURNAL_NAME, "demo.ts", "registry.json"]);
 });
 
 it("rechecks package declarations changed during the install prompt before writing", async () => {
