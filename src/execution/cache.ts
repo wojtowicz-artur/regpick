@@ -85,7 +85,10 @@ export function createProjectCache(cwd: string) {
       if (!(await ready(true))) throw new Error("Cache directory disappeared");
       const name = entry(kind, key);
       const checksum = computeHash(name + "\n" + payload);
-      await writeAtomic(path.join(directory, name), checksum + "\n" + payload, { mode: 0o600 });
+      await writeAtomic(path.join(directory, name), checksum + "\n" + payload, {
+        mode: 0o600,
+        replace: true,
+      });
     },
     async forget(kind: Kind, key: string) {
       if (await ready(false)) await remove(entry(kind, key));

@@ -1,20 +1,8 @@
 import { Effect, Result, Schema as S } from "effect";
-import { LockfilePort } from "./execution/lockfile/port.js";
-import { LockfileService } from "./execution/lockfile/service.js";
-import {
-  trackingForProject,
-  removalForProject,
-  inspectForProject,
-  validateForProject,
-} from "./project/read.js";
-import { registryLayer } from "./registryLayer.js";
-import { listWorkflow } from "./workflows/list/workflow.js";
+import { readProject } from "@/project/read.js";
 import { typecheckOption } from "./project/contract.js";
-import { previewAdd } from "./project/add.js";
-import { ValidationError, type AppError } from "./core/errors.js";
+import { ValidationError } from "./core/errors.js";
 import type { CommandIntent } from "./domain/models/intent.js";
-import type { FileSystemPort } from "./execution/fs/port.js";
-import type { CommandResult } from "./domain/models/results.js";
 import { runProject } from "./project/runtime.js";
 import { commandResult } from "./interfaces/result.js";
 import type { RegpickResponse } from "./sdk/client.js";
@@ -114,27 +102,6 @@ function query({ cwd, offline }: Project, command: ReadCommand, input: unknown):
   }
 }
 
-function readOnly(
-  intent: Query,
-  signal?: AbortSignal,
-): Effect.Effect<CommandResult, AppError, LockfilePort | FileSystemPort> {
-  switch (intent.command) {
-    case "status":
-    case "doctor":
-      return inspectForProject(intent, signal).pipe(Effect.map(({ result }) => result));
-    case "validate":
-      return validateForProject(intent, signal);
-    case "list":
-      return listWorkflow(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
-    case "remove":
-      return removalForProject(intent).pipe(Effect.map((p) => p.inspection.result));
-    case "track":
-      return trackingForProject(intent, signal).pipe(Effect.map((p) => p.result));
-    case "add":
-      return previewAdd(intent).pipe(Effect.provide(registryLayer(intent.flags, signal)));
-  }
-}
-
 export async function runQuery<C extends ReadCommand>(
   project: Project,
   command: C,
@@ -142,8 +109,7 @@ export async function runQuery<C extends ReadCommand>(
 ): Promise<RegpickResponse<C>> {
   return runProject(project, () => {
     const intent = query(project, command, input);
-    return readOnly(intent, project.signal).pipe(
-      Effect.provideService(LockfilePort, LockfileService),
+    return readProject(intent, project.signal).pipe(
       Effect.map((result) => {
         if (result.command !== command) throw new Error("Unexpected result from Regpick.");
         return commandResult(result) as RegpickResponse<C>;

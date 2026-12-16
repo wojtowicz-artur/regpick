@@ -8,9 +8,9 @@ import { parseCliArgs } from "./interfaces/cli/parser.js";
 
 // Use the same CLI plans, approvals and writer as a real local project.
 export const demo = (signal: AbortSignal) =>
-  Effect.gen(function* () {
-    const cwd = mkdtempSync(path.join(realpathSync(tmpdir()), "regpick-demo-"));
-    try {
+  Effect.acquireUseRelease(
+    Effect.sync(() => mkdtempSync(path.join(realpathSync(tmpdir()), "regpick-demo-"))),
+    Effect.fnUntraced(function* (cwd: string) {
       const step = (args: string[]) => {
         console.log("\nregpick " + args.join(" "));
         const intent = parseCliArgs(["--cwd", cwd, ...args], false);
@@ -60,8 +60,12 @@ export const demo = (signal: AbortSignal) =>
       yield* step(["remove", "greeting", "--yes"]);
       if (readFileSync(file, "utf8") !== code("Ada", "!")) throw new Error("Demo lost local edits");
       console.log("Removal stopped tracking and kept your edited file.");
-    } finally {
-      rmSync(cwd, { recursive: true, force: true });
-    }
-    console.log("Demo cleaned up. Try regpick add in an interactive terminal.");
-  });
+    }),
+    (cwd) => Effect.sync(() => rmSync(cwd, { recursive: true, force: true })),
+  ).pipe(
+    Effect.tap(() =>
+      Effect.sync(() =>
+        console.log("Demo cleaned up. Try regpick add in an interactive terminal."),
+      ),
+    ),
+  );

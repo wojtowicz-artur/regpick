@@ -3,8 +3,8 @@ import { expect, it } from "vitest";
 import { computeHash } from "@/core/hash.js";
 import { decodeState } from "../../stateFile.js";
 import { LockfileSchema } from "../schema.js";
-import { lockfileBytes, LockfilePort, readProjectState } from "../port.js";
-import { LockfileService } from "../service.js";
+import { LockfileReader, readProjectState } from "../reader.js";
+import { lockfileBytes } from "../service.js";
 
 it.each([3, 4, 5])(
   "keeps v%i outside planning and preserves extension fields and missing evidence",
@@ -45,8 +45,7 @@ it.each([3, 4, 5])(
     const hash = computeHash(bytes);
     const snapshot = await Effect.runPromise(
       readProjectState("/project").pipe(
-        Effect.provideService(LockfilePort, {
-          ...LockfileService,
+        Effect.provideService(LockfileReader, {
           read: () => Effect.succeed({ value: decodeState(LockfileSchema, bytes), hash }),
         }),
       ),

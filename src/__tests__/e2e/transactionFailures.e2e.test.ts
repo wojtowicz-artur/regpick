@@ -185,3 +185,70 @@ it("detects an edit immediately after lockfile publication before clearing backu
   expect(await backups()).toEqual([]);
   expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
 }, 15000);
+
+// Deliver a real signal while the first replacement is paused. The project
+// lock must outlive the rename even when the caller has already cancelled.
+it.skipIf(process.platform === "win32").each(["SIGINT", "SIGTERM"] as const)(
+  "finishes the active rename and releases the lock on %s",
+  async (signal) => {
+    await write(
+      "signal.mjs",
+      `
+      import fs from "node:fs/promises";
+      import path from "node:path";
+      import { syncBuiltinESMExports } from "node:module";
+      const { rename } = fs;
+      fs.rename = async (from, to) => {
+        if (path.basename(to) === "one.ts") {
+          await new Promise(resolve => {
+            const timeout = setTimeout(() => process.exit(90), 3000);
+            process.once("${signal}", () => { clearTimeout(timeout); setImmediate(resolve); });
+            process.kill(process.pid, "${signal}");
+          });
+          await fs.access("${PROJECT_LOCK}");
+        }
+        await rename(from, to);
+      };
+      syncBuiltinESMExports();
+    `,
+    );
+    const result = await invoke("--import", "./signal.mjs", ...add);
+    expect(result.exitCode, result.stderr).toBe(1);
+    expect(result.stderr).toContain("Operation cancelled.");
+    expect(await read("one.ts")).toBe("one.ts");
+    expect(JSON.parse(await read(JOURNAL_NAME)).lastCompletedStep).toBe("write_journal");
+    const files = await readdir(cwd);
+    for (const file of ["two.ts", PROJECT_LOCK, LOCKFILE_NAME]) expect(files).not.toContain(file);
+    expect(files.filter((file) => file.endsWith(".tmp"))).toEqual([]);
+    const recovered = await invoke(...retry);
+    expect(recovered.exitCode, recovered.stderr).toBe(0);
+    expect(await read("one.ts")).toBe("original");
+    expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);
+    expect(await backups()).toEqual([]);
+  },
+  15000,
+);
+
+it.skipIf(process.platform === "win32")(
+  "returns one cancellation result when a JSON source is interrupted",
+  async () => {
+    await write(
+      "regpick.mjs",
+      `export default { plugins: [{
+    type: "source", apiVersion: 1, name: "test", scheme: "fixture", version: "1",
+    load: (_, context) => new Promise((_, reject) => {
+      const timeout = setTimeout(() => process.exit(90), 3000);
+      context.signal.addEventListener("abort", () => { clearTimeout(timeout); reject(context.signal.reason); }, {once: true});
+      process.kill(process.pid, "SIGTERM");
+    }),
+  }] };`,
+    );
+    const result = await invoke(cli, "list", "fixture://demo", "--json");
+    expect(result.exitCode, result.stderr).toBe(1);
+    expect(JSON.parse(result.stdout)).toEqual({
+      schemaVersion: 1,
+      status: "error",
+      error: { code: "UserCancelled", message: "Operation cancelled." },
+    });
+  },
+);

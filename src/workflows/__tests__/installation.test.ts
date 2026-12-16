@@ -17,10 +17,9 @@ import { DEFAULT_CONFIG } from "@/domain/configModel.js";
 import type { JournalEntry } from "@/execution/journal/schema.js";
 import type { RegistryItem, ProjectState, ResolvedRegpickConfig } from "@/domain/models/index.js";
 import { JournalPort } from "@/execution/journal/port.js";
-import { LockfileService } from "@/execution/lockfile/service.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
+import { LockfileWriterService, LockfileWriter } from "@/execution/lockfile/service.js";
 import { FileWriter } from "@/execution/fileWriter.js";
-import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { ProjectLive } from "@/execution/projectLayer.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { approveDependencies } from "@/interfaces/cli/install.js";
 import { approveInstallation } from "@/project/add.js";
@@ -57,7 +56,7 @@ describe("installation steps", () => {
     const result = await Effect.runPromise(
       approveInstallation(plan, { cwd }, { roots: [item], installed: new Map() }, prompt).pipe(
         Effect.provideService(ConfigTag, config),
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
       ),
     );
     expect(resolve).toHaveBeenCalledTimes(2);
@@ -99,7 +98,7 @@ describe("installation steps", () => {
       }).pipe(
         Effect.provideService(ConfigTag, config),
         Effect.provideService(PromptPort, prompt),
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
       ),
     );
     expect(detect).toHaveBeenCalledOnce();
@@ -115,7 +114,7 @@ describe("installation steps", () => {
     const result = await Effect.runPromise(
       approveInstallation(plan, { cwd }, { roots: [item], installed: new Map() }, prompt).pipe(
         Effect.provideService(ConfigTag, cwdConfig),
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
         Effect.result,
       ),
     );
@@ -154,7 +153,7 @@ describe("installation steps", () => {
     const { plan, documents } = await Effect.runPromise(
       planInstallation(cwd, previous, null, [change]).pipe(
         Effect.provideService(ConfigTag, cwdConfig),
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
       ),
     );
     const result = await Effect.runPromise(
@@ -206,17 +205,16 @@ describe("installation steps", () => {
           write: () =>
             record("flush").pipe(Effect.andThen(scenario === "flush failure" ? fail : Effect.void)),
         }),
-        Effect.provideService(LockfilePort, {
-          read: LockfileService.read,
+        Effect.provideService(LockfileWriter, {
           removeCreated: () => record("remove-created-lockfile"),
           write: (...args) =>
             record("lockfile").pipe(
               Effect.andThen(
-                scenario === "lockfile failure" ? fail : LockfileService.write(...args),
+                scenario === "lockfile failure" ? fail : LockfileWriterService.write(...args),
               ),
             ),
         }),
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
         Effect.result,
       ),
     );

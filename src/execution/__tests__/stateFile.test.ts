@@ -7,7 +7,12 @@ import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 import type { NewTransaction } from "../journal/port.js";
 import { JournalService } from "../journal/service.js";
-import { LockfileService } from "../lockfile/service.js";
+import { LockfileReader, LockfileReaderLive } from "../lockfile/reader.js";
+import { LockfileWriterService } from "../lockfile/service.js";
+
+const reader = Effect.runSync(
+  Effect.service(LockfileReader).pipe(Effect.provide(LockfileReaderLive)),
+);
 
 describe("installation state files", () => {
   let cwd: string;
@@ -26,7 +31,7 @@ describe("installation state files", () => {
       await writeFile(file, raw);
       const result =
         name === LOCKFILE_NAME
-          ? Effect.runPromise(LockfileService.read(cwd))
+          ? Effect.runPromise(reader.read(cwd))
           : Effect.runPromise(JournalService.read(cwd));
       await expect(result).rejects.toThrow(/Duplicate JSON property/);
       expect(await readFile(file, "utf8")).toBe(raw);
@@ -41,21 +46,21 @@ describe("installation state files", () => {
       Buffer.from('"}'),
     ]);
     await writeFile(file, bytes);
-    await expect(Effect.runPromise(LockfileService.read(cwd))).rejects.toThrow(/Cannot read/);
+    await expect(Effect.runPromise(reader.read(cwd))).rejects.toThrow(/Cannot read/);
     expect(await readFile(file)).toEqual(bytes);
   });
 
   it("rejects malformed state before publishing any lockfile", async () => {
     const invalid = { components: { broken: { installedAt: "now", files: [{ path: "" }] } } };
-    await expect(Effect.runPromise(LockfileService.write(cwd, invalid, null))).rejects.toThrow(
-      /Invalid proposed lockfile/,
-    );
+    await expect(
+      Effect.runPromise(LockfileWriterService.write(cwd, invalid, null)),
+    ).rejects.toThrow(/Invalid proposed lockfile/);
     expect(await readdir(cwd)).toEqual([]);
   });
 
   it("only starts empty when no state exists", async () => {
     expect(await Effect.runPromise(JournalService.read(cwd))).toBeNull();
-    expect(await Effect.runPromise(LockfileService.read(cwd))).toEqual({
+    expect(await Effect.runPromise(reader.read(cwd))).toEqual({
       value: null,
       hash: null,
     });
@@ -76,11 +81,11 @@ describe("installation state files", () => {
     };
     const raw = JSON.stringify({ lockfileVersion: 3, components });
     await writeFile(file, raw);
-    const { value: current, hash } = await Effect.runPromise(LockfileService.read(cwd));
+    const { value: current, hash } = await Effect.runPromise(reader.read(cwd));
     expect(hash).toEqual(computeHash(raw));
     if (!current) throw new Error("Missing state");
     expect(current).toEqual({ lockfileVersion: 3, components });
-    await Effect.runPromise(LockfileService.write(cwd, current, hash));
+    await Effect.runPromise(LockfileWriterService.write(cwd, current, hash));
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ ...current, lockfileVersion: 5 });
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
   });
@@ -91,15 +96,15 @@ describe("installation state files", () => {
     await mkdir(root);
     await symlink(root, alias, "junction");
     const state = { lockfileVersion: 3, components: {} } as const;
-    await Effect.runPromise(LockfileService.write(alias, state, null));
-    const { hash } = await Effect.runPromise(LockfileService.read(alias));
-    await Effect.runPromise(LockfileService.write(alias, { ...state, edit: "saved" }, hash));
+    await Effect.runPromise(LockfileWriterService.write(alias, state, null));
+    const { hash } = await Effect.runPromise(reader.read(alias));
+    await Effect.runPromise(LockfileWriterService.write(alias, { ...state, edit: "saved" }, hash));
     const file = path.join(root, LOCKFILE_NAME);
     const saved = await readFile(file, "utf8");
     expect(JSON.parse(saved).edit).toBe("saved");
     await symlink(file, path.join(cwd, LOCKFILE_NAME));
     await expect(
-      Effect.runPromise(LockfileService.write(cwd, state, computeHash(saved))),
+      Effect.runPromise(LockfileWriterService.write(cwd, state, computeHash(saved))),
     ).rejects.toThrow(/Failed to write/);
     expect(await readFile(file, "utf8")).toBe(saved);
   });
@@ -117,7 +122,7 @@ describe("installation state files", () => {
       },
     });
     await writeFile(file, invalid);
-    await expect(Effect.runPromise(LockfileService.read(cwd))).rejects.toThrow(/Cannot read/);
+    await expect(Effect.runPromise(reader.read(cwd))).rejects.toThrow(/Cannot read/);
     expect(await readFile(file, "utf8")).toBe(invalid);
   });
 
@@ -125,7 +130,7 @@ describe("installation state files", () => {
     const file = path.join(cwd, LOCKFILE_NAME);
     const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
     const checksum = computeHash(planned);
-    const rollback = LockfileService.removeCreated(cwd, checksum, "installation");
+    const rollback = LockfileWriterService.removeCreated(cwd, checksum, "installation");
     const editorSave = planned + "\n";
     await writeFile(file, editorSave);
     await expect(Effect.runPromise(rollback)).rejects.toThrow(/lockfile changed/);
@@ -232,7 +237,9 @@ describe("installation state files", () => {
   it("cleans up failed replacements and reports failed journal removal", async () => {
     await mkdir(path.join(cwd, LOCKFILE_NAME));
     await expect(
-      Effect.runPromise(LockfileService.write(cwd, { lockfileVersion: 3, components: {} }, null)),
+      Effect.runPromise(
+        LockfileWriterService.write(cwd, { lockfileVersion: 3, components: {} }, null),
+      ),
     ).rejects.toThrow(/Failed to write/);
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
     await mkdir(path.join(cwd, JOURNAL_NAME));

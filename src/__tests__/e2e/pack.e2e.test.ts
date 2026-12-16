@@ -221,6 +221,16 @@ export const load = () => import(/* lazy */ '@/ui/modal');
     await expect(run(consumer, "list", manifest)).rejects.toThrow(/UTF-8/);
   }, 15000);
 
+  it.each(["package.json", "regpick.config.json", "components.json", "tsconfig.app.json"])(
+    "preserves %s even with --force",
+    async (output) => {
+      const file = path.join(publisher, output);
+      await writeFile(file, "{}");
+      await expect(run(publisher, "pack", source, output, "--force")).rejects.toThrow(/\.json/);
+      expect(await readFile(file, "utf8")).toBe("{}");
+    },
+  );
+
   it("protects a manually edited manifest unless --force is explicit", async () => {
     const file = path.join(publisher, source, "registry.json");
     await writeFile(file, "custom registry");

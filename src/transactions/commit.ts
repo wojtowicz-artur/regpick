@@ -1,3 +1,4 @@
+import { LockfileReader } from "@/execution/lockfile/reader.js";
 import { Effect } from "effect";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -14,7 +15,7 @@ import { computeHash } from "@/core/hash.js";
 import { LOCKFILE_NAME, type FileBackup, type ProjectState } from "@/domain/models/state.js";
 import { type JournalEntry } from "@/execution/journal/schema.js";
 import { JournalPort } from "@/execution/journal/port.js";
-import { lockfileBytes, LockfilePort } from "@/execution/lockfile/port.js";
+import { lockfileBytes, LockfileWriter } from "@/execution/lockfile/service.js";
 import { FileWriter } from "@/execution/fileWriter.js";
 import { inspectTargets } from "@/execution/fs/targets.js";
 
@@ -43,8 +44,9 @@ const commitProjectChange = ({
 }: ProjectChange) =>
   Effect.gen(function* () {
     const journal = yield* JournalPort;
-    const lockfile = yield* LockfilePort;
-    const before = yield* lockfile.read(cwd);
+    const reader = yield* LockfileReader;
+    const lockfile = yield* LockfileWriter;
+    const before = yield* reader.read(cwd);
     if (lockHash !== before.hash)
       return yield* new ValidationError({
         message: "Project lockfile changed while planning. Retry the command.",
@@ -55,7 +57,7 @@ const commitProjectChange = ({
     const afterHash = computeHash(bytes);
     const checkLock = (expected: string | null) =>
       Effect.gen(function* () {
-        if (expected !== (yield* lockfile.read(cwd)).hash)
+        if (expected !== (yield* reader.read(cwd)).hash)
           return yield* new ValidationError({
             message: "Project lockfile changed while writing. Review the change before retrying.",
           });

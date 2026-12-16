@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { Effect } from "effect";
-import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { ProjectLive } from "@/execution/projectLayer.js";
 import { commandProgram } from "@/bootstrap.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { createMockPrompt } from "../helpers/integration.js";
@@ -139,7 +139,7 @@ it.each([
 
 it.each(["changed", "created", "other"])("rejects stale config writes (%s)", async (change) => {
   if (change !== "created") await write(file, "{}");
-  const layer = createNodeFileSystemLive();
+  const layer = ProjectLive;
   const plan = await Effect.runPromise(
     prepareEdit({
       command: "registry",
@@ -171,10 +171,7 @@ it("defaults to declining an interactive edit and leaves a cancelled config unch
   });
   await expect(
     Effect.runPromise(
-      command.pipe(
-        Effect.provideService(PromptPort, prompt),
-        Effect.provide(createNodeFileSystemLive()),
-      ),
+      command.pipe(Effect.provideService(PromptPort, prompt), Effect.provide(ProjectLive)),
     ),
   ).rejects.toThrow(/unchanged/);
   expect(prompt.confirm).toHaveBeenCalledWith(expect.objectContaining({ initialValue: false }));

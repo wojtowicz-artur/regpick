@@ -129,7 +129,6 @@ export async function restoreBackups(cwd: string, entry: JournalEntry) {
       await writeAtomic(target, data, {
         mode: file.mode ?? 0o600,
         expectedHash: null,
-        exclusive: true,
         journalId: entry.id,
       });
     else await writeAtomic(target, data, { expectedHash: file.after });

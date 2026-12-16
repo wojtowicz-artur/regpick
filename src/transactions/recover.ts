@@ -1,8 +1,9 @@
+import { LockfileReader } from "@/execution/lockfile/reader.js";
 import { Effect } from "effect";
 import { FileSystemError } from "@/core/errors.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { determineRecoveryAction, executeRecovery } from "@/execution/journal/recovery.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
+import { LockfileWriter } from "@/execution/lockfile/service.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 
 export type RecoveryReporter = {
@@ -18,7 +19,8 @@ export const recoverPending = (cwd: string, report: RecoveryReporter) =>
     const { entry, revision } = pending;
 
     const fs = yield* FileSystemPort;
-    const lockfile = yield* LockfilePort;
+    const reader = yield* LockfileReader;
+    const lockfile = yield* LockfileWriter;
     const action = determineRecoveryAction(entry);
     yield* report.warn(`Previous incomplete operation detected. Recovering (${action})...`);
     const before = entry.lockfileBeforeHash ?? null;
@@ -31,12 +33,12 @@ export const recoverPending = (cwd: string, report: RecoveryReporter) =>
       });
     const checkLock = (hash: string | null) =>
       Effect.gen(function* () {
-        if ((yield* lockfile.read(cwd)).hash !== hash) return yield* changed();
+        if ((yield* reader.read(cwd)).hash !== hash) return yield* changed();
       });
 
     // Only commit_files can straddle the lockfile replacement. A retry may
     // also find the original bytes already restored.
-    const current = yield* lockfile.read(cwd);
+    const current = yield* reader.read(cwd);
     let restoreLockfile: Effect.Effect<void, FileSystemError> = Effect.void;
     if (current.hash !== expected) {
       if (action !== "rollback_full" || current.hash !== entry.lockfileAfterHash)

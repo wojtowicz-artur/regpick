@@ -6,7 +6,7 @@ import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { commandProgram } from "@/bootstrap.js";
 import { FileSystemError } from "@/core/errors.js";
-import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { ProjectLive } from "@/execution/projectLayer.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { prepareStarter } from "@/execution/starter.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
@@ -94,7 +94,7 @@ it("cancels the wizard before creating a directory", async () => {
     Effect.runPromise(
       commandProgram(intent).pipe(
         Effect.provideService(PromptPort, prompt),
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
       ),
     ),
   ).rejects.toThrow(/cancelled/);
@@ -104,7 +104,7 @@ it("cancels the wizard before creating a directory", async () => {
 });
 
 it("fails closed if a new destination appears during approval", async () => {
-  const layer = createNodeFileSystemLive();
+  const layer = ProjectLive;
   const plan = await Effect.runPromise(
     prepareStarter(cwd, "fresh", { "package.json": "{}" }).pipe(Effect.provide(layer)),
   );
@@ -126,15 +126,14 @@ it("rejects symlinks to an existing project", async () => {
 it.each([true, false])(
   "rolls back a failed write and preserves concurrent edits (%s)",
   async (edited) => {
-    const fs = await Effect.runPromise(
-      FileSystemPort.pipe(Effect.provide(createNodeFileSystemLive())),
-    );
+    const fs = await Effect.runPromise(FileSystemPort.pipe(Effect.provide(ProjectLive)));
     const broken = {
       ...fs,
       writeFile: (...args: Parameters<typeof fs.writeFile>) =>
         Effect.gen(function* () {
           if (!args[0].endsWith("second")) return yield* fs.writeFile(...args);
-          if (edited) yield* fs.writeFile(path.join(cwd, "fresh", "first"), "mine");
+          if (edited)
+            yield* Effect.promise(() => writeFile(path.join(cwd, "fresh", "first"), "mine"));
           return yield* new FileSystemError({ message: "interrupted" });
         }),
     };
