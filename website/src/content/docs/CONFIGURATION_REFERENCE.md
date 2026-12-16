@@ -60,6 +60,20 @@ Regpick merges settings from parent directories. The closest config wins. The `r
 
 </details>
 
+## Migrate configuration files
+
+Keep one standalone configuration per directory. Use `regpick.config` or `regpick` followed by `.json`, `.js`, `.ts`, `.mjs` or `.cjs`. Parent directories may each have their own file. The `regpick` field in `package.json` remains available for fallback settings.
+
+| Previous name | Suggested name |
+| --- | --- |
+| `.regpickrc`, `regpickrc`, `regpick`, `regpick.config` | `regpick.config.json` |
+| `.regpickrc.json`, `regpickrc.json` | `regpick.config.json` |
+| `.regpickrc.ts`, `regpickrc.mjs` and other supported module extensions on either rc name | `regpick.config.ts`, `regpick.config.mjs` or the matching module extension |
+
+Before upgrading, record the effective settings with `npx regpick config show` in each affected app. If the destination already exists, merge the settings manually, preserving plugin order and registry aliases. Move the old files outside the lookup path. Run the same command after upgrading and compare the results. Only run this check in trusted projects because configuration modules can execute code.
+
+Loading stops before evaluating configuration modules if discovery finds a retired name or multiple standalone files in any searched directory. The diagnostic identifies the directory or file to fix. Regpick leaves the migration to you.
+
 ## Registry and paths
 
 The [demo button](/#demo) goes in `src/components/ui/button.tsx`. To put components in `src/ui` instead, add this section to your config.

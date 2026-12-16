@@ -104,6 +104,43 @@ describe("config discovery and initialization", () => {
     },
   );
 
+  it.each([
+    ".regpickrc",
+    "regpickrc.json",
+    ".regpickrc.ts",
+    "regpickrc.cjs",
+    "regpick",
+    "regpick.config",
+  ])("blocks retired %s before running child modules or preparing init", async (name) => {
+    const file = path.join(cwd, name);
+    const raw = 'throw new Error("executed")';
+    await fs.writeFile(file, raw);
+    const child = path.join(cwd, "child");
+    await fs.mkdir(child);
+    await fs.writeFile(path.join(child, "regpick.mjs"), raw);
+    await expect(Effect.runPromise(readConfig(child))).rejects.toThrow(
+      /Unsupported config.*regpick.config/,
+    );
+    await expect(prepare(cwd)).rejects.toThrow(/Unsupported config/);
+    expect(await fs.readFile(file, "utf8")).toBe(raw);
+  });
+
+  it("rejects ambiguous local modules before evaluating them", async () => {
+    await fs.writeFile(path.join(cwd, "regpick.mjs"), 'throw new Error("executed")');
+    await fs.writeFile(path.join(cwd, "regpick.config.json"), "{}");
+    await expect(Effect.runPromise(readConfig(cwd))).rejects.toThrow(/Multiple local/);
+    await expect(prepare(cwd)).rejects.toThrow(/Multiple local/);
+  });
+
+  it("protects edits made after init prepared a replacement", async () => {
+    const file = path.join(cwd, "regpick.config.json");
+    await fs.writeFile(file, "{}");
+    const plan = await prepare(cwd);
+    await fs.writeFile(file, "changed");
+    await expect(Effect.runPromise(plan.write)).rejects.toThrow(/Failed to write/);
+    expect(await fs.readFile(file, "utf8")).toBe("changed");
+  });
+
   it("merges regpick.config.json with package.json and built-in mappings", async () => {
     const file = path.join(cwd, "regpick.config.json");
     await fs.writeFile(
@@ -163,18 +200,18 @@ describe("config discovery and initialization", () => {
   it("does not replace a new file created after discovery", async () => {
     const target = await prepare(cwd);
     await fs.writeFile(target.filePath, "created elsewhere");
-    await expect(Effect.runPromise(target.write)).rejects.toThrow(/Failed to write config/);
+    await expect(Effect.runPromise(target.write)).rejects.toThrow(/changed during review/);
     expect(await fs.readFile(target.filePath, "utf8")).toBe("created elsewhere");
   });
 
-  it("keeps the approved path if a higher-priority config appears", async () => {
+  it("refuses to overwrite either file if a second config appears", async () => {
     const original = path.join(cwd, "regpick.json");
     await fs.writeFile(original, "broken");
     const target = await prepare(cwd);
     const other = path.join(cwd, "regpick.config.json");
     await fs.writeFile(other, "created elsewhere");
-    await Effect.runPromise(target.write);
-    expect(JSON.parse(await fs.readFile(original, "utf8"))).toEqual(DEFAULT_CONFIG);
+    await expect(Effect.runPromise(target.write)).rejects.toThrow(/Multiple local/);
+    expect(await fs.readFile(original, "utf8")).toBe("broken");
     expect(await fs.readFile(other, "utf8")).toBe("created elsewhere");
   });
 });
@@ -183,7 +220,7 @@ describe("configuration evidence before merging", () => {
   it.each([
     ["regpick.json", '{"install":{"overwritePolicy":"skip","overwritePolicy":"overwrite"}}'],
     ["regpick.config.json", String.raw`{"registry":{"sources":{"ui":"one","u\u0069":"two"}}}`],
-    [".regpickrc", '{"plugins":[],"plugins":[]}'],
+    ["regpick.config.json", '{"plugins":[],"plugins":[]}'],
     ["package.json", '{"regpick":{},"regpick":{}}'],
     [
       "package.json",

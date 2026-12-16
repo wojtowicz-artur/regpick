@@ -152,7 +152,7 @@ it.each(["changed", "created", "other"])("rejects stale config writes (%s)", asy
   const target = change === "other" ? "regpick.json" : file;
   await write(target, '{"install":{}}');
   await expect(Effect.runPromise(plan.write.pipe(Effect.provide(layer)))).rejects.toThrow(
-    /changed|Failed to write/,
+    /changed|Failed to write|Multiple local/,
   );
   expect(await read(target)).toBe('{"install":{}}');
 });

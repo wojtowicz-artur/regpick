@@ -8,7 +8,7 @@ import {
 import { decodeUtf8 } from "@/core/text.js";
 import { configJson, packageSettings } from "./json.js";
 import { pluginMigration } from "./plugins.js";
-import { configSources } from "./sources.js";
+import { checkConfigFiles, configSources } from "./sources.js";
 import { Context, Effect, Schema as S } from "effect";
 import fs from "node:fs/promises";
 import { readProjectModule } from "./module.js";
@@ -51,7 +51,7 @@ async function readJsonSource(file: string, fromPackage = false) {
 const configFiles = {
   async parser(file: string) {
     const ext = path.extname(file);
-    if (ext === ".json" || ext === ".config" || !ext) {
+    if (ext === ".json") {
       return readJsonSource(file);
     }
     return validateSource(await readProjectModule(path.dirname(file), file), file);
@@ -71,8 +71,8 @@ export function readConfig(
     if (yield* defaultsOnly) return { config: DEFAULT_CONFIG, configPath: null };
     const { config: loadedConfig, sources } = yield* Effect.tryPromise({
       try: async () => {
-        const { loadConfig } = await import("unconfig");
-        return loadConfig<unknown>({
+        const { createConfigLoader } = await import("unconfig");
+        const loader = createConfigLoader<unknown>({
           sources: [
             configFiles,
             {
@@ -85,6 +85,9 @@ export function readConfig(
           merge: true,
           cwd,
         });
+        // Check the entire discovery list before evaluating any project module.
+        checkConfigFiles(await loader.findConfigs());
+        return loader.load();
       },
       catch: (e) =>
         e instanceof ConfigError ? e : appError("ConfigError", "Failed to load config", e),
