@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.92.1](https://github.com/akariworks-dev/regpick/compare/v0.92.0...v0.92.1) (2026-12-17)
+
+### Code Refactoring
+
+* **alpha:** retire legacy configuration and consumer contracts ([7d02468](https://github.com/akariworks-dev/regpick/commit/7d02468201efce5ccf18dd89579c2dd611b80291))
+
 ## [0.92.0](https://github.com/akariworks-dev/regpick/compare/v0.91.8...v0.92.0) (2026-12-17)
 
 ### Features
