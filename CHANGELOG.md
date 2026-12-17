@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.8](https://github.com/akariworks-dev/regpick/compare/v0.91.7...v0.91.8) (2026-12-17)
+
+### Code Refactoring
+
+* **application:** bind package execution to consent before writing ([936513e](https://github.com/akariworks-dev/regpick/commit/936513e5da34a3487a759c226e58222aa8415cf4))
+
 ## [0.91.7](https://github.com/akariworks-dev/regpick/compare/v0.91.6...v0.91.7) (2026-12-17)
 
 ### Code Refactoring
