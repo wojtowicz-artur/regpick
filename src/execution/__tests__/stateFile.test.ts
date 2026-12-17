@@ -70,7 +70,7 @@ describe("installation state files", () => {
     expect(await readdir(cwd)).toEqual([]);
   });
 
-  it("normalizes compatible older files without dropping custom component metadata", async () => {
+  it("round-trips v5 files without dropping custom component metadata", async () => {
     const file = path.join(cwd, LOCKFILE_NAME);
     const components = {
       button: {
@@ -79,12 +79,12 @@ describe("installation state files", () => {
         custom: "retained",
       },
     };
-    const raw = JSON.stringify({ lockfileVersion: 3, components });
+    const raw = JSON.stringify({ lockfileVersion: 5, components });
     await writeFile(file, raw);
     const { value: current, hash } = await Effect.runPromise(reader.read(cwd));
     expect(hash).toEqual(computeHash(raw));
     if (!current) throw new Error("Missing state");
-    expect(current).toEqual({ lockfileVersion: 3, components });
+    expect(current).toEqual({ lockfileVersion: 5, components });
     await Effect.runPromise(LockfileWriterService.write(cwd, current, hash));
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ ...current, lockfileVersion: 5 });
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);
@@ -95,7 +95,7 @@ describe("installation state files", () => {
     const alias = path.join(cwd, "link");
     await mkdir(root);
     await symlink(root, alias, "junction");
-    const state = { lockfileVersion: 3, components: {} } as const;
+    const state = { lockfileVersion: 5, components: {} } as const;
     await Effect.runPromise(LockfileWriterService.write(alias, state, null));
     const { hash } = await Effect.runPromise(reader.read(alias));
     await Effect.runPromise(LockfileWriterService.write(alias, { ...state, edit: "saved" }, hash));
@@ -112,7 +112,7 @@ describe("installation state files", () => {
   it("checks known fields even when a lockfile has extensions", async () => {
     const file = path.join(cwd, LOCKFILE_NAME);
     const invalid = JSON.stringify({
-      lockfileVersion: 3,
+      lockfileVersion: 5,
       custom: "retained",
       components: {
         button: {
@@ -128,7 +128,7 @@ describe("installation state files", () => {
 
   it("only removes a first lockfile if its bytes still match after restoring the project files", async () => {
     const file = path.join(cwd, LOCKFILE_NAME);
-    const planned = JSON.stringify({ lockfileVersion: 3, components: {} });
+    const planned = JSON.stringify({ lockfileVersion: 5, components: {} });
     const checksum = computeHash(planned);
     const rollback = LockfileWriterService.removeCreated(cwd, checksum, "installation");
     const editorSave = planned + "\n";
@@ -177,7 +177,7 @@ describe("installation state files", () => {
       { lockfileAfterHash: undefined },
       {
         lockfileBackup: {
-          lockfileVersion: 3,
+          lockfileVersion: 5,
           components: { old: { installedAt: "before", files: [] } },
         },
       },
@@ -242,7 +242,7 @@ describe("installation state files", () => {
     await mkdir(path.join(cwd, LOCKFILE_NAME));
     await expect(
       Effect.runPromise(
-        LockfileWriterService.write(cwd, { lockfileVersion: 3, components: {} }, null),
+        LockfileWriterService.write(cwd, { lockfileVersion: 5, components: {} }, null),
       ),
     ).rejects.toThrow(/Failed to write/);
     expect(await readdir(cwd)).toEqual([LOCKFILE_NAME]);

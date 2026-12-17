@@ -9,7 +9,7 @@ import { LOCKFILE_NAME } from "../src/domain/models/state.js";
 import { type RegpickLockfile } from "../src/execution/lockfile/schema.js";
 import { LockfileReader, LockfileReaderLive } from "../src/execution/lockfile/reader.js";
 
-function fixture(size: number, version: 3 | 4 | 5): RegpickLockfile {
+function fixture(size: number, resources: "files" | "css" | "json"): RegpickLockfile {
   const components: RegpickLockfile["components"] = {};
   const hash = computeHash("export {}");
   for (let i = 0; i < size; i++) {
@@ -19,25 +19,25 @@ function fixture(size: number, version: 3 | 4 | 5): RegpickLockfile {
       source: "registry.json",
       installedAt: "before",
       files: [{ path: name + ".ts", hash }],
-      ...(version >= 4 && {
+      ...(resources !== "files" && {
         cssVariables: [
           { path: "theme.css", selector: ":root", name: "--" + name, value: "8px", managed: true },
         ],
       }),
-      ...(version === 5 && {
+      ...(resources === "json" && {
         jsonProperties: [{ path: "tokens.json", pointer: "/" + name, value: i, managed: true }],
       }),
     };
   }
-  return { lockfileVersion: version, components };
+  return { lockfileVersion: 5, components };
 }
 
 const root = await mkdtemp(join(tmpdir(), "regpick-lock-bench-"));
 try {
   const reader = await Effect.runPromise(LockfileReader.pipe(Effect.provide(LockfileReaderLive)));
   for (const size of [1000, 5000, 10000]) {
-    for (const version of [3, 4, 5] as const) {
-      const expected = fixture(size, version);
+    for (const resources of ["files", "css", "json"] as const) {
+      const expected = fixture(size, resources);
       const text = JSON.stringify(expected, null, 2);
       await writeFile(join(root, LOCKFILE_NAME), text);
       const hash = computeHash(text);
@@ -54,7 +54,8 @@ try {
       }
       console.log(
         JSON.stringify({
-          version,
+          version: expected.lockfileVersion,
+          resources,
           size,
           bytes: Buffer.byteLength(text),
           medianMs: +samples.sort((a, b) => a - b)[3].toFixed(2),

@@ -95,10 +95,11 @@ including the schema generator. The inventory found imports for every
 runtime dependency. Static reachability alone cannot establish that every
 branch of a module is still useful.
 
-Keep v3 and v4 readable while projects written by 0.78 can still need them
-for recovery. New writes use v5. Keep the three historical consumer tests
-until a new compatibility baseline covers their upgrade and recovery cases.
-The source inventory gives no reason to introduce a new disk format.
+The development build uses a single v5 schema for reads, writes and
+lockfile backups in journals. During alpha we have no known installations
+that require the old formats. The same v5 record supports files, CSS and
+JSON ownership. A new disk format would add no capability here. Historical
+consumer checks still exercise public declarations and plugins using v5 data.
 
 ## Foundations review before 1.0
 
@@ -322,7 +323,7 @@ the application, transaction, planning, writing and release review modules.
 ### Project state and persistence
 
 The planner uses `ProjectState` and `InstalledComponent` in
-`src/domain/models/state.ts`. The lockfile adapter decodes v3 through v5,
+`src/domain/models/state.ts`. The lockfile adapter decodes v5,
 retains extension fields and supplies the hash of the original bytes separately.
 An absent lockfile has a null hash. An absent dependency list means there
 is no evidence, while an empty list records that there are no dependencies.
@@ -589,7 +590,7 @@ The JSON path serializes the original values before any terminal formatting.
 Both `src/index.ts` and `src/project/runtime.ts` provide `ProjectLive`,
 which combines the Node.js filesystem adapter and `LockfileReader`. Only
 `withWriteSession` supplies `LockfileWriter` and the journal service under
-the project lock. The reader decodes v3 through v5. The writer emits v5.
+the project lock. Both services use the v5 schema.
 
 `src/bootstrap.ts` connects the terminal to the project operations.
 `src/project/read.ts` handles inspection, registry queries and previews for
@@ -846,6 +847,7 @@ the user explicitly passes `--overwrite`.
 
 ### Unsupported recovery journal
 
+A backup in a journal must be v5 even when the current lockfile is already v5.
 Regpick 0.89.0 requires `currentStep` to be `transaction`. A journal
 from 0.78.0 can have `currentStep` set to `write_journal` even after the
 component files have been committed. This older marker stops recovery.
@@ -978,9 +980,9 @@ took 285 ms with warm cache and 283 ms offline, both with zero requests.
 
 Run `npm run --silent benchmark:lockfile` for JSON Lines with byte counts
 and median times across seven warm reads per fixture. Each read includes
-hashing and decoding. At 10,000 components, v3 took 34 ms, v4 took 49 ms
-and v5 took 68 ms. Each successive fixture contains more data, adding one
-CSS variable and then one JSON property per component.
+hashing and decoding. All fixtures use v5. The `resources` field identifies
+file-only components, components with an additional CSS variable and
+components with both a CSS variable and a JSON property.
 
 ### Path validation and earlier benchmarks
 

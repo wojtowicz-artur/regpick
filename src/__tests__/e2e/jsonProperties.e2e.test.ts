@@ -396,7 +396,7 @@ it("keeps local lockfile extensions with their JSON pointer when claims change o
   ]);
 });
 
-it("imports v4, updates CSS and JSON together and keeps v5 after the last JSON owner leaves", async () => {
+it("updates CSS and JSON together and keeps v5 after the last JSON owner leaves", async () => {
   await mkdir(path.join(cwd, "r"));
   await write("components.json", {
     tailwind: { css: "./globals.css", cssVariables: true },
@@ -417,17 +417,15 @@ it("imports v4, updates CSS and JSON together and keeps v5 after the last JSON o
     await openProject(options()).plan({ kind: "add", registry: "@acme", components: ["box"] }),
   );
   expect(await apply(box.ref)).toMatchObject({ status: "applied" });
-  const v4 = JSON.parse(await read(LOCKFILE_NAME));
-  expect(v4.lockfileVersion).toBe(5);
-  // Simulate a compatible CSS-only project from an earlier writer.
-  v4.lockfileVersion = 4;
-  const owner = Object.keys(v4.components)[0];
-  v4.components[owner].cssVariables[0].custom = { note: "original token" };
-  await write(LOCKFILE_NAME, v4);
+  const cssOnly = JSON.parse(await read(LOCKFILE_NAME));
+  expect(cssOnly.lockfileVersion).toBe(5);
+  const owner = Object.keys(cssOnly.components)[0];
+  cssOnly.components[owner].cssVariables[0].custom = { note: "original token" };
+  await write(LOCKFILE_NAME, cssOnly);
   await commit("add", "button");
   const v5 = JSON.parse(await read(LOCKFILE_NAME));
   expect(v5.lockfileVersion).toBe(5);
-  expect(v5.components[owner]).toEqual(v4.components[owner]);
+  expect(v5.components[owner]).toEqual(cssOnly.components[owner]);
   await manifest(12);
   await theme("12px");
   const both = ready(await openProject(options()).plan({ kind: "update" }, { diff: true }));

@@ -17,16 +17,14 @@ const item = (name: string, target: string, content: string) => ({
   files: [{ path: name + ".ts", target, content }],
 });
 
-// Locks recorded by the released CLIs with add registry.json button --yes --offline.
-// 0.34 includes a dependency. 0.35 also ran add alt.json button --yes --offline.
-it.each(["0.34.0", "0.35.0"])(
-  "upgrades %s without losing edits, registry identity or recovery state",
-  async (version) => {
+it.each(["dependency", "duplicate name"])(
+  "preserves edits, registry identity and recovery state in a v5 project with a %s",
+  async (scenario) => {
     const root = await mkdtemp(path.join(tmpdir(), "regpick-upgrade-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const cwd = path.join(root, "app");
-    const graph = version === "0.34.0";
-    const duplicate = version === "0.35.0";
+    const graph = scenario === "dependency";
+    const duplicate = scenario === "duplicate name";
     const options = {
       cwd,
       reject: false,
@@ -42,16 +40,30 @@ it.each(["0.34.0", "0.35.0"])(
       return readResult(result.stdout);
     };
     await mkdir(path.join(cwd, "src"), { recursive: true });
-    const lock = await readFile(
-      path.resolve("src/__tests__/fixtures/lock-" + version + ".json"),
-      "utf8",
-    );
-    await write(LOCKFILE_NAME, lock);
-    const button = item("button", target, incoming);
+    const initial = item("button", target, original);
     const icon = item("icon", "src/icon.ts", "icon\n");
+    await write(
+      registry,
+      JSON.stringify({
+        items: graph ? [{ ...initial, registryDependencies: ["icon"] }, icon] : [initial],
+      }),
+    );
+    const add = async (source: string) => {
+      const result = await run("add", source, "button", "--yes", "--offline");
+      expect(result.exitCode, result.stderr).toBe(0);
+    };
+    await add(registry);
     if (duplicate) {
-      await mkdir(path.join(cwd, "alt"));
-      await write("alt/button.ts", original);
+      await write(
+        "alt.json",
+        JSON.stringify({ items: [item("button", "alt/button.ts", original)] }),
+      );
+      await add("alt.json");
+    }
+    const lock = await read(LOCKFILE_NAME);
+    expect(JSON.parse(lock).lockfileVersion).toBe(5);
+    const button = item("button", target, incoming);
+    if (duplicate) {
       await write(
         "alt.json",
         JSON.stringify({ items: [item("button", "alt/button.ts", incoming)] }),
@@ -59,7 +71,6 @@ it.each(["0.34.0", "0.35.0"])(
     }
     await write(target, "my edit\n");
     if (graph) {
-      await write("src/icon.ts", "icon\n");
       const parent = { ...button, registryDependencies: ["icon"] };
       await write(registry, JSON.stringify({ items: [parent] }));
       expect(await preview(1)).toMatchObject({
@@ -100,11 +111,11 @@ it.each(["0.34.0", "0.35.0"])(
     expect(plan.planId).toMatch(/^[a-f0-9]{64}$/);
     const applied = await run(...update, "--yes", "--merge", "--expect-plan", plan.planId);
     expect(applied.exitCode, applied.stderr).toBe(0);
-    const migrated = await read(LOCKFILE_NAME);
-    expect(JSON.parse(migrated).lockfileVersion).toBe(5);
+    const updated = await read(LOCKFILE_NAME);
+    expect(JSON.parse(updated).lockfileVersion).toBe(5);
     expect(await preview(0)).toMatchObject({ status: "up_to_date", reason: "no_updates" });
     expect((await run(...update, "--merge", "--yes")).exitCode).toBe(0);
-    expect(await read(LOCKFILE_NAME)).toBe(migrated);
+    expect(await read(LOCKFILE_NAME)).toBe(updated);
     expect(await read(target)).toBe(incoming);
     if (graph) expect(await read("src/icon.ts")).toBe("icon\n");
     if (duplicate) expect(await read("alt/button.ts")).toBe(original);
@@ -112,13 +123,16 @@ it.each(["0.34.0", "0.35.0"])(
   20000,
 );
 
-it.each([1, 2, 6])(
+it.each([1, 2, 3, 4, 6])(
   "rejects unsupported v%i before planning or writing",
   async (version) => {
     const cwd = await mkdtemp(path.join(tmpdir(), "regpick-cutoff-"));
     onTestFinished(() => rm(cwd, { recursive: true, force: true }));
     const fixture = await readFile(path.resolve("src/__tests__/fixtures/lock-0.22.0.json"), "utf8");
-    const raw = fixture.replace('"lockfileVersion": 2', `"lockfileVersion": ${version}`);
+    const raw =
+      version === 3
+        ? await readFile(path.resolve("src/__tests__/fixtures/lock-0.34.0.json"), "utf8")
+        : fixture.replace('"lockfileVersion": 2', `"lockfileVersion": ${version}`);
     const lock = path.join(cwd, LOCKFILE_NAME);
     const local = path.join(cwd, target);
     await mkdir(path.dirname(local));
@@ -143,7 +157,7 @@ it.each([1, 2, 6])(
         ? JSON.parse(result.stdout).error.message
         : result.stderr;
       expect(message).toContain(`Unsupported lockfile version ${version}`);
-      expect(message.includes("0.78.0")).toBe(version < 3);
+      expect(message).toContain("Expected v5");
       expect(await readFile(lock, "utf8")).toBe(raw);
       expect(await readFile(local, "utf8")).toBe("local edit");
       expect(await readdir(cwd)).not.toContain(JOURNAL_NAME);

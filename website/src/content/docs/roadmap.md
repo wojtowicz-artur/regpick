@@ -102,23 +102,34 @@ The 0.44.0 consumer fixture omits its unused import of the retired context.
 
 ### Check a package against 0.44.0
 
-From the repository root, run `npm ci`, `npm run build` and `npm run test:package` with Node.js 24 and `tar`. The package test compiles the same TypeScript consumer against each package independently. It creates a project with 0.44.0, then passes current, pending and invalid update results from the candidate CLI through both schemas and both consumers.
+From the repository root, run `npm ci`, `npm run build` and `npm run test:package` with Node.js 24 and `tar`. The package test compiles the same TypeScript consumer against each package independently. It creates a v5 project with the candidate CLI, then passes current, pending and invalid update results from the candidate CLI through both schemas and both consumers.
 
 The 0.44.0 schema rejects unknown fields. Default previews omit plugin provenance. For `--explain --json` or the new Tailwind `@theme` selector, use the schema and types from 0.45.0 or later. Code that exhaustively checks CSS selectors needs to handle `@theme` when upgrading.
 
 ## Verify upgrades and recovery
 
-The 0.89.0 test suite checks that the v2 file from 0.22.0 is rejected unchanged and that v3 files from 0.34.0 and 0.35.0 upgrade to v5. It covers edited files, a missing registry dependency, same-name components from different registries, an interrupted write and a repeated update. Run `npm test -- src/__tests__/e2e/upgrade.e2e.test.ts` to repeat these scenarios. The release checklist still requires verification on each supported platform.
+The development build reads and writes only v5. The CLI rejects v1–v4
+and unknown versions before applying changes. A journal that embeds a
+retired lockfile also stops recovery. Run `npm test -- src/__tests__/e2e/upgrade.e2e.test.ts`
+to check rejection, local edits, dependency identity and interrupted v5 updates.
+
+### Check the lockfile before upgrading
+
+Check `lockfileVersion` in `regpick.lock.json`. If it differs from 5, keep
+the original checkout and its matching CLI. Save the full project, including
+ignored files and originals. Finish any [interrupted operation](/architecture/#unsupported-recovery-journal)
+with the CLI that started it. There is no automatic conversion in this build.
+Never delete the file or edit the version to bypass the check. A new project
+without a lockfile can start directly with v5.
 
 ### Migrate a v1 or v2 lockfile
 
-Check `lockfileVersion` in `regpick.lock.json`. Regpick 0.89.0 reads v3, v4 and v5. It stops on v1 and v2. [Older recovery journals](/architecture/#unsupported-recovery-journal) require the original CLI even when the lockfile is v3 or later. If the version is newer than v5, use the matching writer. Sending that file through an older CLI could lose data.
-
-1. Pause CI and other writers. Preserve the complete checkout, including local edits, ignored originals and any recovery files. Finish an interrupted operation with the CLI that started it before switching versions. Keep the original journal and backups together.
-2. In a separate copy of the recovered project, verify that the JSON has unique keys and the registry points to the expected revision. Install `npm install --save-dev --save-exact regpick@0.78.0` and check `npx regpick --version`. This is the intermediate release for compatible v1 and v2 records.
-3. Run `npx regpick update --diff`. Review the registry dependencies and every file action. For example, an old record may gain an empty dependency list while a locally edited file shows `preserve`. If the plan is acceptable, run `npx regpick update --expect-plan <plan-id> --yes` with the ID from that preview. Keep any selection flags identical.
-4. Check the resulting version and compare the files, owners and hashes with the checkpoint. A preview or a no-op can leave the old format in place. If there is no suitable change, stay on 0.78.0 until a reviewed operation writes a compatible file. Never change just the version number or delete the lockfile.
-5. Once the file is v3, v4 or v5, test the project, save a new checkpoint and [upgrade all clients together](#upgrade-an-existing-project). Recreate approvals with the target CLI.
+This historical procedure applies only to earlier releases. Regpick 0.78.0
+could read compatible v1 and v2 records. Regpick 0.89.0 could read v3 and
+v4 and write v5 on an applied change. A preview or a no-op can leave the
+old format in place. If preserving an older project, work in a separate
+copy with compatible tools and verify the resulting version, ownership
+and local edits before using this build. Never rely on preview flags in 0.22.0.
 
 ### Upgrade an existing project
 
@@ -130,17 +141,13 @@ Check `lockfileVersion` in `regpick.lock.json`. Regpick 0.89.0 reads v3, v4 and 
 
 ### Review the lockfile diff
 
-Regpick 0.78.0 accepts compatible v1 through v5 files. Regpick 0.89.0 requires [migration for v1 and v2](#migrate-a-v1-or-v2-lockfile). Previews leave supported files untouched. The first applied change that writes the lockfile upgrades older formats. An unchanged project can keep its existing file.
+The development build requires v5 for every resource combination.
+[Check the format](#check-the-lockfile-before-upgrading) before switching versions.
+Previews leave the lockfile untouched.
 
 Regpick 0.89.0 requires valid UTF-8 and unique JSON keys in lockfiles, journals and lockfile backups. A repeated key can hide an earlier file hash or ownership record. If you see `Duplicate JSON property`, preserve the original bytes before opening the file in a formatter. Compare the raw text with a verified checkpoint. For an interrupted operation, keep the journal and backups together and follow the [recovery guidance](/architecture/#recovery-limits).
 
-| Remaining resources | 0.78.0 | 0.89.0 |
-| --- | --- | --- |
-| Any JSON property, with or without CSS variables | v5 | v5 |
-| CSS variables only, alongside any tracked files or packages | v4 | v5 |
-| No JSON properties or CSS variables | v3 | v5 |
-
-In Regpick 0.89.0, `add`, `update`, `track` and `remove` always write v5. Check the records when removing an owner. The released claim should disappear and other owners should retain their records. Never edit the version number to force an older CLI to accept a newer file.
+`add`, `update`, `track` and `remove` always write v5. Check the records when removing an owner. The released claim should disappear and other owners should retain their records. Never edit the version number to force an older CLI to accept a newer file.
 
 For a retained component, local extension fields on a CSS variable follow its stylesheet, selector and name. Fields on a JSON property follow its document and JSON pointer. Changing the value or reordering declarations keeps those fields. Renaming a member or moving it to another document creates a different identity. Keep a backup of local annotations before upgrading from a release that may have omitted them. Regpick cannot reconstruct fields that an earlier write already removed.
 
@@ -148,7 +155,7 @@ If the process stops during migration, follow the [recovery guide](/architecture
 
 ## Test the documentation
 
-Run the [getting started guide](/getting-started/) and [local merge example](/how_to/#try-a-local-update) in clean projects using the packed release. Run the [migration rehearsal](/production/#rehearse-a-lockfile-migration), verify the CI checks against a blocked release and restore a pilot project from its checkpoint.
+Run the [getting started guide](/getting-started/) and [local merge example](/how_to/#try-a-local-update) in clean projects using the packed release. Run the [ownership rehearsal](/production/#rehearse-shared-ownership), verify the CI checks against a blocked release and restore a pilot project from its checkpoint.
 
 **Ready when** every documented example runs with the packaged CLI and readers can verify the outcome from the files and output shown in the guide.
 

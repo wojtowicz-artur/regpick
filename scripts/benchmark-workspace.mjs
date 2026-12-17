@@ -84,7 +84,7 @@ export async function benchmarkWorkspace(root, size, measure, pnpm) {
     });
   }
   for (const [i, items] of catalogs.entries()) await write("catalog" + i + ".json", { items });
-  const lock = JSON.stringify({ lockfileVersion: 3, components });
+  const lock = JSON.stringify({ lockfileVersion: 5, components });
   await write("regpick.lock.json", lock);
   const verify = (output) => {
     assert.equal(output.scope.registries, Math.min(size, 2));

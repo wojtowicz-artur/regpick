@@ -4,7 +4,7 @@ import { indexComponents } from "@/domain/componentIndex.js";
 import { ValidationError, type FileSystemError } from "@/core/errors.js";
 import { LOCKFILE_NAME, type ProjectState } from "@/domain/models/state.js";
 import { readState } from "../stateFile.js";
-import { LockfileSchema, readableLockfileVersions, type RegpickLockfile } from "./schema.js";
+import { LockfileSchema, LOCKFILE_VERSION, type RegpickLockfile } from "./schema.js";
 
 type Snapshot = { value: RegpickLockfile; hash: string } | { value: null; hash: null };
 
@@ -18,17 +18,8 @@ export class LockfileReader extends Context.Service<
 function lockfileGuidance(raw: unknown) {
   const version =
     raw && typeof raw === "object" && "lockfileVersion" in raw ? raw.lockfileVersion : undefined;
-  if (
-    typeof version === "number" &&
-    Number.isSafeInteger(version) &&
-    !readableLockfileVersions.some((v) => v === version)
-  ) {
-    const next =
-      version === 1 || version === 2
-        ? "Use Regpick 0.78.0 on a separate copy to migrate compatible state before upgrading."
-        : "Use a Regpick release that supports this format.";
-    return `Unsupported lockfile version ${version}. Expected v3, v4 or v5. Preserve the original file. ${next}`;
-  }
+  if (typeof version === "number" && Number.isSafeInteger(version) && version !== LOCKFILE_VERSION)
+    return `Unsupported lockfile version ${version}. Expected v${LOCKFILE_VERSION}. Preserve the file and use a compatible Regpick version. Do not edit the version number.`;
   return undefined;
 }
 
@@ -37,7 +28,7 @@ export const LockfileReaderLive = Layer.succeed(LockfileReader, {
     readState(
       path.join(cwd, LOCKFILE_NAME),
       LockfileSchema,
-      "Check permissions and the lockfile format (v3–v5). Preserve the file and use a compatible Regpick version before retrying.",
+      "Check permissions and the lockfile format (v5). Preserve the file and use a compatible Regpick version before retrying.",
       lockfileGuidance,
     ),
 });
