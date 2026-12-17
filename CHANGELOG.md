@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.5](https://github.com/akariworks-dev/regpick/compare/v0.91.4...v0.91.5) (2026-12-17)
+
+### Code Refactoring
+
+* **cli:** share option rules and isolate project plan rendering ([7c01266](https://github.com/akariworks-dev/regpick/commit/7c012662e7cfc7596bb1f6578741acf57060d966))
+
 ## [0.91.4](https://github.com/akariworks-dev/regpick/compare/v0.91.3...v0.91.4) (2026-12-17)
 
 ### Code Refactoring
