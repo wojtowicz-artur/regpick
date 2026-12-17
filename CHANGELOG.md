@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.3](https://github.com/akariworks-dev/regpick/compare/v0.91.2...v0.91.3) (2026-12-17)
+
+### Code Refactoring
+
+* **effect:** unify registry reads and guard writes during cancellation ([5f7c1ae](https://github.com/akariworks-dev/regpick/commit/5f7c1ae8cc6b5b87541f11818b11c382ad9fb426))
+
 ## [0.91.2](https://github.com/akariworks-dev/regpick/compare/v0.91.1...v0.91.2) (2026-12-17)
 
 ### Bug Fixes
