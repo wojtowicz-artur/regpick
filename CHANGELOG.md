@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.4](https://github.com/akariworks-dev/regpick/compare/v0.91.3...v0.91.4) (2026-12-17)
+
+### Code Refactoring
+
+* **runtime:** share project reads and finalize interrupted CLI writes ([01c804d](https://github.com/akariworks-dev/regpick/commit/01c804d9008508a5c891118aea4eb1ff8f943cee))
+
 ## [0.91.3](https://github.com/akariworks-dev/regpick/compare/v0.91.2...v0.91.3) (2026-12-17)
 
 ### Code Refactoring
