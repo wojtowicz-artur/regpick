@@ -2,7 +2,7 @@ import { componentsSource, type ShadcnTransform } from "./namespaces.js";
 import { cssKey, propertyKey } from "./resources.js";
 import { indexComponents } from "./componentIndex.js";
 import { hasFileChanges } from "./updatePlan.js";
-import type { JsxSuggestion, PluginUse } from "./models/results.js";
+import type { JsxSuggestion, PluginUse } from "./models/preview.js";
 import type { MergeIssue } from "./merge.js";
 import type { InstalledComponent, ProjectState } from "./models/state.js";
 import type { RegistryItem } from "./models/registry.js";

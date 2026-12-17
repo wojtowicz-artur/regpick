@@ -1,5 +1,5 @@
 import { ValidationError } from "@/core/errors.js";
-import type { ValidationDetails } from "./models/results.js";
+import type { ValidationDetails } from "./models/resultFields.js";
 import type { InstalledComponent, ProjectState } from "./models/state.js";
 import { registryId } from "./registrySource.js";
 

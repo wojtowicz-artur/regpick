@@ -1,3 +1,4 @@
+import { externalId } from "@/domain/external.js";
 import { expect, it } from "vitest";
 import {
   reviewReadiness,
@@ -6,7 +7,10 @@ import {
   reviewTable,
   summarizeReadiness,
   summarizeCandidate,
+  summarizeUpdate,
+  summarizeProject,
   pluginId,
+  reviewProvenance,
 } from "@/review.js";
 
 const digest = "a".repeat(64);
@@ -362,3 +366,106 @@ it("exports v4 evidence and collects trusted files with bounded output and full 
     await rm(cwd, { recursive: true, force: true });
   }
 }, 30000);
+
+it.each(["created", "modified", "conflicts"] as const)(
+  "rejects a preview whose %s count contradicts the file actions",
+  (field) => {
+    const plan = preview();
+    plan.components[0].files[field]++;
+    const evidence = summarizeReadiness(plan, doctor);
+    expect(evidence.candidate.outcome).toBe("not_checked");
+    expect(evidence.provenance).toBeNull();
+    expect(report(evidence)).toMatchObject({ ok: false, incomplete: 1 });
+    expect(summarizeUpdate(plan).outcome).toBe("not_checked");
+    expect(summarizeProject(plan, doctor).outcome).toBe("not_checked");
+    expect(summarizeCandidate(plan, doctor).outcome).toBe("not_checked");
+  },
+);
+
+it("requires a supported doctor response before reporting verified originals", () => {
+  for (const schemaVersion of [undefined, 2]) {
+    const result = summarizeReadiness(preview(), { ...doctor, schemaVersion });
+    expect(result.bases).toBe("not_checked");
+    expect(result.candidate.doctor.status).toBe("not_checked");
+    expect(report(result).ok).toBe(false);
+  }
+});
+
+it("never reuses a previous decision after input edits", () => {
+  const plan = preview();
+  const original = structuredClone(plan);
+  expect(report(summarizeReadiness(plan, doctor)).ok).toBe(true);
+  expect(plan).toEqual(original);
+  plan.components[0].files.details[0].action = "conflict";
+  plan.components[0].files.modified = 0;
+  plan.components[0].files.conflicts = 1;
+  expect(report(summarizeReadiness(plan, doctor))).toMatchObject({ ok: false, blocked: 1 });
+  expect(summarizeReadiness(plan, doctor).candidate.conflicts).toBe(1);
+});
+
+it("does not accept duplicate TypeScript write paths as coverage for distinct files", () => {
+  const plan = preview();
+  const files = plan.components[0].files;
+  files.details.push({ ...files.details[0] });
+  files.modified++;
+  plan.typecheck.checkedFiles++;
+  const evidence = summarizeReadiness(plan, doctor);
+  expect(report(evidence)).toMatchObject({ ok: false, incomplete: 1 });
+});
+
+it("does not strip contradictory metadata from retained dependencies before validation", () => {
+  const plan = preview();
+  const retained = {
+    name: "@ui/label",
+    id: externalId(digest, "@ui/label"),
+    status: "retained",
+    revision: digest,
+  };
+  const evidence = summarizeReadiness({ ...plan, externalDependencies: [retained] }, doctor);
+  expect(evidence.candidate.outcome).toBe("not_checked");
+});
+
+it("keeps extra properties private even when reading local plugin details", () => {
+  const plan = preview();
+  Object.assign(plan.provenance[0], { secret: "private-extra" });
+  Object.assign(plan.provenance[0].plugins[0], { url: "private-extra" });
+  const result = reviewProvenance(plan);
+  expect(result).toHaveLength(1);
+  expect(JSON.stringify(result)).not.toContain("private-extra");
+  expect(JSON.stringify(summarizeReadiness(plan, doctor))).not.toContain("private-extra");
+});
+
+it("never hides missing originals behind an apparent replacement", () => {
+  const plan = preview();
+  Object.assign(plan.components[0].files.details[0], { mergeIssue: "missing_base" });
+  expect(report(summarizeReadiness(plan, doctor)).ok).toBe(false);
+});
+
+it("counts writes and unresolved files independently of the compiler outcome in v4", () => {
+  const plan = preview();
+  const files = plan.components[0].files;
+  const details = ["create", "replace", "merge", "sync", "preserve", "untrack", "conflict"].map(
+    (action) => ({
+      path: action + ".ts",
+      action,
+      ...(action === "conflict" && { mergeIssue: "missing_base" }),
+    }),
+  );
+  Object.assign(files, { created: 1, modified: 2, conflicts: 1, details });
+  const update = { ...plan, typecheck: { status: "incomplete", reason: "private-diagnostic" } };
+  expect(summarizeCandidate(update, doctor).outcome).toBe("not_checked");
+  const evidence = summarizeReadiness(update, doctor);
+  expect(evidence.candidate).toMatchObject({
+    outcome: "missing_base",
+    writes: 3,
+    merges: 1,
+    conflicts: 1,
+    missingBases: 1,
+    detached: 1,
+  });
+  expect(report(evidence)).toMatchObject({
+    blocked: 1,
+    rows: [{ blockers: ["missing_base", "types"] }],
+  });
+  expect(JSON.stringify(evidence)).not.toContain("private-");
+});

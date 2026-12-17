@@ -35,14 +35,14 @@ const summary = {
   provenance: { version: 1, plugins: revisions(4) },
 };
 
-function measure(run) {
+function measure(run, verify = (result) => assert.ok(result.ok)) {
   for (let n = 0; n < 3; n++) run();
   const times = [];
   for (let n = 0; n < 9; n++) {
     const start = performance.now();
     const result = run();
     times.push(performance.now() - start);
-    assert.ok(result.ok);
+    verify(result);
   }
   return Number(times.sort((a, b) => a - b)[4].toFixed(2));
 }
@@ -67,4 +67,98 @@ for (const size of [100, 1000, 10000]) {
     );
   }
   console.log(JSON.stringify(results));
+}
+
+// Measure local evidence collection separately from aggregating CI artifacts.
+// Each component has a file, a portable original and one shared source plugin.
+function localEvidence(size) {
+  const source = "registry.json";
+  const components = [];
+  const provenance = [];
+  const installed = [];
+  for (let i = 0; i < size; i++) {
+    const name = "widget-" + i;
+    const path = "src/" + name + ".ts";
+    components.push({
+      name,
+      source,
+      currentVersion: null,
+      availableVersion: null,
+      files: { created: 0, modified: 1, conflicts: 0, details: [{ path, action: "replace" }] },
+    });
+    provenance.push({
+      source,
+      component: name,
+      version: null,
+      changed: true,
+      adapter: "plugin",
+      plugins: [{ name: "catalog", type: "source", apiVersion: 1, version: "1" }],
+    });
+    installed.push({
+      name,
+      source,
+      version: null,
+      files: [{ path, status: "clean" }],
+      mergeBases: {
+        storage: "portable",
+        total: 1,
+        verified: 1,
+        unreadable: 0,
+        files: [{ path, status: "verified", head: "matches" }],
+      },
+    });
+  }
+  const plan = {
+    schemaVersion: 1,
+    command: "update",
+    status: "updates_available",
+    candidateId,
+    components,
+    provenance,
+    externalDependencies: [],
+    scope: { components: size, registries: 1 },
+    typecheck: { status: "passed", checkedFiles: size, diagnosticCount: 0, diagnostics: [] },
+    packages: { dependencies: [], devDependencies: [] },
+    skipped: [],
+    warnings: [],
+  };
+  const doctor = {
+    schemaVersion: 1,
+    command: "doctor",
+    status: "ok",
+    components: installed,
+    issues: [],
+    warnings: [],
+    mergeBases: {
+      ready: true,
+      total: size,
+      verified: size,
+      portable: size,
+      committed: size,
+      skipped: 0,
+      commit: "a".repeat(40),
+      lockfile: "matches",
+    },
+  };
+  return () => review.summarizeReadiness(plan, doctor);
+}
+
+for (const size of [100, 1000, 10000]) {
+  const collect = localEvidence(size);
+  const artifact = collect();
+  assert.equal(artifact.candidate.writes, size);
+  assert.equal(artifact.provenance.plugins.length, 1);
+  assert.equal(
+    (review.evaluateReadiness ?? review.reviewReadiness)(
+      [{ project: "app", owner: "team", summary: artifact }],
+      candidateId,
+    ).ready,
+    1,
+  );
+  console.log(
+    JSON.stringify({
+      components: size,
+      collectMs: measure(collect, (result) => assert.deepEqual(result, artifact)),
+    }),
+  );
 }

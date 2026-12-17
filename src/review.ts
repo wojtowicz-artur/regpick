@@ -1,14 +1,11 @@
 import { evaluateRelease, type ReleasePolicy, type ReviewProject } from "./review/evaluate.js";
 import { renderMarkdown } from "./review/markdown.js";
+import type { RevisionApproval } from "./review/approval.js";
+import { evaluateReadiness, type ReadinessEvaluation } from "./review/readiness.js";
+import { renderReadinessMarkdown } from "./review/readinessMarkdown.js";
 
-export {
-  summarizeUpdate,
-  summarizeProject,
-  summarizeCandidate,
-  type ReviewSummary,
-  type ProjectSummary,
-  type CandidateSummary,
-} from "./review/summary.js";
+export { summarizeUpdate, summarizeProject, summarizeCandidate } from "./review/summary.js";
+export type { ReviewSummary, ProjectSummary, CandidateSummary } from "./review/artifacts.js";
 export { evaluateRelease, renderMarkdown };
 export type { ReviewProject, ReleasePolicy, ReleaseReport } from "./review/evaluate.js";
 export type { RevisionApproval, RevisionFinding } from "./review/approval.js";
@@ -42,15 +39,23 @@ export {
   type ProvenanceSummary,
 } from "./review/provenance.js";
 
-export {
-  summarizeReadiness,
-  reviewReadiness,
-  evaluateReadiness,
-  renderReadinessMarkdown,
-  type ReadinessEvaluation,
-  type ReadinessRow,
-  type ReadinessDecision,
-  type ReadinessBlocker,
-  type ReadinessSummary,
-  type ReadinessReport,
+export { summarizeReadiness, type ReadinessSummary } from "./review/evidence.js";
+
+export { evaluateReadiness, renderReadinessMarkdown };
+export type {
+  ReadinessEvaluation,
+  ReadinessRow,
+  ReadinessDecision,
+  ReadinessBlocker,
 } from "./review/readiness.js";
+export type ReadinessReport = ReadinessEvaluation & { markdown: string };
+
+/** Compatibility wrapper for consumers that need both the decision and the full table. */
+export function reviewReadiness(
+  roster: readonly ReviewProject[],
+  expectedCandidate: string,
+  options: { readonly approval?: RevisionApproval } = {},
+): ReadinessReport {
+  const report = evaluateReadiness(roster, expectedCandidate, options);
+  return { ...report, markdown: renderReadinessMarkdown(report) };
+}

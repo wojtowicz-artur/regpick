@@ -978,6 +978,8 @@ In Regpick 0.89.0, choose the exporter by the decision your CI job needs to make
 
 For v4, collect the [required checks](/preview/#review-a-candidate) including types, plugin information and portable originals. A ready application may still need changes. Release evaluation requires every application to be current and pass doctor.
 
+If a preview's `created`, `modified` or `conflicts` count disagrees with its file actions, Review reports `not_checked`. A duplicate TypeScript write path also prevents v4 from accepting a passing compiler check. A missing or unsupported `doctor.schemaVersion` leaves both the inspection and the portable originals unverified. Regenerate the preview and doctor output from the same checkout before retrying.
+
 To migrate a collector, rerun the update and doctor checks against the same checkout and export fresh summaries. Keep the roster and expected candidate digest in trusted CI inputs. Include each expected project even if its job failed. A matching digest in a v1 or v2 report cannot establish which external revisions were checked. Use v3 even when the candidate has no external dependencies.
 
 `reviewTable` uses the same rules as `evaluateRelease`. Incomplete older comparisons return `ok: false` and do not count as assessed. The Markdown table names the exporter version to use. Existing callers can still pass `requireDoctor` and `requireExternalRevisions`. Setting either to false cannot lower the minimum. Set `requireExternalRevisions: true` to require candidate evidence even when the roster has no candidate identifier.

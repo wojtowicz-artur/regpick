@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { ValidationError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { decodeUtf8 } from "@/core/text.js";
-import type { CssVariableChange, JsonPropertyChange } from "@/domain/models/results.js";
+import type { CssVariableChange, JsonPropertyChange } from "@/domain/models/preview.js";
 import {
   cssKey,
   proposedOwners,

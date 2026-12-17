@@ -1,7 +1,7 @@
 import path from "node:path";
 import { Range } from "semver";
 import type { DependencyPlan } from "./models/plan.js";
-import type { DependencyIssue } from "./models/results.js";
+import type { DependencyIssue } from "./models/resultFields.js";
 import { parseSpec, type PackageResource } from "./resources.js";
 import { intersectRanges } from "./versionRanges.js";
 

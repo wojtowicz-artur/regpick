@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { TypecheckResult } from "@/domain/models/results.js";
+import type { TypecheckResult } from "@/domain/models/preview.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 
 type Compiler = typeof import("typescript");

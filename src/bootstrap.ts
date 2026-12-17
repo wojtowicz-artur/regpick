@@ -171,7 +171,7 @@ export function runCommand(intent: CommandIntent, signal: AbortSignal) {
   return commandProgram(intent, signal).pipe(
     Effect.flatMap((result) => {
       const outcome = commandOutcome(intent, result);
-      if (result?.command === "completion" || result?.command === "review")
+      if (result && (result.command === "completion" || result.command === "review"))
         return Effect.succeed(outcome.code);
       return presentCommand(intent, result, outcome).pipe(Effect.as(outcome.code));
     }),

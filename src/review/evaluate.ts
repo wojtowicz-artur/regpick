@@ -1,5 +1,5 @@
 import { approvedRevisions, type RevisionApproval } from "./approval.js";
-import { checked, compared, type Outcome, type Summary } from "./summary.js";
+import { checked, compared, type Outcome, type Summary } from "./artifacts.js";
 import { compareRevisions, type SharedRevision } from "./external.js";
 
 export type ReviewProject = {

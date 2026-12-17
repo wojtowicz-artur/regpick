@@ -1,8 +1,9 @@
 import { Effect } from "effect";
 import type { ComponentChange } from "@/domain/changeSet.js";
+import { countPreviewFiles } from "@/domain/previewFiles.js";
 import { registryIdentity } from "@/domain/namespaces.js";
 import type { PlanFlags } from "@/domain/models/intent.js";
-import type { PreviewFile, PreviewResult } from "@/domain/models/results.js";
+import type { PreviewFile, PreviewResult } from "@/domain/models/preview.js";
 import { documentView } from "./documents.js";
 import { fileDiff } from "./diff.js";
 import type { Installation, noChanges } from "./changes.js";
@@ -25,7 +26,6 @@ export const previewInstallation = (
     for (const change of changes) {
       const { source, item } = change;
       const details: PreviewFile[] = [];
-      const files = { created: 0, modified: 0, conflicts: 0, details };
       for (const file of change.files) {
         const patch = flags.diff && file.action !== "preserve" && file.action !== "sync";
         details.push({
@@ -35,11 +35,9 @@ export const previewInstallation = (
           ...(flags.diff && file.suggestion && { suggestion: file.suggestion }),
           ...(patch && { diff: yield* fileDiff(file) }),
         });
-        if (file.action === "create") files.created++;
-        if (file.action === "replace" || file.action === "merge") files.modified++;
-        if (file.action === "conflict") files.conflicts++;
       }
       for (const path of change.detached) details.push({ action: "untrack", path });
+      const { created, modified, conflicts } = countPreviewFiles(details);
       components.push({
         name: item.name,
         source,
@@ -47,7 +45,7 @@ export const previewInstallation = (
         ...(change.record.portableBases && { portableBases: true }),
         availableVersion: item.version ?? null,
         ...(change.registryDependencies && { registryDependencies: change.registryDependencies }),
-        files,
+        files: { created, modified, conflicts, details },
       });
     }
     const summary =

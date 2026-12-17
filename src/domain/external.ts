@@ -1,6 +1,6 @@
 import { computeHash } from "@/core/hash.js";
 import type { RegistryItem } from "./models/registry.js";
-import type { ExternalDependency } from "./models/results.js";
+import type { ExternalDependency } from "./models/preview.js";
 import { namespaceOf } from "./namespaces.js";
 
 // Scope the public comparison keys to a single candidate. A short label in the

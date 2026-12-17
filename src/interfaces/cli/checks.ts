@@ -1,11 +1,7 @@
 import { Effect } from "effect";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import type {
-  BaseReport,
-  InspectionResult,
-  RegistryIssue,
-  ValidationResult,
-} from "@/domain/models/results.js";
+import type { BaseReport, InspectionResult } from "@/domain/models/inspection.js";
+import type { RegistryIssue, ValidationResult } from "@/domain/models/results.js";
 import { countLabel, terminalField, terminalLabel } from "../terminal.js";
 import { describeDependency } from "@/workflows/dependencies.js";
 

@@ -5,14 +5,10 @@ import { ValidationError } from "./core/errors.js";
 import { decodeUtf8, parseJsonText } from "./core/text.js";
 import type { ReviewIntent } from "./domain/models/intent.js";
 import { FileSystemPort } from "./execution/fs/port.js";
-import { readSummary } from "./review/readiness.js";
+import { readSummary, summarizeReadiness } from "./review/evidence.js";
+import { assessRoster, type CheckedProject } from "./review/readiness.js";
 import { readCandidateFile } from "./project/candidate.js";
-import {
-  evaluateReadiness,
-  renderReadinessMarkdown,
-  summarizeReadiness,
-  type ReviewProject,
-} from "./review.js";
+import { renderReadinessMarkdown } from "./review/readinessMarkdown.js";
 
 const label = S.NonEmptyString.check(S.isTrimmed(), S.isPattern(/^[^\p{Cc}]+$/u));
 const fields = { project: label, owner: label, profile: S.optionalKey(label) };
@@ -71,7 +67,7 @@ export function reviewProjects({ roster, flags }: ReviewIntent, signal?: AbortSi
     });
     const candidate = path.resolve(flags.cwd, flags.candidate);
     const { id } = yield* readCandidateFile(flags.cwd, flags.candidate);
-    const rows: ReviewProject[] = [];
+    const rows: CheckedProject[] = [];
     // Keep compiler work sequential. Every expected project contributes one row.
     for (const [index, row] of projects.entries()) {
       // Identify the trusted roster row without echoing paths or artifact contents.
@@ -94,6 +90,7 @@ export function reviewProjects({ roster, flags }: ReviewIntent, signal?: AbortSi
                       ? "Invalid JSON. Regenerate the CI artifact."
                       : "Cannot read the CI artifact. Check its path relative to the roster.",
                   );
+                  return undefined;
                 }),
               ),
             )
@@ -118,19 +115,20 @@ export function reviewProjects({ roster, flags }: ReviewIntent, signal?: AbortSi
                   );
                 if (doctor.status === "error")
                   warn("Project inspection failed. Run regpick doctor --bases in the checkout.");
-                return summarizeReadiness(preview, doctor);
+                return readSummary(summarizeReadiness(preview, doctor));
               },
               catch: () => new ValidationError({ message: "Project review failed." }),
             }).pipe(
               Effect.catch(() =>
                 Effect.sync(() => {
                   warn("Project review failed. Check the checkout and its configuration.");
+                  return undefined;
                 }),
               ),
             );
       rows.push({ project, owner, profile, summary });
     }
-    const report = evaluateReadiness(rows, id);
+    const report = assessRoster(rows, id);
     process.stdout.write(
       flags.format === "json"
         ? JSON.stringify(report) + "\n"

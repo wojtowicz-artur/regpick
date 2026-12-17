@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PreviewResult } from "@/domain/models/results.js";
+import type { PreviewResult } from "@/domain/models/preview.js";
 import { commandOutcome } from "../outcome.js";
 
 const preview: PreviewResult = {

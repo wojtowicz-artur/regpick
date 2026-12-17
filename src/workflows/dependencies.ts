@@ -1,7 +1,7 @@
 import { Effect, Schema as S } from "effect";
 import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
-import type { DependencyIssue } from "@/domain/models/results.js";
+import type { DependencyIssue } from "@/domain/models/resultFields.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 
 const declarations = S.optional(S.Record(S.String, S.String));

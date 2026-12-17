@@ -7,7 +7,7 @@ import type {
   JsonPropertyChange,
   PreviewResult,
   UpdateScope,
-} from "@/domain/models/results.js";
+} from "@/domain/models/preview.js";
 import { describeDependency } from "@/workflows/dependencies.js";
 import { conflictGuidance, describeFile } from "@/workflows/merge.js";
 
