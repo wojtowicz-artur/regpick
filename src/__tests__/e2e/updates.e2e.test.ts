@@ -89,7 +89,7 @@ it("tracks the same name from different registries and rejects competing owners"
 
 it("applies v5 metadata, packages and registry dependencies once", async () => {
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `export default {plugins: [{
     type: "package-manager", apiVersion: 1, version: "1",name:"test",detect:()=>true,
     buildInstallCommands:(deps,dev)=>[{command:process.execPath,args:["pm.cjs",...deps,...dev]}]
@@ -107,6 +107,7 @@ it("applies v5 metadata, packages and registry dependencies once", async () => {
       extension: { revision: 1 },
       components: {
         card: {
+          name: "card",
           installedAt: "before",
           custom: "retained",
           source: "a.json",
@@ -182,7 +183,7 @@ it("rejects ambiguous owners before selecting components or changing local files
   const raw = JSON.stringify({
     ...saved,
     components: {
-      card: { ...saved.components.card, name: undefined },
+      card: saved.components.card,
       second: { ...saved.components.card, name: "card", source: "nested/../a.json", files: [] },
     },
   });
@@ -201,3 +202,16 @@ it("rejects ambiguous owners before selecting components or changing local files
     expect(await read("card.ts")).toBe("local edit");
   }
 }, 30000);
+
+it("never guesses a missing component name from its storage key", async () => {
+  await add();
+  const saved = await lock();
+  const raw = JSON.stringify({
+    ...saved,
+    components: { card: { ...saved.components.card, name: undefined } },
+  });
+  await write(LOCKFILE_NAME, raw);
+  await expect(run("remove", "card", "--yes")).rejects.toThrow(/Cannot read/);
+  expect(await read(LOCKFILE_NAME)).toBe(raw);
+  expect(await read("card.ts")).toBe("one");
+});

@@ -31,9 +31,9 @@ export const selectInstalled = (
         try: () => registryFilterIds(resolveRegistrySource(registry, sources), cwd),
         catch: () => new ValidationError({ message: `Invalid registry: ${registry}.` }),
       });
-      entries = entries.filter(([key, record]) =>
+      entries = entries.filter(([, record]) =>
         scope
-          ? record.source === componentsSource && (record.name ?? key).startsWith(registry + "/")
+          ? record.source === componentsSource && record.name.startsWith(registry + "/")
           : record.source && ids.has(registryId(record.source, cwd)),
       );
       if (!entries.length)
@@ -43,15 +43,15 @@ export const selectInstalled = (
     }
     const names = new Map<string, number>();
     const count = (name: string) => names.set(name, (names.get(name) ?? 0) + 1);
-    for (const [key, record] of entries) {
-      const name = record.name ?? key;
+    for (const [, record] of entries) {
+      const name = record.name;
       count(name);
       if (record.source === componentsSource && name.includes("/")) count(name.split("/")[1]);
     }
     const otherScopes = new Set<string>();
     if (scope && exclude.length) {
-      for (const [key, record] of installed) {
-        const name = record.name ?? key;
+      for (const [, record] of installed) {
+        const name = record.name;
         if (record.source === componentsSource && isQualified(name)) otherScopes.add(name);
       }
     }
@@ -72,8 +72,8 @@ export const selectInstalled = (
     const excludes = installedNameFilter(exclude, scope);
     const selected = [];
     for (const entry of entries) {
-      const [key, record] = entry;
-      const name = record.name ?? key;
+      const [, record] = entry;
+      const name = record.name;
       const included = includes(record.source, name);
       const excluded = excludes(record.source, name);
       if (included && excluded)
@@ -85,9 +85,9 @@ export const selectInstalled = (
     // A registry filter cannot disambiguate a record with no source.
     const unknownOwners = installed.filter(([, record]) => !record.source);
     if (unknownOwners.length) {
-      const chosen = new Set(selected.map(([key, record]) => record.name ?? key));
+      const chosen = new Set(selected.map(([, record]) => record.name));
       const unresolved = unresolvedOwnership(
-        unknownOwners.map(([key, record]) => record.name ?? key).filter((name) => chosen.has(name)),
+        unknownOwners.map(([, record]) => record.name).filter((name) => chosen.has(name)),
       );
       if (unresolved) return yield* unresolved;
     }

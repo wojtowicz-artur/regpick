@@ -405,7 +405,7 @@ export type RegpickResult =
             | "not_in_commit"
             | "mismatch";
           readonly local: "unchanged" | "modified" | "missing";
-          readonly shadcnTransform?: { readonly cn?: "declared"; readonly useClient?: "keep" };
+          readonly shadcnTransform?: { readonly useClient?: "keep" };
           readonly needsInstallationCommit?: boolean;
           readonly diff?: string | null;
         }>;

@@ -6,8 +6,13 @@ import { ownershipConflict, resourcePaths } from "../ownership.js";
 const state = (components: ProjectState["components"]): ProjectState => ({
   components,
 });
-const file = (path: string): InstalledComponent => ({ installedAt: "", files: [{ path }] });
+const file = (path: string): InstalledComponent => ({
+  name: "button",
+  installedAt: "",
+  files: [{ path }],
+});
 const tokens: InstalledComponent = {
+  name: "tokens",
   installedAt: "",
   files: [],
   cssVariables: [
@@ -59,7 +64,7 @@ it("rejects duplicated claims from one file owner and aliases across snapshots",
     ["alias", "/app/file"],
   ]);
   const duplicate = state({
-    card: { installedAt: "", files: [{ path: "first" }, { path: "first" }] },
+    card: { name: "card", installedAt: "", files: [{ path: "first" }, { path: "first" }] },
   });
   expect(ownershipConflict(indexResources(duplicate, duplicate), locations)?.message).toContain(
     "Multiple registry files",

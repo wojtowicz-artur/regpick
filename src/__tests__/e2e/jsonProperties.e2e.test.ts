@@ -455,7 +455,7 @@ it("respects revocation on update without loading project configuration during i
     error: { message: expect.stringContaining("jsonTargets") },
   });
   await rm(path.join(cwd, "regpick.config.json"));
-  await write("regpick.mjs", 'throw new Error("config loaded")');
+  await write("regpick.config.mjs", 'throw new Error("config loaded")');
   const inspection = await run("doctor", "--json");
   expect(inspection.exitCode, inspection.stdout).toBe(0);
   const removed = await run("remove", "button", "--yes");

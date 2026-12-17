@@ -21,7 +21,7 @@ export function indexComponents(state: ProjectState, cwd: string) {
   for (const [key, record] of Object.entries(state.components)) {
     if (!record.source) continue;
     const entries = bySource(record.source);
-    const name = record.name ?? key;
+    const name = record.name;
     const prior = entries.get(name);
     if (prior)
       throw new ValidationError({

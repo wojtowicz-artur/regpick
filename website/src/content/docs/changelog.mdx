@@ -7,6 +7,11 @@ import ReleaseArchive from "../../components/ReleaseArchive.astro";
 
 ## Unreleased
 
+- **Breaking change** — Rename standalone files to `regpick.config.*` and [export plugin modules directly](/configuration_reference/). The `regpick` field in `package.json` remains supported.
+- **Breaking change** — Each v5 component needs an explicit `name`. Regpick stops if the name is missing because the storage key can include a suffix.
+- **Breaking change** — Replace `reviewReadiness` and `ReadinessReport` with `evaluateReadiness` and `ReadinessEvaluation`. Call `renderReadinessMarkdown(report)` for the table.
+- **Breaking change** — The shadcn adapter now applies the same `cn` import rule on install, tracking and update. Items declaring the package keep the import. Other items use the configured utils alias. Tracking results no longer expose `shadcnTransform.cn`.
+
 - **Breaking change** — The development build accepts only lockfile v5, including backups in transaction journals. [Check your project before upgrading](/roadmap/#check-the-lockfile-before-upgrading). A new project starts with v5 automatically.
 
 ## Regpick 0.89.0

@@ -1,7 +1,6 @@
-// Exercise all four helpers through the declarations available in 0.59.0.
 import assert from "node:assert/strict";
 import { testResource, testResources, testSource, testTransform } from "regpick/plugin";
-import config from "./plugins-0.44.mjs";
+import config from "./plugins.mjs";
 
 const [source, transform, plugin] = config.plugins;
 assert.deepEqual(await testSource(source, { locator: "studio://ui" }), ["card"]);

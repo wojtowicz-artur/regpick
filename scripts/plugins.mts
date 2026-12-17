@@ -1,4 +1,3 @@
-// Compile with the 0.44.0 declarations. Keep the emitted module unchanged on upgrade.
 import { readFile } from "node:fs/promises";
 import { defineResource, defineSource, defineTransform } from "regpick/plugin";
 

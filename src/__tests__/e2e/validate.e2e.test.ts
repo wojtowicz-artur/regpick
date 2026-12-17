@@ -64,7 +64,7 @@ it("separates the published shadcn JSON Schema from installing a whole registry"
 });
 
 it("checks one local document without loading configuration, includes or schema URLs", async () => {
-  await write("regpick.mjs", 'throw new Error("never execute")');
+  await write("regpick.config.mjs", 'throw new Error("never execute")');
   await json("registry.json", {
     $schema: "https://example.org/private.json",
     include: ["absent.json"],
@@ -142,7 +142,7 @@ it("checks aliases, references and packages without using project state, transfo
   });
   await write("catalog/button.ts", "private component source");
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `export default {
     registry:{sources:{ui:"./catalog"}},
     install:{packageManager:"not-installed"},

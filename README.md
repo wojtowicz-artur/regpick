@@ -5,6 +5,8 @@ Customize a component, preview the next upstream update and choose which edits t
 
 [Documentation](https://akariworks.dev/regpick/) · [Playground](https://akariworks.dev/regpick/playground/) · [AI & Agents](https://akariworks.dev/ai/#regpick-update)
 
+**Unreleased alpha changes.** This checkout requires v5 lockfiles with explicit component names, `regpick.config.*` standalone files and direct plugin exports. Review the [migration notes](website/src/content/docs/changelog.mdx#unreleased) for the updated readiness API and shadcn import rules.
+
 ## Installation
 
 Use Node.js 22.13.0 or newer. From a project with a `package.json`, install

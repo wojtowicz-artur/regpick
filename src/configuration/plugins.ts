@@ -36,12 +36,7 @@ export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd
       if (typeof plugin !== "string") return Effect.succeed(plugin);
 
       return Effect.tryPromise({
-        try: async (): Promise<unknown> => {
-          const module = await readProjectModule(cwd, plugin);
-          return module && typeof module === "object" && "plugin" in module
-            ? module.plugin
-            : module;
-        },
+        try: () => readProjectModule(cwd, plugin),
         catch: (cause) => appError("PluginError", `Failed to load plugin module: ${plugin}`, cause),
       }).pipe(
         Effect.flatMap((value) =>
@@ -49,7 +44,7 @@ export function loadPlugins(configured: readonly (string | RegpickPlugin)[], cwd
             Effect.mapError((cause) =>
               appError(
                 "PluginError",
-                `Invalid plugin provided from module: ${plugin}. ${pluginMigration(value) ?? "Check the plugin type, version and methods."}`,
+                `Invalid plugin provided from module: ${plugin}. ${pluginMigration(value) ?? "Export the plugin directly with export default or module.exports. Check its type, version and methods."}`,
                 cause,
               ),
             ),

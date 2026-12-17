@@ -49,7 +49,7 @@ beforeEach(async () => {
 });
 
 it("separates schema validation from checking each install and preserves a previous candidate on failure", async () => {
-  await write("regpick.mjs", 'throw new Error("never load project config")');
+  await write("regpick.config.mjs", 'throw new Error("never load project config")');
   await write("components.json", "malformed");
   await write("release.json", "previous candidate");
   await mkdir(file("src/components/ui"), { recursive: true });

@@ -296,7 +296,7 @@ it("keeps local edits and blocks the complete update even with overwrite", async
 it("combines an inline v2 definition and a v1 source in a trusted project config", async () => {
   await rm(path.join(cwd, config));
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `
     import { defineConfig } from "regpick";
     import { defineResource,defineSource } from "regpick/plugin";

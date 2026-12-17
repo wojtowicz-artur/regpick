@@ -83,7 +83,12 @@ it("requires a matching previous owner, no next owner and intact contents for de
 });
 
 it("reconciles CSS ownership without mutating retained component records", () => {
-  const other = { installedAt: "", files: [], cssVariables: [{ ...variable, name: "--other" }] };
+  const other = {
+    name: "other",
+    installedAt: "",
+    files: [],
+    cssVariables: [{ ...variable, name: "--other" }],
+  };
   const proposal = state({ ...installed.components, other });
   const resource = added.variables.get(cssKey(variable))!;
   const create = resourceHandlers["css-variable"](resource, undefined);
@@ -125,7 +130,9 @@ it("distinguishes JSON null from deletion and preserves matching pre-existing pr
   const property = { path: "tokens.json", pointer: "/radius", value: null, managed: true };
   const empty = state({});
   const installed = {
-    ...state({ button: { installedAt: "", files: [], jsonProperties: [property] } }),
+    ...state({
+      button: { name: "button", installedAt: "", files: [], jsonProperties: [property] },
+    }),
   };
   const add = indexResources(empty, installed).properties.values().next().value!;
   const remove = indexResources(installed, empty).properties.values().next().value!;

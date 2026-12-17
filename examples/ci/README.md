@@ -87,14 +87,14 @@ release producer. A missing job must keep its place in the roster. A map
 lookup can return `undefined` for that project.
 
 ```js
-import { reviewReadiness } from "regpick/review";
+import { evaluateReadiness, renderReadinessMarkdown } from "regpick/review";
 
 export function checkConsumers(artifacts, expectedCandidate) {
-  const result = reviewReadiness([
+  const result = evaluateReadiness([
     { project: "Store", owner: "Commerce", summary: artifacts.get("Store") },
     { project: "Docs", owner: "Design", summary: artifacts.get("Docs") },
   ], expectedCandidate);
-  console.log(result.markdown);
+  console.log(renderReadinessMarkdown(result));
   if (!result.ok) process.exitCode = 1;
   return result.rows;
 }
@@ -169,8 +169,7 @@ The optional positive integer `maxRows` limits the displayed projects.
 When truncated, blocked and incomplete applications come first, in roster
 order. Totals and decisions cover every application. Use the complete
 `ReadinessEvaluation` for automation. Each `ReadinessRow` exposes a
-`ReadinessDecision` and `ReadinessBlocker` codes. Keep using `reviewReadiness`
-for the complete Markdown and evaluation in one call.
+`ReadinessDecision` and `ReadinessBlocker` codes.
 
 ## Check merge bases in a clone
 

@@ -11,8 +11,6 @@ import type { shadcnVariants } from "../namespaces.js";
 export type RegistryFile = typeof RegistryFileSchema.Encoded & {
   [shadcnVariants]?: {
     resolveAlias?: (value: string) => string | undefined;
-    builtIn: boolean;
-    legacy?: string;
     directive?: string;
   };
 };

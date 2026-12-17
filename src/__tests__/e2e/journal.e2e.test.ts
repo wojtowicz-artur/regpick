@@ -80,7 +80,7 @@ describe("CLI recovery", () => {
     async (stopAfter, committed) => {
       await write("interrupt.mjs", interruptAfter(stopAfter));
       await write(
-        "regpick.mjs",
+        "regpick.config.mjs",
         `export default {plugins: [{
       type: "package-manager", apiVersion: 1, version: "1", name:"test", detect:()=>true,
       buildInstallCommands:()=>[{command:process.execPath, args:["-e","process.exit(0)"]}]
@@ -89,7 +89,7 @@ describe("CLI recovery", () => {
       await write("button.ts", "original");
       const previous = {
         lockfileVersion: 5,
-        components: { existing: { installedAt: "before", files: [] } },
+        components: { existing: { name: "existing", installedAt: "before", files: [] } },
       };
       const original =
         JSON.stringify(
@@ -727,7 +727,7 @@ describe("CLI recovery", () => {
 
   it("keeps committed files and their lock records after a package manager failure", async () => {
     await write(
-      "regpick.mjs",
+      "regpick.config.mjs",
       `export default {
       install: { packageManager: "local-test" },
       plugins: [{

@@ -54,11 +54,14 @@ for (const size of [100, 1000, 10000]) {
     profile: "Profile " + (i % 5),
     summary: structuredClone(summary),
   }));
-  const full = () => review.reviewReadiness(roster, candidateId);
+  const full = () => {
+    const result = review.evaluateReadiness(roster, candidateId);
+    return { ...result, markdown: review.renderReadinessMarkdown(result) };
+  };
   const { markdown, ...report } = full();
   assert.equal(report.ready, size);
   const results = { size, fullMs: measure(full), markdownBytes: Buffer.byteLength(markdown) };
-  if (review.evaluateReadiness) {
+  {
     const evaluate = () => review.evaluateReadiness(roster, candidateId);
     assert.deepEqual(evaluate(), report);
     results.evaluateMs = measure(evaluate);
@@ -149,10 +152,8 @@ for (const size of [100, 1000, 10000]) {
   assert.equal(artifact.candidate.writes, size);
   assert.equal(artifact.provenance.plugins.length, 1);
   assert.equal(
-    (review.evaluateReadiness ?? review.reviewReadiness)(
-      [{ project: "app", owner: "team", summary: artifact }],
-      candidateId,
-    ).ready,
+    review.evaluateReadiness([{ project: "app", owner: "team", summary: artifact }], candidateId)
+      .ready,
     1,
   );
   console.log(

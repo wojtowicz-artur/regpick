@@ -1,0 +1,118 @@
+{
+  "entries": [
+    {
+      "specifier": "regpick",
+      "values": ["createRegpick", "defineConfig", "openProject"],
+      "types": [
+        "AddPlan",
+        "AddRequest",
+        "ConflictReport",
+        "ConflictReview",
+        "DoctorOptions",
+        "DocumentConflict",
+        "FileAnswer",
+        "FileAnswerGroup",
+        "FileQuestion",
+        "PackageExecution",
+        "PackageManagerPlugin",
+        "PlanOptions",
+        "PluginConfig",
+        "Project",
+        "ProjectDisplayOptions",
+        "ProjectDraft",
+        "ProjectPlan",
+        "ProjectReference",
+        "ProjectRequest",
+        "RegpickClient",
+        "RegpickConfig",
+        "RegpickConfigInput",
+        "RegpickFailure",
+        "RegpickOptions",
+        "RegpickPlugin",
+        "RegpickResponse",
+        "RegpickResult",
+        "RemovalPlanOptions",
+        "RemovePlan",
+        "RemoveRequest",
+        "ResourceConflict",
+        "ResourceKind",
+        "TrackPlan",
+        "TrackRequest",
+        "TrackingPlanOptions",
+        "UpdateDraft",
+        "UpdatePlan",
+        "UpdatePlanOptions",
+        "UpdateReference",
+        "UpdateRequest",
+        "ValidationOptions"
+      ]
+    },
+    {
+      "specifier": "regpick/plugin",
+      "values": [
+        "defineResource",
+        "defineSource",
+        "defineTransform",
+        "testResource",
+        "testResources",
+        "testSource",
+        "testTransform"
+      ],
+      "types": [
+        "FileTransform",
+        "ResourceClaim",
+        "ResourceDefinition",
+        "ResourceInput",
+        "ResourceTestCase",
+        "SourceContext",
+        "SourceFixture",
+        "SourcePlugin",
+        "TransformInput"
+      ]
+    },
+    {
+      "specifier": "regpick/review",
+      "values": [
+        "comparePluginVersions",
+        "evaluateReadiness",
+        "evaluateRelease",
+        "pluginId",
+        "renderMarkdown",
+        "renderReadinessMarkdown",
+        "reviewProvenance",
+        "reviewTable",
+        "summarizeCandidate",
+        "summarizeProject",
+        "summarizeProvenance",
+        "summarizeReadiness",
+        "summarizeUpdate"
+      ],
+      "types": [
+        "CandidateSummary",
+        "ProjectSummary",
+        "ProvenanceSummary",
+        "ReadinessBlocker",
+        "ReadinessDecision",
+        "ReadinessEvaluation",
+        "ReadinessRow",
+        "ReadinessSummary",
+        "ReleasePolicy",
+        "ReleaseReport",
+        "ReviewProject",
+        "ReviewSummary",
+        "RevisionApproval",
+        "RevisionFinding"
+      ]
+    },
+    {
+      "specifier": "regpick/write",
+      "values": ["openWriter"],
+      "types": ["ProjectReceipt", "UpdateReceipt", "WriteConsent", "Writer"]
+    }
+  ],
+  "schemas": {
+    "./regpick.config.schema.json": "7f328ab0b9e731ae542a34d70aa7232aed5f94d6265fbb1bc8ba1e2c34a0e765",
+    "./regpick.registry.schema.json": "9be2992a30da082bfd1cea3edc1a3e114130d99ded0f4be0f54acb85ba0375c8",
+    "./regpick.result.schema.json": "909017025db79f0917a515f7d355d292365c7c2d63a391d7cdb17707a9636308"
+  }
+}

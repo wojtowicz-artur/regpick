@@ -233,7 +233,7 @@ it.skipIf(process.platform === "win32")(
   "returns one cancellation result when a JSON source is interrupted",
   async () => {
     await write(
-      "regpick.mjs",
+      "regpick.config.mjs",
       `export default { plugins: [{
     type: "source", apiVersion: 1, name: "test", scheme: "fixture", version: "1",
     load: (_, context) => new Promise((_, reject) => {

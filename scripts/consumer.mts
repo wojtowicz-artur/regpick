@@ -1,5 +1,3 @@
-// Compile this unchanged against both the published and candidate packages.
-// Run both consumers on the candidate CLI's default JSON results.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -16,7 +14,6 @@ import { openWriter, type ProjectReceipt, type WriteConsent } from "regpick/writ
 import { defineResource, defineSource, defineTransform } from "regpick/plugin";
 import { summarizeUpdate, type ReviewSummary } from "regpick/review";
 
-// Require the other 0.44 names as well. ESM also checks the value exports at load time.
 export type {
   AddPlan,
   AddRequest,

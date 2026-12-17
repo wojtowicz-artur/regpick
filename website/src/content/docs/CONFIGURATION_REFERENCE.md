@@ -52,7 +52,7 @@ The `$schema` field enables editor suggestions with a local install.
 <details>
 <summary>File names and lookup order</summary>
 
-`npx regpick init` creates `regpick.config.ts` if there’s a `tsconfig.json`, `regpick.config.cjs` for a CommonJS package or `regpick.config.mjs` otherwise. You can also write `regpick.config.json` or `regpick.json` yourself.
+`npx regpick init` creates `regpick.config.ts` if there’s a `tsconfig.json`, `regpick.config.cjs` for a CommonJS package or `regpick.config.mjs` otherwise. You can also write `regpick.config.json` yourself.
 
 Regpick 0.89.0 checks each JSON source before merging. Save the file as valid UTF-8 and use each key once per object. For example, two `install.overwritePolicy` keys in a parent file cause a configuration error even when the child overrides the policy. Inspect the raw text before formatting, keep the intended value and rerun `npx regpick config show`. Escaped spellings of the same key also conflict. In `package.json`, the uniqueness check covers the top-level `regpick` key and its subtree. Avoid `__proto__` in JSON settings. Executable modules still run as code.
 
@@ -62,10 +62,11 @@ Regpick merges settings from parent directories. The closest config wins. The `r
 
 ## Migrate configuration files
 
-Keep one standalone configuration per directory. Use `regpick.config` or `regpick` followed by `.json`, `.js`, `.ts`, `.mjs` or `.cjs`. Parent directories may each have their own file. The `regpick` field in `package.json` remains available for fallback settings.
+Keep one standalone configuration per directory. Use `regpick.config` followed by `.json`, `.js`, `.ts`, `.mjs` or `.cjs`. Parent directories may each have their own file. The `regpick` field in `package.json` remains available for fallback settings.
 
 | Previous name | Suggested name |
 | --- | --- |
+| `regpick.json`, `regpick.js`, `regpick.ts`, `regpick.mjs`, `regpick.cjs` | Insert `.config` before the extension, for example `regpick.config.ts`. |
 | `.regpickrc`, `regpickrc`, `regpick`, `regpick.config` | `regpick.config.json` |
 | `.regpickrc.json`, `regpickrc.json` | `regpick.config.json` |
 | `.regpickrc.ts`, `regpickrc.mjs` and other supported module extensions on either rc name | `regpick.config.ts`, `regpick.config.mjs` or the matching module extension |
@@ -121,7 +122,7 @@ Run `npm install` in the generated directory, then `npm test` to check the plugi
 
 ## Plugins and TypeScript
 
-In JSON, `plugins` is an array of module names or paths such as `["./plugins/banner.mjs"]`.
+In JSON, `plugins` is an array of module names or paths such as `["./plugins/banner.mjs"]`. Export each plugin directly with `export default plugin` or `module.exports = plugin`. Replace named `plugin` exports and wrappers such as `{ plugin }` before upgrading.
 JavaScript and TypeScript configurations can also include inline plugins. Plugins run
 as code on your machine. Only load plugins you trust.
 
@@ -271,7 +272,7 @@ and `ResourceClaim` are available from `regpick/plugin`.
 
 ### Try a shared token end to end
 
-In an empty project with Regpick installed, save the definition above as `regpick.mjs` and create the two target files with the initial contents shown above. Save this as `registry.json`.
+In an empty project with Regpick installed, save the definition above as `regpick.config.mjs` and create the two target files with the initial contents shown above. Save this as `registry.json`.
 
 ```json
 {

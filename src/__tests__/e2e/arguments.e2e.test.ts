@@ -41,7 +41,7 @@ describe("argument validation before side effects", () => {
   });
 
   it("rejects a bad command before loading config or processing a pending journal", async () => {
-    await writeFile(path.join(cwd, "regpick.mjs"), 'throw new Error("config loaded")');
+    await writeFile(path.join(cwd, "regpick.config.mjs"), 'throw new Error("config loaded")');
     const journal = path.join(cwd, ".regpick-journal.json");
     await writeFile(journal, "pending");
     await expect(run("ad")).rejects.toThrow(/Unknown command/);
@@ -50,7 +50,7 @@ describe("argument validation before side effects", () => {
       /non-empty component name/,
     );
     await expect(run("pack", " ", "release.json", "--force")).rejects.toThrow(/Expected pack/);
-    expect((await readdir(cwd)).sort()).toEqual([".regpick-journal.json", "regpick.mjs"]);
+    expect((await readdir(cwd)).sort()).toEqual([".regpick-journal.json", "regpick.config.mjs"]);
     expect(await readFile(journal, "utf8")).toBe("pending");
   });
 

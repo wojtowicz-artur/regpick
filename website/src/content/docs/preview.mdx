@@ -92,7 +92,7 @@ Tracking records the hashes in `regpick.lock.json` and saves the registry origin
 
 ### Verify a built-in shadcn item
 
-For items such as `@shadcn/button`, new installations and tracking preserve the package import `from "cn"` when the item declares the `cn` dependency, including a versioned declaration. Without that dependency the built-in adapter uses your configured utils alias. Existing lock records keep their original rules.
+For items such as `@shadcn/button`, new installations and tracking preserve the package import `from "cn"` when the item declares the `cn` dependency, including a versioned declaration. Without that dependency the built-in adapter uses your configured utils alias. Updates apply the same dependency rule. Check the import diff before approving an update.
 
 With `"rsc": false`, shadcn 4.24.1 can leave `"use client"` in some files of a batch. If `track --diff` points to that directive or JSON shows `needsInstallationCommit`, use the commit that first added the component. Replace `<install-commit>` below with its hash.
 
@@ -216,7 +216,7 @@ npx regpick update --registry @demo --candidate ./next.json --merge --explain --
 npx regpick doctor --bases --json
 ```
 
-Pass the parsed results to `summarizeReadiness(preview, doctor)`. Share only this version 4 summary within your organization. The collector calls `reviewReadiness(roster, expectedCandidate)` with every expected application and the SHA-256 from the release producer. Missing reports stay on the roster.
+Pass the parsed results to `summarizeReadiness(preview, doctor)`. Share only this version 4 summary within your organization. The collector calls `evaluateReadiness(roster, expectedCandidate)` with every expected application and the SHA-256 from the release producer. Pass the evaluation to `renderReadinessMarkdown` to produce the table. Missing reports stay on the roster.
 
 | Decision | Next step |
 | --- | --- |

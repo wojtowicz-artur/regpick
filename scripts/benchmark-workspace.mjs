@@ -99,7 +99,7 @@ export async function benchmarkWorkspace(root, size, measure, pnpm) {
   await measure("workspace status", app, ["status"], "ok");
   await measure("workspace merge", app, args, "updates_available", { verify });
   await write(
-    "regpick.mjs",
+    "regpick.config.mjs",
     `export default { plugins: Array.from({length: 10}, (_, i) => ({
     type: "file-transform", apiVersion: 1, name: "transform-" + i, version: "1",
     transform: ({content}) => content.replaceAll("UNUSED_TOKEN", "replacement")

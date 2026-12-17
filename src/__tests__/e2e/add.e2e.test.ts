@@ -47,7 +47,7 @@ it.each(["./catalog/registry.json", "./catalog"])(
       await fs.writeFile(path.join(catalog, "registry.json"), JSON.stringify({ items: [item] }));
       await fs.writeFile(path.join(catalog, "formatDate.ts"), "export function formatDate() {}");
       await fs.writeFile(
-        path.join(cwd, "regpick.json"),
+        path.join(cwd, "regpick.config.json"),
         JSON.stringify({ registry: { sources: { local: source } } }),
       );
       const result = await execa("node", [entry, "list", "local", "--cwd", cwd]);

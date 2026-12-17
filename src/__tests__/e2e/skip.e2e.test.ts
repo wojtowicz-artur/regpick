@@ -26,7 +26,7 @@ const lock = async () => JSON.parse(await read(LOCKFILE_NAME)).components;
 beforeEach(async () => {
   cwd = await mkdtemp(path.join(tmpdir(), "regpick-skip-"));
   await write(
-    "regpick.json",
+    "regpick.config.json",
     JSON.stringify({ install: { overwritePolicy: "skip", packageManager: "not-installed" } }),
   );
   return () => rm(cwd, { recursive: true, force: true });

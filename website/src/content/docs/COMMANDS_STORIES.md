@@ -329,7 +329,7 @@ In JSON previews, inspect `error.details.unverifiedComponents`. A named source i
 
 The development build [requires a v5 lockfile](/roadmap/#check-the-lockfile-before-upgrading) for existing projects. Components with the same name from different registries need separate target files. The first entry keeps its key. Later ones may use a suffix like `button#2`.
 
-In Regpick 0.89.0, two entries for the same component in the same registry stop planning. For example, `button` and `button#2` conflict if both name `button` and point to `ui.json` and `./ui.json`. Regpick resolves local paths from the project directory and compares URL strings exactly. When an older entry omits its name, its storage key supplies the name.
+In Regpick 0.89.0, two entries for the same component in the same registry stop planning. For example, `button` and `button#2` conflict if both name `button` and point to `ui.json` and `./ui.json`. Regpick resolves local paths from the project directory and compares URL strings exactly. The development build requires an explicit component `name` in every v5 entry. A storage key such as `button#2` may include a suffix. If the name is missing, preserve the project files and recover the original record from a trusted checkpoint.
 
 If you see `Duplicate component identity`, save a copy of the project and compare both keys with a known good commit. Check the registry, tracked paths and shared CSS or JSON claims before repairing a merge. The suffix alone cannot tell you which record to keep. Run `regpick status` and `regpick update --diff` after the repair.
 

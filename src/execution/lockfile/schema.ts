@@ -27,7 +27,7 @@ const property = S.Struct({ ...jsonPropertyFields, managed: S.Boolean });
 const component = stateRecord({
   jsonProperties: S.optionalKey(S.Array(stateRecord(property.fields))),
   cssVariables: S.optionalKey(S.Array(stateRecord(variable.fields))),
-  name: S.optional(S.NonEmptyString),
+  name: S.NonEmptyString,
   portableBases: S.optional(S.Boolean),
   shadcnImports: S.optional(shadcnImports),
   skippedPaths: S.optional(S.mutable(S.Array(S.NonEmptyString))),

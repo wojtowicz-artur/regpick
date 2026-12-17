@@ -44,8 +44,15 @@ const component = (file: string, overrides: Partial<InstalledComponent> = {}) =>
   registryDependencies: [],
   ...overrides,
 });
-const save = (components: Record<string, InstalledComponent>) =>
-  write(LOCKFILE_NAME, JSON.stringify({ lockfileVersion: 5, extension: "keep", components }));
+const save = (records: Record<string, ReturnType<typeof component>>) => {
+  const components = Object.fromEntries(
+    Object.entries(records).map(([name, record]) => [name, { name, ...record }]),
+  );
+  return write(
+    LOCKFILE_NAME,
+    JSON.stringify({ lockfileVersion: 5, extension: "keep", components }),
+  );
+};
 const preview = async (...names: string[]) =>
   readResult((await run("remove", ...names, "--dry-run", "--json")).stdout);
 
@@ -62,11 +69,11 @@ beforeEach(async () => {
 it("previews and removes only clean files, without loading config, contacting registries or uninstalling packages", async () => {
   const packages = '{"dependencies":{"react":"18"}}';
   await write("package.json", packages);
-  await write("regpick.mjs", 'throw new Error("must not execute")');
+  await write("regpick.config.mjs", 'throw new Error("must not execute")');
   await write("edited.ts", "my changes");
   await write("unknown.ts", "unhashed");
   await write("skipped.ts", "user file");
-  const shared = component("other.ts", { dependencies: ["react@18"] });
+  const shared = component("other.ts", { name: "shared", dependencies: ["react@18"] });
   await save({
     button: component("button.ts", {
       dependencies: ["react@18"],
@@ -156,7 +163,10 @@ it("checks missing registry metadata per record in a v5 lockfile", async () => {
     component(file, { registryDependencies: undefined, version: "0.0.0" });
   const before = JSON.stringify({
     lockfileVersion: 5,
-    components: { button: legacy("button.ts"), toolbar: legacy("other.ts") },
+    components: {
+      button: { ...legacy("button.ts"), name: "button" },
+      toolbar: { ...legacy("other.ts"), name: "toolbar" },
+    },
   });
   await write(LOCKFILE_NAME, before);
   const blocked = await execa(process.execPath, [bin, "remove", "button", "--dry-run", "--json"], {
@@ -238,7 +248,10 @@ it("ignores unrelated registries and can remove a whole legacy group while offli
 });
 
 it("disambiguates identical names by alias and respects registry-local dependency identity", async () => {
-  await write("regpick.json", JSON.stringify({ registry: { sources: { ui: "./other.json" } } }));
+  await write(
+    "regpick.config.json",
+    JSON.stringify({ registry: { sources: { ui: "./other.json" } } }),
+  );
   await save({
     button: component("button.ts"),
     "button#2": component("other.ts", { name: "button", source: "other.json" }),

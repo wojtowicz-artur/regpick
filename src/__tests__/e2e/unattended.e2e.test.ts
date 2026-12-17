@@ -52,12 +52,12 @@ it("requires a list source and preserves an existing init config without a promp
   expect(result.exitCode, result.stderr).toBe(1);
   expect(result.stderr).toContain("Specify a registry");
   const config = { registry: { sources: { ui: "registry.json" } } };
-  await write("regpick.json", config);
+  await write("regpick.config.json", config);
   expect((await run("list")).stdout).toContain("button");
   const init = await run("init");
   expect(init.exitCode, init.stderr).toBe(0);
   expect(init.stdout).toContain("Skipped");
-  expect(JSON.parse(await read("regpick.json"))).toEqual(config);
+  expect(JSON.parse(await read("regpick.config.json"))).toEqual(config);
 }, 15000);
 
 it("stops a selected update before writing when new packages require permission", async () => {

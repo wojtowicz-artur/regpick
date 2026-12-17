@@ -92,7 +92,7 @@ export const inspectRemoval = (
       for (const skipped of record.skippedPaths ?? [])
         files.push({ path: skipped, action: "keep_skipped" });
       components.push({
-        name: record.name ?? key,
+        name: record.name,
         source: record.source ?? null,
         version: record.version ?? null,
         files,

@@ -61,8 +61,8 @@ export const inspectProject = (
       Object.values(state.components).flatMap((record) => record.files.map((file) => file.path)),
       allowOutside,
     );
-    for (const [key, record] of Object.entries(state.components)) {
-      const component = { name: record.name ?? key, source: record.source ?? null };
+    for (const record of Object.values(state.components)) {
+      const component = { name: record.name, source: record.source ?? null };
       if (!record.source) issues.push({ code: "missing_source", component });
       const files: InspectionResult["components"][number]["files"] = [];
       const report =

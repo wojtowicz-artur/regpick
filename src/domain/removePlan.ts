@@ -17,8 +17,8 @@ export const selectRemoval = (
       return yield* new ValidationError({ message: "Specify components to remove." });
     const selected = yield* selectInstalled(previous, flags, sources);
     const removed = new Map<string, string>();
-    for (const [key, record] of selected) {
-      const name = record.name ?? key;
+    for (const [, record] of selected) {
+      const name = record.name;
       if (record.source) removed.set(name, registryId(record.source, flags.cwd));
     }
     const removedSources = new Set(removed.values());
@@ -30,19 +30,19 @@ export const selectRemoval = (
 
     const dependents = [];
     const unverified = [];
-    for (const [key, record] of Object.entries(next.components)) {
+    for (const record of Object.values(next.components)) {
       // A partial upgrade can leave unknown edges even in a v5 document.
       const source = record.source ? registryId(record.source, flags.cwd) : undefined;
       if (record.registryDependencies === undefined) {
         if (!source || removedSources.has(source))
-          unverified.push({ name: record.name ?? key, source: record.source ?? null });
+          unverified.push({ name: record.name, source: record.source ?? null });
         continue;
       }
       for (const name of new Set(record.registryDependencies)) {
         const dependencySource = removed.get(name);
         if (!dependencySource || (source && source !== dependencySource)) continue;
         dependents.push({
-          name: record.name ?? key,
+          name: record.name,
           source: record.source ?? null,
           dependency: name,
         });

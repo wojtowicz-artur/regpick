@@ -7,9 +7,8 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execa } from "execa";
-import { auditApi } from "./audit-api.mjs";
 import { testExports } from "./test-exports.mjs";
-import { testCompatibility } from "./test-compatibility.mjs";
+import { testConsumers } from "./test-consumers.mjs";
 
 const lockfiles = {
   npm: "package-lock.json",
@@ -83,7 +82,11 @@ async function installPackage() {
   for (const shell of ["bash", "zsh"]) {
     const { stdout } = await execa(bin, ["completion", shell], { cwd: consumer });
     assert.ok(stdout.startsWith("# Regpick completion for " + shell + "\n"));
-    assert.ok(stdout.endsWith(shell === "bash" ? "complete -F _regpick regpick" : "compdef _regpick regpick"));
+    assert.ok(
+      stdout.endsWith(
+        shell === "bash" ? "complete -F _regpick regpick" : "compdef _regpick regpick",
+      ),
+    );
   }
   const version = await execa(bin, ["-v", "--json"], { cwd: consumer });
   assert.deepEqual(JSON.parse(version.stdout), {
@@ -220,7 +223,7 @@ async function installPackage() {
     `
     import assert from "node:assert/strict";
     import {createRegpick} from "regpick";
-    import {summarizeUpdate,summarizeProject,summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown,reviewReadiness,summarizeReadiness,evaluateReadiness,renderReadinessMarkdown} from "regpick/review";
+    import {summarizeUpdate,summarizeProject,summarizeCandidate,reviewTable,evaluateRelease,renderMarkdown,summarizeReadiness,evaluateReadiness,renderReadinessMarkdown} from "regpick/review";
     const client=createRegpick({cwd:process.cwd(),offline:true});
     const result=await client.planUpdate({registry:"@demo",candidate:"release.json"});
     assert.equal(result.reason,"no_updates",JSON.stringify(result));
@@ -241,9 +244,8 @@ async function installPackage() {
     const details = summarizeReadiness(plan,await client.doctor({bases:true}));
     assert.equal(details.version,4);
     assert.equal(details.typecheck,"no_changes");
-    const readiness = reviewReadiness([{project:"app",owner:"UI",summary:details}],result.candidateId);
-    const assessment = evaluateReadiness([{project:"app",owner:"UI",summary:details}],result.candidateId);
-    assert.deepEqual({...assessment,markdown:renderReadinessMarkdown(assessment)},readiness);
+    const readiness = evaluateReadiness([{project:"app",owner:"UI",summary:details}],result.candidateId);
+    assert.match(renderReadinessMarkdown(readiness),/app/);
     assert.equal(readiness.ok,false);
     assert.deepEqual(readiness.rows[0].blockers,["bases"]);
     const roster = [{project:"app",owner:"UI",summary}];
@@ -256,13 +258,25 @@ async function installPackage() {
   ]);
   const review = await execa(
     bin,
-    ["review", "projects.json", "--candidate", "release.json", "--offline", "--format", "json", "--check"],
+    [
+      "review",
+      "projects.json",
+      "--candidate",
+      "release.json",
+      "--offline",
+      "--format",
+      "json",
+      "--check",
+    ],
     { cwd: consumer, reject: false },
   );
   assert.equal(review.exitCode, 2, review.stderr || review.stdout);
   const assessment = JSON.parse(review.stdout);
   assert.equal(assessment.candidate, checked.build.candidateId);
-  assert.deepEqual(assessment.rows.map((row) => row.decision), ["blocked", "incomplete"]);
+  assert.deepEqual(
+    assessment.rows.map((row) => row.decision),
+    ["blocked", "incomplete"],
+  );
   assert.deepEqual(assessment.rows[0].blockers, ["bases"]);
   console.log("Verified multi-project review with a local checkout and a missing CI summary.");
   await writeFile(
@@ -392,9 +406,8 @@ async function installPackage() {
       for (const plugin of component.plugins) pluginId(plugin.name);
     const provenance: import("regpick/review").ProvenanceSummary | undefined = summarizeProvenance(preview);
     comparePluginVersions([provenance]);
-    const {summarizeReadiness, reviewReadiness} = await import("regpick/review");
+    const {summarizeReadiness} = await import("regpick/review");
     const detail:import("regpick/review").ReadinessSummary = summarizeReadiness(preview, inspection);
-    const readiness:import("regpick/review").ReadinessReport = reviewReadiness([{project:"web",owner:"Web",summary:detail}],"a".repeat(64));
     const {evaluateReadiness,renderReadinessMarkdown} = await import("regpick/review");
     const evaluation:import("regpick/review").ReadinessEvaluation=evaluateReadiness([{project:"web",owner:"Web",summary:detail}],"a".repeat(64));
     const entry: import("regpick/review").ReadinessRow = evaluation.rows[0];
@@ -464,10 +477,6 @@ async function installPackage() {
   `,
   );
   await testExports(consumer, pkg);
-  const audit = await auditApi(installed);
-  console.log(
-    `Checked declarations against ${audit.baseline} and ${audit.recent.baseline} across ${audit.entries.length} entry points.`,
-  );
   assert.match((await execa(bin, ["--help"], { cwd: consumer })).stdout, /regpick help start/);
   console.log(`Verified installed package ${pkg.name}@${pkg.version} and public TypeScript API.`);
 }
@@ -497,7 +506,7 @@ async function testProjectApi() {
   const cwd = path.join(consumer, "project");
   await mkdir(cwd);
   await writeFile(
-    path.join(cwd, "regpick.mjs"),
+    path.join(cwd, "regpick.config.mjs"),
     `
     import {readFile} from "node:fs/promises";
     import {defineConfig} from "regpick";
@@ -762,7 +771,7 @@ async function testPortableRegistry() {
   const cwd = path.join(temp, "portable");
   const cli = (...args) => execa(bin, args, { cwd, timeout: 30000 });
   await mkdir(path.join(cwd, "catalog/items/files"), { recursive: true });
-  await writeJson(path.join(cwd, "regpick.json"), {
+  await writeJson(path.join(cwd, "regpick.config.json"), {
     resolve: { targets: { "registry:file": "src/ui" } },
   });
   await writeJson(path.join(cwd, "catalog/registry.json"), [
@@ -807,7 +816,7 @@ export const load = () => import(/* lazy */ '@/ui/modal');
   await cli("pack", "source");
   const manifest = await readJson(path.join(cwd, "source/registry.json"));
   assert.deepEqual(manifest.items[0].dependencies, []);
-  await writeJson(path.join(cwd, "regpick.json"), {
+  await writeJson(path.join(cwd, "regpick.config.json"), {
     resolve: { aliases: { "@/": "./", "@/ui/": "./components/" } },
   });
   await assert.rejects(cli("add", "source", "card", "--yes"), /Missing local import.*modal/);
@@ -890,7 +899,7 @@ async function testExamples(label, sources) {
 
 try {
   await installPackage();
-  await testCompatibility(consumer, bin);
+  await testConsumers(consumer, bin);
   await testStarters();
   await testProjectApi();
   await testJsonProperties();
@@ -899,10 +908,11 @@ try {
   await testPackedImports();
   for (const manager of managers) await testManager(manager);
   if (values.examples) {
-    await execa(process.execPath, [
-      "scripts/test-dx.mjs",
-      path.join(consumer, "node_modules", "regpick", "bin", "regpick.js"),
-    ], { stdout: "inherit" });
+    await execa(
+      process.execPath,
+      ["scripts/test-dx.mjs", path.join(consumer, "node_modules", "regpick", "bin", "regpick.js")],
+      { stdout: "inherit" },
+    );
     await testExamples("examples", [
       "examples/simple-utils-registry",
       "examples/complex-ui-registry",
@@ -913,7 +923,8 @@ try {
     const dir = process.env.REGPICK_RELEASE_DIR;
     await mkdir(dir, { recursive: true });
     await cp(packedArchive, path.join(dir, path.basename(packedArchive)), {
-      force: false, errorOnExist: true,
+      force: false,
+      errorOnExist: true,
     });
   }
 } finally {

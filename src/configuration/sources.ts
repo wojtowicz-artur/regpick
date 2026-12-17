@@ -3,12 +3,11 @@ import { Effect } from "effect";
 import { ConfigError } from "@/core/errors.js";
 
 const extensions = ["json", "js", "ts", "mjs", "cjs"];
-const names = ["regpick.config", "regpick"];
-const supported = new Set(names.flatMap((name) => extensions.map((ext) => name + "." + ext)));
+const supported = new Set(extensions.map((ext) => "regpick.config." + ext));
 
 // Discover retired names so that a project cannot silently lose its settings.
 export const configSources = {
-  files: [...names, ".regpickrc", "regpickrc"],
+  files: ["regpick.config", "regpick", ".regpickrc", "regpickrc"],
   extensions: [...extensions, ""],
 };
 

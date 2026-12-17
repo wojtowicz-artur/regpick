@@ -13,7 +13,7 @@ const button = {
   hash: computeHash("export const Button = () => <button />;"),
 };
 const util = { path: "lib/utils.ts", hash: computeHash("export const cn = () => {};") };
-const stored = { installedAt: "2024-01-01T00:00:00Z", files: [button, util] };
+const stored = { name: "legacy", installedAt: "2024-01-01T00:00:00Z", files: [button, util] };
 
 describe("update plan core", () => {
   it("identifies conflicting keys without printing the registry URL", () => {
@@ -32,7 +32,7 @@ describe("update plan core", () => {
     const cwd = process.cwd();
     const previous: ProjectState = {
       components: {
-        button: { ...stored, source: "a.json" },
+        button: { ...stored, name: "button", source: "a.json" },
         "button#2": { ...stored, source: "./b.json", name: "button", version: "2" },
         legacy: stored,
       },
@@ -98,10 +98,14 @@ describe("update plan core", () => {
   });
 
   it("groups components by their original source, ignoring missing sources", () => {
-    const lock = { ...stored, source: "local.json" };
+    const lock = { ...stored, name: "button", source: "local.json" };
     const groups = groupBySource(
       {
-        components: { button: lock, card: { ...lock, source: "./local.json" }, legacy: stored },
+        components: {
+          button: lock,
+          card: { ...lock, name: "card", source: "./local.json" },
+          legacy: stored,
+        },
       },
       process.cwd(),
     );
