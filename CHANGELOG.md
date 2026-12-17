@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.92.0](https://github.com/akariworks-dev/regpick/compare/v0.91.8...v0.92.0) (2026-12-17)
+
+### Features
+
+* **state:** require v5 lockfiles for project reads and recovery ([b075d48](https://github.com/akariworks-dev/regpick/commit/b075d4861b140d4e4e03dc482835866d2b2b2d64))
+
 ## [0.91.8](https://github.com/akariworks-dev/regpick/compare/v0.91.7...v0.91.8) (2026-12-17)
 
 ### Code Refactoring
