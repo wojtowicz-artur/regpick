@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.2](https://github.com/akariworks-dev/regpick/compare/v0.91.1...v0.91.2) (2026-12-17)
+
+### Bug Fixes
+
+* **transactions:** validate rollback targets and guard journal revisions ([a8198fc](https://github.com/akariworks-dev/regpick/commit/a8198fce1715809a7377e374bd93f106192ffdca))
+
 ## [0.91.1](https://github.com/akariworks-dev/regpick/compare/v0.91.0...v0.91.1) (2026-12-16)
 
 ### Code Refactoring
