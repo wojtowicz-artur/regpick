@@ -3,7 +3,7 @@ import type { PackageExecution } from "@/engine/executionPlan.js";
 import { documentView } from "@/workflows/documents.js";
 import { showDocumentChanges } from "./preview.js";
 import { UserCancelled, ValidationError } from "@/core/errors.js";
-import type { AddFlags, DependencyPlan, UpdateIntent } from "@/domain/models/index.js";
+import type { DependencyPlan, UpdateIntent } from "@/domain/models/index.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { countLabel, terminalLabel } from "@/interfaces/terminal.js";
 import { checkInstallation, prepareExecution } from "@/project/installation.js";
@@ -13,7 +13,7 @@ import { fileDiff } from "@/workflows/diff.js";
 
 export const approveDependencies = (
   plan: DependencyPlan,
-  flags: AddFlags,
+  flags: UpdateIntent["flags"],
   execution: PackageExecution,
 ) =>
   Effect.gen(function* () {
@@ -37,6 +37,7 @@ export const approveDependencies = (
       ))
     )
       return true;
+    if (flags.expectPlan) return false;
     yield* prompt.warn(
       "Package installation skipped. Run regpick doctor to review undeclared dependencies.",
     );

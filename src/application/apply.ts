@@ -1,10 +1,8 @@
 import { Effect } from "effect";
-import type { ConfigTag } from "@/configuration/port.js";
 import { ValidationError } from "@/core/errors.js";
 import type { ComponentChange } from "@/domain/changeSet.js";
 import type { InstallationExecution } from "@/engine/executionPlan.js";
-import { ExecPort } from "@/execution/exec/port.js";
-import { ExecService } from "@/execution/exec/service.js";
+import { installPackages } from "@/execution/exec/service.js";
 import { FileWriter, createFileWriter } from "@/execution/fileWriter.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import type { Removal } from "@/project/remove.js";
@@ -21,7 +19,7 @@ type ApprovedOperation =
   | { kind: "remove"; pending: Removal }
   | {
       kind: "add" | "update";
-      config: typeof ConfigTag.Service;
+      allowOutside: boolean;
       pending: Installation & { executionPlan: InstallationExecution };
       saveBase: boolean;
       packages: "allow" | "skip" | "deny";
@@ -29,36 +27,33 @@ type ApprovedOperation =
 
 // Only internal plans rebuilt under the lock reach the writers. A declined
 // optional CLI install differs from refusing a required package command.
-export const applyOperation = (operation: ApprovedOperation) =>
-  Effect.gen(function* () {
-    const { cwd } = yield* WriteSession;
-    if (operation.kind === "track") return yield* writeTracking(cwd, operation.pending);
-    // Review may involve user interaction or executable plugins. Check again
-    // before saving any originals. Tracking rechecks after reading its targets.
-    yield* assertNoPendingOperation(cwd);
-    const writer = createFileWriter(yield* FileSystemPort);
-    if (operation.kind === "remove")
-      return yield* writeRemoval(cwd, operation.pending).pipe(
-        Effect.provideService(FileWriter, writer),
-      );
-    if (operation.pending.plan.cwd !== cwd)
-      return yield* new ValidationError({ message: "The plan belongs to a different project." });
-    if (
-      operation.pending.executionPlan.packages.kind === "install" &&
-      operation.packages === "deny"
-    )
-      return yield* new ValidationError({
-        message: "Package installation was not approved. Nothing was applied.",
-      });
-    yield* writeInstallation(operation.kind, operation.pending, {
-      saveBase: operation.saveBase,
-      approvePackages: operation.packages === "allow",
-      allowOutside: operation.config.install.allowOutsideProject,
-    }).pipe(
-      Effect.provideService(ExecPort, ExecService),
+export const applyOperation = Effect.fnUntraced(function* (operation: ApprovedOperation) {
+  const { cwd } = yield* WriteSession;
+  if (operation.kind === "track") return yield* writeTracking(cwd, operation.pending);
+  // Review may involve user interaction or executable plugins. Check again
+  // before saving any originals. Tracking rechecks after reading its targets.
+  yield* assertNoPendingOperation(cwd);
+  const writer = createFileWriter(yield* FileSystemPort);
+  if (operation.kind === "remove")
+    return yield* writeRemoval(cwd, operation.pending).pipe(
       Effect.provideService(FileWriter, writer),
     );
-  });
+  if (operation.pending.plan.cwd !== cwd)
+    return yield* new ValidationError({ message: "The plan belongs to a different project." });
+  const { packages } = operation.pending.executionPlan;
+  if (packages.kind === "install" && operation.packages === "deny")
+    return yield* new ValidationError({
+      message: "Package installation was not approved. Nothing was applied.",
+    });
+  yield* writeInstallation(operation.kind, operation.pending, {
+    saveBase: operation.saveBase,
+    installDependencies:
+      operation.packages === "allow" && packages.kind === "install"
+        ? installPackages(cwd, packages.commands)
+        : undefined,
+    allowOutside: operation.allowOutside,
+  }).pipe(Effect.provideService(FileWriter, writer));
+});
 
 export const saveOriginals = (changes: readonly ComponentChange[]) =>
   Effect.flatMap(WriteSession, ({ cwd }) =>

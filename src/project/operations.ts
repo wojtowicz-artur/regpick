@@ -64,7 +64,7 @@ export const planOperation = (
       return {
         ...result,
         kind: request.kind,
-        config: yield* ConfigTag,
+        allowOutside: (yield* ConfigTag).install.allowOutsideProject,
         saveBase: !!input.saveBase,
         planId: result.pending.planId,
         execution: result.pending.executionPlan.packages,

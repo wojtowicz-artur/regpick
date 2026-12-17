@@ -9,7 +9,6 @@ import {
   type RemovalExecution,
 } from "@/engine/executionPlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import type { ExecPort } from "@/execution/exec/port.js";
 import { ValidationError, type FileSystemError, type InstallError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
 import { LOCKFILE_NAME, type FileBackup, type ProjectState } from "@/domain/models/state.js";
@@ -109,7 +108,7 @@ type Commit = Pick<ProjectChange, "cwd" | "lockHash" | "next"> &
     | {
         command: "add" | "update";
         executionPlan: InstallationExecution;
-        installPackages?: (typeof ExecPort.Service)["installPackages"];
+        installDependencies?: ProjectChange["installDependencies"];
         allowOutside: boolean;
       }
     | { command: "remove"; executionPlan: RemovalExecution }
@@ -140,12 +139,6 @@ export const commitChanges = (input: Commit) =>
         });
     }
     const deleted = executionPlan.kind === "removal" ? deletionBackups(executionPlan) : [];
-    const install = input.command === "remove" ? undefined : input.installPackages;
-    const packages = executionPlan.kind === "installation" ? executionPlan.packages : undefined;
-    const installDependencies =
-      install && packages?.kind === "install"
-        ? Effect.suspend(() => install(cwd, packages.commands))
-        : undefined;
     yield* commitProjectChange({
       command,
       cwd,
@@ -163,6 +156,6 @@ export const commitChanges = (input: Commit) =>
             { discard: true },
           ),
         ),
-      installDependencies,
+      installDependencies: input.command === "remove" ? undefined : input.installDependencies,
     });
   });

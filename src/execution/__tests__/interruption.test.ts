@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { computeHash } from "@/core/hash.js";
 import { PROJECT_LOCK } from "@/domain/models/state.js";
-import { ExecService } from "@/execution/exec/service.js";
+import { installPackages } from "@/execution/exec/service.js";
 import { writePortableBase } from "@/execution/portableBases.js";
 import { withProjectLock } from "@/execution/projectLock.js";
 import { writeState } from "@/execution/stateFile.js";
@@ -53,7 +53,7 @@ it.each(["target", "state", "base", "package manager"])(
       if (kind === "target") yield* fs.writeFile(file, "new", { expectedHash: null });
       else if (kind === "state") yield* writeState(file, Buffer.from("new"), null);
       else if (kind === "package manager")
-        yield* ExecService.installPackages(cwd, [
+        yield* installPackages(cwd, [
           { command: "npm", args: ["install"] },
           { command: "npm", args: ["install", "another"] },
         ]);
