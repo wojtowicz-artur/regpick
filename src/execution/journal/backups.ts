@@ -8,6 +8,7 @@ import { LOCKFILE_NAME, isStatePath, type FileBackup } from "@/domain/models/sta
 import { LockfileSchema } from "@/execution/lockfile/schema.js";
 import { type JournalEntry } from "@/execution/journal/schema.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
+import { inspectRemoval, verifyRemoval } from "../fs/removal.js";
 import { discardLinkedTemp, inspectPath, writeAtomic } from "@/execution/fs/files.js";
 
 // Never store project source in the journal. Only derive temporary paths from
@@ -86,21 +87,48 @@ export async function readLockfileBackup(cwd: string, entry: JournalEntry) {
   return data;
 }
 
+async function inspectRestore(root: string, id: string, file: FileBackup) {
+  const { target, hash } = await current(root, file);
+  // A crash during backup creation or a partial rollback can leave the
+  // original in place. In that case no backup bytes are required.
+  if (hash === file.before) return { target, data: null };
+  if (hash !== file.after) throw new Error(`File has changed since installation: ${file.path}`);
+  return { target, data: await verifiedBytes(root, id, file) };
+}
+
+// Check the whole rollback before touching the first target. Read one backup
+// at a time and repeat the checks at mutation time to catch later edits.
+export async function checkRollback(cwd: string, entry: JournalEntry) {
+  const root = await realpath(cwd);
+  const seen = new Set<string>();
+  const claim = (target: string) => {
+    if (seen.has(target)) throw new Error(`Overlapping recovery targets: ${target}`);
+    seen.add(target);
+  };
+  for (const file of entry.backups) {
+    const { target } = await inspectRestore(root, entry.id, file);
+    claim(target);
+  }
+  for (const file of entry.plannedFiles) {
+    const { target, exists } = await inspectRemoval(cwd, file, { journalId: entry.id });
+    claim(target);
+    if (exists) await verifyRemoval(target, entry.plannedHashes[file]);
+  }
+}
+
 export async function restoreBackups(cwd: string, entry: JournalEntry) {
   if (!entry.backups.length) return;
   const root = await realpath(cwd);
   for (const file of entry.backups) {
-    const { target, hash } = await current(root, file);
-    // Also covers interruption while creating backups and a retry after partial recovery.
-    if (hash === file.before) {
+    const { target, data } = await inspectRestore(root, entry.id, file);
+    if (!data) {
       if (file.after === null) await discardLinkedTemp(target, entry.id);
       continue;
     }
-    if (hash !== file.after) throw new Error(`File has changed since installation: ${file.path}`);
-    const data = await verifiedBytes(root, entry.id, file);
     if (file.after === null)
       await writeAtomic(target, data, {
         mode: file.mode ?? 0o600,
+        expectedHash: null,
         exclusive: true,
         journalId: entry.id,
       });

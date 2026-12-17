@@ -23,6 +23,7 @@ export function determineRecoveryAction(
 }
 
 export interface RecoveryPorts {
+  checkRollback: () => Effect.Effect<void, Error>;
   restoreFiles: () => Effect.Effect<void, Error>;
   removeFile: (path: string) => Effect.Effect<void, Error>;
   restoreLockfile: () => Effect.Effect<void, Error>;
@@ -39,6 +40,7 @@ export function executeRecovery(entry: JournalEntry, ports: RecoveryPorts) {
           "Review files outside the project manually. Recovery leaves them in place.",
         );
       }
+      yield* ports.checkRollback();
       if (entry.backups.length) yield* ports.restoreFiles();
       for (const file of entry.plannedFiles) yield* ports.removeFile(file);
     }

@@ -162,6 +162,12 @@ it.each(["create", "replace", "lockfile"])(
       expect(child.stderr).toContain("lockfile changed while writing");
       expect(await read(LOCKFILE_NAME)).toBe(outsideLock);
       expect(await read(target)).toBe("generated");
+      const pending = await read(JOURNAL_NAME);
+      await expect(run("init", "--yes")).rejects.toThrow(/lockfile changed/);
+      expect(await read(LOCKFILE_NAME)).toBe(outsideLock);
+      expect(await read(JOURNAL_NAME)).toBe(pending);
+      expect(await read(target)).toBe("generated");
+      await rename(path.join(cwd, LOCKFILE_NAME), path.join(cwd, "saved.json"));
     } else {
       expect(await read(target)).toBe("manual");
       await expect(run("init", "--yes")).rejects.toThrow(/Recovery failed/);
@@ -170,7 +176,7 @@ it.each(["create", "replace", "lockfile"])(
       if (scenario === "replace") await write(target, "original");
     }
     await run("init", "--yes");
-    if (scenario === "lockfile") expect(await read(LOCKFILE_NAME)).toBe(outsideLock);
+    if (scenario === "lockfile") expect(await read("saved.json")).toBe(outsideLock);
     else expect(await read("preserved.ts")).toBe("manual");
     if (scenario === "replace") expect(await read(target)).toBe("original");
     else await expect(read(target)).rejects.toMatchObject({ code: "ENOENT" });

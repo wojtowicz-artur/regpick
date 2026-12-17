@@ -52,9 +52,17 @@ const commitProjectChange = ({
     if (before.hash === null && command !== "add")
       return yield* new ValidationError({ message: "Expected an existing project lockfile." });
     const bytes = yield* lockfileBytes(next);
+    const afterHash = computeHash(bytes);
+    const checkLock = (expected: string | null) =>
+      Effect.gen(function* () {
+        if (expected !== (yield* lockfile.read(cwd)).hash)
+          return yield* new ValidationError({
+            message: "Project lockfile changed while writing. Review the change before retrying.",
+          });
+      });
     const id = randomUUID();
     // No disk mutations until the journal is durable. A failed operation leaves it for recovery.
-    yield* journal.write(
+    let revision = yield* journal.write(
       {
         id,
         status: "pending",
@@ -73,24 +81,25 @@ const commitProjectChange = ({
               lockfileBackup: before.value,
               lockfileBeforeHash: before.hash,
             }),
-        lockfileAfterHash: computeHash(bytes),
+        lockfileAfterHash: afterHash,
         lockfilePath: path.join(cwd, LOCKFILE_NAME),
       },
       cwd,
     );
     yield* mutateFiles(id);
-    if (before.hash !== (yield* lockfile.read(cwd)).hash)
-      return yield* new ValidationError({
-        message: "Project lockfile changed while writing. Review the change before retrying.",
-      });
-    yield* journal.updateStep(id, "commit_files", cwd);
+    yield* checkLock(before.hash);
+    revision = yield* journal.updateStep(revision, "commit_files", cwd);
     yield* lockfile.write(cwd, bytes, before.hash, id);
-    yield* journal.updateStep(id, "commit_lockfile", cwd);
+    revision = yield* journal.updateStep(revision, "commit_lockfile", cwd);
+    // An editor or package manager can replace the lockfile after publication.
+    // Keep recovery evidence if the published state is no longer present.
+    yield* checkLock(afterHash);
     if (installDependencies) {
       yield* installDependencies;
-      yield* journal.updateStep(id, "reconcile_deps", cwd);
+      revision = yield* journal.updateStep(revision, "reconcile_deps", cwd);
+      yield* checkLock(afterHash);
     }
-    yield* journal.clear(cwd, id);
+    yield* journal.clear(cwd, revision);
   });
 
 type Commit = Pick<ProjectChange, "cwd" | "lockHash" | "next"> &

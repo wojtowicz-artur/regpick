@@ -589,8 +589,9 @@ reported separately.
    `src/transactions/commit.ts` rechecks the project snapshot, writes
    the journal and backs up existing project files. The file writer checks
    the destination and current hash immediately before replacement. The
-   workflow checks the lockfile again, replaces it, runs approved
-   package commands and clears the journal.
+   workflow checks the lockfile again, replaces it and verifies the published
+   bytes before running approved package commands. It checks the lockfile
+   again after those commands and before clearing the journal.
 
 ## Recovery limits
 
@@ -609,12 +610,32 @@ last hash check and a rename. Avoid editing files during an installation.
 At the next ordinary CLI write command, `src/transactions/recover.ts` checks
 `.regpick-journal.json` before starting new work.
 
-| Last completed step    | Next command                                                                            |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| Prepared files         | Restore overwritten or deleted files and remove new files if their hashes match.         |
-| Committed files        | Also restore the saved lockfile when available.                                         |
-| Committed lockfile     | Preserve the files and lock records. Warn if dependency installation may be incomplete. |
-| Installed dependencies | Clear the remaining journal.                                                            |
+| Last completed step | Required lockfile state | Next action |
+| --- | --- | --- |
+| `write_journal` | Original bytes or original absence | Check the entire rollback, then restore overwritten or deleted files and remove newly created files. |
+| `commit_files` | Original state or exact planned bytes | Check the entire rollback and restore files. Restore the original lockfile state if needed. |
+| `commit_lockfile` | Exact planned bytes | Keep committed files and lock records. Warn if dependency installation may be incomplete. |
+| `reconcile_deps` | Exact planned bytes | Clear the remaining journal. |
+
+Before changing the first file, recovery checks every rollback destination,
+the checksums of the files it would remove and the backups it needs to
+restore. A file already in its original state needs no backup. Two entries
+that resolve to the same destination stop recovery. For example, if the
+last generated file contains local edits, the first overwritten file
+remains untouched until you resolve the conflict.
+
+Regpick checks each destination again when it acts on it. If an editor
+changes a later file during rollback, earlier files may already be restored.
+Keep the journal and backups, copy your local edits to a separate location
+and compare the checkout with a verified checkpoint. Retry only after
+reconciling the changed files and lockfile. Regpick skips originals already
+restored on the previous attempt.
+
+Within a running command, Regpick compares the journal ID and a hash of the
+bytes it read or published before advancing a step or starting cleanup.
+Even a formatting change can stop the command. The hash is held in memory.
+After a restart, the CLI validates the journal on disk and checks it against
+the project. Preserve any journal you suspect was modified for manual review.
 
 A failed rollback leaves the journal in place and stops the command. Regpick
 keeps private copies of overwritten project files and the original lockfile

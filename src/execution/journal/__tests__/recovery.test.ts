@@ -21,6 +21,7 @@ const entry: JournalEntry = {
 };
 
 const createPorts = () => ({
+  checkRollback: vi.fn<RecoveryPorts["checkRollback"]>(() => Effect.void),
   restoreFiles: vi.fn<RecoveryPorts["restoreFiles"]>(() => Effect.void),
   removeFile: vi.fn<RecoveryPorts["removeFile"]>(() => Effect.void),
   restoreLockfile: vi.fn<RecoveryPorts["restoreLockfile"]>(() => Effect.void),
@@ -42,6 +43,7 @@ describe("journal recovery", () => {
       const ports = createPorts();
       const interrupted = { ...entry, lastCompletedStep };
       await Effect.runPromise(executeRecovery(interrupted, ports));
+      expect(ports.checkRollback).toHaveBeenCalledBefore(ports.removeFile);
       expect(ports.removeFile.mock.calls).toEqual(entry.plannedFiles.map((file) => [file]));
       if (lastCompletedStep === "commit_files") {
         expect(ports.restoreLockfile).toHaveBeenCalledOnce();
@@ -61,9 +63,27 @@ describe("journal recovery", () => {
       ),
     );
     expect(ports.warn).toHaveBeenCalledOnce();
+    expect(ports.checkRollback).not.toHaveBeenCalled();
     expect(ports.removeFile).not.toHaveBeenCalled();
     expect(ports.restoreLockfile).not.toHaveBeenCalled();
     expect(ports.deleteJournalEntry).toHaveBeenCalledOnce();
+  });
+
+  it("stops before any mutation when the rollback check fails", async () => {
+    const ports = createPorts();
+    ports.checkRollback.mockReturnValueOnce(Effect.fail(new Error("damaged backup")));
+    const interrupted = {
+      ...entry,
+      lastCompletedStep: "commit_files" as const,
+      backups: [{ path: "old.ts", before: computeHash("old"), after: computeHash("new") }],
+    };
+    await expect(Effect.runPromise(executeRecovery(interrupted, ports))).rejects.toThrow(
+      /damaged backup/,
+    );
+    expect(ports.restoreFiles).not.toHaveBeenCalled();
+    expect(ports.removeFile).not.toHaveBeenCalled();
+    expect(ports.restoreLockfile).not.toHaveBeenCalled();
+    expect(ports.deleteJournalEntry).not.toHaveBeenCalled();
   });
 
   it.each(["removeFile", "restoreLockfile", "deleteJournalEntry"] as const)(
