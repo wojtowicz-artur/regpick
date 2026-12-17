@@ -236,6 +236,25 @@ it("prevents package self-imports from bypassing the source graph", () => {
     for (const name of imports) expect(name, file).not.toMatch(/^regpick(?:\/|$)/);
 });
 
+it("keeps CLI argument decoding independent of prompts, renderers and project services", () => {
+  for (const name of ["parser", "projectArgs", "options"]) {
+    const file = "interfaces/cli/" + name + ".ts";
+    const imports = graph.get(file);
+    expect(imports).toBeDefined();
+    for (const dependency of imports ?? [])
+      expect(dependency, file).toMatch(
+        /^(core\/|domain\/|interfaces\/cli\/(options|projectArgs)\.ts$)/,
+      );
+    for (const dependency of external.get(file) ?? [])
+      expect(dependency, file).toMatch(/^node:(path|util)$/);
+  }
+  for (const name of ["help", "completion"]) {
+    const imports = graph.get("interfaces/cli/" + name + ".ts");
+    expect(imports).toContain("interfaces/cli/options.ts");
+    expect(imports).not.toContain("interfaces/cli/parser.ts");
+  }
+});
+
 it("keeps CLI exit decisions independent of rendering and runtime services", () => {
   const file = "interfaces/cli/outcome.ts";
   expect(external.get(file)).toEqual([]);

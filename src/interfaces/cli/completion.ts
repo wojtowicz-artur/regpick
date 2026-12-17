@@ -1,6 +1,13 @@
 import type { CompletionShell } from "@/domain/models/intent.js";
 import { editableSettings } from "@/configuration/settings.js";
-import { commandNames, previewCommands, supportedOptions, valueOptions } from "./parser.js";
+import {
+  commandNames,
+  isPreviewCommand,
+  previewOptions,
+  subcommands,
+  supportedOptions,
+  valueOptions,
+} from "./options.js";
 
 // Only fixed CLI vocabulary is emitted as shell syntax. Never insert project data.
 function words(items: readonly string[]) {
@@ -11,38 +18,29 @@ function words(items: readonly string[]) {
 
 const children = {
   help: [...commandNames.filter((name) => name !== "help"), "start"],
-  preview: [...previewCommands],
+  preview: Object.keys(previewOptions),
   completion: ["bash", "zsh"],
-  cache: ["list", "clean"],
-  conflicts: ["add", "update"],
-  create: ["registry", "plugin"],
-  config: ["show", "get", "set", "unset"],
-  registry: ["list", "get", "add", "set", "remove"],
+  ...Object.fromEntries(
+    Object.entries(subcommands).map(([name, routes]) => [name, Object.keys(routes)]),
+  ),
 };
 
 function flagCases() {
   const cases: string[] = [];
+  const routes: Record<string, Record<string, readonly string[]>> = subcommands;
   for (const [command, options] of Object.entries(supportedOptions)) {
-    const flags = (omit: string[] = []) =>
+    const flags = (omit: readonly string[] = []) =>
       words([
         "--cwd",
         "--help",
         ...options.filter((name) => !omit.includes(name)).map((name) => "--" + name),
       ]);
-    function add(route: string, omit?: string[]) {
+    function add(route: string, omit?: readonly string[]) {
       cases.push(`      ${route}|${route}:*) choices=(${flags(omit)}) ;;`);
     }
-    if (command === "cache") {
-      add("cache:list", ["yes", "http-only"]);
-      add("cache:clean", ["json"]);
-    }
-    if (command === "registry" || command === "config") {
-      add(command + ":get", ["yes", "dry-run"]);
-      add(command === "config" ? "config:show" : "registry:list", ["yes", "dry-run"]);
-    }
-    if (command === "create") add("create:registry", ["type"]);
-    if (command === "conflicts") add("conflicts:add", ["merge", "exclude", "registry"]);
-    if (previewCommands.has(command)) add("preview:" + command, ["dry-run", "expect-plan"]);
+    for (const [operation, omit] of Object.entries(routes[command] ?? {}))
+      if (omit.length) add(command + ":" + operation, omit);
+    if (isPreviewCommand(command)) add("preview:" + command, ["dry-run", "expect-plan"]);
     add(command);
   }
   return cases.join("\n");

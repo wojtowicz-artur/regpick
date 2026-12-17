@@ -1,5 +1,11 @@
 import type { CommandIntent } from "@/domain/models/intent.js";
-import { helpCommand, supportedOptions, updatePreviews, type OptionName } from "./parser.js";
+import {
+  helpTopic,
+  parseOptions,
+  supportedOptions,
+  previewOptions,
+  type OptionName,
+} from "./options.js";
 
 type Command = CommandIntent["command"];
 const commands: Record<Command, [string[], string]> = {
@@ -47,7 +53,9 @@ A mismatch blocks the whole group and exits 1. Review the matching registry vers
 Existing records stay unchanged. To share their bases, preview regpick update --portable --diff`,
   ],
   update: [
-    [`update [components...] [--merge] ${updatePreviews.map((name) => `[--${name}]`).join(" ")}`],
+    [
+      `update [components...] [--merge] ${previewOptions.update.map((name) => `[--${name}]`).join(" ")}`,
+    ],
     `Run regpick update without arguments in a terminal outside CI to try merges,
 select components, inspect file diffs and approve or cancel the update.
 Review CSS variables and JSON properties individually. Keep the local value,
@@ -219,7 +227,7 @@ const groups: Record<string, Partial<Record<Command, string>>> = {
 };
 
 export function cliUsage(args: string[]) {
-  const command = helpCommand(args);
+  const command = helpTopic(parseOptions(args).positionals);
   if (command === "demo")
     return "Usage: regpick demo\nTry an offline install, merge, conflict and removal in a temporary project. No options required.";
   if (command === "start")

@@ -11,13 +11,9 @@ import {
 } from "@/project/read.js";
 import { createProjectCache } from "@/execution/cache.js";
 import type { ProjectServices } from "@/execution/projectLayer.js";
-import {
-  presentCommand,
-  showNoChanges,
-  showExtraBases,
-  showRemovalPlan,
-  showTrackingPlan,
-} from "@/interfaces/cli/output.js";
+import { presentCommand } from "@/interfaces/cli/output.js";
+import { showExtraBases } from "@/interfaces/cli/checks.js";
+import { showNoChanges } from "@/interfaces/cli/preview.js";
 import { InitConfigLive } from "@/configuration/init.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { registryLayer } from "./registryLayer.js";
@@ -28,8 +24,8 @@ import { reviewInstallation, reportInstallation } from "@/interfaces/cli/install
 import { checkedScope } from "@/workflows/preview.js";
 import { initWorkflow } from "@/interfaces/cli/init.js";
 import { pack } from "@/interfaces/cli/pack.js";
-import { confirmRemoval } from "@/interfaces/cli/remove.js";
-import { confirmTracking } from "@/interfaces/cli/track.js";
+import { confirmRemoval, showRemovalPlan } from "@/interfaces/cli/remove.js";
+import { confirmTracking, showTrackingPlan } from "@/interfaces/cli/track.js";
 import { planCliUpdate } from "@/interfaces/cli/update.js";
 import { applyOperation, saveOriginals } from "@/application/apply.js";
 import {

@@ -7,7 +7,7 @@ import { ValidationError } from "@/core/errors.js";
 import { itemPattern, namespacePattern } from "@/domain/namespaces.js";
 import { installationCandidates } from "@/execution/history.js";
 import { projectSettings } from "@/integrations/shadcn/config.js";
-import { showTrackingPlan } from "@/interfaces/cli/output.js";
+import { showTrackingPlan } from "@/interfaces/cli/track.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { trackingForProject } from "@/project/read.js";

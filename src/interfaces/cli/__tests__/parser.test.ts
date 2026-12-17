@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { ValidationError } from "@/core/errors.js";
 import { completionScript } from "../completion.js";
 import { cliUsage } from "../help.js";
-import { parseCliArgs, supportedOptions } from "../parser.js";
+import { parseCliArgs } from "../parser.js";
+import { supportedOptions } from "../options.js";
 
 describe("CLI arguments", () => {
   it("normalizes the working directory and accepts the documented selection forms", () => {
@@ -287,5 +288,70 @@ describe("guided CLI", () => {
     expect(cliUsage(["preview"])).toEqual(cliUsage(["help", "preview"]));
     expect(() => parseCliArgs(["help", "missing"])).toThrow(/help start/);
     expect(() => parseCliArgs(["help", "add", "button"])).toThrow(/help start/);
+  });
+});
+
+it.each([
+  ["add", "ui", "button", " "],
+  ["add", " ", "button"],
+  ["track", " ", "button"],
+  ["conflicts", "add", "ui", "button", ""],
+  ["conflicts", "update", " "],
+  ["conflicts", "update", "button", "--exclude=button"],
+  ["list", " "],
+  ["pack", " ", "out.json"],
+  ["pack", "src", " "],
+])("rejects incomplete or contradictory positional arguments for %s", (...args) => {
+  expect(() => parseCliArgs(args)).toThrow(ValidationError);
+});
+
+it.each([
+  { args: ["add", "ui", "button"], previews: ["dry-run", "diff", "typecheck"] },
+  { args: ["track", "ui", "button"], previews: ["dry-run", "diff", "bases"] },
+  { args: ["update"], previews: ["dry-run", "diff", "check", "explain", "typecheck"] },
+  { args: ["remove", "button"], previews: ["dry-run"] },
+])("allows JSON only on read-only paths for $args", ({ args, previews }) => {
+  for (const flag of previews) {
+    expect(parseCliArgs([...args, "--" + flag, "--yes", "--json"], false)).toMatchObject({
+      flags: { dryRun: true, json: true },
+    });
+  }
+  expect(() => parseCliArgs([...args, "--yes", "--json"], false)).toThrow(/dry-run/);
+});
+
+it.each([
+  { args: ["cache", "list"], omitted: ["yes", "http-only"] },
+  { args: ["cache", "clean"], omitted: ["json"] },
+  { args: ["create", "registry", "foo"], omitted: ["type"] },
+  { args: ["conflicts", "add", "ui", "button"], omitted: ["registry", "exclude", "merge"] },
+  ...[
+    ["config", "show"],
+    ["config", "get", "x"],
+    ["registry", "list"],
+    ["registry", "get", "x"],
+  ].map((args) => ({ args, omitted: ["yes", "dry-run"] })),
+])("agrees with both shells on excluded flags for $args", ({ args, omitted }) => {
+  const route = args.slice(0, 2).join(":");
+  for (const flag of omitted) {
+    const suffix =
+      flag === "type" ? "=source" : flag === "registry" || flag === "exclude" ? "=test" : "";
+    expect(() => parseCliArgs([...args, "--" + flag + suffix])).toThrow(ValidationError);
+    for (const shell of ["bash", "zsh"] as const) {
+      const line = completionScript(shell)
+        .split("\n")
+        .find((line) => line.trimStart().startsWith(route + "|"));
+      expect(line).toBeDefined();
+      expect(line).not.toContain("--" + flag);
+    }
+  }
+});
+
+it("keeps plugin type selection tied to an explicit plugin command in guided mode", () => {
+  expect(() => parseCliArgs(["create", "--type", "source"], true, "false")).toThrow(
+    ValidationError,
+  );
+  expect(parseCliArgs(["create", "plugin", "--type", "source"], true, "false")).toMatchObject({
+    kind: "plugin",
+    plugin: "source",
   });
 });

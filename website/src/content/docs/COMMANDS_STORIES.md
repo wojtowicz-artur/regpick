@@ -71,6 +71,11 @@ npx regpick preview remove button --json
 
 The same selection rules, JSON output and exit codes apply. Even with `--yes`, a preview cannot approve a write. To apply a reviewed change, remove the prefix and any preview flags such as `--diff`. Use `--expect-plan` only when applying an update.
 
+Pass nonempty component names and paths. In shell scripts, omit an optional
+argument when its variable is empty. A quoted empty string is still an argument.
+Both `update` and `conflicts update` reject a component named in the selection
+and in `--exclude`.
+
 ## Command reference
 
 Run `npx regpick` in a terminal to open the menu. For a first run in a disposable project, use `npx regpick demo`. For an installed project, start with the [update checklist](/how_to/#review-an-update-in-an-existing-project).
@@ -479,6 +484,10 @@ Check what would be deleted. Removal works offline with the local lockfile. Use 
 ```bash frame=none wrap
 npx regpick remove button --dry-run
 ```
+
+The terminal quotes paths that contain control characters. For example, a
+line break appears as `\n` within the path. Use `--dry-run --json` to read
+the original paths in a script.
 
 To remove the component, run the command below and confirm. The default answer is **No**.
 
