@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.6](https://github.com/akariworks-dev/regpick/compare/v0.91.5...v0.91.6) (2026-12-17)
+
+### Code Refactoring
+
+* **review:** validate project evidence once and check file counts ([fdbc4dc](https://github.com/akariworks-dev/regpick/commit/fdbc4dcd54b636e92e21cdedd7799aecd48ce6dc))
+
 ## [0.91.5](https://github.com/akariworks-dev/regpick/compare/v0.91.4...v0.91.5) (2026-12-17)
 
 ### Code Refactoring
