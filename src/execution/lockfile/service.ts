@@ -1,39 +1,37 @@
 import { projectMutation } from "@/execution/mutation.js";
-import { Effect } from "effect";
+import { Context, Effect } from "effect";
 import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { FileSystemError } from "@/core/errors.js";
-import { LOCKFILE_NAME } from "@/domain/models/state.js";
-import { LockfileSchema, readableLockfileVersions } from "@/execution/lockfile/schema.js";
-import { readState, writeState } from "../stateFile.js";
+import { LOCKFILE_NAME, type ProjectState } from "@/domain/models/state.js";
+import { LockfileSchema } from "@/execution/lockfile/schema.js";
+import { checkedBytes, readState, writeState } from "../stateFile.js";
 import { discardLinkedTemp } from "../fs/files.js";
-import { lockfileBytes, LockfilePort } from "./port.js";
 
-function lockfileGuidance(raw: unknown) {
-  const version =
-    raw && typeof raw === "object" && "lockfileVersion" in raw ? raw.lockfileVersion : undefined;
-  if (
-    typeof version === "number" &&
-    Number.isSafeInteger(version) &&
-    !readableLockfileVersions.some((v) => v === version)
-  ) {
-    const next =
-      version === 1 || version === 2
-        ? "Use Regpick 0.78.0 on a separate copy to migrate compatible state before upgrading."
-        : "Use a Regpick release that supports this format.";
-    return `Unsupported lockfile version ${version}. Expected v3, v4 or v5. Preserve the original file. ${next}`;
+const encode = checkedBytes(
+  LockfileSchema,
+  "Invalid proposed lockfile. Check the planned resources.",
+);
+export const lockfileBytes = (state: ProjectState) => encode({ ...state, lockfileVersion: 5 });
+
+export class LockfileWriter extends Context.Service<
+  LockfileWriter,
+  {
+    write(
+      cwd: string,
+      lockfile: ProjectState | Uint8Array,
+      expectedHash: string | null,
+      journalId?: string,
+    ): Effect.Effect<void, FileSystemError>;
+    removeCreated(
+      cwd: string,
+      expectedHash: string,
+      journalId: string,
+    ): Effect.Effect<void, FileSystemError>;
   }
-  return undefined;
-}
+>()("regpick/execution/LockfileWriter") {}
 
-export const LockfileService = LockfilePort.of({
-  read: (cwd) =>
-    readState(
-      path.join(cwd, LOCKFILE_NAME),
-      LockfileSchema,
-      "Check permissions and the lockfile format (v3–v5). Preserve the file and use a compatible Regpick version before retrying.",
-      lockfileGuidance,
-    ),
+export const LockfileWriterService = LockfileWriter.of({
   write: (cwd, lockfile, expectedHash, journalId) =>
     Effect.gen(function* () {
       const bytes = lockfile instanceof Uint8Array ? lockfile : yield* lockfileBytes(lockfile);

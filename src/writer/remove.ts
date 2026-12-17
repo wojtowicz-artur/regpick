@@ -1,7 +1,7 @@
+import { LockfileReader } from "@/execution/lockfile/reader.js";
 import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "@/core/errors.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
 import { inspectRemoval, type Removal } from "@/project/remove.js";
 import { checkOwnership } from "@/workflows/resources.js";
 import { commitChanges } from "@/transactions/commit.js";
@@ -9,7 +9,7 @@ import { commitChanges } from "@/transactions/commit.js";
 export const writeRemoval = (cwd: string, pending: Removal) =>
   Effect.gen(function* () {
     const { next, selected, inspection, lockHash, documents } = pending;
-    if ((yield* (yield* LockfilePort).read(cwd)).hash !== lockHash)
+    if ((yield* (yield* LockfileReader).read(cwd)).hash !== lockHash)
       return yield* new ValidationError({
         message: "Project lockfile changed while planning. Retry remove.",
       });

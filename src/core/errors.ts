@@ -1,4 +1,4 @@
-import { Data } from "effect";
+import { Cause, Data } from "effect";
 
 export class ConfigError extends Data.TaggedError("ConfigError")<{
   readonly message: string;
@@ -127,4 +127,10 @@ export function toAppError(error: unknown, fallbackKind: AppErrorKind = "Runtime
       : String(error);
 
   return appError(fallbackKind, message, error);
+}
+
+export function operationError(cause: Cause.Cause<unknown>, signal?: AbortSignal): AppError {
+  return signal?.aborted && Cause.hasInterruptsOnly(cause)
+    ? new UserCancelled({ message: "Operation cancelled." })
+    : toAppError(Cause.squash(cause));
 }

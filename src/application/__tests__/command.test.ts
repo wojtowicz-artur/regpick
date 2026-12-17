@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
 import { JOURNAL_NAME } from "@/domain/models/state.js";
-import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { ProjectLive } from "@/execution/projectLayer.js";
 import { JournalService } from "@/execution/journal/service.js";
 import { runWriteCommand, type WriteIntent } from "../command.js";
 
@@ -56,7 +56,7 @@ it.each(cases)(
     const report = { warn: () => Effect.void, success: () => Effect.void };
     const result = await Effect.runPromise(
       runWriteCommand(intent(cwd), report, Effect.sync(plan)).pipe(
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
         Effect.result,
       ),
     );

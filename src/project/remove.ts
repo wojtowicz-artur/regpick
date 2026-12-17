@@ -12,7 +12,7 @@ import { selectRemoval } from "@/domain/removePlan.js";
 import { removalExecution, type Deletion } from "@/engine/executionPlan.js";
 import { planFileRemoval } from "@/engine/resourcePlan.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { readProjectState } from "@/execution/lockfile/port.js";
+import { readProjectState } from "@/execution/lockfile/reader.js";
 import { documentView, type DocumentPlan } from "@/workflows/documents.js";
 import { prepareResources } from "@/workflows/resources.js";
 

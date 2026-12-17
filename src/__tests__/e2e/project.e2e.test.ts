@@ -2,9 +2,7 @@ import { Effect } from "effect";
 import { createMockPrompt } from "@/__tests__/helpers/integration.js";
 import { planCliUpdate } from "@/interfaces/cli/update.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { createNodeFileSystemLive } from "@/execution/fs/node.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
-import { LockfileService } from "@/execution/lockfile/service.js";
+import { ProjectLive } from "@/execution/projectLayer.js";
 import { registryLayer } from "@/registryLayer.js";
 import { execa } from "execa";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -148,9 +146,8 @@ const interactivePlan = (prompt: ReturnType<typeof createMockPrompt>) =>
   Effect.runPromise(
     planCliUpdate({ flags: { cwd, components: [...request.components] } }).pipe(
       Effect.provideService(PromptPort, prompt),
-      Effect.provideService(LockfilePort, LockfileService),
       Effect.provide(registryLayer({ cwd })),
-      Effect.provide(createNodeFileSystemLive()),
+      Effect.provide(ProjectLive),
     ),
   );
 

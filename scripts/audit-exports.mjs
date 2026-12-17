@@ -5,9 +5,10 @@ import path from "node:path";
 
 const config = ts.readConfigFile("tsconfig.json", ts.sys.readFile);
 const { fileNames, options } = ts.parseJsonConfigFileContent(config.config, ts.sys, process.cwd());
-const program = ts.createProgram([...fileNames, "scripts/generate-schemas.ts"], options);
+const program = ts.createProgram(fileNames, options);
 const checker = program.getTypeChecker();
 const root = path.resolve("src") + path.sep;
+const scripts = path.resolve("scripts") + path.sep;
 const used = new Set();
 const tests = new Set();
 const candidates = new Map();
@@ -17,7 +18,7 @@ const original = (symbol) =>
 for (const file of program.getSourceFiles()) {
   const name = path.resolve(file.fileName);
   const local = name.startsWith(root);
-  if (!local && !name.endsWith(path.normalize("/scripts/generate-schemas.ts"))) continue;
+  if (!local && !name.startsWith(scripts)) continue;
   const relative = name.slice(root.length).split(path.sep).join("/");
   const isTest = relative.includes("__tests__/");
   const consumers = isTest ? tests : used;

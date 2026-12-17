@@ -9,7 +9,7 @@ import { JOURNAL_NAME, PROJECT_LOCK } from "@/domain/models/state.js";
 import { baseHistory } from "@/execution/history.js";
 import { inspectBases, summarizeBases, unreferencedBases } from "./bases.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
-import { readProjectState } from "@/execution/lockfile/port.js";
+import { readProjectState } from "@/execution/lockfile/reader.js";
 import { readDeclaredPackages } from "./dependencies.js";
 import { prepareResources } from "./resources.js";
 import { inspectTargets } from "@/execution/fs/targets.js";

@@ -8,7 +8,9 @@ import { countLabel, terminalLabel, terminalText } from "../terminal.js";
 import * as p from "@clack/prompts";
 
 // Safe wrapper for clack
-const callPrompt = <T extends string | boolean | string[]>(ask: () => Promise<T | symbol>) =>
+const callPrompt = <T extends string | boolean | string[]>(
+  ask: (signal: AbortSignal) => Promise<T | symbol>,
+) =>
   Effect.tryPromise({
     try: ask,
     catch: () => new UserCancelled({ message: "User cancelled" }),
@@ -33,8 +35,9 @@ export const createClackPromptLive = () =>
 
     selectItems: (items, _intent) =>
       Effect.gen(function* () {
-        const selectedNames = yield* callPrompt<string[]>(() =>
+        const selectedNames = yield* callPrompt<string[]>((signal) =>
           p.multiselect({
+            signal,
             message: "Which components would you like to install?",
             options: items.map(({ name, description }) =>
               choice({ value: name, label: name, hint: description }),
@@ -58,8 +61,9 @@ export const createClackPromptLive = () =>
         for (const conflict of conflicts) {
           const targetPath = conflict.absoluteTarget;
 
-          const result = yield* callPrompt<string>(() =>
+          const result = yield* callPrompt<string>((signal) =>
             p.select({
+              signal,
               message: `File ${pc.cyan(terminalLabel(targetPath))} already exists. Overwrite?`,
               options: [
                 { value: "yes", label: "Yes", hint: "Overwrite the file" },
@@ -105,8 +109,9 @@ export const createClackPromptLive = () =>
         p.log.info(
           plan.plannedWrites.map((write) => terminalLabel(write.relativeTarget)).join("\n"),
         );
-        const result = yield* callPrompt<boolean>(() =>
+        const result = yield* callPrompt<boolean>((signal) =>
           p.confirm({
+            signal,
             message: `Write ${countLabel(plan.plannedWrites.length, "file")} as listed?`,
             initialValue: true,
           }),
@@ -118,11 +123,12 @@ export const createClackPromptLive = () =>
       }),
 
     confirmDependencyInstall: (deps, devDeps, packageManager) =>
-      callPrompt<boolean>(() => {
+      callPrompt<boolean>((signal) => {
         if (deps.length) p.log.info(`Dependencies: ${deps.map(terminalLabel).join(", ")}`);
         if (devDeps.length)
           p.log.info(`Dev dependencies: ${devDeps.map(terminalLabel).join(", ")}`);
         return p.confirm({
+          signal,
           message: `Install dependencies using ${terminalLabel(packageManager)}?`,
           initialValue: true,
         });
@@ -137,16 +143,21 @@ export const createClackPromptLive = () =>
     log: (message) => Effect.sync(() => console.log(terminalText(message))),
 
     text: (options) =>
-      callPrompt<string>(() => p.text({ ...options, message: terminalLabel(options.message) })),
+      callPrompt<string>((signal) =>
+        p.text({ signal, ...options, message: terminalLabel(options.message) }),
+      ),
     confirm: (options) =>
-      callPrompt<boolean>(() => p.confirm({ ...options, message: terminalLabel(options.message) })),
+      callPrompt<boolean>((signal) =>
+        p.confirm({ signal, ...options, message: terminalLabel(options.message) }),
+      ),
     select: ({ message, options }) =>
-      callPrompt<string>(() =>
-        p.select({ message: terminalLabel(message), options: options.map(choice) }),
+      callPrompt<string>((signal) =>
+        p.select({ signal, message: terminalLabel(message), options: options.map(choice) }),
       ),
     multiselect: ({ message, options, required }) =>
-      callPrompt<string[]>(() =>
+      callPrompt<string[]>((signal) =>
         p.multiselect({
+          signal,
           message: terminalLabel(message),
           options: options.map(choice),
           required,

@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { filterItemsByQuery, selectItemsFromFlags } from "@/domain/selection.js";
+import { selectItemsFromFlags } from "@/domain/selection.js";
 import type { RegistryItem } from "@/domain/models/index.js";
 
 const items: RegistryItem[] = [
@@ -30,9 +30,14 @@ const items: RegistryItem[] = [
 ];
 
 describe("selection core", () => {
-  it("filters by query against name/title/description", () => {
-    expect(filterItemsByQuery(items, "cal")).toHaveLength(1);
-    expect(filterItemsByQuery(items, "icon")).toHaveLength(2);
+  it("requires exact component names even when a prefix or description matches", () => {
+    const result = Effect.runSync(
+      Effect.result(selectItemsFromFlags(items, { components: ["cal", "icon"] })),
+    );
+    expect(result).toMatchObject({
+      _tag: "Failure",
+      failure: { message: "Unknown components: cal, icon" },
+    });
   });
 
   it("selects all when --all is set", () => {

@@ -392,3 +392,95 @@ it("supports fileless package and collection items while refusing empty stubs an
     { name: "deps", files: [], dependencies: ["clsx"] },
   ]);
 });
+
+it.each(["native", "shadcn"])(
+  "preserves edits and newly created %s outputs while packing with --force",
+  async (format) => {
+    await build([item("button")]);
+    await write("r/button.tsx", "export const Button = 1;");
+    await write(
+      "edit.mjs",
+      `
+    import fs from "node:fs/promises";
+    import path from "node:path";
+    import { syncBuiltinESMExports } from "node:module";
+    const read = fs.readFile;
+    fs.readFile = async (target, ...args) => {
+      const bytes = await read(target, ...args);
+      if (typeof target === "string" && ["button.tsx","button.json"].includes(path.basename(target)))
+        await fs.writeFile("release.json", "editor");
+      return bytes;
+    };
+    syncBuiltinESMExports();
+  `,
+    );
+    for (const exists of [false, true]) {
+      if (exists) await write("release.json", "original");
+      const result = await execa(
+        process.execPath,
+        [
+          "--import",
+          "./edit.mjs",
+          bin,
+          "pack",
+          "r",
+          "release.json",
+          "--force",
+          ...(format === "shadcn" ? ["--format", "shadcn"] : []),
+        ],
+        { cwd, reject: false },
+      );
+      expect(await read("release.json")).toBe("editor");
+      expect(result.exitCode, result.stderr).toBe(1);
+      expect((await readdir(cwd)).sort()).toEqual(["edit.mjs", "r", "release.json"]);
+    }
+  },
+);
+
+it.skipIf(process.platform === "win32")(
+  "rejects a redirected output directory even when both manifests have the same bytes",
+  async () => {
+    await build([item("button")]);
+    for (const dir of ["first", "second"]) {
+      await mkdir(file(dir));
+      await write(dir + "/release.json", "original");
+    }
+    await symlink("first", file("current"), "dir");
+    await write(
+      "redirect.mjs",
+      `
+      import fs from "node:fs/promises";
+      import path from "node:path";
+      import { syncBuiltinESMExports } from "node:module";
+      const read = fs.readFile;
+      fs.readFile = async (target, ...args) => {
+        if (typeof target === "string" && path.basename(target) === "button.json") {
+          await fs.unlink("current");
+          await fs.symlink("second", "current", "dir");
+        }
+        return read(target, ...args);
+      };
+      syncBuiltinESMExports();
+    `,
+    );
+    const result = await execa(
+      process.execPath,
+      [
+        "--import",
+        "./redirect.mjs",
+        bin,
+        "pack",
+        "r",
+        "current/release.json",
+        "--format",
+        "shadcn",
+        "--force",
+      ],
+      { cwd, reject: false },
+    );
+    expect(result.exitCode, result.stderr).toBe(1);
+    expect(result.stderr).toContain("Manifest path changed");
+    for (const dir of ["first", "second"])
+      expect(await read(dir + "/release.json")).toBe("original");
+  },
+);

@@ -5,8 +5,7 @@ import { JOURNAL_NAME } from "@/domain/models/state.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
 import { JournalPort } from "@/execution/journal/port.js";
 import { JournalService } from "@/execution/journal/service.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
-import { LockfileService } from "@/execution/lockfile/service.js";
+import { LockfileWriter, LockfileWriterService } from "@/execution/lockfile/service.js";
 import { withProjectLock } from "@/execution/projectLock.js";
 import { recoverPending, type RecoveryReporter } from "./recover.js";
 
@@ -45,7 +44,7 @@ export function withWriteSession<A, E, R, B = never>(
     }).pipe(
       Effect.provideService(WriteSession, { cwd }),
       Effect.provideService(JournalPort, JournalService),
-      Effect.provideService(LockfilePort, LockfileService),
+      Effect.provideService(LockfileWriter, LockfileWriterService),
     ),
   );
 }

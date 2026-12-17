@@ -70,16 +70,15 @@ export async function discardLinkedTemp(file: string, journalId: string) {
 export async function writeAtomic(
   file: string,
   content: string | Uint8Array,
-  options?: {
-    mode?: number;
-    exclusive?: boolean;
-    expectedHash?: string | null;
-    journalId?: string;
-  },
+  options: { mode?: number; journalId?: string } & (
+    | { expectedHash: string | null }
+    | { replace: true }
+  ),
 ) {
   const previous = await statIfPresent(file);
-  const expected = options?.expectedHash;
-  const exclusive = options?.exclusive || expected === null;
+  // Only the disposable cache replaces without an approved snapshot.
+  const expected = "expectedHash" in options ? options.expectedHash : undefined;
+  const exclusive = expected === null;
   if (previous) {
     if (exclusive) throw new Error(`File already exists: ${file}`);
     if (!previous.isFile()) throw new Error(`Expected a regular file: ${file}`);
@@ -87,9 +86,9 @@ export async function writeAtomic(
   }
   // Creating the temporary file in the same directory keeps rename on one filesystem.
   const randomTemp = () => path.join(path.dirname(file), `.regpick-${randomUUID()}.tmp`);
-  const operation = exclusive && options?.journalId;
+  const operation = exclusive && options.journalId;
   let temp = operation ? linkedTemp(file, operation) : randomTemp();
-  const mode = options?.mode ?? (previous ? previous.mode & 0o777 : undefined);
+  const mode = options.mode ?? (previous ? previous.mode & 0o777 : undefined);
   const create = () => open(temp, "wx", mode !== undefined ? 0o600 : undefined);
   const handle = await create().catch((error: NodeJS.ErrnoException) => {
     if (!operation || error.code !== "EEXIST") throw error;

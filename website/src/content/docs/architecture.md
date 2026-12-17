@@ -47,6 +47,12 @@ Interruption cannot undo completed I/O or force third-party code to stop.
 
 ## Cancellation during a write
 
+The CLI forwards `SIGINT` and `SIGTERM` to the root Effect fiber. This closes
+an active prompt and gives finalizers time to run. When interruption is the
+only cause of failure, the CLI exits with code 1 and reports `UserCancelled`
+in JSON mode. The SDK uses the same rule for a caller's `AbortSignal`.
+A forced termination such as `SIGKILL` bypasses finalizers.
+
 The project lock uses `Effect.acquireUseRelease`. An interrupted fiber can
 finish before a Node.js Promise settles. Releasing the lock at that point
 could let a second writer begin recovery while a rename is still in flight.
@@ -499,9 +505,16 @@ updates, interrupted writes and recovery.
 | File operations, HTTP, recovery and package managers | `src/execution` | `src/execution` tests and `npm run test:integration` |
 
 The parser converts arguments to a typed command and resolves the project directory
-once. The composition root in `src/bootstrap.ts` connects Effect services.
-A workflow requests services through their ports. Tests can supply controlled
-implementations to reproduce failures without running a real package manager.
+once. Both `src/index.ts` and `src/project/runtime.ts` provide `ProjectLive`,
+which combines the Node.js filesystem adapter and `LockfileReader`. Only
+`withWriteSession` supplies `LockfileWriter` and the journal service under
+the project lock. The reader decodes v3 through v5. The writer emits v5.
+
+`src/bootstrap.ts` connects the terminal to the project operations.
+`src/project/read.ts` handles inspection, registry queries and previews for
+both the CLI and the Node.js client. The CLI can pass callbacks to choose a
+source, select components or report extra merge bases. The workflows have
+no dependency on terminal rendering or prompts.
 
 The list, inspection and preview workflows return a typed `CommandResult`.
 The CLI renders the same result for a terminal or serializes it as JSON. It
@@ -551,8 +564,8 @@ absent, exclusive creation protects a file created by another process in the mea
 
 ## Services by command
 
-Every command uses filesystem and prompt services. After parsing the intent,
-`commandProgram` provides the additional services required by that branch.
+The CLI adds a prompt service to the shared project layer. Each operation
+loads its own registry and configuration services when it needs them.
 
 | Command | Additional work |
 | --- | --- |

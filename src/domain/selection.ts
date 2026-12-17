@@ -17,21 +17,6 @@ export function validateUpdateSelection(
     });
 }
 
-export function filterItemsByQuery(items: RegistryItem[], query: string): RegistryItem[] {
-  if (!query) {
-    return items;
-  }
-
-  const lowered = query.toLowerCase();
-  return items.filter((item) => {
-    return (
-      item.name.toLowerCase().includes(lowered) ||
-      (item.title || "").toLowerCase().includes(lowered) ||
-      (item.description || "").toLowerCase().includes(lowered)
-    );
-  });
-}
-
 export function selectItemsFromFlags(
   items: RegistryItem[],
   { all, components }: Pick<AddFlags, "all" | "components">,

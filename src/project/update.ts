@@ -6,7 +6,7 @@ import { buildInstallPlan, resolveInstallItems } from "@/domain/addPlan.js";
 import type { ComponentChange } from "@/domain/changeSet.js";
 import { componentsSource, namespacePattern, installedNameFilter } from "@/domain/namespaces.js";
 import { selectUpdateRoots } from "@/domain/updatePlan.js";
-import { readProjectState } from "@/execution/lockfile/port.js";
+import { readProjectState } from "@/execution/lockfile/reader.js";
 import { RegistryPort } from "@/registry/port.js";
 import { type CandidateReview, noChanges, prepareChanges } from "@/workflows/changes.js";
 import { mergeUpdates } from "@/workflows/merge.js";

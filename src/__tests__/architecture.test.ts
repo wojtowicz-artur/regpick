@@ -77,28 +77,9 @@ it("keeps the SDK independent and the domain free of adapters", () => {
     "index.ts": ["execution", "bootstrap.ts", "core", "interfaces", "demo.ts", "trackGuide.ts"],
     "plugin.ts": ["sdk", "pluginTests.ts"],
     "pluginTests.ts": ["domain", "engine", "registry", "sdk"],
-    "projectApi.ts": [
-      "core",
-      "project",
-      "execution",
-      "interfaces",
-      "projectOptions.ts",
-      "registryLayer.ts",
-      "sdk",
-      "workflows",
-    ],
+    "projectApi.ts": ["core", "project", "interfaces", "projectOptions.ts", "sdk", "workflows"],
     "projectOptions.ts": ["execution", "sdk"],
-    "query.ts": [
-      "execution",
-      "project",
-      "registryLayer.ts",
-      "workflows",
-      "core",
-      "domain",
-      "interfaces",
-      "sdk",
-      "projectOptions.ts",
-    ],
+    "query.ts": ["project", "core", "domain", "interfaces", "sdk", "projectOptions.ts"],
     "registryLayer.ts": [
       "configuration",
       "integrations",
@@ -169,7 +150,6 @@ it("keeps the SDK independent and the domain free of adapters", () => {
       "domain",
       "execution",
       "core",
-      "interfaces",
       "engine",
       "sdk",
       "integrations",
@@ -201,6 +181,12 @@ it("keeps the SDK independent and the domain free of adapters", () => {
   }
 });
 
+it("limits lockfile writes to transaction and writer modules", () => {
+  for (const [file, imports] of graph)
+    if (imports.includes("execution/lockfile/service.ts"))
+      expect(file).toMatch(/^(transactions|writer)\//);
+});
+
 it("has no cycles between source files", () => {
   const visited = new Set<string>();
   const stack = new Set<string>();
@@ -217,7 +203,7 @@ it("has no cycles between source files", () => {
 
 it("keeps project planning and writing free of terminal dependencies, including indirect imports", () => {
   for (const root of [...graph.keys()].filter((file) =>
-    /^(application\/|transactions\/|engine\/|review\/|project\/|writer\/|integrations\/|registry\/|config\.|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
+    /^(workflows\/|application\/|transactions\/|engine\/|review\/|project\/|writer\/|integrations\/|registry\/|config\.|registryLayer\.|projectApi\.|client\.|query\.|plugin\.|write\.|review\.)/.test(
       file,
     ),
   )) {
@@ -232,7 +218,7 @@ it("keeps project planning and writing free of terminal dependencies, including 
         );
       if (root.startsWith("project/") || ["projectApi.ts", "client.ts", "query.ts"].includes(root))
         expect(file, root).not.toMatch(
-          /^(application\/|transactions\/|writer\/|write\.ts|execution\/(fileWriter\.|(journal|exec)\/))/,
+          /^(application\/|transactions\/|writer\/|write\.ts|execution\/(lockfile\/service\.|fileWriter\.|(journal|exec)\/))/,
         );
       for (const dependency of graph.get(file) ?? []) visit(dependency);
     }

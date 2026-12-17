@@ -1,5 +1,5 @@
 import * as p from "@clack/prompts";
-import { Effect } from "effect";
+import { Effect, Exit } from "effect";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { RegistryItem } from "@/domain/models/registry.js";
 import { createClackPromptLive } from "../clack.js";
@@ -66,4 +66,27 @@ it("shows target files and package specs before asking for approval", async () =
 it("preserves readable diffs and strips control characters from terminal output", () => {
   expect(terminalText("a\u001b]0;title\u0007b\u009d0;title\u009cc")).toBe("abc");
   expect(terminalText("Zażółć\r\n+\t\u001b[31m✓\u001b[0m\u0007\b\r")).toBe("Zażółć\n+\t✓");
+});
+
+it("closes the active question when its fiber is interrupted", async () => {
+  const controller = new AbortController();
+  const closed = vi.fn();
+  vi.mocked(p.confirm).mockImplementationOnce(
+    ({ signal }) =>
+      new Promise((resolve) => {
+        signal?.addEventListener("abort", () => {
+          closed();
+          resolve(false);
+        });
+        queueMicrotask(() => controller.abort());
+      }),
+  );
+  const exit = await Effect.runPromiseExit(
+    Effect.flatMap(PromptPort, (prompt) => prompt.confirm({ message: "Proceed?" })).pipe(
+      Effect.provide(createClackPromptLive()),
+    ),
+    { signal: controller.signal },
+  );
+  expect(Exit.isFailure(exit)).toBe(true);
+  expect(closed).toHaveBeenCalledOnce();
 });

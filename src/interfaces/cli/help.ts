@@ -138,7 +138,8 @@ Native validation also checks relative imports for each component and its depend
     `Pack the checked output of shadcn build for review with update --candidate.
   regpick pack public/r release.json --format shadcn --registry @acme
 Without --format, build a registry manifest from TS and TSX source files.
-Literal relative imports of sibling modules populate registryDependencies.`,
+Literal relative imports of sibling modules populate registryDependencies.
+Choose a separate .json file. --force stops if the manifest changes during packing.`,
   ],
 };
 

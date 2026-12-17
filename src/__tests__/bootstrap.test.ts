@@ -8,7 +8,9 @@ import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 import { createProjectCache } from "@/execution/cache.js";
 import * as writer from "@/execution/fileWriter.js";
+import { LockfileReader } from "@/execution/lockfile/reader.js";
 import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { ProjectLive } from "@/execution/projectLayer.js";
 import * as http from "@/execution/http/fetch.js";
 import { JournalService } from "@/execution/journal/service.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
@@ -37,7 +39,7 @@ const install = (prompt: ReturnType<typeof createMockPrompt>, ...args: string[])
   Effect.runPromise(
     commandProgram(
       parseCliArgs(["add", "registry.json", "demo", "--cwd", cwd, ...args], true, "false")!,
-    ).pipe(Effect.provideService(PromptPort, prompt), Effect.provide(createNodeFileSystemLive())),
+    ).pipe(Effect.provideService(PromptPort, prompt), Effect.provide(ProjectLive)),
   );
 
 it("saves an interactive installation's verified original without opting into HTTP caching", async () => {
@@ -98,7 +100,7 @@ it.each(["decline", "edit", "change lockfile"])(
     const run = Effect.runPromise(
       commandProgram(parseCliArgs(["remove", "demo", "--cwd", cwd])!).pipe(
         Effect.provideService(PromptPort, prompt),
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
       ),
     );
     await expect(run).rejects.toThrow(
@@ -144,7 +146,7 @@ it("picks from the shadcn index before fetching built files and dependencies", a
   const result = await Effect.runPromise(
     commandProgram(parseCliArgs(["add", "@acme", "--offline", "--dry-run", "--cwd", cwd])!).pipe(
       Effect.provideService(PromptPort, prompt),
-      Effect.provide(createNodeFileSystemLive()),
+      Effect.provide(ProjectLive),
     ),
   );
   expect(prompt.selectItems).toHaveBeenCalledTimes(1);
@@ -188,7 +190,7 @@ it("rechecks package declarations changed during the install prompt before writi
     Effect.runPromise(
       commandProgram(intent).pipe(
         Effect.provideService(PromptPort, prompt),
-        Effect.provide(createNodeFileSystemLive()),
+        Effect.provide(ProjectLive),
       ),
     ),
   ).rejects.toThrow(/package declarations changed/);
@@ -219,10 +221,25 @@ it.each([
   await Effect.runPromise(
     commandProgram(intent).pipe(
       Effect.provideService(PromptPort, createMockPrompt()),
-      Effect.provide(createNodeFileSystemLive()),
+      Effect.provide(ProjectLive),
     ),
   );
   expect(request).toHaveBeenCalledTimes(Number(registry));
   expect(journal).toHaveBeenCalledTimes(Number(recovery));
   expect(fileWriter).toHaveBeenCalledTimes(Number(writes));
+});
+
+it("uses the supplied lockfile reader for status without a write session", async () => {
+  await writeFile(path.join(cwd, LOCKFILE_NAME), "invalid");
+  const read = vi.fn(() => Effect.succeed({ value: null, hash: null }));
+  const intent = parseCliArgs(["status", "--cwd", cwd])!;
+  const result = await Effect.runPromise(
+    commandProgram(intent).pipe(
+      Effect.provideService(PromptPort, createMockPrompt()),
+      Effect.provideService(LockfileReader, { read }),
+      Effect.provide(createNodeFileSystemLive()),
+    ),
+  );
+  expect(result).toMatchObject({ command: "status", components: [] });
+  expect(read).toHaveBeenCalledExactlyOnceWith(intent.flags.cwd);
 });

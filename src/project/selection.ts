@@ -6,7 +6,7 @@ import type { AddIntent, RegistryItem } from "@/domain/models/index.js";
 import { componentsSource, namespacePattern } from "@/domain/namespaces.js";
 import { resolveRegistrySource } from "@/domain/registrySource.js";
 import { selectItemsFromFlags } from "@/domain/selection.js";
-import { readProjectState } from "@/execution/lockfile/port.js";
+import { readProjectState } from "@/execution/lockfile/reader.js";
 import { RegistryPort } from "@/registry/port.js";
 
 export type ChooseItems = (items: RegistryItem[]) => Effect.Effect<RegistryItem[], UserCancelled>;

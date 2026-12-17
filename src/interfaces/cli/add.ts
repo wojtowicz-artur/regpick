@@ -1,12 +1,7 @@
 import { Effect } from "effect";
 import type { AddIntent } from "@/domain/models/index.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
-import { planAdd, previewAdd } from "@/project/add.js";
-
-export const previewCliAdd = (intent: AddIntent) =>
-  Effect.flatMap(PromptPort, (prompt) =>
-    previewAdd(intent, (items) => prompt.selectItems(items, intent)),
-  );
+import { planAdd } from "@/project/add.js";
 
 export const planCliAdd = (intent: AddIntent) =>
   Effect.flatMap(PromptPort, (prompt) =>

@@ -6,8 +6,6 @@ import path from "node:path";
 import { ValidationError } from "@/core/errors.js";
 import { itemPattern, namespacePattern } from "@/domain/namespaces.js";
 import { installationCandidates } from "@/execution/history.js";
-import { LockfilePort } from "@/execution/lockfile/port.js";
-import { LockfileService } from "@/execution/lockfile/service.js";
 import { projectSettings } from "@/integrations/shadcn/config.js";
 import { showTrackingPlan } from "@/interfaces/cli/output.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
@@ -95,9 +93,7 @@ export const guideTracking = (args: string[], signal?: AbortSignal) =>
     let from: string | undefined;
     while (true) {
       const preview = { ...intent, flags: { ...intent.flags, from, dryRun: true } };
-      const { result } = yield* trackingForProject(preview, signal).pipe(
-        Effect.provideService(LockfilePort, LockfileService),
-      );
+      const { result } = yield* trackingForProject(preview, signal);
       yield* showTrackingPlan(result);
       if (result.status === "already_tracked") return;
       if (result.status === "ready") {

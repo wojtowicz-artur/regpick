@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { guideTracking, discoverUI } from "@/trackGuide.js";
 import { installationCandidates } from "@/execution/history.js";
-import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { ProjectLive } from "@/execution/projectLayer.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { createMockPrompt } from "../helpers/integration.js";
 import { execa } from "execa";
@@ -592,9 +592,7 @@ it("discovers only direct TypeScript candidates under the configured UI alias", 
     "-bad.ts",
   ])
     await write("src/design/" + name, "");
-  expect(
-    await Effect.runPromise(discoverUI(cwd).pipe(Effect.provide(createNodeFileSystemLive()))),
-  ).toEqual({
+  expect(await Effect.runPromise(discoverUI(cwd).pipe(Effect.provide(ProjectLive)))).toEqual({
     directory: "src/design",
     names: ["button", "card"],
     scopes: ["@shadcn", "@team"],
@@ -605,7 +603,7 @@ const guide = (prompt: ReturnType<typeof createMockPrompt>) =>
   Effect.runPromise(
     guideTracking(["preview", "track", "--cwd", cwd, "--", "@team/button"]).pipe(
       Effect.provideService(PromptPort, prompt),
-      Effect.provide(createNodeFileSystemLive()),
+      Effect.provide(ProjectLive),
     ),
   );
 

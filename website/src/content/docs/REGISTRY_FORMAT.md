@@ -115,7 +115,8 @@ if (result.build) console.log(result.build.blocked, result.build.candidateId)
 
 `pack` repeats the checks and writes a single JSON file. Use a fresh path for
 each CI run. A failed check leaves an earlier file in place. Use `--force`
-only to deliberately replace a candidate. The SHA-256 of the resulting bytes
+only to deliberately replace a candidate. Regpick checks the destination
+before reading the build and again before publication. The SHA-256 of the resulting bytes
 must match `build.candidateId` for the same inputs and options. The candidate
 contains source code. Share it with the same care as the original registry.
 
@@ -353,7 +354,15 @@ For CI, run `npx regpick validate ./catalog --json`.
 npx regpick pack ./src/components/ui
 ```
 
-Creates `registry.json` alongside the `.ts` and `.tsx` files directly inside the folder. Each filename without its extension must be unique. Pass `--force` to replace an existing manifest.
+Creates `registry.json` alongside the `.ts` and `.tsx` files directly inside the folder. Each filename without its extension must be unique.
+For both native and shadcn manifests, `--force` allows replacement of a
+regular file with the same contents Regpick saw before reading the inputs.
+If Regpick detects a change or another process creates the destination,
+it stops. Review the file before retrying.
+
+Choose a separate `.json` file. Regpick rejects Git metadata, project state,
+merge bases, `package.json`, npm lockfiles, `components.json`, Regpick JSON
+configuration and TypeScript or JavaScript project configuration names.
 
 To write the manifest elsewhere, pass an output path as the second argument.
 

@@ -7,8 +7,7 @@ import { Effect } from "effect";
 import { computeHash } from "../src/core/hash.js";
 import { LOCKFILE_NAME } from "../src/domain/models/state.js";
 import { type RegpickLockfile } from "../src/execution/lockfile/schema.js";
-import { LockfileService } from "../src/execution/lockfile/service.js";
-import { serializeState } from "../src/execution/stateFile.js";
+import { LockfileReader, LockfileReaderLive } from "../src/execution/lockfile/reader.js";
 
 function fixture(size: number, version: 3 | 4 | 5): RegpickLockfile {
   const components: RegpickLockfile["components"] = {};
@@ -35,13 +34,14 @@ function fixture(size: number, version: 3 | 4 | 5): RegpickLockfile {
 
 const root = await mkdtemp(join(tmpdir(), "regpick-lock-bench-"));
 try {
+  const reader = await Effect.runPromise(LockfileReader.pipe(Effect.provide(LockfileReaderLive)));
   for (const size of [1000, 5000, 10000]) {
     for (const version of [3, 4, 5] as const) {
       const expected = fixture(size, version);
-      const text = serializeState(expected);
+      const text = JSON.stringify(expected, null, 2);
       await writeFile(join(root, LOCKFILE_NAME), text);
       const hash = computeHash(text);
-      const read = () => Effect.runPromise(LockfileService.read(root));
+      const read = () => Effect.runPromise(reader.read(root));
       assert.deepEqual(await read(), { value: expected, hash });
       const samples: number[] = [];
       for (let i = 0; i < 7; i++) {
@@ -49,6 +49,7 @@ try {
         const result = await read();
         samples.push(performance.now() - start);
         assert.equal(result.hash, hash);
+        assert.ok(result.value);
         assert.equal(Object.keys(result.value.components).length, size);
       }
       console.log(

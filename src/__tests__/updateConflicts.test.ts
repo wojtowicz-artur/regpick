@@ -8,7 +8,7 @@ import { commandProgram } from "@/bootstrap.js";
 import { computeHash } from "@/core/hash.js";
 import { JOURNAL_NAME, LOCKFILE_NAME } from "@/domain/models/state.js";
 import { type RegpickLockfile } from "@/execution/lockfile/schema.js";
-import { createNodeFileSystemLive } from "@/execution/fs/node.js";
+import { ProjectLive } from "@/execution/projectLayer.js";
 import { parseCliArgs } from "@/interfaces/cli/parser.js";
 import { PromptPort } from "@/interfaces/prompt/port.js";
 import { createMockPrompt } from "./helpers/integration.js";
@@ -37,7 +37,7 @@ const run = (...args: string[]) =>
   Effect.runPromise(
     commandProgram(parseCliArgs([...args, "--cwd", cwd])!).pipe(
       Effect.provideService(PromptPort, prompt),
-      Effect.provide(createNodeFileSystemLive()),
+      Effect.provide(ProjectLive),
     ),
   );
 
@@ -300,7 +300,7 @@ const guidedUpdate = () => {
   return Effect.runPromise(
     commandProgram(intent).pipe(
       Effect.provideService(PromptPort, prompt),
-      Effect.provide(createNodeFileSystemLive()),
+      Effect.provide(ProjectLive),
     ),
   );
 };
