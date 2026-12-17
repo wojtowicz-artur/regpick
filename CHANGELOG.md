@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.7](https://github.com/akariworks-dev/regpick/compare/v0.91.6...v0.91.7) (2026-12-17)
+
+### Code Refactoring
+
+* **transactions:** verify recovery state between rollback phases ([4ce04ab](https://github.com/akariworks-dev/regpick/commit/4ce04abe456ea06cc08709166841860cfc5c37b7))
+
 ## [0.91.6](https://github.com/akariworks-dev/regpick/compare/v0.91.5...v0.91.6) (2026-12-17)
 
 ### Code Refactoring
