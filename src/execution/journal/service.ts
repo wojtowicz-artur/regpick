@@ -1,3 +1,4 @@
+import { projectMutation } from "@/execution/mutation.js";
 import { Effect } from "effect";
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -63,7 +64,7 @@ export const JournalService = JournalPort.of({
   write: (entry, cwd) =>
     publish(cwd, entry, null).pipe(
       Effect.tap(
-        Effect.tryPromise({
+        projectMutation({
           try: () => saveBackups(cwd, entry),
           catch: (cause) =>
             new FileSystemError({ message: "Failed to back up project files", cause }),
@@ -90,7 +91,7 @@ export const JournalService = JournalPort.of({
         }),
     }),
   restore: (entry, cwd) =>
-    Effect.tryPromise({
+    projectMutation({
       try: () => restoreBackups(cwd, entry),
       catch: (cause) =>
         new FileSystemError({ message: `Failed to restore backups: ${String(cause)}`, cause }),
@@ -111,7 +112,7 @@ export const JournalService = JournalPort.of({
   clear: (cwd, revision) =>
     Effect.gen(function* () {
       const entry = yield* current(cwd, revision);
-      yield* Effect.tryPromise({
+      yield* projectMutation({
         try: async () => {
           await discardBackups(cwd, entry);
           await discardLinkedTemp(journalPath(cwd), entry.id);

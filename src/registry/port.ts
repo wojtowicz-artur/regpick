@@ -1,9 +1,16 @@
 import type { Snapshot, PreparedFile } from "@/domain/changeSet.js";
 import type { InstalledComponent } from "@/domain/models/state.js";
-import type { AdapterContext } from "@/sdk/RegistryAdapter.js";
+import type { ProjectFiles } from "@/execution/fs/project.js";
+import type { HttpPort } from "@/execution/http/port.js";
 import type { RegistryError } from "@/core/errors.js";
 import type { Registry, RegistryFile, RegistryItem } from "@/domain/models/registry.js";
 import { Context, Effect } from "effect";
+
+export type RegistryContext = {
+  cwd: string;
+  fs: ProjectFiles;
+  http: typeof HttpPort.Service;
+};
 
 export type ManifestRequest = {
   names?: readonly string[];
@@ -38,5 +45,9 @@ export interface RegistryIntegration {
   readonly name: string;
   materialize(input: FileInput): PreparedContent;
   matches(source: string): boolean;
-  load(context: AdapterContext, source: string, request?: ManifestRequest): Promise<Registry>;
+  load(
+    context: RegistryContext,
+    source: string,
+    request?: ManifestRequest,
+  ): Effect.Effect<Registry, RegistryError>;
 }

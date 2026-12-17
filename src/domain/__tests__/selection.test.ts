@@ -14,7 +14,7 @@ const items: RegistryItem[] = [
     devDependencies: [],
     registryDependencies: [],
     files: [{ type: "registry:file", path: "icons/check.tsx" }],
-    sourceMeta: { type: "directory", pluginState: { baseDir: "/registry" } },
+    sourceMeta: { type: "directory" },
   },
   {
     name: "calendar",
@@ -25,7 +25,7 @@ const items: RegistryItem[] = [
     devDependencies: [],
     registryDependencies: [],
     files: [{ type: "registry:file", path: "icons/calendar.tsx" }],
-    sourceMeta: { type: "directory", pluginState: { baseDir: "/registry" } },
+    sourceMeta: { type: "directory" },
   },
 ];
 

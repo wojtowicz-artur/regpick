@@ -41,7 +41,7 @@ const items: RegistryItem[] = [
     devDependencies: ["@types/react"],
     registryDependencies: [],
     files: [{ type: "registry:file", path: "icons/check.tsx" }],
-    sourceMeta: { type: "directory", pluginState: { baseDir: "/registry" } },
+    sourceMeta: { type: "directory" },
   },
   {
     name: "calendar",
@@ -52,7 +52,7 @@ const items: RegistryItem[] = [
     devDependencies: [],
     registryDependencies: [],
     files: [{ type: "registry:file", path: "icons/calendar.tsx" }],
-    sourceMeta: { type: "directory", pluginState: { baseDir: "/registry" } },
+    sourceMeta: { type: "directory" },
   },
 ];
 
@@ -102,7 +102,6 @@ describe("add plan core", () => {
         files: [],
         sourceMeta: {
           type: "directory",
-          pluginState: { baseDir: "/registry" },
         },
       };
       const iconItem: RegistryItem = {
@@ -140,7 +139,6 @@ describe("add plan core", () => {
         files: [],
         sourceMeta: {
           type: "directory",
-          pluginState: { baseDir: "/registry" },
         },
       };
 
@@ -168,7 +166,6 @@ describe("add plan core", () => {
         files: [],
         sourceMeta: {
           type: "directory",
-          pluginState: { baseDir: "/registry" },
         },
       };
 
@@ -220,7 +217,6 @@ describe("add plan core", () => {
         files: [],
         sourceMeta: {
           type: "directory",
-          pluginState: { baseDir: "/registry" },
         },
       };
       allItems.push(baseItem);

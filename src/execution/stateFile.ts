@@ -1,3 +1,4 @@
+import { projectMutation } from "@/execution/mutation.js";
 import { visit } from "jsonc-parser";
 import { decodeUtf8 } from "@/core/text.js";
 import { Effect, Schema as S } from "effect";
@@ -92,7 +93,7 @@ export function writeState(
   expectedHash: string | null,
   journalId?: string,
 ) {
-  return Effect.tryPromise({
+  return projectMutation({
     try: async () => {
       // A project may itself be reached through a symlink. Never follow
       // a symlink at the final state filename.

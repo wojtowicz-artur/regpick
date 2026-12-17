@@ -16,6 +16,48 @@ upstream license and notices into `dist/licenses/effect`. Consumers do not
 need Effect to run Regpick or to type-check their configuration. The packed
 package test checks both use cases outside the development checkout.
 
+## Registry reads and cancellation
+
+`src/registryLayer.ts` provides the registry service and the effective
+configuration for a project. It gives the service HTTP access and a read-only
+view of project files. Tracking a Git revision substitutes historical file
+contents in that view. Remote endpoints still come from the current project.
+The tracking guide and the installer share the same checks for inherited
+compiler settings.
+
+| Module | Responsibility |
+| --- | --- |
+| `src/registry/read.ts` | Select a reader, resolve the manifest location and read referenced file content. |
+| `src/registry/service.ts` | Follow component references, normalize items, reject duplicate names and resolve resources. |
+| `src/registry/source.ts` | Call source v1 plugins and enforce the inline manifest contract. |
+| `src/integrations/shadcn` | Resolve a namespaced graph using project settings, then transform files and CSS variables. |
+| `src/execution/fs/project.ts` and `src/execution/history.ts` | Supply live files and the Git overlay. |
+
+Built-in readers compose Effect operations directly. Native references and
+namespaced items each allow up to eight concurrent reads per batch. If one
+request fails, Effect interrupts its siblings. The HTTP client combines
+interruption with the command signal and the request timeout. A failed
+request still reports its original registry error.
+
+The CLI, SDK and plugin test helpers run Effect programs at their entry
+points. The source v1 callback `getText` also returns a Promise, so its
+bridge passes the individual load's cancellation signal to the HTTP effect.
+Plugin code that starts its own requests must honor `context.signal`.
+Interruption cannot undo completed I/O or force third-party code to stop.
+
+## Cancellation during a write
+
+The project lock uses `Effect.acquireUseRelease`. An interrupted fiber can
+finish before a Node.js Promise settles. Releasing the lock at that point
+could let a second writer begin recovery while a rename is still in flight.
+
+`src/execution/mutation.ts` registers a finalizer for each pending filesystem
+mutation and package command. On interruption it forwards the abort signal
+to the package runner and waits for the current operation to settle before
+leaving the lock. The next step does not start. If the operation is slow,
+cancellation can take time. A cancelled call can leave changed files and a
+journal to recover. Abrupt process termination still relies on the journal.
+
 ## Plugin validation and approval
 
 A configured source provides inline data. Regpick parses the manifest, looks up each declared kind in the project's resource definitions and checks returned CSS and JSON claims. Transforms operate on file content in configuration order before hashing. The engine groups claims by target, checks ownership and builds the proposed operations. Approval covers the ordered plugin configuration as well as the plan.

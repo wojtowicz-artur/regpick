@@ -4,26 +4,30 @@ import { computeHash } from "@/core/hash.js";
 import { decodeUtf8, parseJsonText } from "@/core/text.js";
 import { isGitMetadata, isProjectFile } from "@/domain/pathPolicy.js";
 import { itemPattern } from "@/domain/namespaces.js";
-import type { ProjectFiles } from "@/sdk/RegistryAdapter.js";
+import { Effect } from "effect";
+import type { RegistryError } from "@/core/errors.js";
+import type { RegistryContext } from "@/registry/port.js";
+import { checked, invalid } from "./errors.js";
 
-type SettingsContext = {
-  cwd: string;
-  fs: Pick<ProjectFiles, "existsSync" | "readFile" | "readConfig">;
-};
+type SettingsContext = Pick<RegistryContext, "cwd" | "fs">;
 
 export function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && !!value && !Array.isArray(value);
 }
 
-export async function readDocument(ctx: SettingsContext, file: string) {
-  const bytes = await ctx.fs.readFile(path.resolve(ctx.cwd, file));
-  try {
-    return parseJsonText(decodeUtf8(bytes));
-  } catch {
-    // JSON parsing errors can contain fragments of a private document.
-    throw new Error("Invalid JSON in " + file);
-  }
-}
+const readFile = (ctx: SettingsContext, file: string) =>
+  ctx.fs
+    .readFile(path.resolve(ctx.cwd, file))
+    .pipe(Effect.mapError((error) => invalid(error.message)));
+
+export const readDocument = Effect.fnUntraced(function* (ctx: SettingsContext, file: string) {
+  const bytes = yield* readFile(ctx, file);
+  // JSON parsing errors can contain fragments of a private document.
+  return yield* Effect.try({
+    try: () => parseJsonText(decodeUtf8(bytes)),
+    catch: () => invalid("Invalid JSON in " + file),
+  });
+});
 
 export function safeRelative(file: string) {
   return (
@@ -39,45 +43,43 @@ export function safeRelative(file: string) {
 
 // Read data only. Don't import project code to resolve paths or guess
 // whether a missing alias should point at the project root or at src.
-async function readPaths(ctx: SettingsContext) {
+const readPaths = Effect.fnUntraced(function* (ctx: SettingsContext) {
   const inherited = new Map<string, string>();
   let external = false;
-  async function settings(
+  type Paths = { base?: string; paths?: Record<string, unknown>; origin?: string };
+  const settings = Effect.fnUntraced(function* (
     file: string,
     chain: string[],
-  ): Promise<{
-    base?: string;
-    paths?: Record<string, unknown>;
-    origin?: string;
-  }> {
-    if (chain.includes(file)) throw new Error("Circular compiler configuration: " + file);
-    if (chain.length >= 16) throw new Error("Too many inherited compiler configurations.");
-    const absolute = path.join(ctx.cwd, file);
-    let bytes: string | Uint8Array;
-    if (chain.length) {
-      try {
-        if (!ctx.fs.readConfig) throw new Error();
-        bytes = await ctx.fs.readConfig(absolute);
-      } catch {
-        throw new Error(
-          "Cannot read inherited configuration " + file + ". Check the file and avoid links.",
-        );
-      }
-      inherited.set(file, computeHash(bytes));
-    } else bytes = await ctx.fs.readFile(absolute);
-    const errors: ParseError[] = [];
-    const config: unknown = parseJsonc(decodeUtf8(bytes).replace(/^\uFEFF/, ""), errors, {
-      allowTrailingComma: true,
+  ): Effect.fn.Return<Paths, RegistryError> {
+    if (chain.includes(file)) return yield* invalid("Circular compiler configuration: " + file);
+    if (chain.length >= 16) return yield* invalid("Too many inherited compiler configurations.");
+    const bytes = chain.length
+      ? yield* ctx.fs
+          .readConfig(path.join(ctx.cwd, file))
+          .pipe(
+            Effect.mapError(() =>
+              invalid(
+                "Cannot read inherited configuration " + file + ". Check the file and avoid links.",
+              ),
+            ),
+          )
+      : yield* readFile(ctx, file);
+    if (chain.length) inherited.set(file, computeHash(bytes));
+    const { base, paths, dir, parent } = yield* checked(() => {
+      const errors: ParseError[] = [];
+      const config: unknown = parseJsonc(decodeUtf8(bytes).replace(/^\uFEFF/, ""), errors, {
+        allowTrailingComma: true,
+      });
+      if (errors.length || !object(config)) throw new Error("Invalid " + file);
+      const opts = object(config.compilerOptions) ? config.compilerOptions : {};
+      const dir = path.posix.dirname(file);
+      if (opts.paths !== undefined && !object(opts.paths))
+        throw new Error("Invalid compilerOptions.paths in " + file);
+      const paths = object(opts.paths) ? opts.paths : undefined;
+      const base =
+        typeof opts.baseUrl === "string" ? path.resolve(ctx.cwd, dir, opts.baseUrl) : undefined;
+      return { base, paths, dir, parent: config.extends };
     });
-    if (errors.length || !object(config)) throw new Error("Invalid " + file);
-    const opts = object(config.compilerOptions) ? config.compilerOptions : {};
-    const dir = path.posix.dirname(file);
-    if (opts.paths !== undefined && !object(opts.paths))
-      throw new Error("Invalid compilerOptions.paths in " + file);
-    const paths = object(opts.paths) ? opts.paths : undefined;
-    const base =
-      typeof opts.baseUrl === "string" ? path.resolve(ctx.cwd, dir, opts.baseUrl) : undefined;
-    const parent = config.extends;
     // Do not load npm packages, external workspace files or executable configuration.
     // A project may still supply its own paths on top of a shared package preset.
     if (typeof parent !== "string" || !/^\.{1,2}\//.test(parent) || (paths && base))
@@ -89,16 +91,16 @@ async function readPaths(ctx: SettingsContext) {
       external = true;
       return { base, paths, origin: dir };
     }
-    const previous = await settings(name, [...chain, file]);
+    const previous = yield* settings(name, [...chain, file]);
     return {
       base: base ?? previous.base,
       paths: paths ?? previous.paths,
       origin: paths ? dir : previous.origin,
     };
-  }
+  });
   for (const file of ["tsconfig.json", "tsconfig.app.json", "jsconfig.json"]) {
     if (!ctx.fs.existsSync(path.join(ctx.cwd, file))) continue;
-    const { base, paths, origin } = await settings(file, []);
+    const { base, paths, origin } = yield* settings(file, []);
     if (paths)
       return {
         base: base ?? origin ?? ".",
@@ -107,18 +109,22 @@ async function readPaths(ctx: SettingsContext) {
       };
   }
   if (external)
-    throw new Error(
+    return yield* invalid(
       "Inherited compiler configuration must stay inside the project. Declare compilerOptions.paths locally.",
     );
-  throw new Error(
+  return yield* invalid(
     "Declare compilerOptions.paths for components.json aliases in tsconfig.json or jsconfig.json.",
   );
-}
+});
 
-export async function projectSettings(ctx: SettingsContext) {
+export const projectSettings = Effect.fnUntraced(function* (ctx: SettingsContext) {
   if (!ctx.fs.existsSync(path.join(ctx.cwd, "components.json")))
-    throw new Error("A shadcn registry name requires components.json in the project root.");
-  const config = await readDocument(ctx, "components.json");
+    return yield* invalid("A shadcn registry name requires components.json in the project root.");
+  const config = yield* readDocument(ctx, "components.json");
+  return yield* checked(() => parseSettings(ctx, config));
+});
+
+function parseSettings(ctx: SettingsContext, config: unknown) {
   if (!object(config)) throw new Error("Invalid components.json.");
   const style = config.style ?? "new-york";
   if (typeof style !== "string" || !itemPattern.test(style))
@@ -164,7 +170,7 @@ export async function projectSettings(ctx: SettingsContext) {
     return target;
   }
 
-  const layout = async () => {
+  const readAliases = () => {
     if (config.tsx === false || config.rtl || tailwind.prefix || tailwind.cssVariables === false)
       throw new Error(
         "Unsupported shadcn transform in components.json. Use TSX, CSS variables, no RTL and no Tailwind prefix.",
@@ -191,45 +197,51 @@ export async function projectSettings(ctx: SettingsContext) {
       lib: alias("lib", path.posix.dirname(utils)),
       hooks: alias("hooks", path.posix.join(path.posix.dirname(components), "hooks")),
     };
-    const { base, paths, inheritedHash } = await readPaths(ctx);
-    const keys = Object.keys(paths).sort((a, b) => b.length - a.length);
-    function expand(value: string) {
-      const pattern = keys.find(
-        (k) => k === value || (k.endsWith("/*") && value.startsWith(k.slice(0, -1))),
-      );
-      const rules = pattern && paths[pattern];
-      if (!pattern || !Array.isArray(rules) || rules.length !== 1 || typeof rules[0] !== "string")
-        throw new Error("Expected one compilerOptions.paths mapping for " + value + ".");
-      const wildcard = pattern.endsWith("/*");
-      if (!wildcard && rules[0].includes("*"))
-        throw new Error("Unexpected wildcard in exact alias target for " + value + ".");
-      const target = wildcard
-        ? rules[0].replace("*", () => value.slice(pattern.length - 1))
-        : rules[0];
-      const absolute = path.resolve(ctx.cwd, base, target);
-      const relative = path.relative(ctx.cwd, absolute).split(path.sep).join("/");
-      if (!isProjectFile(ctx.cwd, absolute) || !safeRelative(relative) || relative.includes("*"))
-        throw new Error("Unsafe alias target for " + value + ".");
-      return relative;
-    }
-    const directory = (key: keyof typeof aliases) => expand(aliases[key]);
-    const src = directory("components").startsWith("src/");
-    // Only aliases owned by this adapter are meaningful here. The utils
-    // helper is supplied by the host just as in shadcn build validation.
-    function resolveAlias(value: string) {
-      if (value === aliases.utils || !safeRelative(value) || /[?#]/.test(value.slice(1))) return;
-      if (!Object.values(aliases).some((prefix) => value.startsWith(prefix + "/"))) return;
-      return expand(value);
-    }
-    return {
-      aliases,
-      directory,
-      src,
-      ...(inheritedHash && { inheritedHash }),
-      rsc: config.rsc !== false,
-      resolveAlias,
-    };
+    return aliases;
   };
+  const layout = Effect.fnUntraced(function* () {
+    const aliases = yield* checked(readAliases);
+    const { base, paths, inheritedHash } = yield* readPaths(ctx);
+    return yield* checked(() => {
+      const keys = Object.keys(paths).sort((a, b) => b.length - a.length);
+      function expand(value: string) {
+        const pattern = keys.find(
+          (k) => k === value || (k.endsWith("/*") && value.startsWith(k.slice(0, -1))),
+        );
+        const rules = pattern && paths[pattern];
+        if (!pattern || !Array.isArray(rules) || rules.length !== 1 || typeof rules[0] !== "string")
+          throw new Error("Expected one compilerOptions.paths mapping for " + value + ".");
+        const wildcard = pattern.endsWith("/*");
+        if (!wildcard && rules[0].includes("*"))
+          throw new Error("Unexpected wildcard in exact alias target for " + value + ".");
+        const target = wildcard
+          ? rules[0].replace("*", () => value.slice(pattern.length - 1))
+          : rules[0];
+        const absolute = path.resolve(ctx.cwd, base, target);
+        const relative = path.relative(ctx.cwd, absolute).split(path.sep).join("/");
+        if (!isProjectFile(ctx.cwd, absolute) || !safeRelative(relative) || relative.includes("*"))
+          throw new Error("Unsafe alias target for " + value + ".");
+        return relative;
+      }
+      const directory = (key: keyof typeof aliases) => expand(aliases[key]);
+      const src = directory("components").startsWith("src/");
+      // Only aliases owned by this adapter are meaningful here. The utils
+      // helper is supplied by the host just as in shadcn build validation.
+      function resolveAlias(value: string) {
+        if (value === aliases.utils || !safeRelative(value) || /[?#]/.test(value.slice(1))) return;
+        if (!Object.values(aliases).some((prefix) => value.startsWith(prefix + "/"))) return;
+        return expand(value);
+      }
+      return {
+        aliases,
+        directory,
+        src,
+        ...(inheritedHash && { inheritedHash }),
+        rsc: config.rsc !== false,
+        resolveAlias,
+      };
+    });
+  });
   const cssPath = (theme = false) => {
     if (theme && tailwind.config !== "")
       throw new Error(
@@ -248,6 +260,4 @@ export async function projectSettings(ctx: SettingsContext) {
   return { location, layout, cssPath, namespaces: Object.keys(registries) };
 }
 
-export type ShadcnLayout = Awaited<
-  ReturnType<Awaited<ReturnType<typeof projectSettings>>["layout"]>
->;
+export type ShadcnLayout = Effect.Success<ReturnType<ReturnType<typeof parseSettings>["layout"]>>;

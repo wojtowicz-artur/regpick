@@ -1,5 +1,6 @@
 import path from "node:path";
 import { mkdir, readdir, readFile, realpath } from "node:fs/promises";
+import { projectMutation } from "./mutation.js";
 import { Effect } from "effect";
 import { FileSystemError } from "@/core/errors.js";
 import { computeHash } from "@/core/hash.js";
@@ -58,9 +59,9 @@ async function verified(file: string, hash: string) {
 }
 
 function access<A>(hash: string, operation: () => Promise<A>) {
-  return Effect.tryPromise({
+  return {
     try: operation,
-    catch: (cause) =>
+    catch: (cause: unknown) =>
       new FileSystemError({
         message:
           "Cannot verify portable base " +
@@ -69,23 +70,27 @@ function access<A>(hash: string, operation: () => Promise<A>) {
           (cause instanceof Error ? cause.message : "Check the project directory."),
         cause,
       }),
-  });
+  };
 }
 
 export const readPortableBase = (cwd: string, hash: string) =>
-  access(hash, async () => {
-    const file = await basePath(cwd, hash, false);
-    return file ? verified(file, hash) : undefined;
-  });
+  Effect.tryPromise(
+    access(hash, async () => {
+      const file = await basePath(cwd, hash, false);
+      return file ? verified(file, hash) : undefined;
+    }),
+  );
 
 export const writePortableBase = (cwd: string, hash: string, content: string) =>
-  access(hash, async () => {
-    if (computeHash(content) !== hash)
-      throw new Error("Incoming registry content does not match the recorded hash.");
-    const file = await basePath(cwd, hash, true);
-    if (!file) throw new Error("Cannot create the portable base directory.");
-    // Content-addressed entries are immutable. Never repair, replace or delete
-    // a pre-existing file, even if an old checkout contains an invalid entry.
-    if ((await verified(file, hash)) !== undefined) return;
-    await writeAtomic(file, content, { expectedHash: null, mode: 0o600 });
-  });
+  projectMutation(
+    access(hash, async () => {
+      if (computeHash(content) !== hash)
+        throw new Error("Incoming registry content does not match the recorded hash.");
+      const file = await basePath(cwd, hash, true);
+      if (!file) throw new Error("Cannot create the portable base directory.");
+      // Content-addressed entries are immutable. Never repair, replace or delete
+      // a pre-existing file, even if an old checkout contains an invalid entry.
+      if ((await verified(file, hash)) !== undefined) return;
+      await writeAtomic(file, content, { expectedHash: null, mode: 0o600 });
+    }),
+  );

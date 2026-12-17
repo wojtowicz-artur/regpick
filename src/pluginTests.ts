@@ -6,7 +6,7 @@ import { resourceValue } from "./domain/resourceDeclaration.js";
 import { registryMembers } from "./domain/resources.js";
 import { runTransform } from "./domain/transform.js";
 import { groupMembers, inspectMembers } from "./engine/members.js";
-import { loadSource } from "./registry/adapters/source.js";
+import { loadSource } from "./registry/source.js";
 import { decodeResourceClaims } from "./registry/resources.js";
 import type {
   ResourceDefinition,
@@ -78,18 +78,26 @@ export async function checkSource(plugin: SourcePlugin, fixture: SourceFixture) 
       },
     });
     const names = new Set<string>();
-    const normalized = [];
-    for (const raw of source.items) {
-      const item = await Effect.runPromise(
-        normalizeItem(raw, { type: "source:" + plugin.name, originalSource: locator }),
-      );
-      if (!item.name.trim() || item.sourceMeta.missingName || item.sourceMeta.unsupported?.length)
-        throw new Error("Invalid or unsupported source item.");
-      if (names.has(item.name)) throw new Error("Duplicate source item.");
-      names.add(item.name);
-      normalized.push(item);
-    }
-    return normalized;
+    return Effect.runPromise(
+      Effect.forEach(
+        source.items,
+        Effect.fnUntraced(function* (raw: unknown) {
+          const item = yield* normalizeItem(raw, {
+            type: "source:" + plugin.name,
+            originalSource: locator,
+          });
+          if (
+            !item.name.trim() ||
+            item.sourceMeta.missingName ||
+            item.sourceMeta.unsupported?.length
+          )
+            return yield* Effect.fail(new Error("Invalid or unsupported source item."));
+          if (names.has(item.name)) return yield* Effect.fail(new Error("Duplicate source item."));
+          names.add(item.name);
+          return item;
+        }),
+      ),
+    );
   });
   return items.map((item) => item.name);
 }

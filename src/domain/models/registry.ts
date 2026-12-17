@@ -25,7 +25,7 @@ export type RegistryItem = Omit<
     files: RegistryFile[];
     resourceOrigins?: readonly Extract<PluginUse, { type: "resource" }>[];
     cssVariables?: readonly Omit<CssVariable, "managed">[];
-    sourceMeta: Partial<RegistrySourceMeta> & Record<string, unknown>;
+    sourceMeta: Partial<RegistrySourceMeta>;
   };
 
 export type Registry = {
