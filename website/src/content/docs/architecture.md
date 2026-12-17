@@ -423,6 +423,28 @@ only check operations on project sources and uses its existing metadata-only
 commit path. These constraints are covered by
 `src/engine/__tests__/executionPlan.test.ts` and the workflow tests.
 
+### Recovery after an interrupted write
+
+`src/transactions/recover.ts` selects the recovery action once under the
+project lock. It uses the same Effect services as the writer. The journal
+service owns backup storage and verifies the operation ID and the digest
+of the exact journal bytes.
+
+| Last completed step | Action on retry |
+| --- | --- |
+| `write_journal` | Check all rollback targets, restore backups and remove files created by the transaction. The original lockfile state must still be present. |
+| `commit_files` | Roll back files. If the planned lockfile is present, restore the previous bytes or remove the newly created lockfile. A retry accepts an already restored lockfile. |
+| `commit_lockfile` | Keep committed changes. Warn if dependency installation may be incomplete. |
+| `reconcile_deps` | Keep committed changes and clean up the journal. |
+
+Recovery checks the journal revision and lockfile again between restoring
+backups and deleting new files, and before reverting a lockfile. A mismatch
+stops the next phase and preserves the journal for inspection. Earlier
+file changes may already have completed. Each file still has its own
+content check. These checks do not make a multi-file rollback atomic.
+See `src/transactions/__tests__/recover.test.ts` for failures injected
+between phases and `src/__tests__/e2e/journal.e2e.test.ts` for disk recovery.
+
 ## Shared declarations
 
 Regpick treats a [CSS variable](/commands_stories/#shared-css-variables)

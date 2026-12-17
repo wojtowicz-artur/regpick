@@ -2,9 +2,30 @@ import { LockfileReader } from "@/execution/lockfile/reader.js";
 import { Effect } from "effect";
 import { FileSystemError } from "@/core/errors.js";
 import { JournalPort } from "@/execution/journal/port.js";
-import { determineRecoveryAction, executeRecovery } from "@/execution/journal/recovery.js";
+import type { JournalEntry } from "@/execution/journal/schema.js";
 import { LockfileWriter } from "@/execution/lockfile/service.js";
 import { FileSystemPort } from "@/execution/fs/port.js";
+
+type RecoveryAction =
+  | "rollback_files"
+  | "rollback_full"
+  | "warn_deps_incomplete"
+  | "cleanup_journal";
+
+function determineRecoveryAction(
+  entry: Pick<JournalEntry, "lastCompletedStep" | "installDependencies">,
+): RecoveryAction {
+  switch (entry.lastCompletedStep) {
+    case "write_journal":
+      return "rollback_files";
+    case "commit_files":
+      return "rollback_full";
+    case "commit_lockfile":
+      return entry.installDependencies ? "warn_deps_incomplete" : "cleanup_journal";
+    case "reconcile_deps":
+      return "cleanup_journal";
+  }
+}
 
 export type RecoveryReporter = {
   warn: (message: string) => Effect.Effect<void>;
@@ -43,20 +64,46 @@ export const recoverPending = (cwd: string, report: RecoveryReporter) =>
     if (current.hash !== expected) {
       if (action !== "rollback_full" || current.hash !== entry.lockfileAfterHash)
         return yield* changed();
-      restoreLockfile = entry.lockfileWasAbsent
-        ? lockfile.removeCreated(cwd, current.hash, entry.id)
-        : lockfile.write(cwd, yield* journal.readLockfileBackup(entry, cwd), current.hash);
+      const hash = current.hash;
+      if (entry.lockfileWasAbsent)
+        restoreLockfile = Effect.suspend(() => lockfile.removeCreated(cwd, hash, entry.id));
+      else {
+        const bytes = yield* journal.readLockfileBackup(entry, cwd);
+        restoreLockfile = Effect.suspend(() => lockfile.write(cwd, bytes, hash));
+      }
     }
-    yield* executeRecovery(entry, {
-      checkRollback: () =>
-        journal.checkRollback(revision, cwd).pipe(Effect.andThen(checkLock(current.hash))),
-      restoreFiles: () => journal.restore(entry, cwd),
-      removeFile: (file) =>
-        fs.removeProjectFile(cwd, file, entry.plannedHashes[file], { journalId: entry.id }),
-      restoreLockfile: () => restoreLockfile,
-      deleteJournalEntry: () =>
-        checkLock(expected).pipe(Effect.andThen(journal.clear(cwd, revision))),
-      warn: report.warn,
+
+    // Recheck the transaction between mutation phases. Individual file
+    // operations still guard their own target bytes.
+    const checkRevision = () =>
+      journal.verify(revision, cwd).pipe(Effect.andThen(checkLock(current.hash)));
+    yield* Effect.gen(function* () {
+      if (rollback) {
+        if (entry.hasExternalFiles)
+          yield* report.warn(
+            "Review files outside the project manually. Recovery leaves them in place.",
+          );
+        yield* journal.checkRollback(revision, cwd);
+        yield* checkLock(current.hash);
+        if (entry.backups.length) {
+          yield* journal.restore(entry, cwd);
+          if (entry.plannedFiles.length) yield* checkRevision();
+        }
+        for (const file of entry.plannedFiles)
+          yield* fs.removeProjectFile(cwd, file, entry.plannedHashes[file], {
+            journalId: entry.id,
+          });
+        if (current.hash !== expected) {
+          yield* checkRevision();
+          yield* restoreLockfile;
+        }
+      } else if (action === "warn_deps_incomplete") {
+        yield* report.warn(
+          "Component files and lockfile were saved. Dependency installation may be incomplete. Check your package manager before retrying.",
+        );
+      }
+      yield* checkLock(expected);
+      yield* journal.clear(cwd, revision);
     }).pipe(
       Effect.mapError(
         (cause) =>
